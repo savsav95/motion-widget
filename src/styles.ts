@@ -50,16 +50,32 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'piggy', slot: 'mid-left', size: .8 }] }] }, sampleT: 3.3,
   },
   stickman: {
-    id: 'stickman', name: 'Stickman', tagline: 'Tokoh lidi yang lucu dan ekspresif', ready: false, subtitles: true,
-    desc: 'Tokoh lidi bergerak cepat dan lucu. Cocok untuk humor, motivasi, keuangan sehari-hari.',
-    subtitle: { font: SANS, size: 54, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 12, y: .82 },
-    promptRules: '', sample: null, sampleT: 1.5,
+    id: 'stickman', name: 'Stickman', tagline: 'Tokoh lidi yang lucu dan ekspresif', ready: true, subtitles: true,
+    desc: 'Tokoh lidi bergaris tebal, gerak cepat dan lucu, latar sederhana. Cocok untuk humor, motivasi, keuangan sehari-hari.',
+    subtitle: { font: SANS, size: 58, color: '#141414', stroke: '#FFFFFF', strokeW: 14, y: .84 },
+    promptRules: `- Tokoh lidi, nuansa KOMEDI & ekspresif. Lebih sering ganti pose/ekspresi (2–3 "events" per adegan) tepat di kata penekanan.
+- Latar akan tampil sebagai garis abu-abu tipis; pilih latar tempat bila kalimat menyebut tempat, selain itu "plain".
+- Pakai reaksi berlebihan: shock, facepalm, cheer, scared, shrug. Shot "close" untuk punchline (maks. 1 dari 4 adegan).
+- Transisi "cut" untuk ketukan cepat, "zoom-through" untuk lompatan; "blur" sesekali.
+- Benda penjelas besar dan jelas (size 0.8–1.2).`,
+    sample: { orientation: 'vertical', duration: 4, style: 'stickman', scenes: [{ start: 0, end: 4, bg: 'office', actors: [
+      { kind: 'person', character: 'man', slot: 'left', pose: 'shock', expr: 'shock' },
+      { kind: 'prop', name: 'chart-down', slot: 'mid-right', size: .85 },
+      { kind: 'prop', name: 'money', slot: 'top-right', anim: 'float', size: .6 }] }] }, sampleT: 1.6,
   },
   caveman: {
-    id: 'caveman', name: 'Stickman Manusia Purba', tagline: 'Zaman batu: gua, api, mamut', ready: false, subtitles: true,
+    id: 'caveman', name: 'Stickman Manusia Purba', tagline: 'Zaman batu: gua, api, mamut', ready: true, subtitles: true,
     desc: 'Stickman berbaju kulit hewan dengan kapak batu, gua, api unggun, mamut. Lucu untuk sejarah, mitos, "zaman dulu vs sekarang".',
-    subtitle: { font: SANS, size: 54, color: '#FFF1D6', stroke: '#3B2A1A', strokeW: 12, y: .82 },
-    promptRules: '', sample: null, sampleT: 1.5,
+    subtitle: { font: SANS, size: 58, color: '#FFF1D6', stroke: '#3B2A1A', strokeW: 14, y: .84 },
+    promptRules: `- SEMUA tokoh otomatis menjadi manusia purba (baju kulit hewan, rambut acak). Pilih character sesuai peran: man, woman, elder, kid.
+- Latar utamakan: "cave", "prehistoric", "forest", "mountain", "volcano", "river", "beach", "plain". JANGAN latar modern (office, bank, city, hospital, livingroom).
+- Benda utamakan grup purba: stone-axe, club, spear, bone, meat, mammoth, dino, cave-painting, stone-wheel, fern, ditambah fire, rock, tree, sun, moon.
+- Untuk konsep modern ("zaman dulu vs sekarang"), tampilkan benda modern (phone, laptop, money) sebagai benda ASING yang membuat tokoh purba bingung/kaget — itulah komedinya.
+- Nuansa KOMEDI, ganti pose/ekspresi sering (2–3 events per adegan). Transisi "cut" dan "zoom-through".`,
+    sample: { orientation: 'vertical', duration: 4, style: 'caveman', scenes: [{ start: 0, end: 4, bg: 'cave', actors: [
+      { kind: 'person', character: 'man', slot: 'left', pose: 'shock', expr: 'shock', gaze: 'right' },
+      { kind: 'prop', name: 'phone', slot: 'mid-right', size: .7, anim: 'float' },
+      { kind: 'prop', name: 'fire', slot: 'ground-right', size: .6 }] }] }, sampleT: 1.6,
   },
   papercut: {
     id: 'papercut', name: 'Paper Cut', tagline: 'Kolase potongan kertas bertekstur', ready: false, subtitles: true,

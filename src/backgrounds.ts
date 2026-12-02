@@ -1,12 +1,12 @@
 /** Latar adegan + lapisan depan (foreground). Semua relatif terhadap ukuran frame. */
-import { Ctx, C, sh, fl, rect, circ, ell, line, hl, withT, rr, rnd, blobPath, sparkle, RS, bgFill } from './core';
+import { Ctx, C, sh, fl, rect, circ, ell, line, hl, withT, rr, rnd, blobPath, sparkle, RS, bgFill, stickLineBg } from './core';
 import { shade } from './character';
 
 export interface Frame { W: number; H: number; floor: number; u: number; v: boolean; }
 
 export const BACKGROUNDS = ['plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom',
   'palace', 'temple', 'desert', 'village', 'battlefield', 'forest', 'enchanted', 'forest-night', 'mountain', 'volcano', 'river',
-  'beach', 'ocean', 'underwater', 'sky-day', 'sky-night', 'space', 'graveyard', 'haunted-house', 'dark-room', 'city-day', 'city-night', 'map'] as const;
+  'beach', 'ocean', 'underwater', 'sky-day', 'sky-night', 'space', 'graveyard', 'haunted-house', 'dark-room', 'city-day', 'city-night', 'map', 'cave', 'prehistoric'] as const;
 export type BgName = typeof BACKGROUNDS[number];
 
 export const FOREGROUNDS = ['none', 'plant', 'books', 'desk', 'counter', 'clouds', 'palm', 'grass', 'fog', 'leaves', 'curtain', 'cobweb', 'bars'] as const;
@@ -14,7 +14,7 @@ export type FgName = typeof FOREGROUNDS[number];
 
 // ---------- helper ----------
 const fillAll = (ctx: Ctx, F: Frame, c: string) => { ctx.fillStyle = bgFill(ctx, c); ctx.fillRect(-F.W, -F.H, F.W * 3, F.H * 3); };
-const band = (ctx: Ctx, F: Frame, y: number, c: string, stroke = false) => { if (RS.mode === 'whiteboard') { if (stroke) line(ctx, `M${-F.W},${y} L${F.W * 2},${y}`, 6); return; } ctx.fillStyle = c; ctx.fillRect(-F.W, y, F.W * 3, F.H * 3); if (stroke) { ctx.fillStyle = C.O; ctx.fillRect(-F.W, y - 3, F.W * 3, 6); } };
+const band = (ctx: Ctx, F: Frame, y: number, c: string, stroke = false) => { if (RS.mode === 'whiteboard' || stickLineBg()) { if (stroke) line(ctx, `M${-F.W},${y} L${F.W * 2},${y}`, 6); return; } ctx.fillStyle = c; ctx.fillRect(-F.W, y, F.W * 3, F.H * 3); if (stroke) { ctx.fillStyle = C.O; ctx.fillRect(-F.W, y - 3, F.W * 3, 6); } };
 function waveFill(ctx: Ctx, F: Frame, y: number, amp: number, len: number, ph: number, col: string, stroke = true) {
   const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + amp * Math.sin((x / len) * Math.PI * 2 + ph));
   p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col, stroke);
@@ -256,7 +256,7 @@ export const BG: Record<BgName, BgFn> = {
     band(ctx, F, fl_, '#2A2546', true);
     withT(ctx, W * .2, fl_, 0, u, () => { rect(ctx, -110, -280, 220, 30, 6, C.brown2); rect(ctx, -100, -250, 20, 250, 4, C.brown2); rect(ctx, 80, -250, 20, 250, 4, C.brown2); });
     candle(ctx, W * .2, fl_ - 280 * u, u, t);
-    if (RS.mode !== 'whiteboard') { const g = ctx.createRadialGradient(W * .2, fl_ - 380 * u, 50 * u, W * .2, fl_ - 380 * u, 900 * u); g.addColorStop(0, 'rgba(255,217,122,0.12)'); g.addColorStop(1, 'rgba(10,8,30,0.45)'); ctx.fillStyle = g; ctx.fillRect(-W, -F.H, W * 3, F.H * 3); }
+    if (RS.mode !== 'whiteboard' && !stickLineBg()) { const g = ctx.createRadialGradient(W * .2, fl_ - 380 * u, 50 * u, W * .2, fl_ - 380 * u, 900 * u); g.addColorStop(0, 'rgba(255,217,122,0.12)'); g.addColorStop(1, 'rgba(10,8,30,0.45)'); ctx.fillStyle = g; ctx.fillRect(-W, -F.H, W * 3, F.H * 3); }
   },
   'city-day': (ctx, F, t, col) => {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); sun(ctx, W * .82, F.H * .12, .45 * u, t); cloud(ctx, W * .25, F.H * .16, u);
@@ -267,6 +267,23 @@ export const BG: Record<BgName, BgFn> = {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.night); stars(ctx, F, 40, t, 3, .5); moon(ctx, W * .8, F.H * .12, .5 * u, false, col ?? C.night);
     for (let i = 0; i < 7; i++) { const bw = (140 + rnd(i) * 120) * u, bh = (300 + rnd(i + 3) * 480) * u, x = i * W / 6 - 40 * u; rect(ctx, x, fl_ - bh, bw, bh + 10, 6, C.night2, false); for (let k = 0; k < 8; k++) if (rnd(i * 9 + k) > .45) rect(ctx, x + 20 * u + (k % 2) * 60 * u, fl_ - bh + 30 * u + Math.floor(k / 2) * 70 * u, 30 * u, 40 * u, 4, C.yellow, false); }
     band(ctx, F, fl_, C.night3);
+  },
+  cave: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#5A4636');
+    sh(ctx, `M${-W},${-F.H} L${W * 2},${-F.H} L${W * 2},${fl_ + 40 * u} Q${W * .95},${F.H * .1} ${W * .5},${F.H * .12} Q${W * .05},${F.H * .1} ${-W},${fl_ + 40 * u}Z`, '#7A5F48');
+    sh(ctx, `M${W * .62},${fl_} Q${W * .6},${fl_ - 560 * u} ${W * .8},${fl_ - 620 * u} Q${W * 1.05},${fl_ - 560 * u} ${W * 1.02},${fl_}Z`, '#F7B05B');
+    for (const [x, y] of [[.15, .3], [.3, .22], [.22, .42]] as const) withT(ctx, W * x, F.H * y, -12, u * .5, () => { sh(ctx, 'M-20,40 Q-30,-10 -10,-40 L0,-10 L10,-46 L18,-8 L30,-36 Q36,0 26,40Z', '#C7553B', false); });
+    withT(ctx, W * .38, F.H * .35, 0, u * .7, () => { line(ctx, 'M-80,0 Q-40,-40 0,-10 Q40,20 90,-10 M-60,30 L-50,60 M60,10 L66,50', 7, '#E8C88E'); line(ctx, 'M30,-30 L60,-70 M60,-70 L50,-40', 6, '#E8C88E'); });
+    band(ctx, F, fl_, '#6B5340', true);
+    for (let i = 0; i < 6; i++) sh(ctx, blobPath(W * rnd(i + 30), fl_ + 80 * u + rnd(i + 3) * 200 * u, 30 * u, i + 4, 7, .55, .3), '#8A7058');
+  },
+  prehistoric: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#F9C98A'); sun(ctx, W * .78, F.H * .12, .5 * u, t);
+    withT(ctx, W * .3, fl_ - 380 * u, 0, u * .8, () => { sh(ctx, 'M-420,0 L-100,-500 L100,-500 L420,0Z', '#9C7E6A'); sh(ctx, 'M-100,-500 Q-40,-460 -50,-380 Q0,-420 20,-360 Q40,-440 100,-500Z', C.orange); for (let i = 0; i < 3; i++) { const k = ((t * .3 + i / 3) % 1); const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .6 * (1 - k); circ(ctx, Math.sin(i * 2) * 30, -560 - k * 260, 50 + k * 60, '#B9AFA8', false); ctx.globalAlpha = pa; } });
+    sh(ctx, `M${-W},${fl_ - 380 * u} Q${W * .5},${fl_ - 520 * u} ${W * 2},${fl_ - 380 * u} L${W * 2},${F.H * 3} L${-W},${F.H * 3}Z`, '#B7C46A');
+    for (let i = 0; i < 5; i++) withT(ctx, W * (-.05 + i * .27), fl_ - 120 * u, 0, (1 + rnd(i) * .3) * u, () => { sh(ctx, 'M-12,0 Q-20,-160 -6,-280 L6,-280 Q20,-160 12,0Z', C.brown2); for (let k = 0; k < 6; k++) withT(ctx, 0, -280, -75 + k * 30, 1, () => sh(ctx, 'M0,0 Q-30,-70 0,-150 Q30,-70 0,0Z', k % 2 ? C.green3 : C.green2)); });
+    band(ctx, F, fl_, '#C9A46A', true);
+    for (let i = 0; i < 6; i++) sh(ctx, blobPath(W * rnd(i + 50), fl_ + 90 * u + rnd(i + 7) * 220 * u, 26 * u, i + 9, 7, .55, .3), C.rock);
   },
   map: (ctx, F, t, col) => { const u = F.u; fillAll(ctx, F, col ?? C.sea); for (let i = 0; i < 4; i++) { const p = [[.2, .18, 360], [.85, .3, 280], [.3, .75, 260], [.8, .82, 200]][i]; sh(ctx, blobPath(F.W * p[0], F.H * p[1], p[2] * u, i + 1, 10, .8, .3), C.cream); } for (let i = 0; i < 6; i++) hl(ctx, `M${F.W * rnd(i + 3)},${F.H * rnd(i + 8)} q${20 * u},${-10 * u} ${40 * u},0`, 5); },
 };

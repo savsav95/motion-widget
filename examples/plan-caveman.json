@@ -1,0 +1,5 @@
+{ "orientation": "vertical", "duration": 16, "style": "caveman", "scenes": [
+ { "start": 0, "end": 4, "bg": "cave", "actors": [ { "kind": "person", "character": "man", "slot": "left", "pose": "hold", "holds": "club", "expr": "neutral" }, { "kind": "prop", "name": "fire", "slot": "ground-right", "size": 0.6 } ] },
+ { "start": 4, "end": 8, "bg": "cave", "actors": [ { "kind": "person", "character": "man", "slot": "left", "pose": "shock", "expr": "shock", "gaze": "right" }, { "kind": "prop", "name": "phone", "slot": "mid-right", "anim": "float", "size": 0.7 } ] },
+ { "start": 8, "end": 12, "bg": "prehistoric", "actors": [ { "kind": "prop", "name": "mammoth", "slot": "ground-left", "size": 0.8 }, { "kind": "person", "character": "woman", "slot": "right", "pose": "point", "expr": "talk", "holds": "spear" } ] },
+ { "start": 12, "end": 16, "bg": "prehistoric", "actors": [ { "kind": "prop", "name": "dino", "slot": "ground-right", "size": 0.8 }, { "kind": "person", "character": "elder", "slot": "left", "pose": "scared", "expr": "scared" }, { "kind": "prop", "name": "meat", "slot": "top-left", "size": 0.5 } ] } ] }

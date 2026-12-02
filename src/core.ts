@@ -37,8 +37,8 @@ export function P(d: string): Path2D { let p = cache.get(d); if (!p) { p = new P
 //                (rough.js), garis sedikit "bergetar" seperti animasi gambar tangan
 // =====================================================================
 import rough from 'roughjs';
-export type RenderMode = 'flat' | 'whiteboard';
-export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false };
+export type RenderMode = 'flat' | 'whiteboard' | 'stick';
+export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false, cave: false };
 /** gambar tanpa terpengaruh mode (mis. tangan berwarna di whiteboard) */
 export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
 const WB_INK = '#26221F';
@@ -98,8 +98,18 @@ function drawRough(ctx: Ctx, sets: RSet[], fill: string | null, w: number) {
 const seedNow = () => 1 + (Math.floor(RS.t * 6) % 3); // garis "bergetar" 6×/detik (3 variasi)
 
 /** isi + outline gelap */
+const stick = () => RS.mode === 'stick' && RS.raw === 0;
+/** stickman: latar = garis abu-abu tipis tanpa isi (kecuali varian purba) */
+export const stickLineBg = () => stick() && RS.bg && !RS.cave;
 export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string = true, w = SW) {
   if (wb()) { wbShape(ctx, d, fill, stroke, w); return; }
+  if (stick()) {
+    const p = typeof d === 'string' ? P(d) : d;
+    if (stickLineBg()) { if (stroke) { ctx.strokeStyle = '#B9B6AE'; ctx.lineWidth = Math.max(3, w * .7); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); } return; }
+    if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
+    if (stroke) { const sc = stroke === true ? '#141414' : stroke; ctx.strokeStyle = sc === C.O ? '#141414' : sc; ctx.lineWidth = sc === C.O || stroke === true ? w * 1.55 : w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
+    return;
+  }
   const p = typeof d === 'string' ? P(d) : d;
   if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
   if (stroke) { ctx.strokeStyle = stroke === true ? C.O : stroke; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
@@ -123,6 +133,7 @@ function wbShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: bool
 /** isi saja (untuk bayangan/sorotan) */
 export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) {
   const pa = ctx.globalAlpha;
+  if (stickLineBg()) return;
   if (wb()) { // bayangan → arsiran silang warna spidol lebih gelap
     const rgb = hexRgb(fill); if (rgb && lum(rgb) > .86) return; const mf = marker(fill); if (!mf) return;
     if (typeof d === 'string') { ctx.globalAlpha = pa * .8; drawRough(ctx, roughSets(d, mf, false, 3, seedNow(), 45), mf, 3); ctx.globalAlpha = pa; }
@@ -131,7 +142,7 @@ export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) {
   ctx.globalAlpha = pa * alpha; ctx.fillStyle = fill; ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa;
 }
 /** latar penuh (mengikuti mode) */
-export function bgFill(ctx: Ctx, col: string): string { return wb() ? '#FCFCF8' : col; }
+export function bgFill(ctx: Ctx, col: string): string { return wb() ? '#FCFCF8' : stickLineBg() ? '#F7F6F1' : col; }
 const rrD = (x: number, y: number, w: number, h: number, r: number) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); return `M${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} L${x + r},${y + h} Q${x},${y + h} ${x},${y + h - r} L${x},${y + r} Q${x},${y} ${x + r},${y}Z`; };
 const ellD = (x: number, y: number, rx: number, ry: number) => `M${x - rx},${y} C${x - rx},${y - ry * .552} ${x - rx * .552},${y - ry} ${x},${y - ry} C${x + rx * .552},${y - ry} ${x + rx},${y - ry * .552} ${x + rx},${y} C${x + rx},${y + ry * .552} ${x + rx * .552},${y + ry} ${x},${y + ry} C${x - rx * .552},${y + ry} ${x - rx},${y + ry * .552} ${x - rx},${y}Z`;
 export function rr(x: number, y: number, w: number, h: number, r: number): Path2D { const p = new Path2D(); (p as any).roundRect ? (p as any).roundRect(x, y, w, h, r) : p.rect(x, y, w, h); return p; }
@@ -154,7 +165,8 @@ export function tube(ctx: Ctx, d: string, col: string, w: number) {
     if (mf) { ctx.strokeStyle = markerHatch(ctx, mf); ctx.lineWidth = w - 4; ctx.stroke(P(d)); }
     return;
   }
-  ctx.strokeStyle = C.O; ctx.lineWidth = w + SW * 2; ctx.stroke(P(d));
+  if (stickLineBg()) { ctx.strokeStyle = '#B9B6AE'; ctx.lineWidth = 4; ctx.stroke(P(d)); return; }
+  ctx.strokeStyle = stick() ? '#141414' : C.O; ctx.lineWidth = w + SW * (stick() ? 3 : 2); ctx.stroke(P(d));
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(P(d));
 }
 const hatchCache = new Map<string, CanvasPattern | string>();

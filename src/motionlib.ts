@@ -6,6 +6,7 @@
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
+import { drawStickPerson } from './stick';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
@@ -77,8 +78,8 @@ function slotPos(F: Frame, s: SlotName, kind: 'person' | 'prop'): [number, numbe
   };
   const p = T[s] ?? T.center; return [W * p[0], H * p[1]];
 }
-const PROP_SIZE: Record<string, number> = { 'candi-stupa': 1.3, 'candi-prambanan': 1.3, 'great-wall': 1.4, pyramid: 1.3, sphinx: 1.3, monas: 1.3, stonehenge: 1.3, colosseum: 1.3, pagoda: 1.2, moai: 1.1, 'gapura-bali': 1.3, 'taj-mahal': 1.3, eiffel: 1.3, castle: 1.3, plane: .75, ship: .9, 'sail-ship': .9, dragon: 1, house: 1, thought: .85, speech: .75, question: .8, exclaim: .8, sparkle: .9, 'big-tree': 1.2, tree: 1.1, mountain: 1.1, volcano: 1.1, 'magic-circle': 1.1, 'eyes-dark': 1.1, coffin: .9, statue: 1, tombstone: .9 };
-const PROP_FOOT: Record<string, number> = { 'candi-stupa': 200, 'candi-prambanan': 200, 'great-wall': 200, pyramid: 200, sphinx: 200, monas: 200, stonehenge: 205, colosseum: 200, pagoda: 200, moai: 200, 'gapura-bali': 220, 'taj-mahal': 200, eiffel: 200, castle: 200, house: 180, car: 90, tree: 220, 'big-tree': 240, ship: 90, 'sail-ship': 130, mountain: 180, volcano: 180, tombstone: 230, coffin: 250, statue: 220, cannon: 170, flag: 240, tablet: 220, vase: 210, safe: 210, piggy: 180, 'money-stack': 130, coins: 82, gold: 100, bag: 200, candle: 210, skull: 150, doll: 240, 'medicine-bottle': 250, water: 220, scale: 200, dumbbell: 110, apple: 200, broccoli: 220, flower: 220, fire: 180, rock: 120, torch: 220, hourglass: 230, 'crystal-ball': 170, potion: 190, lamp: 90, raven: 230, 'ghost-sheet': 200, pocong: 250, laptop: 44, cup: 140, gift: 160, book: 150, calendar: 200, clock: 175, phone: 210, globe: 200 };
+const PROP_SIZE: Record<string, number> = { mammoth: 1.1, dino: 1.1, fern: 1, 'candi-stupa': 1.3, 'candi-prambanan': 1.3, 'great-wall': 1.4, pyramid: 1.3, sphinx: 1.3, monas: 1.3, stonehenge: 1.3, colosseum: 1.3, pagoda: 1.2, moai: 1.1, 'gapura-bali': 1.3, 'taj-mahal': 1.3, eiffel: 1.3, castle: 1.3, plane: .75, ship: .9, 'sail-ship': .9, dragon: 1, house: 1, thought: .85, speech: .75, question: .8, exclaim: .8, sparkle: .9, 'big-tree': 1.2, tree: 1.1, mountain: 1.1, volcano: 1.1, 'magic-circle': 1.1, 'eyes-dark': 1.1, coffin: .9, statue: 1, tombstone: .9 };
+const PROP_FOOT: Record<string, number> = { mammoth: 190, dino: 180, fern: 200, 'cave-painting': 200, 'stone-wheel': 200, club: 230, spear: 260, 'stone-axe': 230, 'candi-stupa': 200, 'candi-prambanan': 200, 'great-wall': 200, pyramid: 200, sphinx: 200, monas: 200, stonehenge: 205, colosseum: 200, pagoda: 200, moai: 200, 'gapura-bali': 220, 'taj-mahal': 200, eiffel: 200, castle: 200, house: 180, car: 90, tree: 220, 'big-tree': 240, ship: 90, 'sail-ship': 130, mountain: 180, volcano: 180, tombstone: 230, coffin: 250, statue: 220, cannon: 170, flag: 240, tablet: 220, vase: 210, safe: 210, piggy: 180, 'money-stack': 130, coins: 82, gold: 100, bag: 200, candle: 210, skull: 150, doll: 240, 'medicine-bottle': 250, water: 220, scale: 200, dumbbell: 110, apple: 200, broccoli: 220, flower: 220, fire: 180, rock: 120, torch: 220, hourglass: 230, 'crystal-ball': 170, potion: 190, lamp: 90, raven: 230, 'ghost-sheet': 200, pocong: 250, laptop: 44, cup: 140, gift: 160, book: 150, calendar: 200, clock: 175, phone: 210, globe: 200 };
 
 // ===================== Tokoh =====================
 function personState(a: Actor, t: number, sc: Scene): CharState {
@@ -88,7 +89,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
   const LV: Record<LookDir, [number, number]> = { center: [0, 0], left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
   const an = (a.anim ?? 'none') as string; const t0 = a.enterAt ?? sc.start;
   const walking = pose === 'walk' || (an.startsWith('walk-in') && t < t0 + 1.2) || (an.startsWith('walk-out') && a.exitAt != null && t > a.exitAt - 1.2);
-  return { pose: walking && pose === 'idle' ? 'walk' : pose, prevPose: prev, poseK: easeBack(seg(t, poseT, poseT + .4)), expr, look: LV[gaze] ?? [0, 0],
+  return { pose: walking && pose === 'idle' ? 'walk' : pose, prevPose: prev, poseK: easeBack(seg(t, poseT, poseT + (RS.mode === 'stick' ? .18 : .4))), expr, look: LV[gaze] ?? [0, 0],
     blink: blink(t, (a.slot.length % 3) * .7), mouth: Math.abs(Math.sin(t * 14)), walkPhase: t * 9, walking, running: pose === 'run', t };
 }
 
@@ -97,7 +98,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
-  const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1);
+  const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.08 : 1);
   let s = base, alpha = 1;
   const shot = a.shot ?? 'full';
   if (shot !== 'full') x = F.W / 2;
@@ -111,8 +112,8 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const st = personState(a, t, sc);
   const flip = a.flip ? -1 : 1;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
-  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else drawCharacter(ctx, look, st);
-  if (a.holds && PROPS_ALL[a.holds]) { const [hx, hy] = handPoint(st); withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
+  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else drawCharacter(ctx, look, st);
+  if (a.holds && PROPS_ALL[a.holds]) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
 }
 
@@ -226,7 +227,7 @@ function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
-  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : 'flat'; RS.t = t;
+  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : 'flat'; RS.cave = plan.style === 'caveman'; RS.t = t;
   if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;

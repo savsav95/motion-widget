@@ -236,7 +236,33 @@ const MONUMEN: Record<string, PropFn> = {
     rect(ctx, -60, -260, 120, 460, 6, c); sh(ctx, 'M-80,-260 L0,-400 L80,-260Z', C.purple); line(ctx, 'M0,-400 L0,-450', 5); sh(ctx, 'M0,-450 L40,-438 L0,-424Z', C.red); rect(ctx, -50, 80, 100, 120, 50, C.brown2); },
 };
 
+// ======================= PURBA (zaman batu) =======================
+const PURBA: Record<string, PropFn> = {
+  'stone-axe': (ctx, t, a) => withT(ctx, 0, 0, -30, 1, () => { sh(ctx, 'M-14,-120 L14,-120 Q20,40 16,230 L-16,230 Q-20,40 -14,-120Z', C.brown); sh(ctx, 'M-20,-150 Q-140,-200 -150,-90 Q-120,-40 -20,-70Z', a.color ?? C.rock); fl(ctx, 'M-90,-170 Q-140,-160 -148,-100 Q-120,-130 -90,-170Z', C.rock2); line(ctx, 'M-24,-150 L24,-100 M24,-150 L-24,-100 M-24,-130 L24,-120', 6, C.cream2); }),
+  club: (ctx, t, a) => withT(ctx, 0, 0, -25, 1, () => { sh(ctx, 'M-20,230 Q-26,80 -40,-60 Q-60,-200 0,-230 Q60,-200 40,-60 Q26,80 20,230Z', a.color ?? C.brown); fl(ctx, 'M20,-210 Q60,-180 40,-60 Q30,80 20,230 L8,230 Q20,0 20,-210Z', C.brown2); for (const [x, y] of [[-20, -150], [14, -100], [-10, -40]]) ell(ctx, x, y, 10, 6, C.brown2, false); }),
+  spear: (ctx, t, a) => withT(ctx, 0, 0, -35, 1, () => { line(ctx, 'M0,260 L0,-150', 14, C.O); line(ctx, 'M0,260 L0,-150', 8, C.brown); sh(ctx, 'M0,-280 L40,-160 L0,-140 L-40,-160Z', a.color ?? C.rock); line(ctx, 'M-14,-150 L14,-130 M14,-150 L-14,-130', 5, C.cream2); }),
+  bone: (ctx, t, a) => withT(ctx, 0, 0, -20, 1, () => { sh(ctx, 'M-150,-40 Q-200,-80 -200,-20 Q-230,10 -190,40 Q-170,80 -130,30 L130,30 Q170,80 190,40 Q230,10 200,-20 Q200,-80 150,-40 Z', a.color ?? C.bone); fl(ctx, 'M-130,10 L130,10 L130,28 L-130,28Z', C.cream2); }),
+  meat: (ctx, t, a) => withT(ctx, 0, 0, -15, 1, () => { sh(ctx, 'M60,40 L200,40 Q240,20 230,60 Q260,80 230,110 Q220,140 200,110 L60,100Z', C.bone); sh(ctx, 'M-170,80 Q-210,-60 -90,-120 Q40,-170 100,-60 Q140,40 60,110 Q-60,180 -170,80Z', a.color ?? '#C86B4B'); fl(ctx, 'M30,-130 Q120,-80 100,20 Q80,80 40,110 Q100,20 30,-130Z', '#A9533A'); hl(ctx, 'M-130,-30 Q-110,-80 -60,-100', 10); }),
+  mammoth: (ctx, t, a) => { const c = a.color ?? '#9C7457', d = shade(c, -.18); const st = Math.sin(t * 6) * 6;
+    for (const [x, k] of [[-120, 1], [-50, -1], [60, 1], [120, -1]] as const) rect(ctx, x - 26, 40 + (k * st > 0 ? -4 : 0), 52, 150, 22, d);
+    sh(ctx, 'M-200,60 Q-230,-120 -60,-160 Q120,-190 190,-80 Q230,20 170,90 L-170,100 Q-210,90 -200,60Z', c);
+    for (let i = 0; i < 7; i++) line(ctx, `M${-170 + i * 50},${70} q-6,40 6,60`, 5, d);
+    sh(ctx, 'M150,-120 Q260,-140 270,-40 Q280,40 250,120 Q240,200 200,230 Q190,190 210,150 Q220,70 190,20 Z', c);
+    sh(ctx, 'M220,40 Q300,40 330,-30 Q340,-60 320,-60 Q300,20 230,10Z', C.bone); circ(ctx, 220, -60, 10, C.O, false); sh(ctx, 'M150,-100 Q110,-40 150,30 Q190,-30 150,-100Z', d); },
+  dino: (ctx, t, a) => { const c = a.color ?? C.green2; const nk = Math.sin(t * 1.5) * 4;
+    for (const x of [-90, -30, 50, 110]) rect(ctx, x - 22, 40, 44, 140, 20, shade(c, -.15));
+    sh(ctx, 'M-260,60 Q-200,0 -120,-40 Q0,-110 120,-40 Q170,0 160,80 L-120,90 Q-200,90 -260,60Z', c);
+    withT(ctx, 120, -40, nk, 1, () => { sh(ctx, 'M0,0 Q60,-120 80,-300 Q90,-340 140,-340 Q190,-330 180,-290 Q160,-270 120,-280 Q110,-120 50,40Z', c); circ(ctx, 150, -315, 8, C.O, false); line(ctx, 'M160,-292 Q172,-292 178,-298', 4); });
+    for (let i = 0; i < 6; i++) circ(ctx, -120 + i * 44, -40 - Math.sin(i / 5 * Math.PI) * 50, 10, shade(c, -.2), false); },
+  'cave-painting': (ctx, t, a) => { sh(ctx, blobPath(0, 0, 250, 21, 10, .75, .18), a.color ?? '#C9A784'); const r = '#B5452F';
+    withT(ctx, -60, 10, 0, .5, () => { sh(ctx, 'M-120,0 Q-100,-60 0,-60 Q100,-60 120,0 Q100,30 0,30 Q-100,30 -120,0Z', r, false); for (const x of [-80, -30, 30, 80]) line(ctx, `M${x},20 L${x - 6},90`, 12, r); line(ctx, 'M110,-20 Q170,-60 160,-110 M-100,-40 L-150,-90', 10, r); });
+    for (const [x, y] of [[110, -60], [150, 50]] as const) withT(ctx, x, y, 0, .6, () => { circ(ctx, 0, -60, 14, r, false); line(ctx, 'M0,-46 L0,20 M0,-20 L-30,10 M0,-20 L30,-30 M0,20 L-20,60 M0,20 L20,60', 8, r); });
+    withT(ctx, -150, -90, -20, .55, () => { sh(ctx, 'M-20,40 L-30,-20 L-14,-30 L-10,-60 L4,-62 L6,-30 L16,-56 L28,-52 L22,-20 L34,-36 L44,-30 L30,20 L20,40Z', '#7A5A9C', false); }); },
+  'stone-wheel': (ctx, t, a) => withT(ctx, 0, 0, t * 60, 1, () => { circ(ctx, 0, 0, 200, a.color ?? C.rock); fl(ctx, 'M100,-170 Q220,0 100,170 Q160,0 100,-170Z', C.rock2); circ(ctx, 0, 0, 46, C.brown); for (let i = 0; i < 6; i++) withT(ctx, 0, 0, i * 60, 1, () => line(ctx, 'M0,-70 L0,-150', 6, C.rock2)); }),
+  fern: (ctx, t, a) => { const c = a.color ?? C.green2; for (let k = 0; k < 5; k++) withT(ctx, 0, 200, -50 + k * 25 + Math.sin(t + k) * 3, 1, () => { line(ctx, 'M0,0 Q-10,-200 0,-360', 6, C.green3); for (let i = 1; i < 9; i++) { const y = -i * 40; sh(ctx, `M0,${y} Q-50,${y - 10} -70,${y + 14} Q-30,${y + 10} 0,${y}Z`, c, true, 3); sh(ctx, `M0,${y} Q50,${y - 10} 70,${y + 14} Q30,${y + 10} 0,${y}Z`, c, true, 3); } }); },
+};
+
 /** Semua benda, dikelompokkan per topik (untuk prompt & galeri) */
-export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
-export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, MITOS, HOROR, KESEHATAN, ALAM);
+export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
+export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, MITOS, HOROR, KESEHATAN, ALAM);
 export const PROP_NAMES = Object.keys(PROPS_ALL);

@@ -22,7 +22,7 @@ function hair(ctx: Ctx, L: Look) {
   }
 }
 
-function face(ctx: Ctx, st: CharState, L: Look) {
+export function face(ctx: Ctx, st: CharState, L: Look) {
   const [lx, ly] = st.look; const ex = lx * 8, ey = ly * 6; const e = st.expr;
   const ghost = L.hair === 'ghost';
   if (st.blink && e !== 'shock' && e !== 'scared') { line(ctx, `M${-34},4 L${-14},4`, 5); line(ctx, `M14,4 L34,4`, 5); }
