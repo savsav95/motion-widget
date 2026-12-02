@@ -9,15 +9,19 @@ Ganti `<KODE-COMMIT>` dengan kode commit versi yang dipakai. URL yang memakai ko
 
 ```js
 const m = await import('https://cdn.jsdelivr.net/gh/savsav95/motion-widget@<KODE-COMMIT>/motion-widget.js');
-const stop = m.mount(document.getElementById('motion-root')); // opsional: m.mount(el, { apiKey, defaultModel })
+// Disarankan (AI Studio): berikan pemanggil Gemini milik aplikasi
+const stop = m.mount(document.getElementById('motion-root'), {
+  generate: async ({ system, user, model }) => '...teks JSON balasan Gemini...',
+});
+// Tanpa `generate`, widget menampilkan kolom API key dan memanggil Gemini langsung.
 // stop() untuk melepas widget
 ```
 
-- `mount(el, opts?)`: memasang widget ke elemen, mengembalikan fungsi untuk melepasnya
+- `mount(el, opts?)`: memasang widget ke elemen, mengembalikan fungsi untuk melepasnya. Opsi: `generate`, `apiKey`, `defaultModel`
 - `unmount(el)`: melepas widget dari elemen
 - `version`: versi widget
 
-Widget membawa React sendiri dan tidak butuh dependensi lain. Setiap pengguna mengisi API key Gemini miliknya sendiri, dan key itu hanya disimpan di browser pengguna.
+Widget membawa React sendiri dan tidak butuh dependensi lain. Bila `generate` diberikan, widget memakai koneksi Gemini milik aplikasi. Bila tidak, pengguna mengisi API key sendiri, dan key itu hanya disimpan di browser pengguna.
 
 ## Isi pustaka
 
