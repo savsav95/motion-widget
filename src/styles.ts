@@ -26,7 +26,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
   flat: {
     id: 'flat', name: 'Kartun Flat', tagline: 'Ilustrasi pastel bergaris tepi', ready: true, subtitles: true,
     desc: 'Tokoh kartun dan benda hidup memerankan isi naskah. Rapi, ramah, cocok untuk semua topik.',
-    subtitle: { font: SANS, size: 52, color: '#FFFFFF', stroke: '#1E1B3A', strokeW: 12, y: .8 },
+    subtitle: { font: SANS, size: 56, color: '#FFFFFF', stroke: '#1E1B3A', strokeW: 12, y: .8 },
     promptRules: '',
     sample: { orientation: 'vertical', duration: 4, scenes: [{ start: 0, end: 4, bg: 'livingroom', actors: [
       { kind: 'person', character: 'woman', slot: 'left', pose: 'phone', holds: 'phone', expr: 'happy' },
@@ -34,10 +34,19 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .7 }] }] }, sampleT: 1.6,
   },
   whiteboard: {
-    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Digambar tangan di papan putih', ready: false, subtitles: true,
+    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Digambar tangan di papan putih', ready: true, subtitles: true,
     desc: 'Garis spidol yang tergambar pelan-pelan, tangan memegang spidol. Cocok untuk edukasi, sejarah, kesehatan.',
-    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", cursive', size: 58, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 10, y: .82 },
-    promptRules: '', sample: null, sampleT: 1.5,
+    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", cursive', size: 70, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 10, y: .82 },
+    promptRules: `- Di gaya ini, setiap tokoh/benda DIGAMBAR satu per satu oleh tangan berspidol (±0.9 detik per aktor). Isi warna sangat pudar, garis hitam.
+- Maksimal 3 aktor per adegan. Biarkan sistem mengatur urutan gambar (tanpa enterAt), atau beri enterAt berjarak minimal 1 detik.
+- Latar sederhana lebih cocok: pakai "plain" untuk penjelasan konsep (minimal 1 dari 3 adegan), latar tempat hanya bila kalimat menyebut tempat.
+- Pakai benda penjelas: arrow-up, arrow-down, check, cross, question, bulb, chart-up, chart-down, magnifier, clock, calendar.
+- Kamera "static" saja. Transisi apa pun akan menjadi geser papan ke samping.
+- Shot "close" jarang (maks. 1 per video).`,
+    sample: { orientation: 'vertical', duration: 4, scenes: [{ start: 0, end: 4, bg: 'plain', actors: [
+      { kind: 'person', character: 'elder', slot: 'left', pose: 'present', expr: 'talk' },
+      { kind: 'prop', name: 'bulb', slot: 'mid-right', size: .8 },
+      { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .6 }] }] }, sampleT: 2.5,
   },
   stickman: {
     id: 'stickman', name: 'Stickman', tagline: 'Tokoh lidi yang lucu dan ekspresif', ready: false, subtitles: true,

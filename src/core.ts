@@ -30,14 +30,55 @@ export const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 4375
 const cache = new Map<string, Path2D>();
 export function P(d: string): Path2D { let p = cache.get(d); if (!p) { p = new Path2D(d); cache.set(d, p); } return p; }
 
+// =====================================================================
+// Mode render: menentukan CARA menggambar (gaya visual) tanpa mengubah aset.
+//   flat       = warna blok + outline gelap (gaya asli)
+//   whiteboard = garis spidol hitam bergetar, isi warna sangat pudar, bayangan diarsir
+// =====================================================================
+export type RenderMode = 'flat' | 'whiteboard';
+export const RS = { mode: 'flat' as RenderMode, raw: 0 };
+/** gambar tanpa terpengaruh mode (mis. tangan berwarna di whiteboard) */
+export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
+const WB_INK = '#232323';
+function hexRgb(h: string): [number, number, number] | null { const m = /^#([0-9a-f]{6})$/i.exec(h); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+const lum = (c: [number, number, number]) => (.299 * c[0] + .587 * c[1] + .114 * c[2]) / 255;
+function wbFill(c: string): string | null {
+  const rgb = hexRgb(c); if (!rgb) return null;
+  const k = .84; const m = rgb.map(v => Math.round(v + (255 - v) * k)); return `rgb(${m[0]},${m[1]},${m[2]})`;
+}
+const hatchCache = new WeakMap<object, CanvasPattern | null>();
+function hatch(ctx: Ctx): CanvasPattern | string {
+  let p = hatchCache.get(ctx); if (p !== undefined) return p ?? 'rgba(0,0,0,.08)';
+  try { const c = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(18, 18) : Object.assign(document.createElement('canvas'), { width: 18, height: 18 })) as any; const g = c.getContext('2d'); g.strokeStyle = 'rgba(35,35,35,.55)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-2, 20); g.lineTo(20, -2); g.stroke(); p = ctx.createPattern(c, 'repeat'); } catch { p = null; }
+  hatchCache.set(ctx, p); return p ?? 'rgba(0,0,0,.08)';
+}
+const wb = () => RS.mode === 'whiteboard' && RS.raw === 0;
+
 /** isi + outline gelap */
 export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string = true, w = SW) {
   const p = typeof d === 'string' ? P(d) : d;
+  if (wb()) {
+    if (fill) { const f = wbFill(fill); if (f) { ctx.fillStyle = f; ctx.fill(p); } }
+    let sc: string | null = null, lw = w;
+    if (stroke) { sc = stroke === true ? WB_INK : stroke; const rgb = hexRgb(sc); if (rgb && lum(rgb) > .85) sc = null; else sc = WB_INK; lw = Math.max(w, 5); }
+    else if (fill) { const rgb = hexRgb(fill); if (rgb && lum(rgb) < .97) { sc = WB_INK; lw = 3.2; } }
+    if (sc) {
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = sc; ctx.lineWidth = lw; ctx.stroke(p);
+      const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .35; ctx.save(); ctx.translate(1.8, 1.2); ctx.lineWidth = lw * .6; ctx.stroke(p); ctx.restore(); ctx.globalAlpha = pa;
+    }
+    return;
+  }
   if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
   if (stroke) { ctx.strokeStyle = stroke === true ? C.O : stroke; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
 }
 /** isi saja (untuk bayangan/sorotan) */
-export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) { const pa = ctx.globalAlpha; ctx.globalAlpha = pa * alpha; ctx.fillStyle = fill; ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa; }
+export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) {
+  const pa = ctx.globalAlpha;
+  if (wb()) { const rgb = hexRgb(fill); if (rgb && lum(rgb) > .8) return; ctx.globalAlpha = pa * .9; ctx.fillStyle = hatch(ctx); ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa; return; }
+  ctx.globalAlpha = pa * alpha; ctx.fillStyle = fill; ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa;
+}
+/** latar penuh (mengikuti mode) */
+export function bgFill(ctx: Ctx, col: string): string { return wb() ? '#FBFBF7' : col; }
 export function rr(x: number, y: number, w: number, h: number, r: number): Path2D { const p = new Path2D(); (p as any).roundRect ? (p as any).roundRect(x, y, w, h, r) : p.rect(x, y, w, h); return p; }
 export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, stroke: boolean | string = true, lw = SW) { sh(ctx, rr(x, y, w, h, r), fill, stroke, lw); }
 export function circ(ctx: Ctx, x: number, y: number, r: number, fill: string | null, stroke: boolean | string = true, w = SW) { const p = new Path2D(); p.arc(x, y, Math.max(.01, r), 0, Math.PI * 2); sh(ctx, p, fill, stroke, w); }
@@ -51,12 +92,14 @@ export function withT(ctx: Ctx, x: number, y: number, rot: number, s: number, fn
 /** pipa/tabung tebal ber-outline (lengan, gagang, batang) */
 export function tube(ctx: Ctx, d: string, col: string, w: number) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (wb()) { ctx.strokeStyle = WB_INK; ctx.lineWidth = w + 10; ctx.stroke(P(d)); ctx.strokeStyle = wbFill(col) ?? '#FFFFFF'; ctx.lineWidth = w; ctx.stroke(P(d)); return; }
   ctx.strokeStyle = C.O; ctx.lineWidth = w + SW * 2; ctx.stroke(P(d));
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(P(d));
 }
 export function sparkle(ctx: Ctx, x: number, y: number, s: number, col = C.white) { withT(ctx, x, y, 0, s, () => sh(ctx, 'M0,-14 Q2,-2 14,0 Q2,2 0,14 Q-2,2 -14,0 Q-2,-2 0,-14Z', col, false)); }
 export function glyph(ctx: Ctx, ch: string, col: string, size = 300, outline = true) {
   ctx.font = `900 ${size}px "Arial Black", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (wb()) { ctx.lineWidth = 6; ctx.strokeStyle = WB_INK; ctx.strokeText(ch, 0, size * .03); ctx.fillStyle = wbFill(col) ?? '#fff'; ctx.fillText(ch, 0, size * .03); return; }
   if (outline) { ctx.lineWidth = 12; ctx.strokeStyle = C.O; ctx.lineJoin = 'round'; ctx.strokeText(ch, 0, size * .03); }
   ctx.fillStyle = col; ctx.fillText(ch, 0, size * .03);
 }

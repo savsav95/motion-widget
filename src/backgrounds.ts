@@ -1,5 +1,5 @@
 /** Latar adegan + lapisan depan (foreground). Semua relatif terhadap ukuran frame. */
-import { Ctx, C, sh, fl, rect, circ, ell, line, hl, withT, rr, rnd, blobPath, sparkle } from './core';
+import { Ctx, C, sh, fl, rect, circ, ell, line, hl, withT, rr, rnd, blobPath, sparkle, RS, bgFill } from './core';
 import { shade } from './character';
 
 export interface Frame { W: number; H: number; floor: number; u: number; v: boolean; }
@@ -13,8 +13,8 @@ export const FOREGROUNDS = ['none', 'plant', 'books', 'desk', 'counter', 'clouds
 export type FgName = typeof FOREGROUNDS[number];
 
 // ---------- helper ----------
-const fillAll = (ctx: Ctx, F: Frame, c: string) => { ctx.fillStyle = c; ctx.fillRect(-F.W, -F.H, F.W * 3, F.H * 3); };
-const band = (ctx: Ctx, F: Frame, y: number, c: string, stroke = false) => { ctx.fillStyle = c; ctx.fillRect(-F.W, y, F.W * 3, F.H * 3); if (stroke) { ctx.fillStyle = C.O; ctx.fillRect(-F.W, y - 3, F.W * 3, 6); } };
+const fillAll = (ctx: Ctx, F: Frame, c: string) => { ctx.fillStyle = bgFill(ctx, c); ctx.fillRect(-F.W, -F.H, F.W * 3, F.H * 3); };
+const band = (ctx: Ctx, F: Frame, y: number, c: string, stroke = false) => { if (RS.mode === 'whiteboard') { if (stroke) line(ctx, `M${-F.W},${y} L${F.W * 2},${y}`, 6); return; } ctx.fillStyle = c; ctx.fillRect(-F.W, y, F.W * 3, F.H * 3); if (stroke) { ctx.fillStyle = C.O; ctx.fillRect(-F.W, y - 3, F.W * 3, 6); } };
 function waveFill(ctx: Ctx, F: Frame, y: number, amp: number, len: number, ph: number, col: string, stroke = true) {
   const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + amp * Math.sin((x / len) * Math.PI * 2 + ph));
   p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col, stroke);
@@ -256,7 +256,7 @@ export const BG: Record<BgName, BgFn> = {
     band(ctx, F, fl_, '#2A2546', true);
     withT(ctx, W * .2, fl_, 0, u, () => { rect(ctx, -110, -280, 220, 30, 6, C.brown2); rect(ctx, -100, -250, 20, 250, 4, C.brown2); rect(ctx, 80, -250, 20, 250, 4, C.brown2); });
     candle(ctx, W * .2, fl_ - 280 * u, u, t);
-    const g = ctx.createRadialGradient(W * .2, fl_ - 380 * u, 50 * u, W * .2, fl_ - 380 * u, 900 * u); g.addColorStop(0, 'rgba(255,217,122,0.12)'); g.addColorStop(1, 'rgba(10,8,30,0.45)'); ctx.fillStyle = g; ctx.fillRect(-W, -F.H, W * 3, F.H * 3);
+    if (RS.mode !== 'whiteboard') { const g = ctx.createRadialGradient(W * .2, fl_ - 380 * u, 50 * u, W * .2, fl_ - 380 * u, 900 * u); g.addColorStop(0, 'rgba(255,217,122,0.12)'); g.addColorStop(1, 'rgba(10,8,30,0.45)'); ctx.fillStyle = g; ctx.fillRect(-W, -F.H, W * 3, F.H * 3); }
   },
   'city-day': (ctx, F, t, col) => {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); sun(ctx, W * .82, F.H * .12, .45 * u, t); cloud(ctx, W * .25, F.H * .16, u);

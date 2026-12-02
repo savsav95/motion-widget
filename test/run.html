@@ -1,6 +1,6 @@
 <!doctype html><html><body style="margin:0"><canvas id="c"></canvas><script src="bundle.js"></script>
 <script>
-window.ready=(async()=>{const raw=await (await fetch(''+(new URLSearchParams(location.search).get('plan')||'../examples/plan-mh370.json')+'')).json();const r=M.validatePlan(raw);window.plan=r.plan;window.warn=r.warnings;
+window.ready=(async()=>{const raw=await (await fetch(''+(new URLSearchParams(location.search).get('plan')||'../examples/plan-mh370.json')+'')).json();const _st=new URLSearchParams(location.search).get('style');if(_st)raw.style=_st;const r=M.validatePlan(raw);window.plan=r.plan;window.warn=r.warnings;
  const c=document.getElementById('c');const s=M.canvasSize(plan.orientation);c.width=s.width;c.height=s.height;window.ctx=c.getContext('2d');return r.warnings;})();
 window.snap=t=>{M.renderFrame(ctx,plan,t);return document.getElementById('c').toDataURL('image/jpeg',.8);};
 window.doExport=async()=>{const vo=(new URLSearchParams(location.search).get('novo'))?null:await X.loadAudio('vo.wav');const bank=await X.loadSfxBank('../sfx/');const mix=await X.mixAudio(plan,vo,bank);
