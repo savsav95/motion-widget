@@ -1,0 +1,4 @@
+{ "orientation": "vertical", "duration": 12, "scenes": [
+ { "start": 0, "end": 4, "bg": "mountain", "fg": "clouds", "actors": [ { "kind": "prop", "name": "great-wall", "slot": "ground", "size": 1.4 }, { "kind": "person", "character": "man", "slot": "right", "pose": "point", "expr": "talk" } ] },
+ { "start": 4, "end": 8, "bg": "desert", "actors": [ { "kind": "prop", "name": "pyramid", "slot": "ground-left", "size": 1.1 }, { "kind": "person", "character": "man", "slot": "right", "shot": "medium", "pose": "facepalm", "expr": "worry" } ] },
+ { "start": 8, "end": 12, "bg": "temple", "actors": [ { "kind": "person", "character": "villager", "slot": "left", "pose": "hold", "holds": "rock", "size": 0.9 }, { "kind": "person", "character": "elder", "slot": "right", "pose": "point", "expr": "talk", "size": 0.9 } ] } ] }

@@ -56,7 +56,7 @@ export function canvasSize(o: Orientation) { const F = frameOf(o); return { widt
 
 function slotPos(F: Frame, s: SlotName, kind: 'person' | 'prop'): [number, number] {
   const W = F.W, H = F.H, fl = F.floor, v = F.v;
-  if (kind === 'person') { const xs: Record<string, number> = { left: v ? .28 : .27, right: v ? .72 : .73, 'mid-left': v ? .28 : .27, 'mid-right': v ? .72 : .73, 'ground-left': v ? .28 : .27, 'ground-right': v ? .72 : .73, 'bottom-left': v ? .28 : .27, 'bottom-right': v ? .72 : .73 }; return [W * (xs[s] ?? .5), fl]; }
+  if (kind === 'person') { const xs: Record<string, number> = { left: v ? .31 : .28, right: v ? .69 : .72, 'mid-left': v ? .31 : .28, 'mid-right': v ? .69 : .72, 'ground-left': v ? .31 : .28, 'ground-right': v ? .69 : .72, 'bottom-left': v ? .31 : .28, 'bottom-right': v ? .69 : .72 }; return [W * (xs[s] ?? .5), fl]; }
   const T: Record<SlotName, [number, number]> = v ? {
     center: [.5, .6], left: [.27, .6], right: [.73, .6], top: [.5, .18], 'top-left': [.27, .2], 'top-right': [.73, .2],
     mid: [.5, .4], 'mid-left': [.27, .37], 'mid-right': [.73, .37], bottom: [.5, .9], 'bottom-left': [.25, .88], 'bottom-right': [.75, .88],
@@ -87,9 +87,11 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
   const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
   let [x, y] = slotPos(F, a.slot, 'person');
-  const base = (F.v ? 1.25 : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1);
+  const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
+  const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1);
   let s = base, alpha = 1;
   const shot = a.shot ?? 'full';
+  if (shot !== 'full') x = F.W / 2;
   if (shot === 'medium') { s = base * 1.6; y = F.floor + 560 * F.u; }
   if (shot === 'close') { s = base * 2.4; y = F.floor + 1100 * F.u; }
   if (an === 'pop') s *= easeBack(seg(lt, 0, .35));

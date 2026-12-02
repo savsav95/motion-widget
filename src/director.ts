@@ -113,8 +113,22 @@ Tugasmu: mengubah naskah bertimestamp menjadi RENCANA ADEGAN dalam JSON. Kamu ti
 - Transisi keluar default "blur". Pakai "cover-water" bila topik air/laut, "cover-cloud" untuk langit/perjalanan, "cover-dark" untuk horor/misteri, "cut" untuk ketukan cepat di lokasi sama, "zoom-through" untuk lompatan skala besar. Jangan pakai jenis yang sama lebih dari 3 kali berturut-turut kecuali blur.
 - Untuk daftar/hitungan beruntun di lokasi yang sama: satu adegan dengan "beats" (ganti bgColor tiap ±0.5–1 dtk) dan benda muncul bergantian.
 
+## ATURAN VARIASI & KESESUAIAN (wajib)
+- Setiap benda/latar harus DISEBUT atau JELAS TERSIRAT di kalimatnya. DILARANG menambah benda dekorasi acak (mis. rock, cup, potion, shield, wave) yang tidak berhubungan dengan kalimat.
+- "alive": true maksimal 2 kali dalam satu video, hanya untuk benda yang menjadi TOPIK utama. Topik sejarah, horor, duka, dan berita serius: jangan pakai alive.
+- bg "plain" maksimal 1 dari 4 adegan. Utamakan latar yang sesuai tempat atau suasana kalimat.
+- Variasikan tokoh sesuai peran di kalimat: king untuk raja/kerajaan, warrior untuk perang/prajurit, villager untuk rakyat/warga, elder untuk orang tua/leluhur, doctor untuk kesehatan, businessman untuk bisnis, kid untuk anak, ghost untuk hantu. Tokoh "pemandu" yang sama boleh muncul, tapi maksimal di separuh adegan.
+- Variasikan jenis adegan, jangan "tokoh berdiri + benda kecil melayang" terus-menerus. Pakai pola berikut bergantian:
+  (A) PEMBUKA TEMPAT: latar + bangunan/monumen besar (slot "ground", size 1.2–1.5), tanpa tokoh atau tokoh kecil (size 0.7) di sisi.
+  (B) AKSI: tokoh melakukan sesuatu (pose + holds), latar sesuai tempat.
+  (C) REAKSI: shot "close" untuk puncak emosi (selalu slot "center").
+  (D) FOKUS BENDA: benda yang dibahas besar di "center"/"mid" (size 1.1–1.4), tanpa tokoh.
+  (E) DAFTAR: satu lokasi, "beats" ganti warna, benda muncul bergantian.
+- Untuk sejarah, monumen, dan tempat: bangunan/monumen adalah BINTANG adegan (pola A atau D). Tokoh hanya pendamping di sisi berlawanan.
+- Jangan mengulang kombinasi bg + tokoh + pose yang sama di dua adegan berturut-turut.
+
 ## ATURAN POSISI (agar tidak bertumpuk)
-- Tokoh di slot: center, left, right. Benda besar (bangunan, monumen, pohon, kendaraan) di slot ground/ground-left/ground-right/water.
+- Tokoh di slot: center, left, right. Shot "medium"/"close" SELALU di slot "center". Benda besar (bangunan, monumen, pohon, kendaraan) di slot ground/ground-left/ground-right/water.
 - Jika ada tokoh DAN benda besar: taruh di sisi berlawanan (tokoh "right" + benda "ground-left", atau sebaliknya), dan beri benda besar size 0.8–1.0.
 - Benda kecil yang dipegang tokoh → pakai "holds" pada tokoh, bukan aktor terpisah (phone, coin, money, book, scroll, pill, apple, candle, wand, torch).
 - Gelembung (thought/speech) di top-left/top-right/mid-left/mid-right, isi dengan "inside": nama benda.
@@ -163,7 +177,17 @@ ${props}
 Semua waktu dalam detik VIDEO (sudah termasuk voOffset). Adegan pertama start 0, adegan terakhir end = duration. Adegan harus berurutan tanpa celah.
 Palet bgColor pastel yang disarankan: #F7C1DE, #FFD97A, #BFE8D2, #C9C3EE, #BFE3F5, #FFC9A8.
 
-## CONTOH SINGKAT
+## CONTOH SINGKAT 1 (sejarah, pola A → B)
+Kalimat: [1.0–3.6] "Borobudur dibangun lebih dari seribu tahun lalu." [3.8–6.4] "Ribuan pekerja memahat batunya satu per satu."
+{"orientation":"vertical","duration":7,"voOffset":1,"scenes":[
+{"start":0,"end":3.7,"text":"Borobudur dibangun lebih dari seribu tahun lalu.","bg":"sky-day","fg":"grass","camera":"dolly-in","focus":"ground","transitionOut":"blur","actors":[
+ {"kind":"prop","name":"candi-stupa","slot":"ground","size":1.4},
+ {"kind":"prop","name":"hourglass","slot":"top-right","enterAt":2.0,"anim":"pop","size":0.5}]},
+{"start":3.7,"end":7,"text":"Ribuan pekerja memahat batunya satu per satu.","bg":"temple","actors":[
+ {"kind":"person","character":"villager","slot":"left","pose":"hold","holds":"rock","expr":"neutral","size":0.9},
+ {"kind":"person","character":"elder","slot":"right","pose":"point","expr":"talk","size":0.9,"events":[{"t":5.2,"expr":"happy"}]}]}]}
+
+## CONTOH SINGKAT 2 (keuangan, pola B → E)
 Kalimat: [1.0–3.4] "Setiap bulan gaji Rani langsung habis." [3.6–6.2] "Ternyata uangnya bocor untuk jajan online."
 {"orientation":"vertical","duration":7,"voOffset":1,"scenes":[
 {"start":0,"end":3.5,"text":"Setiap bulan gaji Rani langsung habis.","bg":"livingroom","transitionOut":"blur","actors":[
@@ -252,6 +276,8 @@ export function tidyPlan(plan: Plan, sentences: Sentence[] = []): { plan: Plan; 
     if (s.camera === 'push' || s.camera === 'dolly-in') { if (++pushes > Math.ceil(plan.scenes.length / 3)) { s.camera = 'static'; notes.push(`Adegan ${i + 1}: gerak kamera dihapus (terlalu sering)`); } }
     const people = s.actors.filter(a => a.kind === 'person');
     if (people.some(p => p.shot === 'close')) { if (++closes > Math.ceil(plan.scenes.length / 4)) { people.forEach(p => p.shot = 'full'); notes.push(`Adegan ${i + 1}: close-up diganti full`); } else s.actors = s.actors.filter(a => a.kind === 'person' ? a.shot === 'close' : !BIG.has(a.name ?? '')).slice(0, 2); }
+    // shot medium/close selalu di tengah
+    for (const p of people) if ((p.shot === 'medium' || p.shot === 'close') && p.slot !== 'center') { p.slot = 'center'; notes.push(`Adegan ${i + 1}: close-up dipindah ke tengah`); }
     // benda kecil di tangan tokoh
     const person = people[0];
     if (person && !person.holds) { const small = s.actors.find(a => a.kind === 'prop' && HOLDABLE.has(a.name ?? '') && (a.slot === person.slot || a.slot === 'center') && !a.enterAt); if (small) { person.holds = small.name; if (!['hold', 'phone', 'count'].includes(person.pose ?? '')) person.pose = small.name === 'phone' ? 'phone' : 'hold'; s.actors = s.actors.filter(a => a !== small); notes.push(`Adegan ${i + 1}: ${small.name} dipegang tokoh`); } }
@@ -270,6 +296,8 @@ export function tidyPlan(plan: Plan, sentences: Sentence[] = []): { plan: Plan; 
     for (let k = 1; k < ents.length; k++) if (ents[k].enterAt! - ents[k - 1].enterAt! < .8) ents[k].enterAt = +(ents[k - 1].enterAt! + .8).toFixed(2);
     for (const a of ents) if (a.enterAt! > s.end - .6) a.enterAt = Math.max(s.start, s.end - .9);
   });
+  // batasi benda "hidup" maksimal 2 per video
+  let alive = 0; for (const s of plan.scenes) for (const a of s.actors) if (a.alive && ++alive > 2) { a.alive = false; notes.push(`"${a.name}" tidak dihidupkan (maksimal 2 per video)`); }
   // naskah yang terlewat (tidak ada adegan yang menutupinya) → catatan
   for (const st of sentences) if (!plan.scenes.some(s => s.start <= st.start + .3 && s.end >= st.start + .3)) notes.push(`Kalimat tidak tertutup adegan: "${st.text.slice(0, 40)}"`);
   return { plan, notes };

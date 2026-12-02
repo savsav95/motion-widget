@@ -9,4 +9,4 @@ export function mount(el: Element, opts: { apiKey?: string; defaultModel?: strin
   return () => unmount(el);
 }
 export function unmount(el: Element) { const r = roots.get(el); if (r) { r.unmount(); roots.delete(el); } }
-export const version = '1.1.0';
+export const version = '1.2.0';
