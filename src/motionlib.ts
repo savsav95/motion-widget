@@ -7,6 +7,7 @@ import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, s
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
+import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -48,7 +49,12 @@ export interface Scene {
   actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
 }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
-export interface Plan { orientation: Orientation; duration: number; voOffset?: number; scenes: Scene[]; sfx?: SfxEvent[]; }
+export interface Plan {
+  orientation: Orientation; duration: number; voOffset?: number; scenes: Scene[]; sfx?: SfxEvent[];
+  /** gaya visual (default 'flat') */ style?: StyleId;
+  /** potongan subtitle */ subtitles?: SubtitleCue[];
+  /** tampilkan subtitle? */ showSubtitles?: boolean;
+}
 
 // ===================== Frame & slot =====================
 export function frameOf(o: Orientation): Frame { return o === 'vertical' ? { W: 1080, H: 1920, floor: 1520, u: 1, v: true } : { W: 1920, H: 1080, floor: 940, u: .7, v: false }; }
@@ -202,6 +208,8 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   };
   if (next && outT.startsWith('cover')) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
   if (prev && inT.startsWith('cover')) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
+  const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
+  if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 
@@ -209,7 +217,10 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
 export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const w: string[] = [];
   const pick = <T extends string>(arr: readonly T[], v: any, def: T, label: string): T => { if ((arr as readonly string[]).includes(v)) return v; if (v != null && v !== '') w.push(`${label} "${v}" tidak dikenal → "${def}"`); return def; };
-  const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [] };
+  const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
+    style: (STYLE_IDS as readonly string[]).includes(input?.style) ? input.style : 'flat',
+    subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
+    showSubtitles: input?.showSubtitles !== false };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,

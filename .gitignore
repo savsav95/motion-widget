@@ -8,3 +8,7 @@ test/*.png
 test/*.mp4
 test/*.wav
 test/snaps*/
+test/ui-*.png
+test/f*.png
+test/ui-hasil.mp4
+test/script.txt

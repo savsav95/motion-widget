@@ -8,6 +8,7 @@ import {
   Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
   SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
 } from './motionlib';
+import { STYLES, StyleId, buildSubtitles } from './styles';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -90,11 +91,13 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 // =====================================================================
 const L = (arr: readonly string[]) => arr.join(', ');
 
-export function buildSystemPrompt(): string {
+export function buildSystemPrompt(style: StyleId = 'flat'): string {
+  const styleRules = STYLES[style]?.promptRules ? `\n## ATURAN GAYA VISUAL: ${STYLES[style].name.toUpperCase()}\n${STYLES[style].promptRules}\n` : '';
   const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).join(', ')}`).join('\n');
-  return `Kamu adalah sutradara motion graphic bergaya "story adegan": ilustrasi vektor flat pastel, tokoh kartun dan benda yang dihidupkan MEMERANKAN isi naskah yang dibacakan, TANPA teks di layar.
+  return `Kamu adalah sutradara motion graphic bergaya "story adegan": ilustrasi vektor flat pastel, tokoh kartun dan benda yang dihidupkan MEMERANKAN isi naskah yang dibacakan, TANPA teks di dalam adegan (subtitle ditambahkan otomatis oleh sistem, bukan tugasmu).
 Tugasmu: mengubah naskah bertimestamp menjadi RENCANA ADEGAN dalam JSON. Kamu tidak menggambar. Kamu hanya MEMILIH dari daftar aset di bawah. Nama di luar daftar dilarang.
 
+${styleRules}
 ## ATURAN CERITA (paling penting)
 1. Setiap kalimat naskah = 1 adegan (kalimat sangat pendek boleh digabung, kalimat panjang boleh 2 adegan). Adegan HARUS menggambarkan isi kalimat itu.
 2. Gambarkan harfiah dulu (kegiatan nyata apa adanya), pakai metafora hanya untuk konsep abstrak (inflasi → koin menyusut/chart-down; takut → pose scared; ide → bulb).
@@ -221,6 +224,7 @@ export interface GenerateOptions {
   generate?: (args: { system: string; user: string; model: string }) => Promise<string>;
   sentences: Sentence[]; orientation?: Orientation; duration: number; voOffset?: number;
   topic?: string; notes?: string; model?: string; signal?: AbortSignal;
+  /** gaya visual */ style?: StyleId; /** tampilkan subtitle (default true) */ subtitles?: boolean;
 }
 
 /** Ambil JSON dari teks balasan model (kadang dibungkus ```json). */
@@ -243,12 +247,13 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 /** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string }> {
   const model = o.model ?? 'gemini-flash-latest'; const voOffset = o.voOffset ?? 1; const orientation = o.orientation ?? 'vertical';
-  const system = buildSystemPrompt(); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
+  const style = o.style ?? 'flat'; const system = buildSystemPrompt(style); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
   let raw = '', lastErr: any = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     raw = o.generate ? await o.generate({ system, user, model }) : await callGemini(o.apiKey ?? '', model, system, user, o.signal);
     try {
       const json = extractJson(raw); json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
+      json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
       const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences);
       return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }

@@ -1,0 +1,137 @@
+/**
+ * Daftar gaya visual + subtitle.
+ * Setiap gaya: nama, deskripsi, status siap/belum, contoh adegan (untuk gambar kartu di menu),
+ * aturan tambahan untuk prompt Gemini, dan tampilan subtitle.
+ */
+import type { Ctx } from './core';
+
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic'] as const;
+export type StyleId = typeof STYLE_IDS[number];
+
+export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
+export interface StyleDef {
+  id: StyleId; name: string; tagline: string; desc: string; ready: boolean;
+  /** subtitle tersedia di gaya ini? (kinetic typography: tidak, karena isinya sudah teks) */
+  subtitles: boolean;
+  subtitle: SubtitleLook;
+  /** aturan khusus gaya untuk prompt Gemini */
+  promptRules: string;
+  /** contoh rencana 1 adegan untuk gambar kartu menu (waktu dalam detik) */
+  sample: any; sampleT: number;
+}
+
+const SANS = '800 {s}px "Poppins", "Nunito", "Segoe UI", system-ui, sans-serif';
+
+export const STYLES: Record<StyleId, StyleDef> = {
+  flat: {
+    id: 'flat', name: 'Kartun Flat', tagline: 'Ilustrasi pastel bergaris tepi', ready: true, subtitles: true,
+    desc: 'Tokoh kartun dan benda hidup memerankan isi naskah. Rapi, ramah, cocok untuk semua topik.',
+    subtitle: { font: SANS, size: 52, color: '#FFFFFF', stroke: '#1E1B3A', strokeW: 12, y: .8 },
+    promptRules: '',
+    sample: { orientation: 'vertical', duration: 4, scenes: [{ start: 0, end: 4, bg: 'livingroom', actors: [
+      { kind: 'person', character: 'woman', slot: 'left', pose: 'phone', holds: 'phone', expr: 'happy' },
+      { kind: 'prop', name: 'piggy', slot: 'ground-right', alive: true, size: .8 },
+      { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .7 }] }] }, sampleT: 1.6,
+  },
+  whiteboard: {
+    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Digambar tangan di papan putih', ready: false, subtitles: true,
+    desc: 'Garis spidol yang tergambar pelan-pelan, tangan memegang spidol. Cocok untuk edukasi, sejarah, kesehatan.',
+    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", cursive', size: 58, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 10, y: .82 },
+    promptRules: '', sample: null, sampleT: 1.5,
+  },
+  stickman: {
+    id: 'stickman', name: 'Stickman', tagline: 'Tokoh lidi yang lucu dan ekspresif', ready: false, subtitles: true,
+    desc: 'Tokoh lidi bergerak cepat dan lucu. Cocok untuk humor, motivasi, keuangan sehari-hari.',
+    subtitle: { font: SANS, size: 54, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 12, y: .82 },
+    promptRules: '', sample: null, sampleT: 1.5,
+  },
+  caveman: {
+    id: 'caveman', name: 'Stickman Manusia Purba', tagline: 'Zaman batu: gua, api, mamut', ready: false, subtitles: true,
+    desc: 'Stickman berbaju kulit hewan dengan kapak batu, gua, api unggun, mamut. Lucu untuk sejarah, mitos, "zaman dulu vs sekarang".',
+    subtitle: { font: SANS, size: 54, color: '#FFF1D6', stroke: '#3B2A1A', strokeW: 12, y: .82 },
+    promptRules: '', sample: null, sampleT: 1.5,
+  },
+  papercut: {
+    id: 'papercut', name: 'Paper Cut', tagline: 'Kolase potongan kertas bertekstur', ready: false, subtitles: true,
+    desc: 'Seperti potongan kertas berlapis dengan bayangan. Terasa buatan tangan, cocok untuk sejarah, mitos, dokumenter.',
+    subtitle: { font: SANS, size: 50, color: '#FFFFFF', stroke: '#2B2238', strokeW: 0, box: 'rgba(43,34,56,.82)', boxRadius: 14, y: .82 },
+    promptRules: '', sample: null, sampleT: 1.5,
+  },
+  map: {
+    id: 'map', name: 'Peta Sejarah', tagline: 'Peta kuno, rute, wilayah meluas', ready: false, subtitles: true,
+    desc: 'Kamera terbang di atas peta perkamen, wilayah menyala, panah pasukan dan rute kapal. Cocok untuk sejarah dan geografi.',
+    subtitle: { font: '700 {s}px "Cinzel", Georgia, serif', size: 50, color: '#FFF1D6', stroke: '#3B2A1A', strokeW: 10, box: 'rgba(59,42,26,.75)', boxRadius: 10, y: .84 },
+    promptRules: '', sample: null, sampleT: 1.5,
+  },
+  kinetic: {
+    id: 'kinetic', name: 'Kinetic Typography', tagline: 'Kata-kata bergerak mengikuti suara', ready: false, subtitles: false,
+    desc: 'Isi naskah tampil sebagai teks besar yang bergerak, berganti font dan warna mengikuti suara. Cocok untuk kutipan, motivasi, fakta singkat.',
+    subtitle: { font: SANS, size: 52, color: '#FFFFFF', stroke: '#000000', strokeW: 10, y: .8 },
+    promptRules: '', sample: null, sampleT: 1.5,
+  },
+};
+export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
+
+// =====================================================================
+// Subtitle
+// =====================================================================
+export interface SubtitleCue { start: number; end: number; text: string; }
+
+/** Pecah kalimat bertimestamp menjadi potongan subtitle pendek (maks ±32 huruf, 2 baris di layar). */
+export function buildSubtitles(sentences: { text: string; start: number; end: number }[], maxChars = 32): SubtitleCue[] {
+  const out: SubtitleCue[] = [];
+  for (const s of sentences) {
+    const words = s.text.split(/\s+/).filter(Boolean); const chunks: string[] = []; let cur = '';
+    for (const w of words) { if ((cur + ' ' + w).trim().length > maxChars && cur) { chunks.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+    if (cur) chunks.push(cur);
+    // gabungkan potongan terakhir yang terlalu pendek
+    if (chunks.length > 1 && chunks[chunks.length - 1].length < 8) { const last = chunks.pop()!; chunks[chunks.length - 1] += ' ' + last; }
+    const total = chunks.reduce((a, c) => a + c.length + 2, 0); let t = s.start; const span = Math.max(.4, s.end - s.start - .15);
+    for (const c of chunks) { const d = span * (c.length + 2) / total; out.push({ start: +t.toFixed(2), end: +(t + d).toFixed(2), text: c }); t += d; }
+  }
+  return out;
+}
+
+function wrap(ctx: Ctx, text: string, maxW: number): string[] {
+  const words = text.split(' '); const lines: string[] = []; let cur = '';
+  for (const w of words) { const test = (cur + ' ' + w).trim(); if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; }
+  if (cur) lines.push(cur); return lines;
+}
+
+/** Gambar subtitle aktif di waktu t. */
+export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number, H: number, look: SubtitleLook, scale = 1) {
+  const cue = cues.find(c => t >= c.start && t < c.end); if (!cue) return;
+  const k = Math.min(1, (t - cue.start) / .12); // muncul cepat
+  const size = look.size * scale; const text = look.upper ? cue.text.toUpperCase() : cue.text;
+  ctx.save(); ctx.font = look.font.replace('{s}', String(Math.round(size))); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const lines = wrap(ctx, text, W * .82); const lh = size * 1.22; const cy = H * look.y - (lines.length - 1) * lh / 2 + (1 - k) * 12 * scale;
+  ctx.globalAlpha *= k;
+  if (look.box) {
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 1.1; const h = lines.length * lh + size * .55;
+    ctx.fillStyle = look.box; const r = (look.boxRadius ?? 12) * scale; const x0 = W / 2 - w / 2, y0 = cy - lh / 2 - size * .28;
+    ctx.beginPath(); (ctx as any).roundRect ? (ctx as any).roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h); ctx.fill();
+  }
+  lines.forEach((l, i) => {
+    const y = cy + i * lh;
+    if (look.strokeW > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = look.strokeW * scale; ctx.strokeStyle = look.stroke; ctx.strokeText(l, W / 2, y); }
+    ctx.fillStyle = look.color; ctx.fillText(l, W / 2, y);
+  });
+  ctx.restore();
+}
+
+// =====================================================================
+// Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
+// =====================================================================
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Cinzel:wght@700&display=swap';
+let fontPromise: Promise<void> | null = null;
+export function ensureFonts(): Promise<void> {
+  if (fontPromise) return fontPromise;
+  fontPromise = (async () => {
+    try {
+      if (typeof document === 'undefined') return;
+      if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '700 40px Cinzel'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+    } catch { /* pakai font cadangan */ }
+  })();
+  return fontPromise;
+}

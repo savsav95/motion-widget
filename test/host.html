@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#F5F3FF">
+<div id="motion-root"></div>
+<script type="module">
+window.__calls = [];
+const m = await import('/motion-widget.js');
+// Tiruan pemanggil Gemini milik aplikasi (hanya untuk uji alur)
+const generate = async ({ system, user, model }) => { window.__calls.push({ sys: system.length }); return JSON.stringify(await (await fetch(window.MOCK_PLAN || '/examples/plan-demo-6-topik.json')).json()); };
+m.mount(document.getElementById('motion-root'), { generate });
+</script></body></html>
