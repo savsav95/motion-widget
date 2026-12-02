@@ -5,8 +5,10 @@ animasi motion graphic digambar di browser → MP4 siap download. Semua berjalan
 
 ## Cara pakai
 
+Ganti `<KODE-COMMIT>` dengan kode commit versi yang dipakai. URL yang memakai kode commit bersifat permanen, jadi aplikasi tidak berubah tanpa sengaja.
+
 ```js
-const m = await import('https://cdn.jsdelivr.net/gh/savsav95/motion-widget@v1.0.0/motion-widget.js');
+const m = await import('https://cdn.jsdelivr.net/gh/savsav95/motion-widget@<KODE-COMMIT>/motion-widget.js');
 const stop = m.mount(document.getElementById('motion-root')); // opsional: m.mount(el, { apiKey, defaultModel })
 // stop() untuk melepas widget
 ```
