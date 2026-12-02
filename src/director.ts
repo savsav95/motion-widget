@@ -1,0 +1,276 @@
+/**
+ * Director — "otak" penyusun adegan.
+ *  1. alignScript(): mencocokkan kalimat naskah dengan waktu di voiceover (di browser, tanpa API).
+ *  2. buildSystemPrompt(): prompt Gemini, dibangun otomatis dari isi pustaka.
+ *  3. generatePlan(): memanggil Gemini → JSON rencana adegan → divalidasi & dirapikan.
+ */
+import {
+  Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
+  SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
+} from './motionlib';
+
+// =====================================================================
+// 1. Penyelarasan naskah ↔ voiceover
+// =====================================================================
+export interface Sentence { text: string; start: number; end: number; }
+
+/** Pecah naskah menjadi kalimat (titik, tanya, seru, baris baru). */
+export function splitSentences(script: string): string[] {
+  return script.replace(/\s+/g, ' ').split(/(?<=[.!?…])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 1);
+}
+
+/** Cari potongan bicara (di luar jeda hening) dari AudioBuffer. */
+export function speechSegments(audio: AudioBuffer, minSilence = .22): { start: number; end: number }[] {
+  const sr = audio.sampleRate, ch = audio.getChannelData(0), win = Math.floor(sr * .02);
+  const rms: number[] = [];
+  for (let i = 0; i + win <= ch.length; i += win) { let s = 0; for (let k = i; k < i + win; k++) s += ch[k] * ch[k]; rms.push(Math.sqrt(s / win)); }
+  const sorted = rms.slice().sort((a, b) => a - b); const noise = sorted[Math.floor(sorted.length * .1)] ?? 0; const peak = sorted[Math.floor(sorted.length * .95)] ?? 1;
+  const thr = noise + (peak - noise) * .08;
+  const segs: { start: number; end: number }[] = []; let cur: { start: number; end: number } | null = null; let quiet = 0;
+  rms.forEach((v, i) => { const t = i * .02;
+    if (v > thr) { if (!cur) cur = { start: t, end: t + .02 }; cur.end = t + .02; quiet = 0; }
+    else if (cur) { quiet += .02; if (quiet >= minSilence) { segs.push(cur); cur = null; quiet = 0; } } });
+  if (cur) segs.push(cur);
+  return segs;
+}
+
+/** Angka → kata Bahasa Indonesia (untuk memperkirakan panjang ucapan). */
+export function numberToWordsId(n: number): string { return n === 0 ? 'nol' : words(n).replace(/\s+/g, ' ').trim(); }
+function words(n: number): string {
+  const numberToWordsId = words;
+  if (n === 0) return '';
+  const sat = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  if (n < 12) return sat[n];
+  if (n < 20) return sat[n - 10] + ' belas';
+  if (n < 100) return sat[Math.floor(n / 10)] + ' puluh ' + numberToWordsId(n % 10);
+  if (n < 200) return 'seratus ' + numberToWordsId(n - 100);
+  if (n < 1000) return sat[Math.floor(n / 100)] + ' ratus ' + numberToWordsId(n % 100);
+  if (n < 2000) return 'seribu ' + numberToWordsId(n - 1000);
+  if (n < 1e6) return numberToWordsId(Math.floor(n / 1000)) + ' ribu ' + numberToWordsId(n % 1000);
+  if (n < 1e9) return numberToWordsId(Math.floor(n / 1e6)) + ' juta ' + numberToWordsId(n % 1e6);
+  return numberToWordsId(Math.floor(n / 1e9)) + ' miliar ' + numberToWordsId(n % 1e9);
+}
+/** Perkiraan panjang ucapan (dalam "huruf terucap"). */
+export function spokenLength(s: string): number {
+  let x = s.replace(/[A-Z]{2,}(?=\d|\b)/g, m => m.split('').map(() => 'eha').join(' '));           // singkatan dieja
+  x = x.replace(/\d{4,}(?=\D|$)/g, m => m.length > 4 ? numberToWordsId(+m) : numberToWordsId(+m));  // tahun / angka besar
+  x = x.replace(/\d{1,3}/g, m => numberToWordsId(+m));
+  return x.replace(/[^\p{L}]/gu, '').length + 6; // + jeda antar-kalimat
+}
+
+/**
+ * Cocokkan kalimat dengan waktu voiceover.
+ * Jeda hening = kandidat batas kalimat. Pemilihan batas memakai optimasi menyeluruh (DP):
+ * dekat posisi ideal (proporsi panjang ucapan) dan lebih suka jeda yang panjang.
+ * @param offset detik voiceover mulai di video (default 1)
+ */
+export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1): Sentence[] {
+  const segs = speechSegments(audio); const n = sentences.length;
+  if (!segs.length || !n) return [];
+  const t0 = segs[0].start, t1 = segs[segs.length - 1].end;
+  const lens = sentences.map(spokenLength); const total = lens.reduce((a, b) => a + b, 0);
+  const ideal: number[] = []; let acc = 0; for (let i = 0; i < n - 1; i++) { acc += lens[i]; ideal.push(t0 + (t1 - t0) * acc / total); }
+  const gaps = segs.slice(0, -1).map((s, i) => ({ t: (s.end + segs[i + 1].start) / 2, d: segs[i + 1].start - s.end }));
+  const m = gaps.length, k = n - 1; let bounds: number[] = [];
+  if (k > 0 && m >= k) {
+    const cost = (i: number, j: number) => { const dev = gaps[j].t - ideal[i]; return dev * dev - 6 * Math.min(gaps[j].d, .8); };
+    const INF = 1e18; const dp = Array.from({ length: k }, () => new Array(m).fill(INF)); const bk = Array.from({ length: k }, () => new Array(m).fill(-1));
+    for (let j = 0; j < m; j++) dp[0][j] = cost(0, j);
+    for (let i = 1; i < k; i++) { let best = INF, bj = -1; for (let j = i; j < m; j++) { if (dp[i - 1][j - 1] < best) { best = dp[i - 1][j - 1]; bj = j - 1; } dp[i][j] = best + cost(i, j); bk[i][j] = bj; } }
+    let j = 0; for (let q = 1; q < m; q++) if (dp[k - 1][q] < dp[k - 1][j]) j = q;
+    for (let i = k - 1; i >= 0; i--) { bounds[i] = gaps[j].t; j = bk[i][j]; }
+  } else bounds = ideal;
+  const out: Sentence[] = [];
+  for (let i = 0; i < n; i++) { const s = i === 0 ? t0 : bounds[i - 1], e = i === n - 1 ? t1 : bounds[i]; out.push({ text: sentences[i], start: +(s + offset).toFixed(2), end: +(e + offset).toFixed(2) }); }
+  return out;
+}
+
+// =====================================================================
+// 2. Prompt sistem untuk Gemini (dibangun dari isi pustaka)
+// =====================================================================
+const L = (arr: readonly string[]) => arr.join(', ');
+
+export function buildSystemPrompt(): string {
+  const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).join(', ')}`).join('\n');
+  return `Kamu adalah sutradara motion graphic bergaya "story adegan": ilustrasi vektor flat pastel, tokoh kartun dan benda yang dihidupkan MEMERANKAN isi naskah yang dibacakan, TANPA teks di layar.
+Tugasmu: mengubah naskah bertimestamp menjadi RENCANA ADEGAN dalam JSON. Kamu tidak menggambar. Kamu hanya MEMILIH dari daftar aset di bawah. Nama di luar daftar dilarang.
+
+## ATURAN CERITA (paling penting)
+1. Setiap kalimat naskah = 1 adegan (kalimat sangat pendek boleh digabung, kalimat panjang boleh 2 adegan). Adegan HARUS menggambarkan isi kalimat itu.
+2. Gambarkan harfiah dulu (kegiatan nyata apa adanya), pakai metafora hanya untuk konsep abstrak (inflasi → koin menyusut/chart-down; takut → pose scared; ide → bulb).
+3. Bangun eskalasi kecil → besar bila naskah membahas sebab-akibat: orang → benda → tempat → dunia.
+4. Satu fokus utama per adegan. Maksimal 3 aktor per adegan (termasuk gelembung).
+5. Ekspresi & pose tokoh mengikuti nada kalimat. Ubah pose/ekspresi lewat "events" tepat di kata penekanan.
+6. Benda yang sedang dibahas boleh dihidupkan ("alive": true) agar lucu dan mudah diingat (jangan untuk topik horor/duka).
+7. Penonton harus paham cerita walau suara dimatikan.
+
+## ATURAN GERAK & WAKTU
+- Adegan minimal 1.5 detik, idealnya 2–5 detik. Jangan lebih dari 6 detik tanpa perubahan (pose/benda baru/kamera).
+- Setelah sesuatu muncul, beri jeda lihat ±1–2 detik sebelum ada kemunculan berikutnya. Jangan munculkan 2 hal di detik yang sama.
+- Aksi visual dimulai ±0.1–0.2 detik SEBELUM kata yang digambarkan (pakai timestamp kalimat).
+- Kamera: kebanyakan "static". Pakai "dolly-in"/"push" hanya untuk momen penekanan emosi, maksimal 1 dari 3 adegan. "push" butuh "focus".
+- shot "close" (wajah besar) untuk puncak emosi (kaget, takut, sedih) — maksimal 1 dari 4 adegan, biasanya hanya 1 tokoh.
+- Transisi keluar default "blur". Pakai "cover-water" bila topik air/laut, "cover-cloud" untuk langit/perjalanan, "cover-dark" untuk horor/misteri, "cut" untuk ketukan cepat di lokasi sama, "zoom-through" untuk lompatan skala besar. Jangan pakai jenis yang sama lebih dari 3 kali berturut-turut kecuali blur.
+- Untuk daftar/hitungan beruntun di lokasi yang sama: satu adegan dengan "beats" (ganti bgColor tiap ±0.5–1 dtk) dan benda muncul bergantian.
+
+## ATURAN POSISI (agar tidak bertumpuk)
+- Tokoh di slot: center, left, right. Benda besar (bangunan, monumen, pohon, kendaraan) di slot ground/ground-left/ground-right/water.
+- Jika ada tokoh DAN benda besar: taruh di sisi berlawanan (tokoh "right" + benda "ground-left", atau sebaliknya), dan beri benda besar size 0.8–1.0.
+- Benda kecil yang dipegang tokoh → pakai "holds" pada tokoh, bukan aktor terpisah (phone, coin, money, book, scroll, pill, apple, candle, wand, torch).
+- Gelembung (thought/speech) di top-left/top-right/mid-left/mid-right, isi dengan "inside": nama benda.
+- Benda melayang pendukung (question, exclaim, sparkle, heart, coin) di top/top-left/top-right, size 0.5–0.8.
+- Latar harus cocok dengan tempat di kalimat. Benda besar yang sudah ada di latar tidak perlu ditambahkan lagi.
+
+## DAFTAR ASET (HANYA boleh pakai nama ini)
+bg: ${L(BACKGROUNDS)}
+fg (lapisan depan, opsional): ${L(FOREGROUNDS)}
+character (tokoh): ${L(CHARACTERS)}
+  (man=pria muda, woman=wanita, elder=kakek, kid=anak, doctor=dokter, king=raja, warrior=prajurit, ghost=hantu wanita rambut panjang, businessman=pengusaha, villager=warga berhijab)
+pose: ${L(POSES)}
+expr: ${L(EXPRESSIONS)}
+gaze: ${L(LOOKS)}
+shot: ${L(SHOTS)}
+slot: ${L(SLOTS)}
+anim benda: ${L(PROP_ANIMS)}
+anim tokoh: ${L(PERSON_ANIMS)}
+camera: ${L(CAMERAS)}
+transitionOut: ${L(TRANSITIONS)}
+benda (name/holds/inside), per topik:
+${props}
+
+## FORMAT KELUARAN (JSON saja, tanpa penjelasan)
+{
+  "orientation": "vertical" | "horizontal",
+  "duration": <detik total>,
+  "voOffset": <detik voiceover mulai>,
+  "scenes": [
+    {
+      "start": <detik>, "end": <detik>, "text": "<kalimat yang digambarkan>",
+      "bg": "<bg>", "bgColor": "<#hex opsional>", "fg": "<fg opsional>",
+      "camera": "<camera>", "focus": "<slot opsional>", "cameraAt": <detik opsional>,
+      "transitionOut": "<transisi>",
+      "beats": [ { "t": <detik>, "color": "<#hex>" } ],
+      "actors": [
+        { "kind": "person", "character": "<tokoh>", "slot": "<slot>", "pose": "<pose>", "expr": "<expr>", "gaze": "<gaze>",
+          "shot": "<shot>", "holds": "<benda opsional>", "anim": "<anim tokoh>", "enterAt": <detik opsional>, "size": <0.6-1.2>,
+          "events": [ { "t": <detik>, "pose": "<pose>", "expr": "<expr>", "look": "<gaze>" } ] },
+        { "kind": "prop", "name": "<benda>", "slot": "<slot>", "anim": "<anim benda>", "enterAt": <detik opsional>,
+          "size": <0.4-1.5>, "alive": <true/false>, "inside": "<benda, untuk thought/speech>", "rotate": <derajat opsional> }
+      ]
+    }
+  ]
+}
+Semua waktu dalam detik VIDEO (sudah termasuk voOffset). Adegan pertama start 0, adegan terakhir end = duration. Adegan harus berurutan tanpa celah.
+Palet bgColor pastel yang disarankan: #F7C1DE, #FFD97A, #BFE8D2, #C9C3EE, #BFE3F5, #FFC9A8.
+
+## CONTOH SINGKAT
+Kalimat: [1.0–3.4] "Setiap bulan gaji Rani langsung habis." [3.6–6.2] "Ternyata uangnya bocor untuk jajan online."
+{"orientation":"vertical","duration":7,"voOffset":1,"scenes":[
+{"start":0,"end":3.5,"text":"Setiap bulan gaji Rani langsung habis.","bg":"livingroom","transitionOut":"blur","actors":[
+ {"kind":"person","character":"woman","slot":"left","pose":"count","holds":"money","expr":"happy","events":[{"t":2.4,"pose":"shrug","expr":"sad"}]},
+ {"kind":"prop","name":"wallet","slot":"mid-right","enterAt":1.2,"anim":"pop","size":0.7,"alive":true}]},
+{"start":3.5,"end":7,"text":"Ternyata uangnya bocor untuk jajan online.","bg":"plain","bgColor":"#FFD97A","camera":"dolly-in","focus":"right","beats":[{"t":5.0,"color":"#BFE8D2"}],"actors":[
+ {"kind":"person","character":"woman","slot":"right","pose":"phone","holds":"phone","expr":"smirk","events":[{"t":5.0,"expr":"shock"}]},
+ {"kind":"prop","name":"bag","slot":"top-left","enterAt":4.0,"anim":"drop","size":0.6},
+ {"kind":"prop","name":"money","slot":"mid-left","enterAt":5.0,"anim":"fly-rl","size":0.5}]}]}`;
+}
+
+/** Pesan pengguna: kalimat bertimestamp + pengaturan */
+export function buildUserPrompt(sentences: Sentence[], opts: { orientation: Orientation; duration: number; voOffset: number; topic?: string; notes?: string }): string {
+  const lines = sentences.map((s, i) => `${i + 1}. [${s.start.toFixed(2)}–${s.end.toFixed(2)}] ${s.text}`).join('\n');
+  return `Orientasi: ${opts.orientation}
+Durasi video: ${opts.duration} detik (voiceover mulai di detik ${opts.voOffset})
+${opts.topic ? `Topik: ${opts.topic}\n` : ''}${opts.notes ? `Catatan pengguna: ${opts.notes}\n` : ''}
+Kalimat naskah bertimestamp (detik video):
+${lines}
+
+Buat rencana adegan JSON sesuai aturan. Hanya JSON.`;
+}
+
+// =====================================================================
+// 3. Panggil Gemini → Plan
+// =====================================================================
+export interface GenerateOptions {
+  /** API key Gemini (dipakai bila `generate` tidak diberikan) */
+  apiKey?: string;
+  /** Fungsi pemanggil Gemini milik aplikasi (disarankan di AI Studio). Mengembalikan teks balasan model. */
+  generate?: (args: { system: string; user: string; model: string }) => Promise<string>;
+  sentences: Sentence[]; orientation?: Orientation; duration: number; voOffset?: number;
+  topic?: string; notes?: string; model?: string; signal?: AbortSignal;
+}
+
+/** Ambil JSON dari teks balasan model (kadang dibungkus ```json). */
+export function extractJson(text: string): any {
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/); const raw = (m ? m[1] : text).trim();
+  const a = raw.indexOf('{'), b = raw.lastIndexOf('}'); return JSON.parse(raw.slice(a, b + 1));
+}
+
+async function callGemini(apiKey: string, model: string, system: string, user: string, signal?: AbortSignal): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const res = await fetch(url, {
+    method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: .7 } }),
+  });
+  if (!res.ok) { const e = await res.text(); throw new Error(`Gemini ${res.status}: ${e.slice(0, 300)}`); }
+  const j = await res.json(); return j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ?? '';
+}
+
+/** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
+export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string }> {
+  const model = o.model ?? 'gemini-flash-latest'; const voOffset = o.voOffset ?? 1; const orientation = o.orientation ?? 'vertical';
+  const system = buildSystemPrompt(); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
+  let raw = '', lastErr: any = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    raw = o.generate ? await o.generate({ system, user, model }) : await callGemini(o.apiKey ?? '', model, system, user, o.signal);
+    try {
+      const json = extractJson(raw); json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
+      const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences);
+      return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw };
+    } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }
+  }
+  throw new Error('Gemini tidak mengembalikan JSON valid: ' + lastErr);
+}
+
+// =====================================================================
+// 4. Perapi: menegakkan aturan yang sering dilanggar model
+// =====================================================================
+const BIG = new Set(['house', 'car', 'tree', 'big-tree', 'ship', 'sail-ship', 'mountain', 'volcano', 'castle', 'candi-stupa', 'candi-prambanan', 'great-wall', 'pyramid', 'sphinx', 'monas', 'stonehenge', 'colosseum', 'pagoda', 'moai', 'gapura-bali', 'taj-mahal', 'eiffel', 'dragon', 'plane', 'statue', 'coffin']);
+const HOLDABLE = new Set(['phone', 'coin', 'money', 'book', 'scroll', 'pill', 'apple', 'candle', 'wand', 'torch', 'card', 'cup', 'magnifier', 'potion', 'crystal-ball', 'amulet', 'water', 'carrot', 'flower', 'keris', 'sword', 'calculator', 'receipt', 'thermometer']);
+
+export function tidyPlan(plan: Plan, sentences: Sentence[] = []): { plan: Plan; notes: string[] } {
+  const notes: string[] = [];
+  // gabung adegan terlalu pendek ke adegan sebelumnya
+  for (let i = plan.scenes.length - 1; i > 0; i--) {
+    const s = plan.scenes[i]; if (s.end - s.start < 1.2) { plan.scenes[i - 1].end = s.end; plan.scenes.splice(i, 1); notes.push(`Adegan ${s.start.toFixed(1)}s digabung (terlalu pendek)`); }
+  }
+  let pushes = 0, closes = 0;
+  plan.scenes.forEach((s, i) => {
+    // batasi aktor
+    if (s.actors.length > 4) { s.actors = s.actors.slice(0, 4); notes.push(`Adegan ${i + 1}: aktor dikurangi jadi 4`); }
+    // kamera & close-up tidak berlebihan
+    if (s.camera === 'push' || s.camera === 'dolly-in') { if (++pushes > Math.ceil(plan.scenes.length / 3)) { s.camera = 'static'; notes.push(`Adegan ${i + 1}: gerak kamera dihapus (terlalu sering)`); } }
+    const people = s.actors.filter(a => a.kind === 'person');
+    if (people.some(p => p.shot === 'close')) { if (++closes > Math.ceil(plan.scenes.length / 4)) { people.forEach(p => p.shot = 'full'); notes.push(`Adegan ${i + 1}: close-up diganti full`); } else s.actors = s.actors.filter(a => a.kind === 'person' ? a.shot === 'close' : !BIG.has(a.name ?? '')).slice(0, 2); }
+    // benda kecil di tangan tokoh
+    const person = people[0];
+    if (person && !person.holds) { const small = s.actors.find(a => a.kind === 'prop' && HOLDABLE.has(a.name ?? '') && (a.slot === person.slot || a.slot === 'center') && !a.enterAt); if (small) { person.holds = small.name; if (!['hold', 'phone', 'count'].includes(person.pose ?? '')) person.pose = small.name === 'phone' ? 'phone' : 'hold'; s.actors = s.actors.filter(a => a !== small); notes.push(`Adegan ${i + 1}: ${small.name} dipegang tokoh`); } }
+    // tokoh & benda besar jangan sesisi
+    for (const p of people) for (const b of s.actors.filter(a => a.kind === 'prop' && BIG.has(a.name ?? ''))) {
+      const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
+      if (side(p.slot) === side(b.slot) || (side(p.slot) === 'C' && b.slot.startsWith('ground'))) {
+        if (side(p.slot) === 'C') p.slot = 'right';
+        b.slot = side(p.slot) === 'R' ? 'ground-left' : 'ground-right'; if (b.name === 'plane' || b.name === 'dragon') b.slot = side(p.slot) === 'R' ? 'mid-left' : 'mid-right';
+        b.size = Math.min(b.size ?? 1, 1); notes.push(`Adegan ${i + 1}: ${b.name} dipindah agar tidak menutupi tokoh`);
+      }
+    }
+    if (s.camera === 'push' && (!s.focus || !s.actors.some(a => a.slot === s.focus))) s.focus = s.actors[0]?.slot;
+    // jarak kemunculan minimal 0.8 dtk
+    const ents = s.actors.filter(a => a.enterAt != null).sort((a, b) => a.enterAt! - b.enterAt!);
+    for (let k = 1; k < ents.length; k++) if (ents[k].enterAt! - ents[k - 1].enterAt! < .8) ents[k].enterAt = +(ents[k - 1].enterAt! + .8).toFixed(2);
+    for (const a of ents) if (a.enterAt! > s.end - .6) a.enterAt = Math.max(s.start, s.end - .9);
+  });
+  // naskah yang terlewat (tidak ada adegan yang menutupinya) → catatan
+  for (const st of sentences) if (!plan.scenes.some(s => s.start <= st.start + .3 && s.end >= st.start + .3)) notes.push(`Kalimat tidak tertutup adegan: "${st.text.slice(0, 40)}"`);
+  return { plan, notes };
+}

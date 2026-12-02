@@ -1,0 +1,10 @@
+node_modules/
+test/*.js
+!test/run.js
+!test/charshot.js
+!test/bgshot.js
+!test/propshot.js
+test/*.png
+test/*.mp4
+test/*.wav
+test/snaps*/

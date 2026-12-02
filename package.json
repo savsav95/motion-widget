@@ -1,0 +1,17 @@
+{
+  "name": "motion-widget",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Widget fitur Motion (motion graphic story adegan) untuk CineDigital Studio",
+  "scripts": {
+    "build": "esbuild widget/widget.tsx --bundle --format=esm --jsx=automatic --minify --legal-comments=none --define:process.env.NODE_ENV='\"production\"' --outfile=motion-widget.js",
+    "typecheck": "tsc --noEmit --strict --target es2022 --lib es2022,dom --moduleResolution bundler --module esnext --jsx react-jsx --skipLibCheck src/*.ts src/*.tsx widget/widget.tsx",
+    "test:bundle": "esbuild test/entry.ts --bundle --format=iife --outfile=test/bundle.js && esbuild test/char-entry.ts --bundle --format=iife --outfile=test/char.js && esbuild test/bg-entry.ts --bundle --format=iife --outfile=test/bg.js && esbuild test/props-entry.ts --bundle --format=iife --outfile=test/props.js",
+    "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
+  },
+  "dependencies": { "mediabunny": "1.66.5" },
+  "devDependencies": {
+    "esbuild": "0.28.2", "typescript": "7.0.2",
+    "react": "18.3.1", "react-dom": "18.3.1", "@types/react": "18.3.3", "@types/react-dom": "18.3.0"
+  }
+}

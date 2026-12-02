@@ -1,0 +1,4 @@
+{ "orientation": "vertical", "duration": 12, "scenes": [
+ { "start": 0, "end": 4, "bg": "sky-day", "fg": "grass", "actors": [ { "kind": "prop", "name": "candi-stupa", "slot": "ground", "size": 1.4 }, { "kind": "person", "character": "villager", "slot": "right", "pose": "point", "expr": "talk", "size": 0.8 } ] },
+ { "start": 4, "end": 8, "bg": "desert", "actors": [ { "kind": "prop", "name": "sphinx", "slot": "ground-left", "size": 0.9 }, { "kind": "person", "character": "man", "slot": "right", "pose": "shock", "expr": "shock", "gaze": "left", "size": 0.8 } ] },
+ { "start": 8, "end": 12, "bg": "mountain", "actors": [ { "kind": "prop", "name": "great-wall", "slot": "center", "size": 1.5 }, { "kind": "person", "character": "elder", "slot": "left", "pose": "present", "expr": "happy", "size": 0.8 } ] } ] }

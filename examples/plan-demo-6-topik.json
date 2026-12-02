@@ -1,0 +1,36 @@
+{
+  "orientation": "vertical",
+  "duration": 33,
+  "scenes": [
+    { "start": 0, "end": 5, "text": "KEUANGAN: Gaji habis sebelum akhir bulan?", "bg": "livingroom", "camera": "dolly-in", "focus": "left", "cameraAt": 2.2,
+      "actors": [
+        { "kind": "person", "character": "woman", "slot": "left", "pose": "phone", "holds": "phone", "expr": "neutral", "events": [ { "t": 2.0, "expr": "worry" }, { "t": 3.2, "pose": "shock", "expr": "shock" } ] },
+        { "kind": "prop", "name": "piggy", "slot": "ground-right", "alive": true, "size": 0.8 },
+        { "kind": "prop", "name": "chart-down", "slot": "top-right", "enterAt": 1.2, "anim": "pop", "size": 0.75 } ] },
+    { "start": 5, "end": 10.5, "text": "SEJARAH: Sang raja menyimpan naskah rahasia.", "bg": "palace", "fg": "curtain",
+      "actors": [
+        { "kind": "person", "character": "king", "slot": "center", "pose": "present", "expr": "smirk", "events": [ { "t": 7.5, "pose": "hold", "expr": "happy" } ] },
+        { "kind": "prop", "name": "scroll", "slot": "mid-right", "enterAt": 6.0, "anim": "pop", "size": 0.65 },
+        { "kind": "prop", "name": "crown", "slot": "top-left", "enterAt": 8.0, "anim": "pop", "size": 0.5 } ] },
+    { "start": 10.5, "end": 15.5, "text": "MITOS: Konon ada naga penjaga hutan.", "bg": "enchanted", "transitionOut": "cover-dark",
+      "actors": [
+        { "kind": "prop", "name": "dragon", "slot": "mid", "anim": "float", "size": 1.0 },
+        { "kind": "person", "character": "villager", "slot": "left", "anim": "walk-in-left", "enterAt": 11.0, "gaze": "up", "events": [ { "t": 12.6, "pose": "shock", "expr": "shock", "look": "up" } ] } ] },
+    { "start": 15.5, "end": 18.5, "text": "HOROR: Tengah malam, sesuatu muncul...", "bg": "dark-room", "fg": "cobweb",
+      "actors": [
+        { "kind": "person", "character": "ghost", "slot": "right", "enterAt": 16.2, "anim": "pop" },
+        { "kind": "person", "character": "man", "slot": "left", "pose": "idle", "expr": "worry", "gaze": "right", "events": [ { "t": 16.4, "pose": "scared", "expr": "scared" } ] } ] },
+    { "start": 18.5, "end": 21, "text": "HOROR close-up: wajah ketakutan", "bg": "dark-room", "transitionOut": "cut",
+      "actors": [ { "kind": "person", "character": "man", "slot": "center", "shot": "close", "pose": "scared", "expr": "scared", "gaze": "right" } ] },
+    { "start": 21, "end": 27, "text": "KESEHATAN: Jantung sehat butuh olahraga.", "bg": "hospital",
+      "actors": [
+        { "kind": "person", "character": "doctor", "slot": "left", "pose": "present", "expr": "talk", "events": [ { "t": 24.5, "pose": "point", "expr": "happy" } ] },
+        { "kind": "prop", "name": "heart-organ", "slot": "mid-right", "enterAt": 21.6, "anim": "pop", "size": 0.7 },
+        { "kind": "prop", "name": "dumbbell", "slot": "right", "enterAt": 24.5, "anim": "drop", "size": 0.6 } ] },
+    { "start": 27, "end": 33, "text": "ALAM: Sungai jernih, burung bernyanyi.", "bg": "river", "fg": "grass",
+      "actors": [
+        { "kind": "person", "character": "kid", "slot": "right", "pose": "cheer", "expr": "happy" },
+        { "kind": "prop", "name": "bird", "slot": "sky-left", "anim": "fly-lr", "size": 0.5 },
+        { "kind": "prop", "name": "butterfly", "slot": "mid-left", "anim": "float", "size": 0.4, "enterAt": 28.0 } ] }
+  ]
+}

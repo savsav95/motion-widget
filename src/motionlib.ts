@@ -1,0 +1,259 @@
+/**
+ * MotionLib — mesin adegan motion graphic "story adegan".
+ * Gemini TIDAK menggambar: Gemini hanya mengisi Plan (JSON) yang memilih
+ * latar, tokoh, pose, ekspresi, benda, posisi, kamera, transisi, dan SFX dari daftar di bawah.
+ */
+import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, withT, blink } from './core';
+import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
+import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
+import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
+
+export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
+export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
+
+// ===================== Tipe Plan =====================
+export type Orientation = 'vertical' | 'horizontal';
+export const SLOTS = ['center', 'left', 'right', 'top', 'top-left', 'top-right', 'mid', 'mid-left', 'mid-right',
+  'bottom', 'bottom-left', 'bottom-right', 'ground', 'ground-left', 'ground-right', 'water', 'sky-left', 'sky-right'] as const;
+export type SlotName = typeof SLOTS[number];
+export const PROP_ANIMS = ['none', 'pop', 'float', 'fly-lr', 'fly-rl', 'drop', 'pulse', 'shake', 'spin', 'grow', 'sink', 'rise', 'vanish', 'bounce'] as const;
+export type PropAnim = typeof PROP_ANIMS[number];
+export const PERSON_ANIMS = ['none', 'pop', 'walk-in-left', 'walk-in-right', 'walk-out-left', 'walk-out-right', 'float'] as const;
+export type PersonAnim = typeof PERSON_ANIMS[number];
+export const SHOTS = ['full', 'medium', 'close'] as const;
+export type Shot = typeof SHOTS[number];
+export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push'] as const;
+export type CameraMove = typeof CAMERAS[number];
+export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-dark', 'zoom-through'] as const;
+export type TransitionName = typeof TRANSITIONS[number];
+export const LOOKS = ['center', 'left', 'right', 'up', 'down'] as const;
+export type LookDir = typeof LOOKS[number];
+export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning'] as const;
+export type SfxName = typeof SFX_NAMES[number];
+
+export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; }
+export interface Actor {
+  kind: 'person' | 'prop';
+  /** person: nama tokoh preset */ character?: CharacterName;
+  /** person: ubah tampilan preset (warna baju, rambut, dll.) */ look?: Look;
+  /** prop: nama benda */ name?: string;
+  slot: SlotName; size?: number; enterAt?: number; exitAt?: number;
+  anim?: PropAnim | PersonAnim; alive?: boolean; color?: string; inside?: string; rotate?: number; flip?: boolean;
+  pose?: PoseName; expr?: ExprName; gaze?: LookDir; events?: ActorEvent[];
+  /** person: framing tokoh */ shot?: Shot;
+  /** person: benda yang dipegang */ holds?: string;
+}
+export interface Scene {
+  start: number; end: number; text?: string; bg: BgName; bgColor?: string; beats?: { t: number; color: string }[];
+  actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
+}
+export interface SfxEvent { t: number; name: SfxName; gain?: number; }
+export interface Plan { orientation: Orientation; duration: number; voOffset?: number; scenes: Scene[]; sfx?: SfxEvent[]; }
+
+// ===================== Frame & slot =====================
+export function frameOf(o: Orientation): Frame { return o === 'vertical' ? { W: 1080, H: 1920, floor: 1520, u: 1, v: true } : { W: 1920, H: 1080, floor: 940, u: .7, v: false }; }
+export function canvasSize(o: Orientation) { const F = frameOf(o); return { width: F.W, height: F.H }; }
+
+function slotPos(F: Frame, s: SlotName, kind: 'person' | 'prop'): [number, number] {
+  const W = F.W, H = F.H, fl = F.floor, v = F.v;
+  if (kind === 'person') { const xs: Record<string, number> = { left: v ? .28 : .27, right: v ? .72 : .73, 'mid-left': v ? .28 : .27, 'mid-right': v ? .72 : .73, 'ground-left': v ? .28 : .27, 'ground-right': v ? .72 : .73, 'bottom-left': v ? .28 : .27, 'bottom-right': v ? .72 : .73 }; return [W * (xs[s] ?? .5), fl]; }
+  const T: Record<SlotName, [number, number]> = v ? {
+    center: [.5, .6], left: [.27, .6], right: [.73, .6], top: [.5, .18], 'top-left': [.27, .2], 'top-right': [.73, .2],
+    mid: [.5, .4], 'mid-left': [.27, .37], 'mid-right': [.73, .37], bottom: [.5, .9], 'bottom-left': [.25, .88], 'bottom-right': [.75, .88],
+    ground: [.5, fl / H], 'ground-left': [.27, fl / H], 'ground-right': [.73, fl / H], water: [.5, (fl - 420) / H], 'sky-left': [.25, .3], 'sky-right': [.75, .3],
+  } : {
+    center: [.5, .55], left: [.25, .55], right: [.75, .55], top: [.5, .2], 'top-left': [.22, .22], 'top-right': [.78, .22],
+    mid: [.5, .42], 'mid-left': [.25, .4], 'mid-right': [.75, .4], bottom: [.5, .86], 'bottom-left': [.2, .84], 'bottom-right': [.8, .84],
+    ground: [.5, fl / H], 'ground-left': [.25, fl / H], 'ground-right': [.75, fl / H], water: [.5, (fl - 260 * .7) / H], 'sky-left': [.22, .3], 'sky-right': [.78, .3],
+  };
+  const p = T[s] ?? T.center; return [W * p[0], H * p[1]];
+}
+const PROP_SIZE: Record<string, number> = { 'candi-stupa': 1.3, 'candi-prambanan': 1.3, 'great-wall': 1.4, pyramid: 1.3, sphinx: 1.3, monas: 1.3, stonehenge: 1.3, colosseum: 1.3, pagoda: 1.2, moai: 1.1, 'gapura-bali': 1.3, 'taj-mahal': 1.3, eiffel: 1.3, castle: 1.3, plane: .75, ship: .9, 'sail-ship': .9, dragon: 1, house: 1, thought: .85, speech: .75, question: .8, exclaim: .8, sparkle: .9, 'big-tree': 1.2, tree: 1.1, mountain: 1.1, volcano: 1.1, 'magic-circle': 1.1, 'eyes-dark': 1.1, coffin: .9, statue: 1, tombstone: .9 };
+const PROP_FOOT: Record<string, number> = { 'candi-stupa': 200, 'candi-prambanan': 200, 'great-wall': 200, pyramid: 200, sphinx: 200, monas: 200, stonehenge: 205, colosseum: 200, pagoda: 200, moai: 200, 'gapura-bali': 220, 'taj-mahal': 200, eiffel: 200, castle: 200, house: 180, car: 90, tree: 220, 'big-tree': 240, ship: 90, 'sail-ship': 130, mountain: 180, volcano: 180, tombstone: 230, coffin: 250, statue: 220, cannon: 170, flag: 240, tablet: 220, vase: 210, safe: 210, piggy: 180, 'money-stack': 130, coins: 82, gold: 100, bag: 200, candle: 210, skull: 150, doll: 240, 'medicine-bottle': 250, water: 220, scale: 200, dumbbell: 110, apple: 200, broccoli: 220, flower: 220, fire: 180, rock: 120, torch: 220, hourglass: 230, 'crystal-ball': 170, potion: 190, lamp: 90, raven: 230, 'ghost-sheet': 200, pocong: 250, laptop: 44, cup: 140, gift: 160, book: 150, calendar: 200, clock: 175, phone: 210, globe: 200 };
+
+// ===================== Tokoh =====================
+function personState(a: Actor, t: number, sc: Scene): CharState {
+  const evs = (a.events ?? []).slice().sort((x, y) => x.t - y.t);
+  let pose: PoseName = a.pose ?? 'idle', prev = pose, poseT = -1e9; let expr: ExprName = a.expr ?? 'neutral'; let gaze: LookDir = a.gaze ?? 'center';
+  for (const e of evs) { if (e.t > t) break; if (e.pose && e.pose !== pose) { prev = pose; pose = e.pose; poseT = e.t; } if (e.expr) expr = e.expr; if (e.look) gaze = e.look; }
+  const LV: Record<LookDir, [number, number]> = { center: [0, 0], left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+  const an = (a.anim ?? 'none') as string; const t0 = a.enterAt ?? sc.start;
+  const walking = pose === 'walk' || (an.startsWith('walk-in') && t < t0 + 1.2) || (an.startsWith('walk-out') && a.exitAt != null && t > a.exitAt - 1.2);
+  return { pose: walking && pose === 'idle' ? 'walk' : pose, prevPose: prev, poseK: easeBack(seg(t, poseT, poseT + .4)), expr, look: LV[gaze] ?? [0, 0],
+    blink: blink(t, (a.slot.length % 3) * .7), mouth: Math.abs(Math.sin(t * 14)), walkPhase: t * 9, walking, running: pose === 'run', t };
+}
+
+function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
+  const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
+  let [x, y] = slotPos(F, a.slot, 'person');
+  const base = (F.v ? 1.25 : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1);
+  let s = base, alpha = 1;
+  const shot = a.shot ?? 'full';
+  if (shot === 'medium') { s = base * 1.6; y = F.floor + 560 * F.u; }
+  if (shot === 'close') { s = base * 2.4; y = F.floor + 1100 * F.u; }
+  if (an === 'pop') s *= easeBack(seg(lt, 0, .35));
+  if (an === 'walk-in-left') x = lerp(-320 * F.u, x, easeOut(seg(lt, 0, 1.2)));
+  if (an === 'walk-in-right') x = lerp(F.W + 320 * F.u, x, easeOut(seg(lt, 0, 1.2)));
+  if (an.startsWith('walk-out') && a.exitAt != null) x = lerp(x, an.endsWith('left') ? -320 * F.u : F.W + 320 * F.u, easeIO(seg(t, a.exitAt - 1.2, a.exitAt)));
+  if (an === 'float' || a.character === 'ghost') { y += Math.sin(t * 2) * 14 * F.u - 30 * F.u; alpha = .95; }
+  const st = personState(a, t, sc);
+  const flip = a.flip ? -1 : 1;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
+  drawCharacter(ctx, look, st);
+  if (a.holds && PROPS_ALL[a.holds]) { const [hx, hy] = handPoint(st); withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
+  ctx.restore();
+}
+
+// ===================== Benda =====================
+function drawFace(ctx: Ctx, t: number, ph: number) {
+  if (blink(t, ph)) { line(ctx, 'M-48,0 L-24,0', 7); line(ctx, 'M24,0 L48,0', 7); }
+  else { circ(ctx, -36, 0, 12, C.O, false); circ(ctx, 36, 0, 12, C.O, false); circ(ctx, -32, -4, 4, C.white, false); circ(ctx, 40, -4, 4, C.white, false); }
+  sh(ctx, 'M-18,26 Q0,48 18,26 Z', C.O, true, 4);
+  ctx.save(); ctx.globalAlpha *= .7; ell(ctx, -64, 22, 14, 8, C.coral, false); ell(ctx, 64, 22, 14, 8, C.coral, false); ctx.restore();
+}
+function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
+  const t0 = a.enterAt ?? sc.start; const lt = t - t0; const dur = sc.end - t0; const progress = clamp(lt / Math.max(.5, dur));
+  const anim = (a.anim ?? 'none') as string; const fn = PROPS_ALL[a.name ?? ''] ?? PROPS_ALL.question;
+  let [x, y] = slotPos(F, a.slot, 'prop');
+  let s = (a.size ?? 1) * F.u * (PROP_SIZE[a.name ?? ''] ?? .9), rot = a.rotate ?? 0, sx = a.flip ? -1 : 1, sy = 1, alpha = 1;
+  switch (anim) {
+    case 'pop': s *= easeBack(seg(lt, 0, .35)); break;
+    case 'float': y += Math.sin(t * 2) * 12 * F.u; break;
+    case 'fly-lr': x = lerp(-.3 * F.W, 1.3 * F.W, progress); break;
+    case 'fly-rl': x = lerp(1.3 * F.W, -.3 * F.W, progress); sx *= -1; break;
+    case 'drop': { const k = seg(lt, 0, .6); y = lerp(-.3 * F.H, y, easeOut(k)); if (k >= 1) { const q = Math.exp(-(lt - .6) * 8) * Math.sin((lt - .6) * 25); sy = 1 - .15 * q; sx *= 1 + .15 * q; } break; }
+    case 'pulse': s *= 1 + .06 * Math.sin(t * 6); break;
+    case 'shake': rot += Math.sin(t * 40) * 5 * (1 - seg(lt, .2, .9)); break;
+    case 'spin': rot += lt * 90; break;
+    case 'grow': s *= easeOut(seg(lt, 0, .8)); break;
+    case 'sink': y += easeIO(seg(lt, .3, dur - .2)) * .35 * F.H; alpha = 1 - seg(lt, dur - .8, dur); break;
+    case 'rise': y = lerp(y + .3 * F.H, y, easeOut(seg(lt, 0, 1.2))); break;
+    case 'vanish': { const v = seg(lt, .4, 1); alpha = v >= 1 ? 0 : v > 0 ? (Math.floor(lt * 16) % 2 ? 1 : .15) : 1; break; }
+    case 'bounce': { const b = Math.abs(Math.sin(t * 4)); y -= b * 40 * F.u; sy = 1 - .08 * (1 - b); sx *= 1 + .06 * (1 - b); break; }
+  }
+  if (a.slot.startsWith('ground')) y -= (PROP_FOOT[a.name ?? ''] ?? 200) * s;
+  if (a.alive) { const hop = Math.max(0, Math.sin(t * 3.2)), land = Math.max(0, -Math.sin(t * 3.2)); y -= hop * 30 * F.u; sy *= 1 + .08 * hop - .1 * land; sx *= 1 - .05 * hop + .08 * land; }
+  if (s <= .001 || alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * sx, s * sy);
+  fn(ctx, t, { color: a.color, progress, inside: a.inside });
+  if (a.alive) { ctx.scale(sx < 0 ? -1 : 1, 1); ctx.scale(1.2, 1.2); drawFace(ctx, t, x * .001); }
+  ctx.restore();
+}
+
+// ===================== Kamera & adegan =====================
+function cameraOf(F: Frame, sc: Scene, t: number) {
+  const mv = sc.camera ?? 'static'; const at = sc.cameraAt ?? sc.start + .4; const fa = sc.focus ? sc.actors.find(a => a.slot === sc.focus) : undefined;
+  let focus: [number, number] = sc.focus ? slotPos(F, sc.focus, fa?.kind ?? 'prop') : [F.W / 2, F.H / 2];
+  if (fa?.kind === 'person') focus = [focus[0], F.floor - 520 * F.u];
+  const k = easeIO(seg(t, at, at + 1.6)); const mx = F.W / 2, my = F.H / 2;
+  switch (mv) {
+    case 'dolly-in': return { z: lerp(1, 1.15, k), cx: lerp(mx, focus[0], k * .5), cy: lerp(my, focus[1], k * .5) };
+    case 'dolly-out': return { z: lerp(1.2, 1, k), cx: lerp(focus[0], mx, k), cy: lerp(focus[1], my, k) };
+    case 'push': return { z: lerp(1, 1.5, k), cx: lerp(mx, focus[0], k), cy: lerp(my, focus[1], k) };
+    default: return { z: 1, cx: mx, cy: my };
+  }
+}
+function applyCam(ctx: Ctx, F: Frame, c: { z: number; cx: number; cy: number }, depth: number) {
+  const z = 1 + (c.z - 1) * depth; ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-lerp(F.W / 2, c.cx, depth), -lerp(F.H / 2, c.cy, depth));
+}
+export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
+  const F = frameOf(plan.orientation); const cam = cameraOf(F, sc, t);
+  let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
+  ctx.save(); applyCam(ctx, F, cam, .45); (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); ctx.restore();
+  ctx.save(); applyCam(ctx, F, cam, 1);
+  const bubble = (a: Actor) => (a.name === 'thought' || a.name === 'speech') ? 2 : a.kind === 'person' ? 1 : 0;
+  const ordered = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => bubble(p.a) - bubble(q.a) || p.i - q.i).map(p => p.a);
+  for (const a of ordered) {
+    const t0 = a.enterAt ?? sc.start; if (t < t0) continue;
+    const outAnim = ((a.anim ?? '') as string).startsWith('walk-out') || a.anim === 'vanish';
+    if (a.exitAt != null && t > a.exitAt && !outAnim) continue;
+    if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc);
+  }
+  if (sc.fg === 'desk' || sc.fg === 'counter') FG[sc.fg](ctx, F, t);
+  ctx.restore();
+  if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter') { ctx.save(); applyCam(ctx, F, cam, 1.6); FG[sc.fg]?.(ctx, F, t); ctx.restore(); }
+}
+
+// ===================== Frame lengkap + transisi =====================
+let off: any = null;
+function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.height !== H) off = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off.getContext('2d'); }
+function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
+
+export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
+  const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
+  let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
+  const cur = S[i], prev = S[i - 1], next = S[i + 1];
+  const outT = cur.transitionOut ?? 'blur', inT = prev?.transitionOut ?? 'cut';
+  let blur = 0, zoom = 1;
+  if (next && (outT === 'blur' || outT === 'zoom-through') && t > cur.end - TR) { const k = easeIO(seg(t, cur.end - TR, cur.end)); blur = 30 * k; zoom = 1 + (outT === 'zoom-through' ? .5 : .06) * k; }
+  if (prev && (inT === 'blur' || inT === 'zoom-through') && t < cur.start + TR) { const k = 1 - easeIO(seg(t, cur.start, cur.start + TR)); blur = Math.max(blur, 30 * k); zoom = 1 + (inT === 'zoom-through' ? -.15 : .06) * k; }
+  ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H);
+  if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, t); o.restore(); ctx.filter = `blur(${blur * F.u}px)`; ctx.translate(F.W / 2, F.H / 2); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
+  else drawScene(ctx, plan, cur, t);
+  ctx.restore();
+  const cover = (kind: TransitionName, k: number) => {
+    if (k <= 0) return;
+    if (kind === 'cover-cloud') { cloud(ctx, lerp(F.W * 1.6, F.W * .65, k), lerp(F.H * 1.2, F.H * .52, k), lerp(2, 8, k) * F.u); cloud(ctx, lerp(-F.W * .6, F.W * .3, k), lerp(-F.H * .1, F.H * .45, k), lerp(2, 8, k) * F.u); }
+    if (kind === 'cover-water') waveCover(ctx, F, lerp(F.H * 1.1, -F.H * .1, k), t, C.deep2);
+    if (kind === 'cover-dark') { ctx.save(); ctx.fillStyle = C.dark2; ctx.beginPath(); ctx.rect(-F.W, -F.H, F.W * 3, F.H * 3); ctx.arc(F.W / 2, F.H / 2, Math.max(1, Math.hypot(F.W, F.H) * (1 - k) * .6), 0, Math.PI * 2, true); ctx.fill(); ctx.restore(); }
+  };
+  if (next && outT.startsWith('cover')) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
+  if (prev && inT.startsWith('cover')) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
+  const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
+}
+
+// ===================== Validasi Plan dari AI =====================
+export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
+  const w: string[] = [];
+  const pick = <T extends string>(arr: readonly T[], v: any, def: T, label: string): T => { if ((arr as readonly string[]).includes(v)) return v; if (v != null && v !== '') w.push(`${label} "${v}" tidak dikenal → "${def}"`); return def; };
+  const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [] };
+  const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
+  for (const s of scenes) {
+    const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
+      camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
+      fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [] };
+    if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
+    for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
+      const kind = a.kind === 'person' ? 'person' : 'prop';
+      const act: Actor = { ...a, kind, slot: pick(SLOTS, a.slot, kind === 'person' ? 'center' : 'mid', 'slot'), size: clamp(+(a.size ?? 1) || 1, .3, 2.5) };
+      if (a.enterAt != null) act.enterAt = +a.enterAt; if (a.exitAt != null) act.exitAt = +a.exitAt;
+      if (kind === 'prop') { act.name = pick(PROP_NAMES, a.name, 'question', 'benda'); act.anim = pick(PROP_ANIMS, a.anim ?? 'none', 'none', 'anim'); if (a.inside) act.inside = pick(PROP_NAMES, a.inside, 'question', 'inside'); }
+      else {
+        act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character'); act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
+        act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
+        if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) act.holds = pick(PROP_NAMES, a.holds, 'phone', 'holds');
+        act.events = (Array.isArray(a.events) ? a.events : []).map((e: any) => ({ t: +e.t, pose: e.pose ? pick(POSES, e.pose, 'idle', 'pose') : undefined, expr: e.expr ? pick(EXPRESSIONS, e.expr, 'neutral', 'expr') : undefined, look: e.look ? pick(LOOKS, e.look, 'center', 'look') : undefined }));
+      }
+      sc.actors.push(act);
+    }
+    plan.scenes.push(sc);
+  }
+  for (let i = 0; i < plan.scenes.length - 1; i++) plan.scenes[i].end = plan.scenes[i + 1].start;
+  if (plan.scenes.length) { plan.scenes[0].start = 0; const last = plan.scenes[plan.scenes.length - 1]; plan.duration = Math.max(plan.duration, last.end); last.end = plan.duration; }
+  plan.sfx = (Array.isArray(input?.sfx) ? input.sfx : []).filter((e: any) => (SFX_NAMES as readonly string[]).includes(e?.name)).map((e: any) => ({ t: +e.t, name: e.name, gain: e.gain }));
+  if (!plan.sfx!.length) plan.sfx = autoSfx(plan);
+  return { plan, warnings: w };
+}
+
+/** SFX otomatis dari isi Plan */
+export function autoSfx(plan: Plan): SfxEvent[] {
+  const out: SfxEvent[] = [];
+  plan.scenes.forEach((s, i) => {
+    if (i < plan.scenes.length - 1) { const tr = s.transitionOut ?? 'blur'; out.push({ t: s.end - (tr.startsWith('cover') ? .45 : .25), name: tr === 'cover-water' ? 'splash' : tr === 'cut' ? 'swipe' : tr === 'zoom-through' ? 'whoosh' : 'whoosh-soft' }); }
+    for (const a of s.actors) {
+      const t0 = a.enterAt ?? s.start; const an = (a.anim ?? 'none') as string;
+      if (t0 > s.start + .2 || an === 'pop' || an === 'drop') {
+        const m: Record<string, SfxName> = { pop: 'pop', drop: 'drop', 'fly-lr': 'whoosh', 'fly-rl': 'whoosh', grow: 'riser', shake: 'warning', rise: 'shimmer', sink: 'whoosh', vanish: 'glitch', 'walk-in-left': 'whoosh-soft', 'walk-in-right': 'whoosh-soft' };
+        let n: SfxName = m[an] ?? 'pop';
+        if (['sparkle', 'bulb', 'crystal-ball', 'wand', 'amulet', 'gold', 'magic-circle'].includes(a.name ?? '')) n = 'shimmer';
+        if (a.name === 'speech') n = 'notification'; if (['coin', 'coins', 'money', 'money-stack'].includes(a.name ?? '')) n = 'tick';
+        if (['skull', 'ghost-sheet', 'pocong', 'eyes-dark', 'bat'].includes(a.name ?? '') || a.character === 'ghost') n = 'hit';
+        out.push({ t: t0, name: n });
+      }
+      for (const e of a.events ?? []) if (e.pose === 'shock' || e.pose === 'scared' || e.expr === 'shock') out.push({ t: e.t, name: 'hit' });
+    }
+    for (const b of s.beats ?? []) out.push({ t: b.t, name: 'swipe' });
+  });
+  return out.sort((a, b) => a.t - b.t);
+}

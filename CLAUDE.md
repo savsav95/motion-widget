@@ -1,0 +1,28 @@
+# motion-widget — catatan kerja untuk Claude
+
+Repositori ini berisi fitur **Motion** untuk aplikasi CineDigital Studio milik pengguna (dibuat di Google AI Studio).
+Aplikasi memuat file `motion-widget.js` dari jsDelivr, dengan URL yang dikunci ke kode commit:
+`https://cdn.jsdelivr.net/gh/savsav95/motion-widget@<COMMIT>/motion-widget.js`
+Aplikasi memanggil `mount(el, { generate })`. `generate` adalah pemanggil Gemini milik aplikasi, karena pratinjau AI Studio menolak panggilan Gemini langsung.
+
+## Alur update (pengguna hanya prompting di AI Studio)
+1. Ubah kode di `src/` (aset, aturan, prompt) atau `widget/`.
+2. `npm install`, lalu `npm run typecheck`, lalu `npm run build` (menghasilkan `motion-widget.js` di akar repo).
+3. Cek visual: `npm run test:bundle`, `npm run serve`, lalu jalankan `test/*shot.js` dengan Playwright dan lihat gambar hasilnya. Untuk render penuh, pakai `test/run.js` (contoh rencana ada di `examples/`).
+4. Commit dan push ke `main`. Tag diblokir oleh proxy sesi, jadi pakai kode commit.
+5. Beri pengguna kalimat untuk ditempel ke chat AI Studio: "ganti WIDGET_URL menjadi https://cdn.jsdelivr.net/gh/savsav95/motion-widget@<COMMIT_BARU>/motion-widget.js".
+
+## Struktur
+- `src/core.ts`: palet dan alat gambar (outline, bayangan, sorotan)
+- `src/character.ts`: tokoh, pose, ekspresi
+- `src/backgrounds.ts`: latar dan lapisan depan
+- `src/props.ts`: benda per topik (umum, keuangan, sejarah, monumen, mitos, horor, kesehatan, alam)
+- `src/motionlib.ts`: mesin adegan, slot posisi, kamera, transisi, validatePlan, autoSfx
+- `src/director.ts`: penyelaras naskah↔VO, prompt Gemini (dibangun dari daftar aset), generatePlan, tidyPlan
+- `src/exporter.ts`: mixing audio dan ekspor MP4 (mediabunny/WebCodecs)
+- `src/sfx-data.ts`: SFX base64 (sumber MP3 ada di `sfx/`)
+- `src/MotionFeature.tsx`: UI React. `widget/widget.tsx`: pembungkus mount/unmount.
+
+## Aturan gaya
+Ikuti skill "motion-graphic-style-story-adegan": ilustrasi flat pastel dengan outline gelap, tanpa teks layar, satu kalimat satu adegan, jeda lihat 1–2 detik, gerak seperlunya, zoom pelan-cepat-pelan, transisi tanpa slide ke atas, SFX wajib.
+Bahasa komunikasi dengan pengguna: Bahasa Indonesia, sederhana (pengguna bukan programmer).

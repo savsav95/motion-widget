@@ -1,0 +1,491 @@
+{
+ "orientation": "vertical",
+ "duration": 53,
+ "voOffset": 1,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4.8,
+   "text": "8 Maret 2014. Malaysia Airlines MH370",
+   "bg": "city-night",
+   "camera": "dolly-in",
+   "focus": "ground-right",
+   "cameraAt": 2.4,
+   "transitionOut": "cut",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "towers",
+     "slot": "ground-left",
+     "size": 1.1
+    },
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "ground-right",
+     "size": 1.1
+    }
+   ]
+  },
+  {
+   "start": 4.8,
+   "end": 6.6,
+   "text": "lepas landas dari Kuala Lumpur",
+   "bg": "sky-night",
+   "transitionOut": "cover-cloud",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "center",
+     "anim": "rise",
+     "rotate": -12,
+     "size": 1.3
+    }
+   ]
+  },
+  {
+   "start": 6.6,
+   "end": 8.6,
+   "text": "menuju Beijing",
+   "bg": "map",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "plane-top",
+     "slot": "center",
+     "anim": "pop",
+     "rotate": 30,
+     "size": 1.2
+    }
+   ]
+  },
+  {
+   "start": 8.6,
+   "end": 10.2,
+   "text": "Tidak ada panggilan darurat.",
+   "bg": "office",
+   "fg": "desk",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "radar",
+     "slot": "top",
+     "size": 0.8
+    },
+    {
+     "kind": "person",
+     "slot": "center",
+     "pose": "idle",
+     "outfit": {
+      "headset": true,
+      "shirt": "#BFE8D2"
+     },
+     "events": [
+      {
+       "t": 8.75,
+       "pose": "headset",
+       "look": "up"
+      }
+     ]
+    },
+    {
+     "kind": "prop",
+     "name": "speech",
+     "slot": "mid-right",
+     "enterAt": 9.3,
+     "anim": "pop",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 10.2,
+   "end": 11.9,
+   "text": "Tidak ada cuaca buruk.",
+   "bg": "sky-night",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "mid",
+     "anim": "fly-lr",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 11.9,
+   "end": 14.6,
+   "text": "Pesawat berbelok tajam dari jalurnya.",
+   "bg": "map",
+   "camera": "push",
+   "focus": "center",
+   "cameraAt": 11.95,
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "plane-top",
+     "slot": "center",
+     "rotate": 30,
+     "size": 1.2,
+     "exitAt": 12.75
+    },
+    {
+     "kind": "prop",
+     "name": "plane-top",
+     "slot": "center",
+     "rotate": -120,
+     "size": 1.2,
+     "enterAt": 12.75,
+     "anim": "shake"
+    },
+    {
+     "kind": "prop",
+     "name": "warning",
+     "slot": "top-right",
+     "enterAt": 13.0,
+     "anim": "pop",
+     "size": 0.7
+    }
+   ]
+  },
+  {
+   "start": 14.6,
+   "end": 16.1,
+   "text": "Lalu menghilang.",
+   "bg": "plain",
+   "bgColor": "#4A4F8C",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "radar",
+     "slot": "mid",
+     "size": 1.5
+    },
+    {
+     "kind": "prop",
+     "name": "plane-top",
+     "slot": "mid",
+     "size": 0.35,
+     "rotate": -120,
+     "anim": "vanish",
+     "color": "#E9FFD9"
+    },
+    {
+     "kind": "prop",
+     "name": "question",
+     "slot": "bottom",
+     "enterAt": 15.3,
+     "anim": "pop",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 16.1,
+   "end": 20.0,
+   "text": "Data satelit: terus terbang berjam-jam",
+   "bg": "space",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "satellite",
+     "slot": "top-right",
+     "anim": "float",
+     "rotate": -15
+    },
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "mid",
+     "anim": "fly-lr",
+     "size": 0.55
+    },
+    {
+     "kind": "prop",
+     "name": "clock",
+     "slot": "center",
+     "enterAt": 18.9,
+     "anim": "pop",
+     "size": 0.7
+    }
+   ]
+  },
+  {
+   "start": 20.0,
+   "end": 23.2,
+   "text": "diduga jatuh di Samudra Hindia bagian selatan",
+   "bg": "ocean",
+   "transitionOut": "cover-water",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "water",
+     "anim": "sink",
+     "rotate": 18,
+     "size": 0.9
+    }
+   ]
+  },
+  {
+   "start": 23.2,
+   "end": 26.1,
+   "text": "Pencarian termahal dalam sejarah",
+   "bg": "ocean",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "ship",
+     "slot": "water",
+     "anim": "float"
+    },
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "sky-left",
+     "anim": "fly-lr",
+     "size": 0.55
+    },
+    {
+     "kind": "prop",
+     "name": "coins",
+     "slot": "top-right",
+     "enterAt": 24.2,
+     "anim": "pop",
+     "size": 0.7
+    }
+   ]
+  },
+  {
+   "start": 26.1,
+   "end": 29.0,
+   "text": "badan utama pesawat tidak pernah ditemukan",
+   "bg": "underwater",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "submarine",
+     "slot": "mid-left",
+     "anim": "float",
+     "rotate": 20
+    },
+    {
+     "kind": "prop",
+     "name": "question",
+     "slot": "mid-right",
+     "enterAt": 27.8,
+     "anim": "pop",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 29.0,
+   "end": 33.0,
+   "text": "serpihan kecil terdampar hingga ke pesisir Afrika",
+   "bg": "beach",
+   "fg": "palm",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "debris",
+     "slot": "ground",
+     "enterAt": 29.3,
+     "anim": "drop",
+     "rotate": -8
+    },
+    {
+     "kind": "person",
+     "slot": "right",
+     "anim": "walk-in-right",
+     "enterAt": 29.6,
+     "look": "left",
+     "outfit": {
+      "cap": true,
+      "shirt": "#8FB4F0",
+      "pants": "#F59C8E"
+     },
+     "events": [
+      {
+       "t": 31.15,
+       "pose": "shock",
+       "expr": "shock",
+       "look": "left"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "start": 33.0,
+   "end": 38.9,
+   "text": "Berbagai teori: pembajakan hingga dialihkan",
+   "bg": "plain",
+   "bgColor": "#F7C1CF",
+   "beats": [
+    {
+     "t": 35.3,
+     "color": "#FFD97A"
+    },
+    {
+     "t": 36.9,
+     "color": "#BFE8D2"
+    }
+   ],
+   "actors": [
+    {
+     "kind": "person",
+     "slot": "center",
+     "pose": "think",
+     "expr": "think",
+     "look": "up",
+     "outfit": {
+      "cap": true,
+      "shirt": "#8FB4F0"
+     }
+    },
+    {
+     "kind": "prop",
+     "name": "question",
+     "slot": "top",
+     "enterAt": 33.6,
+     "exitAt": 35.3,
+     "anim": "pop",
+     "size": 0.7
+    },
+    {
+     "kind": "prop",
+     "name": "thought",
+     "slot": "top-left",
+     "inside": "masked",
+     "enterAt": 35.3,
+     "anim": "pop",
+     "size": 0.75
+    },
+    {
+     "kind": "prop",
+     "name": "thought",
+     "slot": "top-right",
+     "inside": "plane-top",
+     "enterAt": 36.9,
+     "anim": "pop",
+     "size": 0.75
+    }
+   ]
+  },
+  {
+   "start": 38.9,
+   "end": 41.3,
+   "text": "Lebih dari satu dekade berlalu",
+   "bg": "room",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "clock",
+     "slot": "top",
+     "size": 0.8
+    },
+    {
+     "kind": "prop",
+     "name": "calendar",
+     "slot": "center",
+     "anim": "shake",
+     "size": 1.1
+    }
+   ]
+  },
+  {
+   "start": 41.3,
+   "end": 45.2,
+   "text": "Pencarian diperpanjang demi titik terang",
+   "bg": "ocean",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "ship",
+     "slot": "water",
+     "anim": "float",
+     "color": "#FFD97A"
+    },
+    {
+     "kind": "prop",
+     "name": "submarine",
+     "slot": "bottom-left",
+     "enterAt": 41.6,
+     "anim": "rise",
+     "rotate": 15,
+     "size": 0.8
+    },
+    {
+     "kind": "prop",
+     "name": "sparkle",
+     "slot": "bottom-right",
+     "enterAt": 44.0,
+     "anim": "pop"
+    }
+   ]
+  },
+  {
+   "start": 45.2,
+   "end": 53,
+   "text": "Menurut kamu apa yang terjadi? Tulis di kolom komentar.",
+   "bg": "sky-night",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "plane",
+     "slot": "top",
+     "anim": "pop",
+     "size": 0.85
+    },
+    {
+     "kind": "prop",
+     "name": "question",
+     "slot": "top",
+     "enterAt": 47.6,
+     "anim": "pop",
+     "size": 0.9
+    },
+    {
+     "kind": "person",
+     "slot": "center",
+     "pose": "point",
+     "expr": "talk",
+     "outfit": {
+      "cap": true,
+      "shirt": "#8FB4F0",
+      "pants": "#F59C8E"
+     },
+     "events": [
+      {
+       "t": 46.6,
+       "pose": "shrug"
+      },
+      {
+       "t": 48.6,
+       "expr": "happy"
+      }
+     ]
+    },
+    {
+     "kind": "prop",
+     "name": "speech",
+     "slot": "mid-right",
+     "enterAt": 49.2,
+     "anim": "pop",
+     "size": 0.7
+    },
+    {
+     "kind": "prop",
+     "name": "heart",
+     "slot": "mid-left",
+     "enterAt": 50.2,
+     "anim": "pop",
+     "size": 0.45
+    }
+   ]
+  }
+ ]
+}
