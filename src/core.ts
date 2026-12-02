@@ -56,7 +56,7 @@ export function marker(c: string): string | null {
     if (l > .88) out = null; // putih/krem terang → kertas
     else if (l < .3) out = RS.bg ? '#5A5550' : WB_INK;
     else if (RS.bg) { const s2 = Math.min(.75, sat * .9 + .1), l2 = Math.max(.66, Math.min(.8, l * .95)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
-    else { const s2 = Math.min(1, sat * 1.25 + .18), l2 = Math.max(.42, Math.min(.62, l * .82)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
+    else { const s2 = Math.min(1, sat * 1.15 + .15), l2 = Math.max(.5, Math.min(.66, l * .86)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
   }
   markerCache.set(ck, out); return out;
 }
@@ -79,7 +79,7 @@ function roughSets(d: string, fill: string | null, stroke: boolean, w: number, s
   if (!sets) {
     try {
       const dr = gen.path(d, { seed, roughness: 1.15, bowing: 1.1, strokeWidth: w, stroke: stroke ? WB_INK : 'none', fill: fill ?? undefined,
-        fillStyle: 'hachure', hachureAngle: angle, hachureGap: RS.bg ? 16 : 8.5, fillWeight: RS.bg ? 3 : 3.4, maxRandomnessOffset: 2.4, curveStepCount: 7 } as any);
+        fillStyle: 'hachure', hachureAngle: angle, hachureGap: RS.bg ? 16 : 15, fillWeight: RS.bg ? 3 : 3, maxRandomnessOffset: 2.4, curveStepCount: 7 } as any);
       sets = dr.sets.map((st: any) => ({ kind: st.type === 'path' ? 'stroke' : st.type === 'fillSketch' ? 'sketch' : 'fill', p: opsToPath(st.ops) } as RSet));
     } catch { sets = []; }
     if (roughCache.size > 6000) roughCache.delete(roughCache.keys().next().value as string);

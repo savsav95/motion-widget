@@ -36,17 +36,18 @@ export const STYLES: Record<StyleId, StyleDef> = {
   whiteboard: {
     id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Sketsa spidol berwarna, digambar tangan', ready: true, subtitles: true,
     desc: 'Garis tangan bergores dan warna arsiran spidol, digambar satu per satu oleh tangan berspidol di papan putih. Cocok untuk edukasi, sejarah, kesehatan.',
-    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", cursive', size: 70, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 10, y: .82 },
-    promptRules: `- Di gaya ini, setiap tokoh/benda DIGAMBAR satu per satu oleh tangan berspidol (±0.9 detik per aktor). Isi warna sangat pudar, garis hitam.
-- Maksimal 3 aktor per adegan. Biarkan sistem mengatur urutan gambar (tanpa enterAt), atau beri enterAt berjarak minimal 1 detik.
-- Latar sederhana lebih cocok: pakai "plain" untuk penjelasan konsep (minimal 1 dari 3 adegan), latar tempat hanya bila kalimat menyebut tempat.
+    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", "Segoe Print", sans-serif', size: 66, color: '#26221F', stroke: '#FCFCF8', strokeW: 12, y: .9 },
+    promptRules: `- Video ini SATU PAPAN TULIS PANJANG. Tiap adegan = satu area papan yang digambar tangan berspidol (±0.9 detik per gambar). Setelah selesai, kamera bergeser ke area berikutnya. Gambar lama tetap di papan.
+- "bg" diabaikan (papan putih). Kamera diabaikan. Isi "bg": "plain".
+- Maksimal 3 gambar per adegan (tokoh/benda). Biarkan urutan gambar otomatis (tanpa enterAt).
+- Tokoh di slot "left"/"right"; benda di "mid-left", "mid-right", "mid", "center"; JANGAN pakai slot "top", "top-left", "top-right" (dipakai kata kunci).
+- WAJIB: isi "keyword" pada minimal separuh adegan: 1–3 kata INTI dari kalimat itu, HURUF BESAR, boleh tanda seru/tanya (mis. "GAJI HABIS?!", "BOCOR", "TABUNG DULU"). Kata kunci ditulis tangan besar berwarna 3D.
+- Isi "connect": true bila adegan ini lanjutan/akibat dari adegan sebelumnya (minimal 40% adegan), maka ditarik panah dari area sebelumnya.
 - Pakai benda penjelas: arrow-up, arrow-down, check, cross, question, bulb, chart-up, chart-down, magnifier, clock, calendar.
-- Kamera "static" saja. Transisi apa pun akan menjadi geser papan ke samping.
-- Shot "close" jarang (maks. 1 per video).`,
-    sample: { orientation: 'vertical', duration: 4, scenes: [{ start: 0, end: 4, bg: 'plain', actors: [
-      { kind: 'person', character: 'elder', slot: 'left', pose: 'present', expr: 'talk' },
-      { kind: 'prop', name: 'bulb', slot: 'mid-right', size: .8 },
-      { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .6 }] }] }, sampleT: 2.5,
+- Shot "close" dan "medium" jangan dipakai.`,
+    sample: { orientation: 'vertical', duration: 6, style: 'whiteboard', scenes: [{ start: 0, end: 6, bg: 'plain', keyword: 'TABUNG DULU', actors: [
+      { kind: 'person', character: 'woman', slot: 'right', pose: 'hold', holds: 'coin', expr: 'happy' },
+      { kind: 'prop', name: 'piggy', slot: 'mid-left', size: .8 }] }] }, sampleT: 3.3,
   },
   stickman: {
     id: 'stickman', name: 'Stickman', tagline: 'Tokoh lidi yang lucu dan ekspresif', ready: false, subtitles: true,
@@ -131,7 +132,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Cinzel:wght@700&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Cinzel:wght@700&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -139,7 +140,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '700 40px Cinzel'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Cinzel'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

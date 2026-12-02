@@ -5,6 +5,7 @@
  */
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
+import { drawDoodlePerson } from './doodle';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
@@ -29,7 +30,7 @@ export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-
 export type TransitionName = typeof TRANSITIONS[number];
 export const LOOKS = ['center', 'left', 'right', 'up', 'down'] as const;
 export type LookDir = typeof LOOKS[number];
-export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning'] as const;
+export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
 export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; }
@@ -47,6 +48,8 @@ export interface Actor {
 export interface Scene {
   start: number; end: number; text?: string; bg: BgName; bgColor?: string; beats?: { t: number; color: string }[];
   actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
+  /** whiteboard: kata kunci tulisan tangan (1–3 kata) */ keyword?: string; keywordAt?: number;
+  /** whiteboard: tarik panah dari area sebelumnya */ connect?: boolean;
 }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
 export interface Plan {
@@ -108,7 +111,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const st = personState(a, t, sc);
   const flip = a.flip ? -1 : 1;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
-  drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else drawCharacter(ctx, look, st);
   if (a.holds && PROPS_ALL[a.holds]) { const [hx, hy] = handPoint(st); withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
 }
@@ -261,7 +264,8 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
-      fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [] };
+      fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -288,6 +292,11 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
 /** SFX otomatis dari isi Plan */
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];
+  if (plan.style === 'whiteboard') { // goresan spidol tiap gambar & kata kunci, desis saat kamera bergeser
+    plan.scenes.forEach((s, i) => { const { times, kw } = wbTimeline(s); if (i > 0) out.push({ t: s.start - .15, name: 'whoosh-soft', gain: .6 });
+      for (const tt of times.values()) out.push({ t: tt, name: 'scribble', gain: .8 }); if (s.keyword) out.push({ t: kw, name: 'scribble' }); });
+    return out.sort((a, b) => a.t - b.t);
+  }
   plan.scenes.forEach((s, i) => {
     if (i < plan.scenes.length - 1) { const tr = s.transitionOut ?? 'blur'; out.push({ t: s.end - (tr.startsWith('cover') ? .45 : .25), name: tr === 'cover-water' ? 'splash' : tr === 'cut' ? 'swipe' : tr === 'zoom-through' ? 'whoosh' : 'whoosh-soft' }); }
     for (const a of s.actors) {
@@ -307,18 +316,89 @@ export function autoSfx(plan: Plan): SfxEvent[] {
   return out.sort((a, b) => a.t - b.t);
 }
 
-/** Whiteboard: papan putih, adegan bergeser ke samping saat berganti (seperti pindah ke area papan berikutnya). */
+// =====================================================================
+// WHITEBOARD: satu papan tulis panjang. Tiap adegan = satu area di papan.
+// Tangan menggambar isi area; setelah selesai, tangan & kamera bergeser ke area berikutnya.
+// Panah penghubung antar area, kata kunci tulisan tangan 3D, akhir: kamera mundur memperlihatkan papan.
+// =====================================================================
+const KW_COLORS = ['#E8483B', '#2F6FDB', '#F28C28', '#1E9E62', '#9B4DCA'];
+function boardLayout(F: Frame, n: number) {
+  const cols = F.v ? 2 : 3, gx = F.W * .18, gy = F.H * (F.v ? .06 : .12);
+  return Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols); let col = i % cols; if (row % 2) col = cols - 1 - col; return { x: col * (F.W + gx), y: row * (F.H * .82 + gy), row, col }; });
+}
+function wbTimeline(sc: Scene) {
+  const t0 = sc.start + .6; let auto = 0; const times = new Map<Actor, number>();
+  const order = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => (p.a.kind === 'person' ? 0 : 1) - (q.a.kind === 'person' ? 0 : 1) || p.i - q.i);
+  for (const { a } of order) times.set(a, a.enterAt != null ? Math.max(a.enterAt, t0) : t0 + (auto++) * .95);
+  const last = Math.max(t0, ...Array.from(times.values())) + .95;
+  const kw = sc.keyword ? Math.min(Math.max(sc.keywordAt ?? last, t0), sc.end - 1.2) : 0;
+  return { times, kw };
+}
+function bez(p0: number[], p1: number[], p2: number[], k: number) { return [(1 - k) * (1 - k) * p0[0] + 2 * (1 - k) * k * p1[0] + k * k * p2[0], (1 - k) * (1 - k) * p0[1] + 2 * (1 - k) * k * p1[1] + k * k * p2[1]]; }
+function drawKeyword(ctx: Ctx, F: Frame, text: string, k: number, colorIdx: number, t: number): [number, number] {
+  const size = (F.v ? 118 : 96) * F.u * (text.length > 14 ? .78 : 1); const col = KW_COLORS[colorIdx % KW_COLORS.length];
+  ctx.save(); ctx.font = `400 ${size}px "Permanent Marker", "Bangers", "Arial Black", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const x = F.W / 2, y = F.H * (F.v ? .2 : .14); const tw = Math.min(F.W * .9, ctx.measureText(text).width); const x0 = x - tw / 2;
+  ctx.beginPath(); ctx.rect(x0 - 30, y - size, (tw + 60) * k, size * 2.4); ctx.clip();
+  ctx.translate(x, y); ctx.rotate(-.03);
+  const sc = Math.min(1, F.W * .9 / Math.max(1, ctx.measureText(text).width)); ctx.scale(sc, sc);
+  for (let d = 10; d >= 1; d--) { ctx.fillStyle = d > 7 ? '#26221F' : '#3A3430'; ctx.fillText(text, d * .9, d); } // efek 3D
+  ctx.fillStyle = col; ctx.fillText(text, 0, 0);
+  ctx.lineWidth = 5; ctx.strokeStyle = '#26221F'; ctx.lineJoin = 'round'; ctx.strokeText(text, 0, 0);
+  ctx.globalAlpha *= .9; ctx.lineWidth = 3; ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(-tw / sc * .42, -size * .18); ctx.lineTo(-tw / sc * .34, -size * .22); ctx.stroke();
+  ctx.restore();
+  line(ctx, `M${x0},${y + size * .62} Q${x},${y + size * .72} ${x0 + tw},${y + size * .58}`, 9);
+  return [x0 + tw * k, y + Math.sin(k * 40) * size * .25];
+}
 function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
-  const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .45;
+  const F = frameOf(plan.orientation); const S = plan.scenes; const L = boardLayout(F, S.length);
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
-  const cur = S[i], prev = S[i - 1], next = S[i + 1];
-  let dx = 0;
-  if (next && t > cur.end - TR) dx = -easeIO(seg(t, cur.end - TR, cur.end)) * F.W;
-  if (prev && t < cur.start + TR) dx = (1 - easeIO(seg(t, cur.start, cur.start + TR))) * F.W;
-  ctx.save(); ctx.fillStyle = '#FBFBF7'; ctx.fillRect(0, 0, F.W, F.H);
-  ctx.translate(dx, 0); drawScene(ctx, plan, cur, t); ctx.restore();
-  // bingkai papan tipis
-  ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.06)'; ctx.lineWidth = 18 * F.u; ctx.strokeRect(0, 0, F.W, F.H); ctx.restore();
+  const cur = S[i];
+  // kamera: geser dari area sebelumnya ke area sekarang (pelan–cepat–pelan)
+  const center = (j: number) => [L[j].x + F.W / 2, L[j].y + F.H / 2];
+  const Z0 = F.v ? 1.14 : 1.08; let [cx, cy] = center(i); let z = Z0;
+  if (i > 0) { const k = easeIO(seg(t, cur.start - .15, cur.start + .55)); const [px, py] = center(i - 1); cx = lerp(px, cx, k); cy = lerp(py, cy, k); }
+  // akhir: mundur memperlihatkan seluruh papan
+  if (S.length >= 3 && i === S.length - 1) {
+    const k = easeIO(seg(t, plan.duration - 2.4, plan.duration - 1.2));
+    if (k > 0) { const xs = L.map(l => l.x), ys = L.map(l => l.y); const bx0 = Math.min(...xs), bx1 = Math.max(...xs) + F.W, by0 = Math.min(...ys), by1 = Math.max(...ys) + F.H;
+      const zf = Math.min(F.W / (bx1 - bx0), F.H / (by1 - by0)) * .95; cx = lerp(cx, (bx0 + bx1) / 2, k); cy = lerp(cy, (by0 + by1) / 2, k); z = lerp(Z0, zf, k); }
+  }
+  ctx.save(); ctx.fillStyle = '#FCFCF8'; ctx.fillRect(0, 0, F.W, F.H);
+  ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  let pen: [number, number] | null = null;
+  const toScreen = (x: number, y: number): [number, number] => [(x - cx) * z + F.W / 2, (y - cy) * z + F.H / 2];
+  for (let j = 0; j < S.length; j++) {
+    const sc = S[j]; if (t < sc.start - .15) break;
+    const ox = L[j].x, oy = L[j].y;
+    // panah penghubung dari area sebelumnya
+    if (j > 0 && sc.connect) {
+      const k = easeIO(seg(t, sc.start - .15, sc.start + .55));
+      const a = L[j - 1], b = L[j]; let p0: number[], p2: number[];
+      if (a.row === b.row) { const dir = b.x > a.x ? 1 : -1; p0 = [a.x + F.W * (dir > 0 ? .86 : .14), a.y + F.H * .5]; p2 = [b.x + F.W * (dir > 0 ? .1 : .9), b.y + F.H * .5]; }
+      else { p0 = [a.x + F.W * .5, a.y + F.H * .88]; p2 = [b.x + F.W * .5, b.y + F.H * .04]; }
+      const p1 = [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 - F.H * .08];
+      if (k > 0) { let d = `M${p0[0]},${p0[1]}`; const n = 16; for (let q = 1; q <= n; q++) { const pt = bez(p0, p1, p2, k * q / n); d += ` L${pt[0].toFixed(1)},${pt[1].toFixed(1)}`; } line(ctx, d, 10);
+        const tip = bez(p0, p1, p2, k), pre = bez(p0, p1, p2, Math.max(0, k - .04)); if (k >= 1) { const ang = Math.atan2(tip[1] - pre[1], tip[0] - pre[0]); const L2 = 46 * F.u; line(ctx, `M${tip[0] - Math.cos(ang - .5) * L2},${tip[1] - Math.sin(ang - .5) * L2} L${tip[0]},${tip[1]} L${tip[0] - Math.cos(ang + .5) * L2},${tip[1] - Math.sin(ang + .5) * L2}`, 10); }
+        if (k < 1) pen = toScreen(tip[0], tip[1]); }
+    }
+    const { times, kw } = wbTimeline(sc);
+    ctx.save(); ctx.translate(ox, oy);
+    for (const a of sc.actors) {
+      const rs = times.get(a)!; const k = seg(t, rs, rs + .9); if (k <= 0) continue;
+      if (a.exitAt != null && t > a.exitAt && a.anim !== 'vanish') continue;
+      if (k < 1) {
+        const [bx, by, bw, bh] = actorBox(F, a);
+        ctx.save(); ctx.beginPath(); ctx.rect(bx - 20, by - 20, (bw + 40) * k, bh + 40); ctx.clip();
+        if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc); ctx.restore();
+        const zig = Math.abs(((k * 7) % 2) - 1); pen = toScreen(ox + bx + bw * k, oy + by + bh * (.15 + .7 * zig));
+      } else { if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc); }
+    }
+    if (sc.keyword && t >= kw) { const k = seg(t, kw, kw + 1.0); const tip = drawKeyword(ctx, F, sc.keyword, k, j, t); if (k < 1) pen = toScreen(ox + tip[0], oy + tip[1]); }
+    ctx.restore();
+  }
+  ctx.restore();
+  if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }

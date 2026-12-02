@@ -254,6 +254,7 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
     try {
       const json = extractJson(raw); json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
+      if (style === 'whiteboard') delete json.sfx; // SFX whiteboard dibuat otomatis (goresan spidol)
       const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences);
       return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }
@@ -301,6 +302,11 @@ export function tidyPlan(plan: Plan, sentences: Sentence[] = []): { plan: Plan; 
     for (let k = 1; k < ents.length; k++) if (ents[k].enterAt! - ents[k - 1].enterAt! < .8) ents[k].enterAt = +(ents[k - 1].enterAt! + .8).toFixed(2);
     for (const a of ents) if (a.enterAt! > s.end - .6) a.enterAt = Math.max(s.start, s.end - .9);
   });
+  // whiteboard: slot atas (kata kunci) & bawah (subtitle) dipindah ke tengah; tanpa close-up
+  if (plan.style === 'whiteboard') {
+    const map: Record<string, string> = { top: 'mid', 'top-left': 'mid-left', 'top-right': 'mid-right', bottom: 'center', 'bottom-left': 'left', 'bottom-right': 'right', 'sky-left': 'mid-left', 'sky-right': 'mid-right', water: 'center' };
+    for (const sc of plan.scenes) for (const a of sc.actors) { if (a.kind === 'prop' && map[a.slot]) a.slot = map[a.slot] as any; if (a.kind === 'person') a.shot = 'full'; }
+  }
   // batasi benda "hidup" maksimal 2 per video
   let alive = 0; for (const s of plan.scenes) for (const a of s.actors) if (a.alive && ++alive > 2) { a.alive = false; notes.push(`"${a.name}" tidak dihidupkan (maksimal 2 per video)`); }
   // naskah yang terlewat (tidak ada adegan yang menutupinya) → catatan

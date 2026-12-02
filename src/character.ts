@@ -282,3 +282,9 @@ export function handPoint(st: CharState): [number, number] {
 }
 
 export function poseBlendK(t: number, t0: number) { return easeBack(seg(t, t0, t0 + .4)); }
+
+/** Posisi siku & tangan saat ini (dipakai gaya lain, mis. doodle whiteboard) */
+export function armsOf(st: CharState): { l: { e: [number, number]; h: [number, number]; type: string }; r: { e: [number, number]; h: [number, number]; type: string }; tilt: number; lean: number; knee: number } {
+  const pd = POSE[st.pose] ?? POSE.idle, pp = POSE[st.prevPose] ?? pd; const k = st.poseK;
+  return { l: mixArm(pp.l, pd.l, k), r: mixArm(pp.r, pd.r, k), tilt: lerp(pp.tilt ?? 0, pd.tilt ?? 0, k), lean: lerp(pp.lean ?? 0, pd.lean ?? 0, k), knee: lerp(pp.knee ?? 0, pd.knee ?? 0, k) };
+}

@@ -3,7 +3,7 @@
 window.ready=(async()=>{const raw=await (await fetch(''+(new URLSearchParams(location.search).get('plan')||'../examples/plan-mh370.json')+'')).json();const _st=new URLSearchParams(location.search).get('style');if(_st)raw.style=_st;const r=M.validatePlan(raw);window.plan=r.plan;window.warn=r.warnings;
  const c=document.getElementById('c');const s=M.canvasSize(plan.orientation);c.width=s.width;c.height=s.height;window.ctx=c.getContext('2d');return r.warnings;})();
 window.snap=t=>{M.renderFrame(ctx,plan,t);return document.getElementById('c').toDataURL('image/jpeg',.8);};
-window.doExport=async()=>{const vo=(new URLSearchParams(location.search).get('novo'))?null:await X.loadAudio('vo.wav');const bank=await X.loadSfxBank('../sfx/');const mix=await X.mixAudio(plan,vo,bank);
+window.doExport=async()=>{const vo=(new URLSearchParams(location.search).get('novo'))?null:await X.loadAudio('vo.wav');const bank=await X.loadSfxBank();const mix=await X.mixAudio(plan,vo,bank);
  const t0=performance.now();const r=await X.exportVideo(plan,{audio:mix});const b=new Uint8Array(await r.blob.arrayBuffer());
  let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
  return {ext:r.ext,secs:(performance.now()-t0)/1000,b64:btoa(s),nsfx:plan.sfx.length};};

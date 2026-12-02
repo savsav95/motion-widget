@@ -1,0 +1,155 @@
+{
+ "orientation": "vertical",
+ "duration": 26,
+ "style": "whiteboard",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 4.5,
+   "text": "Gaji Rina selalu habis di tengah bulan."
+  },
+  {
+   "start": 5,
+   "end": 9.5,
+   "text": "Ternyata uangnya bocor untuk jajan online."
+  },
+  {
+   "start": 10,
+   "end": 15,
+   "text": "Solusinya, sisihkan dulu untuk tabungan."
+  },
+  {
+   "start": 15.5,
+   "end": 20,
+   "text": "Baru sisanya dipakai belanja."
+  },
+  {
+   "start": 20.5,
+   "end": 24,
+   "text": "Hasilnya, tabungan terus bertambah!"
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5,
+   "bg": "plain",
+   "keyword": "GAJI HABIS?!",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "left",
+     "pose": "shrug",
+     "expr": "worry"
+    },
+    {
+     "kind": "prop",
+     "name": "wallet",
+     "slot": "mid-right",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 5,
+   "end": 10,
+   "bg": "plain",
+   "connect": true,
+   "keyword": "BOCOR",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "phone",
+     "slot": "mid-left",
+     "size": 0.9
+    },
+    {
+     "kind": "prop",
+     "name": "bag",
+     "slot": "mid-right",
+     "size": 0.7
+    },
+    {
+     "kind": "prop",
+     "name": "arrow-down",
+     "slot": "center",
+     "size": 0.6
+    }
+   ]
+  },
+  {
+   "start": 10,
+   "end": 15.5,
+   "bg": "plain",
+   "connect": true,
+   "keyword": "TABUNG DULU",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "pose": "hold",
+     "holds": "coin",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "piggy",
+     "slot": "mid-left",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 15.5,
+   "end": 20.5,
+   "bg": "plain",
+   "connect": true,
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "money-stack",
+     "slot": "mid-left",
+     "size": 0.8
+    },
+    {
+     "kind": "prop",
+     "name": "bag",
+     "slot": "mid-right",
+     "size": 0.6
+    },
+    {
+     "kind": "prop",
+     "name": "check",
+     "slot": "center",
+     "size": 0.5
+    }
+   ]
+  },
+  {
+   "start": 20.5,
+   "end": 26,
+   "bg": "plain",
+   "connect": true,
+   "keyword": "NAIK TERUS!",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "chart-up",
+     "slot": "mid",
+     "size": 1.0
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "pose": "cheer",
+     "expr": "happy",
+     "size": 0.8
+    }
+   ]
+  }
+ ]
+}
