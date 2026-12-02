@@ -187,7 +187,7 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation); const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  ctx.save(); applyCam(ctx, F, cam, .45); (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); ctx.restore();
+  ctx.save(); applyCam(ctx, F, cam, .45); RS.bg = true; try { (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; } ctx.restore();
   ctx.save(); applyCam(ctx, F, cam, 1);
   const bubble = (a: Actor) => (a.name === 'thought' || a.name === 'speech') ? 2 : a.kind === 'person' ? 1 : 0;
   const ordered = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => bubble(p.a) - bubble(q.a) || p.i - q.i).map(p => p.a);
@@ -214,7 +214,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
   if (sc.fg === 'desk' || sc.fg === 'counter') FG[sc.fg](ctx, F, t);
   ctx.restore();
-  if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter') { ctx.save(); applyCam(ctx, F, cam, 1.6); FG[sc.fg]?.(ctx, F, t); ctx.restore(); }
+  if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter') { ctx.save(); applyCam(ctx, F, cam, 1.6); RS.bg = true; try { FG[sc.fg]?.(ctx, F, t); } finally { RS.bg = false; } ctx.restore(); }
 }
 
 // ===================== Frame lengkap + transisi =====================
@@ -223,7 +223,7 @@ function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
-  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : 'flat';
+  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : 'flat'; RS.t = t;
   if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;

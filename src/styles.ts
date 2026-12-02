@@ -34,8 +34,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .7 }] }] }, sampleT: 1.6,
   },
   whiteboard: {
-    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Digambar tangan di papan putih', ready: true, subtitles: true,
-    desc: 'Garis spidol yang tergambar pelan-pelan, tangan memegang spidol. Cocok untuk edukasi, sejarah, kesehatan.',
+    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Sketsa spidol berwarna, digambar tangan', ready: true, subtitles: true,
+    desc: 'Garis tangan bergores dan warna arsiran spidol, digambar satu per satu oleh tangan berspidol di papan putih. Cocok untuk edukasi, sejarah, kesehatan.',
     subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", cursive', size: 70, color: '#1E1B3A', stroke: '#FFFFFF', strokeW: 10, y: .82 },
     promptRules: `- Di gaya ini, setiap tokoh/benda DIGAMBAR satu per satu oleh tangan berspidol (±0.9 detik per aktor). Isi warna sangat pudar, garis hitam.
 - Maksimal 3 aktor per adegan. Biarkan sistem mengatur urutan gambar (tanpa enterAt), atau beri enterAt berjarak minimal 1 detik.

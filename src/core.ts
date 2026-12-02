@@ -28,61 +28,116 @@ export const seg = (t: number, a: number, b: number) => clamp((t - a) / (b - a))
 export const rnd = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 const cache = new Map<string, Path2D>();
-export function P(d: string): Path2D { let p = cache.get(d); if (!p) { p = new Path2D(d); cache.set(d, p); } return p; }
+export function P(d: string): Path2D { let p = cache.get(d); if (!p) { p = new Path2D(d); if (cache.size > 8000) cache.delete(cache.keys().next().value as string); cache.set(d, p); } return p; }
 
 // =====================================================================
 // Mode render: menentukan CARA menggambar (gaya visual) tanpa mengubah aset.
 //   flat       = warna blok + outline gelap (gaya asli)
-//   whiteboard = garis spidol hitam bergetar, isi warna sangat pudar, bayangan diarsir
+//   whiteboard = sketsa spidol: garis tangan bergores ganda, isi berupa ARSIRAN spidol berwarna cerah
+//                (rough.js), garis sedikit "bergetar" seperti animasi gambar tangan
 // =====================================================================
+import rough from 'roughjs';
 export type RenderMode = 'flat' | 'whiteboard';
-export const RS = { mode: 'flat' as RenderMode, raw: 0 };
+export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false };
 /** gambar tanpa terpengaruh mode (mis. tangan berwarna di whiteboard) */
 export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
-const WB_INK = '#232323';
+const WB_INK = '#26221F';
 function hexRgb(h: string): [number, number, number] | null { const m = /^#([0-9a-f]{6})$/i.exec(h); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 const lum = (c: [number, number, number]) => (.299 * c[0] + .587 * c[1] + .114 * c[2]) / 255;
-function wbFill(c: string): string | null {
-  const rgb = hexRgb(c); if (!rgb) return null;
-  const k = .84; const m = rgb.map(v => Math.round(v + (255 - v) * k)); return `rgb(${m[0]},${m[1]},${m[2]})`;
+/** warna pastel → warna spidol (lebih jenuh & tegas) */
+const markerCache = new Map<string, string | null>();
+export function marker(c: string): string | null {
+  const ck = (RS.bg ? 'b' : 'f') + c;
+  if (markerCache.has(ck)) return markerCache.get(ck)!;
+  const rgb = hexRgb(c); let out: string | null = null;
+  if (rgb) {
+    const [r, g, b] = rgb.map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, sat = 0; const l = (mx + mn) / 2;
+    if (mx !== mn) { const d = mx - mn; sat = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+    if (l > .88) out = null; // putih/krem terang → kertas
+    else if (l < .3) out = RS.bg ? '#5A5550' : WB_INK;
+    else if (RS.bg) { const s2 = Math.min(.75, sat * .9 + .1), l2 = Math.max(.66, Math.min(.8, l * .95)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
+    else { const s2 = Math.min(1, sat * 1.25 + .18), l2 = Math.max(.42, Math.min(.62, l * .82)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
+  }
+  markerCache.set(ck, out); return out;
 }
-const hatchCache = new WeakMap<object, CanvasPattern | null>();
-function hatch(ctx: Ctx): CanvasPattern | string {
-  let p = hatchCache.get(ctx); if (p !== undefined) return p ?? 'rgba(0,0,0,.08)';
-  try { const c = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(18, 18) : Object.assign(document.createElement('canvas'), { width: 18, height: 18 })) as any; const g = c.getContext('2d'); g.strokeStyle = 'rgba(35,35,35,.55)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-2, 20); g.lineTo(20, -2); g.stroke(); p = ctx.createPattern(c, 'repeat'); } catch { p = null; }
-  hatchCache.set(ctx, p); return p ?? 'rgba(0,0,0,.08)';
-}
+const SKINS = new Set(['#F5CDB3', '#E9B798', '#D9A27C', '#C48A63', '#A8704B', '#8E5A39', '#E9ECF2', '#CDD2E0', '#F1C7A6']);
 const wb = () => RS.mode === 'whiteboard' && RS.raw === 0;
+export const isWB = wb;
+
+// ---- rough.js: ubah path SVG jadi sketsa (hasil di-cache agar render tetap cepat) ----
+const gen = rough.generator();
+type RSet = { kind: 'stroke' | 'sketch' | 'fill'; p: Path2D };
+const roughCache = new Map<string, RSet[]>();
+function opsToPath(ops: { op: string; data: number[] }[]): Path2D {
+  const p = new Path2D();
+  for (const o of ops) { const d = o.data; if (o.op === 'move') p.moveTo(d[0], d[1]); else if (o.op === 'bcurveTo') p.bezierCurveTo(d[0], d[1], d[2], d[3], d[4], d[5]); else if (o.op === 'lineTo') p.lineTo(d[0], d[1]); }
+  return p;
+}
+function roughSets(d: string, fill: string | null, stroke: boolean, w: number, seed: number, angle = -41): RSet[] {
+  const key = `${seed}|${RS.bg ? 1 : 0}|${fill ?? ''}|${stroke ? 1 : 0}|${w}|${angle}|${d}`;
+  let sets: RSet[] | undefined = roughCache.get(key);
+  if (!sets) {
+    try {
+      const dr = gen.path(d, { seed, roughness: 1.15, bowing: 1.1, strokeWidth: w, stroke: stroke ? WB_INK : 'none', fill: fill ?? undefined,
+        fillStyle: 'hachure', hachureAngle: angle, hachureGap: RS.bg ? 16 : 8.5, fillWeight: RS.bg ? 3 : 3.4, maxRandomnessOffset: 2.4, curveStepCount: 7 } as any);
+      sets = dr.sets.map((st: any) => ({ kind: st.type === 'path' ? 'stroke' : st.type === 'fillSketch' ? 'sketch' : 'fill', p: opsToPath(st.ops) } as RSet));
+    } catch { sets = []; }
+    if (roughCache.size > 6000) roughCache.delete(roughCache.keys().next().value as string);
+    roughCache.set(key, sets!);
+  }
+  return sets!;
+}
+function drawRough(ctx: Ctx, sets: RSet[], fill: string | null, w: number) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const st of sets) {
+    if (st.kind === 'stroke') { ctx.strokeStyle = RS.bg ? '#4A4542' : WB_INK; ctx.lineWidth = Math.max(2.4, w * (RS.bg ? .5 : .62)); ctx.stroke(st.p); }
+    else if (st.kind === 'sketch' && fill) { ctx.strokeStyle = fill; ctx.lineWidth = 3.6; ctx.stroke(st.p); }
+    else if (st.kind === 'fill' && fill) { ctx.fillStyle = fill; ctx.fill(st.p); }
+  }
+}
+const seedNow = () => 1 + (Math.floor(RS.t * 6) % 3); // garis "bergetar" 6×/detik (3 variasi)
 
 /** isi + outline gelap */
 export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string = true, w = SW) {
+  if (wb()) { wbShape(ctx, d, fill, stroke, w); return; }
   const p = typeof d === 'string' ? P(d) : d;
-  if (wb()) {
-    if (fill) { const f = wbFill(fill); if (f) { ctx.fillStyle = f; ctx.fill(p); } }
-    let sc: string | null = null, lw = w;
-    if (stroke) { sc = stroke === true ? WB_INK : stroke; const rgb = hexRgb(sc); if (rgb && lum(rgb) > .85) sc = null; else sc = WB_INK; lw = Math.max(w, 5); }
-    else if (fill) { const rgb = hexRgb(fill); if (rgb && lum(rgb) < .97) { sc = WB_INK; lw = 3.2; } }
-    if (sc) {
-      ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = sc; ctx.lineWidth = lw; ctx.stroke(p);
-      const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .35; ctx.save(); ctx.translate(1.8, 1.2); ctx.lineWidth = lw * .6; ctx.stroke(p); ctx.restore(); ctx.globalAlpha = pa;
-    }
-    return;
-  }
   if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
   if (stroke) { ctx.strokeStyle = stroke === true ? C.O : stroke; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
+}
+function wbShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string, w: number) {
+  const mf = fill ? marker(fill) : null;
+  let doStroke = !!stroke; if (typeof stroke === 'string') { const rgb = hexRgb(stroke); if (rgb && lum(rgb) > .85) doStroke = false; }
+  if (typeof d !== 'string') { // Path2D (jarang): isi tipis + garis
+    if (mf) { const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .55; ctx.fillStyle = mf; ctx.fill(d); ctx.globalAlpha = pa; }
+    if (doStroke) { ctx.strokeStyle = WB_INK; ctx.lineWidth = Math.max(3, w * .7); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(d); }
+    return;
+  }
+  if (!doStroke) { // detail tanpa garis (pipi, jendela, sorotan): isi spidol polos
+    if (mf) { const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .85; ctx.fillStyle = mf; ctx.fill(P(d)); ctx.globalAlpha = pa; }
+    return;
+  }
+  if (mf === WB_INK) { ctx.fillStyle = WB_INK; ctx.fill(P(d)); drawRough(ctx, roughSets(d, null, true, w, seedNow()), null, w); return; }
+  if (fill && SKINS.has(fill.toUpperCase())) { ctx.fillStyle = fill; ctx.fill(P(d)); drawRough(ctx, roughSets(d, null, true, w, seedNow()), null, w); return; } // kulit: polos lembut, wajah tetap jelas
+  drawRough(ctx, roughSets(d, mf, true, w, seedNow()), mf, w);
 }
 /** isi saja (untuk bayangan/sorotan) */
 export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) {
   const pa = ctx.globalAlpha;
-  if (wb()) { const rgb = hexRgb(fill); if (rgb && lum(rgb) > .8) return; ctx.globalAlpha = pa * .9; ctx.fillStyle = hatch(ctx); ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa; return; }
+  if (wb()) { // bayangan → arsiran silang warna spidol lebih gelap
+    const rgb = hexRgb(fill); if (rgb && lum(rgb) > .86) return; const mf = marker(fill); if (!mf) return;
+    if (typeof d === 'string') { ctx.globalAlpha = pa * .8; drawRough(ctx, roughSets(d, mf, false, 3, seedNow(), 45), mf, 3); ctx.globalAlpha = pa; }
+    return;
+  }
   ctx.globalAlpha = pa * alpha; ctx.fillStyle = fill; ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa;
 }
 /** latar penuh (mengikuti mode) */
-export function bgFill(ctx: Ctx, col: string): string { return wb() ? '#FBFBF7' : col; }
+export function bgFill(ctx: Ctx, col: string): string { return wb() ? '#FCFCF8' : col; }
+const rrD = (x: number, y: number, w: number, h: number, r: number) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); return `M${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} L${x + r},${y + h} Q${x},${y + h} ${x},${y + h - r} L${x},${y + r} Q${x},${y} ${x + r},${y}Z`; };
+const ellD = (x: number, y: number, rx: number, ry: number) => `M${x - rx},${y} C${x - rx},${y - ry * .552} ${x - rx * .552},${y - ry} ${x},${y - ry} C${x + rx * .552},${y - ry} ${x + rx},${y - ry * .552} ${x + rx},${y} C${x + rx},${y + ry * .552} ${x + rx * .552},${y + ry} ${x},${y + ry} C${x - rx * .552},${y + ry} ${x - rx},${y + ry * .552} ${x - rx},${y}Z`;
 export function rr(x: number, y: number, w: number, h: number, r: number): Path2D { const p = new Path2D(); (p as any).roundRect ? (p as any).roundRect(x, y, w, h, r) : p.rect(x, y, w, h); return p; }
-export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, stroke: boolean | string = true, lw = SW) { sh(ctx, rr(x, y, w, h, r), fill, stroke, lw); }
-export function circ(ctx: Ctx, x: number, y: number, r: number, fill: string | null, stroke: boolean | string = true, w = SW) { const p = new Path2D(); p.arc(x, y, Math.max(.01, r), 0, Math.PI * 2); sh(ctx, p, fill, stroke, w); }
-export function ell(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string | null, stroke: boolean | string = true, rot = 0, w = SW) { const p = new Path2D(); p.ellipse(x, y, Math.max(.01, rx), Math.max(.01, ry), rot, 0, Math.PI * 2); sh(ctx, p, fill, stroke, w); }
+export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, stroke: boolean | string = true, lw = SW) { sh(ctx, wb() ? rrD(x, y, w, h, r) : rr(x, y, w, h, r), fill, stroke, lw); }
+export function circ(ctx: Ctx, x: number, y: number, r: number, fill: string | null, stroke: boolean | string = true, w = SW) { if (wb()) { sh(ctx, ellD(x, y, Math.max(.01, r), Math.max(.01, r)), fill, stroke, w); return; } const p = new Path2D(); p.arc(x, y, Math.max(.01, r), 0, Math.PI * 2); sh(ctx, p, fill, stroke, w); }
+export function ell(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string | null, stroke: boolean | string = true, rot = 0, w = SW) { if (wb() && !rot) { sh(ctx, ellD(x, y, Math.max(.01, rx), Math.max(.01, ry)), fill, stroke, w); return; } const p = new Path2D(); p.ellipse(x, y, Math.max(.01, rx), Math.max(.01, ry), rot, 0, Math.PI * 2); sh(ctx, p, fill, stroke, w); }
 export function line(ctx: Ctx, d: string, w = SW, col = C.O) { sh(ctx, d, null, col, w); }
 /** garis sorot putih */
 export function hl(ctx: Ctx, d: string, w = 7, col = C.white, a = .9) { const pa = ctx.globalAlpha; ctx.globalAlpha = pa * a; line(ctx, d, w, col); ctx.globalAlpha = pa; }
@@ -92,14 +147,26 @@ export function withT(ctx: Ctx, x: number, y: number, rot: number, s: number, fn
 /** pipa/tabung tebal ber-outline (lengan, gagang, batang) */
 export function tube(ctx: Ctx, d: string, col: string, w: number) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (wb()) { ctx.strokeStyle = WB_INK; ctx.lineWidth = w + 10; ctx.stroke(P(d)); ctx.strokeStyle = wbFill(col) ?? '#FFFFFF'; ctx.lineWidth = w; ctx.stroke(P(d)); return; }
+  if (wb()) {
+    const mf = marker(col);
+    ctx.strokeStyle = WB_INK; ctx.lineWidth = w + 7; ctx.stroke(P(d));
+    ctx.strokeStyle = '#FCFCF8'; ctx.lineWidth = w; ctx.stroke(P(d));
+    if (mf) { ctx.strokeStyle = markerHatch(ctx, mf); ctx.lineWidth = w - 4; ctx.stroke(P(d)); }
+    return;
+  }
   ctx.strokeStyle = C.O; ctx.lineWidth = w + SW * 2; ctx.stroke(P(d));
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(P(d));
+}
+const hatchCache = new Map<string, CanvasPattern | string>();
+function markerHatch(ctx: Ctx, col: string): CanvasPattern | string {
+  let p = hatchCache.get(col); if (p) return p;
+  try { const c = (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(12, 12) : Object.assign(document.createElement('canvas'), { width: 12, height: 12 })) as any; const g = c.getContext('2d'); g.strokeStyle = col; g.lineWidth = 3.4; g.lineCap = 'round'; for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(o - 2, 14); g.lineTo(o + 14, -2); g.stroke(); } p = ctx.createPattern(c, 'repeat') ?? col; } catch { p = col; }
+  hatchCache.set(col, p); return p;
 }
 export function sparkle(ctx: Ctx, x: number, y: number, s: number, col = C.white) { withT(ctx, x, y, 0, s, () => sh(ctx, 'M0,-14 Q2,-2 14,0 Q2,2 0,14 Q-2,2 -14,0 Q-2,-2 0,-14Z', col, false)); }
 export function glyph(ctx: Ctx, ch: string, col: string, size = 300, outline = true) {
   ctx.font = `900 ${size}px "Arial Black", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (wb()) { ctx.lineWidth = 6; ctx.strokeStyle = WB_INK; ctx.strokeText(ch, 0, size * .03); ctx.fillStyle = wbFill(col) ?? '#fff'; ctx.fillText(ch, 0, size * .03); return; }
+  if (wb()) { ctx.fillStyle = marker(col) ?? '#fff'; ctx.fillText(ch, 0, size * .03); ctx.lineWidth = 6; ctx.strokeStyle = WB_INK; ctx.strokeText(ch, 0, size * .03); return; }
   if (outline) { ctx.lineWidth = 12; ctx.strokeStyle = C.O; ctx.lineJoin = 'round'; ctx.strokeText(ch, 0, size * .03); }
   ctx.fillStyle = col; ctx.fillText(ch, 0, size * .03);
 }
