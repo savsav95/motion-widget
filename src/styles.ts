@@ -50,18 +50,18 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'piggy', slot: 'mid-left', size: .8 }] }] }, sampleT: 3.3,
   },
   stickman: {
-    id: 'stickman', name: 'Stickman', tagline: 'Tokoh lidi yang lucu dan ekspresif', ready: true, subtitles: true,
-    desc: 'Tokoh lidi bergaris tebal, gerak cepat dan lucu, latar sederhana. Cocok untuk humor, motivasi, keuangan sehari-hari.',
-    subtitle: { font: SANS, size: 58, color: '#141414', stroke: '#FFFFFF', strokeW: 14, y: .84 },
-    promptRules: `- Tokoh lidi, nuansa KOMEDI & ekspresif. Lebih sering ganti pose/ekspresi (2–3 "events" per adegan) tepat di kata penekanan.
-- Latar akan tampil sebagai garis abu-abu tipis; pilih latar tempat bila kalimat menyebut tempat, selain itu "plain".
-- Pakai reaksi berlebihan: shock, facepalm, cheer, scared, shrug. Shot "close" untuk punchline (maks. 1 dari 4 adegan).
-- Transisi "cut" untuk ketukan cepat, "zoom-through" untuk lompatan; "blur" sesekali.
-- Benda penjelas besar dan jelas (size 0.8–1.2).`,
-    sample: { orientation: 'vertical', duration: 4, style: 'stickman', scenes: [{ start: 0, end: 4, bg: 'office', actors: [
-      { kind: 'person', character: 'man', slot: 'left', pose: 'shock', expr: 'shock' },
-      { kind: 'prop', name: 'chart-down', slot: 'mid-right', size: .85 },
-      { kind: 'prop', name: 'money', slot: 'top-right', anim: 'float', size: .6 }] }] }, sampleT: 1.6,
+    id: 'stickman', name: 'Stickman', tagline: 'Komik harian kepala putih, judul besar', ready: true, subtitles: true,
+    desc: 'Tokoh lidi berkepala putih dengan ekspresi datar yang lucu, latar ilustrasi sehari-hari, dan judul besar di atas sebagai pemancing. Cocok untuk komedi, relatable, motivasi, keuangan.',
+    subtitle: { font: '800 {s}px "Fredoka", "Poppins", system-ui, sans-serif', size: 56, color: '#FFFFFF', stroke: '#1F2A44', strokeW: 13, y: .86 },
+    promptRules: `- Gaya komik harian Indonesia: tokoh lidi berkepala putih, ekspresi DATAR/lucu (neutral, sleepy, smirk, worry, angry) dengan sesekali reaksi kaget. Humor relatable.
+- Tokoh: man (biasa), woman (sanggul), elder (kacamata), kid (topi), villager (peci), businessman (dasi), king (mahkota), warrior (helm), doctor, ghost.
+- WAJIB isi "keyword" di SETIAP adegan sebagai JUDUL BESAR di atas layar: format "BARIS KECIL|BARIS BESAR" (mis. "KATANYA|UDAH OTW", "PAS GAJIAN|LANGSUNG HABIS"), atau satu baris saja. Maks. 3 kata per baris, bahasa santai.
+- Latar tempat sehari-hari yang sesuai (livingroom, kitchen, office, market, city-night, city-day, village, park, bedroom); latar tampil lembut tanpa garis.
+- Jangan pakai slot "top", "top-left", "top-right" (dipakai judul). Tokoh di "left"/"right"/"center".
+- Ganti ekspresi di kata penekanan (1–2 events). Transisi "cut" untuk ketukan komedi, "blur" untuk ganti tempat.`,
+    sample: { orientation: 'vertical', duration: 4, style: 'stickman', scenes: [{ start: 0, end: 4, bg: 'city-night', keyword: 'KATANYA|UDAH OTW', actors: [
+      { kind: 'person', character: 'man', slot: 'left', pose: 'idle', expr: 'neutral', gaze: 'right' },
+      { kind: 'person', character: 'villager', slot: 'right', pose: 'walk', expr: 'smirk' }] }] }, sampleT: 1.4,
   },
   caveman: {
     id: 'caveman', name: 'Stickman Manusia Purba', tagline: 'Zaman batu: gua, api, mamut', ready: true, subtitles: true,
@@ -148,7 +148,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Cinzel:wght@700&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -156,7 +156,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Cinzel'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

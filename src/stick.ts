@@ -4,6 +4,7 @@
  * Pose & ekspresi sama dengan tokoh lain (memakai armsOf).
  */
 import { Ctx, sh, circ, ell, line, withT, lerp } from './core';
+import type { CharacterName } from './character';
 import { Look, CharState, armsOf } from './character';
 import { face } from './doodle';
 
@@ -76,4 +77,99 @@ export function drawStickPerson(ctx: Ctx, L: Look, st: CharState, cave = false) 
       if (cave) { sh(ctx, 'M-30,-80 Q0,-100 30,-80 L20,-64 L-20,-64Z', '#E8E0D0', true, 5); } // tulang di rambut
     });
   });
+}
+
+// =====================================================================
+// STICKMAN (gaya komik harian): kepala bulat putih bergaris gelap, wajah datar
+// lucu, badan & anggota tubuh berupa tabung tipis terang bergaris, sepatu berwarna.
+// =====================================================================
+const OUT = '#1F2A44', LIMB = '#E6EDF7', LIMB2 = '#C9D5E6';
+interface TubeLook { acc: 'none' | 'peci' | 'bun' | 'glasses' | 'crown' | 'helmet' | 'tie' | 'cap' | 'tuft' | 'hijab'; shoes: string; scale?: number; accCol?: string; pale?: boolean; }
+export const TUBE: Record<CharacterName, TubeLook> = {
+  man: { acc: 'tuft', shoes: '#D9433B' },
+  woman: { acc: 'bun', shoes: '#E86AA0' },
+  elder: { acc: 'glasses', shoes: '#6B5A48' },
+  kid: { acc: 'cap', shoes: '#F2B530', accCol: '#3E7FD9', scale: .78 },
+  doctor: { acc: 'glasses', shoes: '#FFFFFF' },
+  king: { acc: 'crown', shoes: '#8E2F2B' },
+  warrior: { acc: 'helmet', shoes: '#5E4A36' },
+  ghost: { acc: 'none', shoes: '#FFFFFF', pale: true },
+  businessman: { acc: 'tie', shoes: '#2A2A2A' },
+  villager: { acc: 'peci', shoes: '#3E7FD9' },
+};
+function tubeSeg(ctx: Ctx, d: string, w: number, fill: string) {
+  const p = new Path2D(d); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = OUT; ctx.lineWidth = w + 9; ctx.stroke(p); ctx.strokeStyle = fill; ctx.lineWidth = w; ctx.stroke(p);
+}
+function tubeFace(ctx: Ctx, st: CharState) {
+  const [lx, ly] = st.look; const ex = lx * 7, ey = ly * 5; const e = st.expr;
+  const big = e === 'shock' || e === 'scared';
+  for (const x of [-22, 22]) {
+    if (st.blink && !big) { line(ctx, `M${x - 9},6 L${x + 9},6`, 5, OUT); continue; }
+    if (e === 'happy' || (e === 'wink' && x > 0)) { line(ctx, `M${x - 10},8 Q${x},-4 ${x + 10},8`, 5, OUT); continue; }
+    if (big) { circ(ctx, x, 2, 14, '#FFFFFF', OUT, 4); circ(ctx, x + ex, 3 + ey, 5, OUT, false); continue; }
+    ell(ctx, x + ex, 5 + ey, 6.5, 8.5, OUT, false);
+    if (e === 'neutral' || e === 'sleepy' || e === 'smirk' || e === 'think') line(ctx, `M${x - 11},${e === 'sleepy' ? 6 : 0} L${x + 11},${e === 'sleepy' ? 6 : 0}`, 5, OUT); // kelopak setengah: wajah datar
+  }
+  const brow = (l: string, r: string) => { line(ctx, l, 5, OUT); line(ctx, r, 5, OUT); };
+  if (e === 'angry') brow('M-34,-18 L-12,-10', 'M12,-10 L34,-18');
+  else if (e === 'sad' || e === 'worry' || e === 'scared') brow('M-32,-10 L-12,-18', 'M12,-18 L32,-10');
+  else if (e === 'shock') brow('M-34,-24 Q-22,-32 -10,-24', 'M10,-24 Q22,-32 34,-24');
+  else if (e === 'think' || e === 'smirk') brow('M-32,-14 L-12,-16', 'M12,-22 L32,-16');
+  else brow('M-32,-14 L-12,-14', 'M12,-14 L32,-14');
+  switch (e) {
+    case 'happy': case 'wink': sh(ctx, 'M-16,28 Q0,46 16,28Z', OUT, OUT, 3); break;
+    case 'talk': ell(ctx, 0, 34, 9, 3 + 7 * st.mouth, OUT, false); break;
+    case 'shock': ell(ctx, 0, 38, 9, 12, OUT, false); break;
+    case 'scared': line(ctx, 'M-14,36 L-7,30 L0,36 L7,30 L14,36', 4, OUT); break;
+    case 'sad': line(ctx, 'M-12,38 Q0,30 12,38', 5, OUT); break;
+    case 'angry': line(ctx, 'M-12,36 L12,34', 5, OUT); break;
+    case 'smirk': line(ctx, 'M-8,34 L14,28', 5, OUT); break;
+    case 'worry': line(ctx, 'M-12,34 Q-4,30 2,34 Q8,38 14,34', 4, OUT); break;
+    default: line(ctx, 'M-8,34 L8,34', 5, OUT);
+  }
+}
+function tubeAcc(ctx: Ctx, T: TubeLook) {
+  switch (T.acc) {
+    case 'peci': sh(ctx, 'M-48,-48 L-44,-84 Q0,-94 44,-84 L48,-48 Q0,-58 -48,-48Z', '#1E1E24', OUT, 5); break;
+    case 'bun': circ(ctx, 0, -74, 22, '#22222A', OUT, 4); sh(ctx, 'M-66,-6 Q-70,-70 0,-74 Q70,-70 66,-6 Q46,-44 0,-46 Q-46,-44 -66,-6Z', '#22222A', OUT, 4); break;
+    case 'glasses': circ(ctx, -22, 4, 15, null, OUT, 4); circ(ctx, 22, 4, 15, null, OUT, 4); line(ctx, 'M-7,2 L7,2', 4, OUT); break;
+    case 'crown': sh(ctx, 'M-42,-56 L-50,-106 L-24,-82 L0,-114 L24,-82 L50,-106 L42,-56 Q0,-66 -42,-56Z', '#F2C230', OUT, 5); break;
+    case 'helmet': sh(ctx, 'M-72,-4 Q-76,-82 0,-88 Q76,-82 72,-4 L56,-4 L52,-30 L-52,-30 L-56,-4Z', '#9AA0A8', OUT, 5); break;
+    case 'cap': sh(ctx, 'M-66,-20 Q-64,-78 0,-80 Q64,-78 66,-20Z', T.accCol ?? '#3E7FD9', OUT, 5); sh(ctx, 'M20,-26 L96,-20 Q90,-8 26,-12Z', T.accCol ?? '#3E7FD9', OUT, 5); break;
+    case 'tuft': line(ctx, 'M-6,-70 Q-2,-92 12,-98 M6,-70 Q14,-88 28,-90', 5, OUT); break;
+    default: break;
+  }
+}
+
+/** Stickman tabung. (0,0) = pinggul; tinggi ±640 px. */
+export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState) {
+  const T = TUBE[who] ?? TUBE.man; const A = armsOf(st); const breathe = Math.sin(st.t * 2.6) * 2;
+  const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 40 : 26) : 0;
+  const fill = T.pale ? '#F4F6FA' : LIMB;
+  ctx.save(); if (T.pale) ctx.globalAlpha *= .9;
+  ctx.save(); ctx.globalAlpha *= .2; ell(ctx, 0, 262, 100, 14, OUT, false); ctx.restore();
+  // kaki
+  for (const [x, s] of [[-8, sw], [8, -sw]] as const) {
+    const side = x < 0 ? -1 : 1; const kx = side * 22 + s * .5 + side * A.knee * .5, ky = 125 - A.knee; const fx = side * 34 + s * 1.2, fy = 246;
+    tubeSeg(ctx, `M${x},0 Q${kx},${ky} ${fx},${fy}`, 15, fill);
+    sh(ctx, `M${fx - 14 * side},${fy - 8} Q${fx + 30 * side},${fy - 14} ${fx + 36 * side},${fy + 6} Q${fx + 30 * side},${fy + 16} ${fx - 14 * side},${fy + 14}Z`, T.shoes, OUT, 5);
+  }
+  withT(ctx, 0, A.knee * .6, A.lean, 1, () => {
+    tubeSeg(ctx, 'M0,6 L0,-226', 17, fill);
+    if (T.acc === 'tie') sh(ctx, 'M-8,-210 L8,-210 L12,-140 L0,-126 L-12,-140Z', '#C8323A', OUT, 4);
+    const shY = -204 + breathe * .3;
+    for (const arm of [A.l, A.r]) {
+      const ex = arm.e[0] * .72, ey = arm.e[1] + 6, hx = arm.h[0] * .76, hy = arm.h[1] + 8;
+      tubeSeg(ctx, `M0,${shY} Q${lerp(0, ex, .6)},${lerp(shY, ey, .4)} ${ex},${ey} L${hx},${hy}`, 13, fill);
+      circ(ctx, hx, hy, 10, fill, OUT, 4);
+    }
+    withT(ctx, 0, -300 + breathe * .4, A.tilt, 1, () => {
+      if (T.acc === 'hijab') sh(ctx, 'M-84,90 Q-92,-80 0,-90 Q92,-80 84,90Z', T.accCol ?? '#2F9E73', OUT, 5);
+      circ(ctx, 0, 0, 70, T.pale ? '#F4F6FA' : '#FFFFFF', OUT, 6);
+      ctx.save(); ctx.globalAlpha *= .5; sh(ctx, 'M40,-50 Q78,0 40,52 Q60,0 40,-50Z', LIMB2, false); ctx.restore();
+      tubeFace(ctx, st); tubeAcc(ctx, T);
+    });
+  });
+  ctx.restore();
 }

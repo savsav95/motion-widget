@@ -6,7 +6,7 @@
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
-import { drawStickPerson } from './stick';
+import { drawStickPerson, drawStickTube } from './stick';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
@@ -98,7 +98,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
-  const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.08 : 1);
+  const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.15 : 1);
   let s = base, alpha = 1;
   const shot = a.shot ?? 'full';
   if (shot !== 'full') x = F.W / 2;
@@ -112,7 +112,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const st = personState(a, t, sc);
   const flip = a.flip ? -1 : 1;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
-  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else drawCharacter(ctx, look, st);
   if (a.holds && PROPS_ALL[a.holds]) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
 }
@@ -222,6 +222,21 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
 }
 
 // ===================== Frame lengkap + transisi =====================
+/** Judul besar (hook) di atas: "BARIS KECIL|BARIS BESAR" — huruf tebal membulat, garis gelap, bayangan, muncul memantul. */
+function drawCaption(ctx: Ctx, F: Frame, text: string, lt: number) {
+  if (lt < 0) return; const k = easeBack(seg(lt, 0, .32));
+  const parts = text.split('|').map(x => x.trim()).filter(Boolean); const small = parts.length > 1 ? parts[0] : ''; const big = parts.length > 1 ? parts[1] : parts[0];
+  const font = (sz: number) => `800 ${sz}px "Fredoka", "Baloo 2", "Poppins", "Arial Rounded MT Bold", system-ui, sans-serif`;
+  const drawLine = (txt: string, y: number, size: number, col: string) => {
+    ctx.save(); ctx.font = font(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const sc = Math.min(1, F.W * .9 / Math.max(1, ctx.measureText(txt).width)); ctx.translate(F.W / 2, y); ctx.scale(sc * k, sc * k);
+    ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(txt, 0, size * .07);
+    ctx.lineWidth = size * .16; ctx.strokeStyle = '#1F2A44'; ctx.strokeText(txt, 0, 0); ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore();
+  };
+  const u = F.u, base = F.v ? F.H * .2 : F.H * .17;
+  if (small) drawLine(small.toUpperCase(), base - 105 * u, 76 * u, '#FFFFFF');
+  drawLine(big.toUpperCase(), base, 150 * u, '#FFC93C');
+}
 let off: any = null;
 function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.height !== H) off = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off.getContext('2d'); }
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
@@ -248,6 +263,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   };
   if (next && outT.startsWith('cover')) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
   if (prev && inT.startsWith('cover')) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
+  if (plan.style === 'stickman' && cur.keyword) drawCaption(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .15));
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }

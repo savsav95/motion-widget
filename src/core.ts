@@ -100,12 +100,14 @@ const seedNow = () => 1 + (Math.floor(RS.t * 6) % 3); // garis "bergetar" 6×/de
 /** isi + outline gelap */
 const stick = () => RS.mode === 'stick' && RS.raw === 0;
 /** stickman: latar = garis abu-abu tipis tanpa isi (kecuali varian purba) */
-export const stickLineBg = () => stick() && RS.bg && !RS.cave;
+export const stickLineBg = () => false; // (tidak dipakai lagi)
+/** stickman: latar flat TANPA garis tepi (ilustrasi lembut di belakang tokoh) */
+const stickSoftBg = () => stick() && RS.bg && !RS.cave;
 export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string = true, w = SW) {
   if (wb()) { wbShape(ctx, d, fill, stroke, w); return; }
   if (stick()) {
     const p = typeof d === 'string' ? P(d) : d;
-    if (stickLineBg()) { if (stroke) { ctx.strokeStyle = '#B9B6AE'; ctx.lineWidth = Math.max(3, w * .7); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); } return; }
+    if (stickSoftBg()) { if (fill) { ctx.fillStyle = fill; ctx.fill(p); } else if (stroke) { ctx.strokeStyle = 'rgba(30,40,60,.35)'; ctx.lineWidth = Math.max(3, w * .7); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); } return; }
     if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
     if (stroke) { const sc = stroke === true ? '#141414' : stroke; ctx.strokeStyle = sc === C.O ? '#141414' : sc; ctx.lineWidth = sc === C.O || stroke === true ? w * 1.55 : w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
     return;
