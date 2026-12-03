@@ -31,7 +31,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
 };
 
 export function buildScriptPrompt(style: StyleId, idea: string, seconds: number, notes?: string): { system: string; user: string } {
-  const words = Math.round(seconds * 2.1);
+  const words = Math.round(seconds * 2.1); const long = seconds > 70;
   const sv = STYLE_VOICE[style];
   const system = `Kamu penulis naskah voiceover video pendek (TikTok/Reels/Shorts) berbahasa Indonesia untuk video animasi gaya "${STYLES[style].name}".
 ${sv.write}
@@ -41,7 +41,7 @@ ATURAN:
 - Setiap kalimat diakhiri titik, tanda tanya, atau tanda seru. Satu kalimat = satu gambaran yang bisa divisualkan. Panjang kalimat 5–14 kata.
 - Bahasa sederhana, mudah diucapkan. Tanpa emoji, tanpa tagar, tanpa judul, tanpa label (seperti "Narator:" atau "[musik]"), tanpa tanda kurung.
 - Fakta harus benar. Bila ragu, jangan sebut angka spesifik.
-- Akhiri dengan kalimat penutup yang kuat (kesimpulan, pesan, atau ajakan singkat berkomentar).
+${long ? `- Karena cukup panjang, susun alurnya: hook → latar/konteks → 2–4 poin atau babak utama (masing-masing dengan contoh/kejadian konkret) → klimaks/temuan → penutup. Jaga rasa penasaran di tiap babak.\n` : ''}- Akhiri dengan kalimat penutup yang kuat (kesimpulan, pesan, atau ajakan singkat berkomentar).
 Keluarkan NASKAH SAJA, dalam satu paragraf.`;
   const user = `Ide/topik: ${idea.trim()}${notes?.trim() ? `\nCatatan: ${notes.trim()}` : ''}\n\nTulis naskahnya sekarang.`;
   return { system, user };
@@ -94,7 +94,32 @@ export async function toAudioBlob(x: Blob | ArrayBuffer | Uint8Array | string, r
   return pcmToWav(u, rate); // PCM mentah dari Gemini TTS
 }
 
-export async function synthVoice(o: { text: string; voice: string; tone: string; tts?: TtsFn; apiKey?: string; model?: string }): Promise<Blob> {
+/** pecah naskah per batas kalimat, ±maxWords kata per bagian */
+export function splitForTts(text: string, maxWords = 140): string[] {
+  const sents = text.match(/[^.!?…]+[.!?…]+["'”’)]*\s*|[^.!?…]+$/g)?.map(x => x.trim()).filter(Boolean) ?? [text];
+  const out: string[] = []; let cur = ''; const wc = (x: string) => x.split(/\s+/).filter(Boolean).length;
+  for (const st of sents) { if (cur && wc(cur) + wc(st) > maxWords) { out.push(cur); cur = ''; } cur = cur ? cur + ' ' + st : st; }
+  if (cur) { if (out.length && wc(cur) < 25) out[out.length - 1] += ' ' + cur; else out.push(cur); }
+  return out;
+}
+/** sambung beberapa audio jadi satu WAV mono 24 kHz, dengan jeda pendek di antaranya */
+export async function concatAudio(blobs: Blob[], gap = .35, rate = 24000): Promise<Blob> {
+  if (blobs.length === 1) return blobs[0];
+  const parts: Float32Array[] = [];
+  for (const b of blobs) { const buf = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await b.arrayBuffer()); parts.push(buf.getChannelData(0).slice()); }
+  const g = Math.round(gap * rate); const n = parts.reduce((a, p) => a + p.length, 0) + g * (parts.length - 1);
+  const pcm = new Int16Array(n); let o = 0;
+  parts.forEach((p, i) => { for (let k = 0; k < p.length; k++) pcm[o + k] = Math.max(-32768, Math.min(32767, Math.round(p[k] * 32767))); o += p.length + (i < parts.length - 1 ? g : 0); });
+  return pcmToWav(new Uint8Array(pcm.buffer), rate);
+}
+
+/** Suara dari naskah. Naskah panjang dibuat per bagian ±1 menit lalu disambung. */
+export async function synthVoice(o: { text: string; voice: string; tone: string; tts?: TtsFn; apiKey?: string; model?: string; onPart?: (i: number, n: number) => void }): Promise<Blob> {
+  const chunks = splitForTts(o.text); const out: Blob[] = [];
+  for (let i = 0; i < chunks.length; i++) { o.onPart?.(i + 1, chunks.length); out.push(await synthOne({ ...o, text: chunks[i] })); }
+  return concatAudio(out);
+}
+async function synthOne(o: { text: string; voice: string; tone: string; tts?: TtsFn; apiKey?: string; model?: string }): Promise<Blob> {
   const model = o.model ?? 'gemini-2.5-flash-preview-tts';
   if (o.tts) return toAudioBlob(await o.tts({ text: o.text, voice: o.voice, tone: o.tone, model }));
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {

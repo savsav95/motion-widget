@@ -253,6 +253,7 @@ export interface GenerateOptions {
   generate?: (args: { system: string; user: string; model: string }) => Promise<string>;
   sentences: Sentence[]; orientation?: Orientation; duration: number; voOffset?: number;
   topic?: string; notes?: string; model?: string; signal?: AbortSignal;
+  /** progres untuk video panjang (bagian ke-i dari n) */ onPart?: (i: number, n: number) => void;
   /** gaya visual */ style?: StyleId; /** whiteboard: jenis papan (default acak) */ board?: 'dark' | 'white' | 'random'; /** tampilkan subtitle (default true) */ subtitles?: boolean;
 }
 
@@ -273,8 +274,42 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
   const j = await res.json(); return j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ?? '';
 }
 
-/** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
+/** Video panjang (>65 dtk): adegan disusun per bagian ±1 menit, lalu disambung. */
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+  const S = o.sentences; if (!S.length || o.duration <= 65) return generatePlanOne(o);
+  // kelompokkan kalimat per ±55 detik, potong di batas kalimat
+  const groups: Sentence[][] = []; let cur: Sentence[] = [];
+  for (const st of S) { if (cur.length && st.end - cur[0].start > 55) { groups.push(cur); cur = []; } cur.push(st); }
+  if (cur.length) { if (groups.length && cur[cur.length - 1].end - cur[0].start < 15) groups[groups.length - 1].push(...cur); else groups.push(cur); }
+  const bases = groups.map((g, i) => i === 0 ? 0 : +(g[0].start - .3).toFixed(2));
+  const scenes: Plan['scenes'] = []; const sfx: NonNullable<Plan['sfx']> = []; const warnings: string[] = []; let raws = ''; let fit: StyleFit | null = null; let first: Plan | null = null;
+  let cast: string[] = [];
+  for (let i = 0; i < groups.length; i++) {
+    o.onPart?.(i + 1, groups.length);
+    const base = bases[i], end = i < groups.length - 1 ? bases[i + 1] : o.duration;
+    const sents = groups[i].map(x => ({ ...x, start: +(x.start - base).toFixed(2), end: +(x.end - base).toFixed(2) }));
+    const cont = `Ini BAGIAN ${i + 1} dari ${groups.length} video yang sama (±${Math.round(o.duration / 60)} menit).${i > 0 ? ` Lanjutkan cerita bagian sebelumnya${cast.length ? `; tokoh yang sudah muncul: ${cast.join(', ')} (pakai lagi bila perannya sama)` : ''}. Jangan mengulang latar & benda yang sama persis dengan bagian sebelumnya.` : ''}`;
+    const r = await generatePlanOne({ ...o, sentences: sents, duration: +(end - base).toFixed(2), voOffset: i === 0 ? o.voOffset : .3, notes: [o.notes, cont].filter(Boolean).join('\n') });
+    if (!first) { first = r.plan; fit = r.fit; }
+    shiftTimes(r.plan.scenes, base); shiftTimes(r.plan.sfx ?? [], base);
+    scenes.push(...r.plan.scenes); sfx.push(...(r.plan.sfx ?? [])); warnings.push(...r.warnings.map(w => `Bagian ${i + 1}: ${w}`)); raws += r.raw + '\n';
+    cast = Array.from(new Set([...cast, ...r.plan.scenes.flatMap(sc => sc.actors.filter(a => a.kind === 'person').map(a => a.character ?? ''))].filter(Boolean)));
+  }
+  const plan: Plan = { ...first!, duration: o.duration, voOffset: o.voOffset ?? 1, scenes, sfx, subtitles: buildSubtitles(S) };
+  const fixed = tidyPlan(plan, S);
+  return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw: raws, fit: fit! };
+}
+const TIME_KEYS = new Set(['start', 'end', 't', 'enterAt', 'exitAt', 'cameraAt', 'keywordAt']);
+/** geser semua waktu (start, end, t, enterAt, …) sebanyak dt detik */
+function shiftTimes(o: any, dt: number) {
+  if (!dt) return;
+  if (Array.isArray(o)) { for (const x of o) shiftTimes(x, dt); return; }
+  if (!o || typeof o !== 'object') return;
+  for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number' && (TIME_KEYS.has(k) || k === 'at')) o[k] = +(v + dt).toFixed(3); else if (v && typeof v === 'object') shiftTimes(v, dt); }
+}
+
+/** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
+async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
   const model = o.model ?? 'gemini-flash-latest'; const voOffset = o.voOffset ?? 1; const orientation = o.orientation ?? 'vertical';
   const style = o.style ?? 'flat'; const system = buildSystemPrompt(style); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
   let raw = '', lastErr: any = null;

@@ -6,6 +6,15 @@ const m = await import('/motion-widget.js');
 // Tiruan pemanggil Gemini milik aplikasi (hanya untuk uji alur)
 const SCRIPT = await (await fetch('/test/script.txt')).text();
 const tts = async ({ text, voice, tone }) => { window.__tts = { voice, tone, len: text.length }; const b = new Uint8Array(await (await fetch('/test/vo.wav')).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
-const generate = async ({ system, user, model }) => { window.__calls.push({ sys: system.length }); if (system.includes('penulis naskah')) { window.__scriptPrompt = system; return SCRIPT; } return JSON.stringify(await (await fetch(window.MOCK_PLAN || '/examples/plan-demo-6-topik.json')).json()); };
+const generate = async ({ system, user, model }) => { window.__calls.push({ sys: system.length }); if (system.includes('penulis naskah')) { window.__scriptPrompt = system; return window.LONG ? [SCRIPT, SCRIPT, SCRIPT].join(' ') : SCRIPT; }
+  if (window.DYNAMIC) { // tiruan sutradara: satu adegan per kalimat, waktu dari prompt
+    window.__parts = (window.__parts || 0) + 1;
+    const dur = +user.match(/Durasi video: ([\d.]+)/)[1]; const lines = [...user.matchAll(/\[([\d.]+)–([\d.]+)\] (.+)/g)];
+    const bgs = ['livingroom', 'office', 'city-night', 'gang', 'warung', 'sky-day', 'kos', 'sekolah']; const ch = ['man', 'woman', 'elder', 'kid', 'businessman'];
+    const scenes = lines.map((m, i) => ({ start: i === 0 ? 0 : +m[1], end: i < lines.length - 1 ? +lines[i + 1][1] : dur, text: m[3], bg: bgs[(i + window.__parts) % bgs.length], keyword: 'BAGIAN ' + window.__parts, connect: i > 0,
+      actors: [{ kind: 'person', character: ch[(i + window.__parts) % ch.length], slot: 'left', pose: i % 2 ? 'point' : 'think', expr: i % 2 ? 'talk' : 'think', enterAt: +m[1] }, { kind: 'prop', name: ['phone', 'money', 'clock', 'bulb'][i % 4], slot: 'mid-right', enterAt: +m[1] + .8, anim: 'pop' }] }));
+    return JSON.stringify({ fit: { level: 'ok' }, scenes });
+  }
+  return JSON.stringify(await (await fetch(window.MOCK_PLAN || '/examples/plan-demo-6-topik.json')).json()); };
 m.mount(document.getElementById('motion-root'), { generate, tts });
 </script></body></html>

@@ -21,7 +21,8 @@ Aplikasi memanggil `mount(el, { generate, tts })`. `generate` (teks) dan `tts` (
 - `src/director.ts`: penyelaras naskah↔VO, prompt Gemini (dibangun dari daftar aset), generatePlan, tidyPlan
 - `src/exporter.ts`: mixing audio dan ekspor MP4 (mediabunny/WebCodecs)
 - `src/sfx-data.ts`: SFX base64 (sumber MP3 ada di `sfx/`)
-- `src/writer.ts`: ide → naskah (prompt per gaya), suara Gemini TTS (VOICES, STYLE_VOICE).
+- `src/writer.ts`: ide → naskah (prompt per gaya), suara Gemini TTS (VOICES, STYLE_VOICE); naskah panjang dipecah per ±140 kata (`splitForTts`) lalu disambung (`concatAudio`).
+- Video panjang (maks. 3 menit, `MAX_SEC` di MotionFeature): `generatePlan` memecah kalimat per ±55 dtk, memanggil Gemini per bagian, menggeser waktu (`shiftTimes`) lalu menyambung. Whiteboard hanya menggambar area papan yang terlihat. Bitrate sedang bila durasi > 70 dtk.
 - `src/MotionFeature.tsx`: UI React (tema gelap navy senada aplikasi; tab "Dari Ide" / "Naskah & Suara Sendiri"). `widget/widget.tsx`: pembungkus mount/unmount.
 - `src/styles.ts`: daftar 7 gaya visual (kartu menu, aturan prompt per gaya, tampilan subtitle, font Google), pembuat subtitle
 - Gaya & mesinnya: flat (`character.ts`), whiteboard (`doodle.ts` + mode rough.js di `core.ts` + `renderWhiteboard` di `motionlib.ts`: satu papan panjang, panah, kata kunci 3D; `plan.board` 'dark'/'white' lewat `setBoard`/`WBP`, default acak di generatePlan), stickman (`drawStickTube` di `stick.ts`, judul besar `drawCaption`), caveman (`drawStickPerson` cave), papercut (mode 'paper' di `core.ts`, tokoh boneka kertas bersendi di `puppet.ts`, stop-motion 12 fps), map (`map.ts` + `renderMap`; data world-atlas 110m; medali kepala = `drawTubeBust` dari `stick.ts`; `plan.mapWorld:'imaginary'` = 6 pulau khayalan A–F), kinetic (`kinetic.ts`)

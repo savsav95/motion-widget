@@ -2,7 +2,7 @@
  * Exporter — pratinjau, mixing audio (VO + SFX), dan ekspor MP4 di browser pengguna.
  * Butuh paket npm: mediabunny
  */
-import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, canEncodeAudio, canEncodeVideo } from 'mediabunny';
+import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } from 'mediabunny';
 import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
 import { SFX_DATA } from './sfx-data';
 import { ensureFonts } from './styles';
@@ -63,7 +63,7 @@ export async function exportVideo(plan: Plan, opts: ExportOptions = {}): Promise
   const vCodec = useMp4 ? 'avc' : 'vp9';
   const aCodec = useMp4 ? ((await canEncodeAudio('aac')) ? 'aac' : 'opus') : 'opus';
   const output = new Output({ format: useMp4 ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target: new BufferTarget() });
-  const vs = new CanvasSource(canvas as any, { codec: vCodec as any, bitrate: opts.bitrate ?? QUALITY_HIGH });
+  const vs = new CanvasSource(canvas as any, { codec: vCodec as any, bitrate: opts.bitrate ?? (plan.duration > 70 ? QUALITY_MEDIUM : QUALITY_HIGH) }); // video panjang: file lebih kecil, hemat memori HP
   output.addVideoTrack(vs, { frameRate: fps });
   let as: AudioBufferSource | null = null;
   if (opts.audio) { as = new AudioBufferSource({ codec: aCodec as any, bitrate: QUALITY_HIGH }); output.addAudioTrack(as); }

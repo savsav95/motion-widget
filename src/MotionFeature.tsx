@@ -13,6 +13,8 @@ import {
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
+const MAX_SEC = 190;
+const fmtDur = (s: number) => s < 60 ? `${s} detik` : `${Math.floor(s / 60)} menit ${s % 60} detik`;
 const MODEL_STORE = 'motion.geminiModel';
 const lsGet = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* abaikan */ } };
@@ -60,10 +62,11 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [subOn, setSubOn] = useState(true);
   const [mode, setMode] = useState<'idea' | 'own'>('idea');
   const [idea, setIdea] = useState('');
-  const [seconds, setSeconds] = useState(45);
+  const [seconds, setSeconds] = useState(55);
   const [voice, setVoice] = useState('');
   const [writing, setWriting] = useState<'' | 'script' | 'voice'>('');
   const [voUrl, setVoUrl] = useState('');
+  const [part, setPart] = useState('');
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
   const [notes, setNotes] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
@@ -116,7 +119,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
       setWriting('script');
       const s = await generateScript({ style, idea, seconds, notes, generate: props.generate, apiKey: apiKey.trim(), model });
       setScript(s); clearVoice();
-    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setWriting(''); }
+    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setWriting(''); setPart(''); }
   }
   function clearVoice() { if (voUrl) URL.revokeObjectURL(voUrl); setVoUrl(''); setVoFile(null); voBufRef.current = null; }
   async function onMakeVoice() {
@@ -125,14 +128,14 @@ export default function MotionFeature(props: MotionFeatureProps) {
       if (!style) return; if (!script.trim()) throw new Error('Naskah masih kosong.');
       if (!props.tts && !apiKey.trim()) throw new Error(hostGen ? 'Aplikasi belum menyediakan fitur suara (tts). Unggah file suara sendiri di tab "Naskah & Suara Sendiri".' : 'Masukkan API key Gemini.');
       setWriting('voice');
-      const sv = STYLE_VOICE[style]; const blob = await synthVoice({ text: script.trim(), voice: voice || sv.voice, tone: sv.tone, tts: props.tts, apiKey: apiKey.trim() });
+      const sv = STYLE_VOICE[style]; const blob = await synthVoice({ text: script.trim(), voice: voice || sv.voice, tone: sv.tone, tts: props.tts, apiKey: apiKey.trim(), onPart: (i, n) => setPart(n > 1 ? ` (bagian ${i}/${n})` : '') });
       clearVoice(); const f = new File([blob], `suara-${Date.now()}.${blob.type.includes('mpeg') ? 'mp3' : blob.type.includes('ogg') ? 'ogg' : 'wav'}`, { type: blob.type });
       setVoFile(f); setVoUrl(URL.createObjectURL(f));
-    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setWriting(''); }
+    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setWriting(''); setPart(''); }
   }
 
   async function onGenerate(styleOverride?: StyleId) {
-    setError(''); setWarnings([]); setFit(null); resetResult();
+    setError(''); setWarnings([]); setFit(null); resetResult(); setPart('');
     const useStyle = styleOverride ?? style;
     try {
       if (!useStyle) throw new Error('Pilih gaya visual dulu.');
@@ -141,16 +144,16 @@ export default function MotionFeature(props: MotionFeatureProps) {
       setStage('aligning');
       const vo = await decodeVo();
       const voOffset = 1, duration = Math.ceil(vo.duration + 2.5);
-      if (duration > 60) throw new Error(`Durasi video ${duration} detik melebihi batas 60 detik. Perpendek naskah/voiceover.`);
+      if (duration > MAX_SEC) throw new Error(`Durasi video ${fmtDur(duration)} melebihi batas 3 menit. Perpendek naskah/voiceover.`);
       const sents = alignScript(splitSentences(script), vo, voOffset);
       if (!sents.length) throw new Error('Tidak menemukan suara di file voiceover.');
       setSentences(sents);
       setStage('planning');
       abortRef.current = new AbortController();
-      const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style: useStyle, board, subtitles: subOn, signal: abortRef.current.signal });
+      const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style: useStyle, board, subtitles: subOn, signal: abortRef.current.signal, onPart: (i, n) => setPart(n > 1 ? ` (bagian ${i}/${n})` : '') });
       setPlan(r.plan); setPlanText(JSON.stringify(r.plan, null, 2)); setWarnings(r.warnings); setFit(r.fit.level === 'weak' ? r.fit : null);
-      setStage('ready');
-    } catch (e: any) { setError(e?.message ?? String(e)); setStage(plan ? 'ready' : 'idle'); }
+      setStage('ready'); setPart('');
+    } catch (e: any) { setError(e?.message ?? String(e)); setStage(plan ? 'ready' : 'idle'); setPart(''); }
   }
 
   function applyJson() {
@@ -238,7 +241,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
             <div style={st.row}>
               <label style={{ ...st.label, flex: 1 }}>Durasi
                 <select style={st.input} value={seconds} onChange={e => setSeconds(+e.target.value)}>
-                  <option value={30}>±30 detik</option><option value={45}>±45 detik</option><option value={55}>±55 detik</option>
+                  <option value={30}>±30 detik</option><option value={55}>±1 menit</option><option value={115}>±2 menit</option><option value={170}>±3 menit</option>
                 </select>
               </label>
               <button style={{ ...st.btn, flex: 1, alignSelf: 'flex-end', ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={onWriteScript}>{writing === 'script' ? 'Menulis naskah…' : '✍️ Buat Naskah'}</button>
@@ -252,14 +255,14 @@ export default function MotionFeature(props: MotionFeatureProps) {
                   {VOICES.map(v => <option key={v.id} value={v.id}>{v.label}{v.id === STYLE_VOICE[style].voice ? ' (disarankan)' : ''}</option>)}
                 </select>
               </label>
-              <button style={{ ...st.btn, flex: 1, alignSelf: 'flex-end', ...(busy || !script.trim() ? st.btnOff : {}) }} disabled={busy || !script.trim()} onClick={onMakeVoice}>{writing === 'voice' ? 'Membuat suara…' : voUrl ? '🔁 Buat Ulang Suara' : '🎙️ Buat Suara'}</button>
+              <button style={{ ...st.btn, flex: 1, alignSelf: 'flex-end', ...(busy || !script.trim() ? st.btnOff : {}) }} disabled={busy || !script.trim()} onClick={onMakeVoice}>{writing === 'voice' ? `Membuat suara${part}…` : voUrl ? '🔁 Buat Ulang Suara' : '🎙️ Buat Suara'}</button>
             </div>
             {voUrl && <audio src={voUrl} controls style={{ width: '100%', colorScheme: 'dark', borderRadius: 12 }} />}
           </>) : (<>
             <label style={st.label}>Naskah (sama persis dengan isi voiceover)
               <textarea style={{ ...st.input, minHeight: 160 }} value={script} onChange={e => setScript(e.target.value)} placeholder="Tulis atau tempel naskah di sini. Pisahkan kalimat dengan titik." />
             </label>
-            <label style={st.label}>File voiceover (MP3/WAV, maks. 57 detik)
+            <label style={st.label}>File voiceover (MP3/WAV, maks. 3 menit)
               <input style={st.input} type="file" accept="audio/*" onChange={e => { setVoFile(e.target.files?.[0] ?? null); voBufRef.current = null; }} />
             </label>
           </>)}
@@ -296,7 +299,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
           </details>}
           {mode === 'idea' && <div style={st.stepHead}><span style={st.stepNo}>4</span> Jadikan video animasi</div>}
           <button style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={() => onGenerate()}>
-            {stage === 'aligning' ? 'Mencocokkan suara…' : stage === 'planning' ? 'AI menyusun adegan…' : '✨ Buat Adegan'}
+            {stage === 'aligning' ? 'Mencocokkan suara…' : stage === 'planning' ? `AI menyusun adegan${part}…` : '✨ Buat Adegan'}
           </button>
           {error && <div style={st.err}>{error}</div>}
           {warnings.length > 0 && <details style={st.small}><summary>{warnings.length} penyesuaian otomatis</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
@@ -325,6 +328,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <button style={st.btn2} onClick={onPreview} disabled={stage === 'exporting'}>{playing ? '⏹ Stop' : '▶ Putar pratinjau'}</button>
               <button style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={onExport}>⬇ Render MP4</button>
             </div>
+            {stage === 'exporting' && (plan?.duration ?? 0) > 70 && <div style={st.small}>⏳ Video panjang: render bisa beberapa menit (di HP lebih lama). Jangan tutup tab ini atau mematikan layar.</div>}
             {stage === 'exporting' && <div style={st.bar}><div style={{ ...st.barIn, width: `${Math.round(progress * 100)}%` }} /><span style={st.barTxt}>Merender… {Math.round(progress * 100)}%</span></div>}
             {result && (<div style={{ ...st.row, flexDirection: 'column' }}>
               <video src={result.url} controls style={{ width: '100%', maxWidth: vertical ? 340 : '100%', margin: '0 auto', display: 'block', borderRadius: 12 }} />

@@ -400,7 +400,7 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   // akhir: mundur memperlihatkan seluruh papan
   if (S.length >= 3 && i === S.length - 1) {
     const k = easeIO(seg(t, plan.duration - 2.4, plan.duration - 1.2));
-    if (k > 0) { const xs = L.map(l => l.x), ys = L.map(l => l.y); const bx0 = Math.min(...xs), bx1 = Math.max(...xs) + F.W, by0 = Math.min(...ys), by1 = Math.max(...ys) + F.H;
+    if (k > 0) { const LL = L.slice(-8); const xs = LL.map(l => l.x), ys = LL.map(l => l.y); const bx0 = Math.min(...xs), bx1 = Math.max(...xs) + F.W, by0 = Math.min(...ys), by1 = Math.max(...ys) + F.H;
       const zf = Math.min(F.W / (bx1 - bx0), F.H / (by1 - by0)) * .95; cx = lerp(cx, (bx0 + bx1) / 2, k); cy = lerp(cy, (by0 + by1) / 2, k); z = lerp(Z0, zf, k); }
   }
   ctx.save(); ctx.fillStyle = WBP.board; ctx.fillRect(0, 0, F.W, F.H);
@@ -408,8 +408,12 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   boardSmudges(ctx, L, F);
   let pen: [number, number] | null = null;
   const toScreen = (x: number, y: number): [number, number] => [(x - cx) * z + F.W / 2, (y - cy) * z + F.H / 2];
+  // hanya area papan yang terlihat kamera yang digambar (video panjang tetap cepat)
+  const vw = F.W / 2 / z, vh = F.H / 2 / z;
+  const visible = (j: number) => L[j].x < cx + vw && L[j].x + F.W > cx - vw && L[j].y < cy + vh && L[j].y + F.H > cy - vh;
   for (let j = 0; j < S.length; j++) {
     const sc = S[j]; if (t < sc.start - .15) break;
+    if (!visible(j) && !(j > 0 && visible(j - 1) && sc.connect)) continue;
     const ox = L[j].x, oy = L[j].y;
     // panah penghubung dari area sebelumnya
     if (j > 0 && sc.connect) {
