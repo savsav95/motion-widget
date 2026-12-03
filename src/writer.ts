@@ -1,0 +1,109 @@
+/**
+ * Penulis naskah & suara untuk fitur Motion.
+ * Alur: ide → naskah (Gemini, menyesuaikan gaya visual) → voiceover (Gemini TTS) → adegan.
+ * Di AI Studio, panggilan Gemini lewat fungsi milik aplikasi (`generate`, `tts`), memakai API key pengguna.
+ */
+import { STYLES, StyleId } from './styles';
+
+export type TtsFn = (args: { text: string; voice: string; tone: string; model: string }) => Promise<Blob | ArrayBuffer | Uint8Array | string>;
+export type GenFn = (args: { system: string; user: string; model: string }) => Promise<string>;
+
+/** suara Gemini TTS (nama asli) + keterangan bahasa Indonesia */
+export const VOICES: { id: string; label: string }[] = [
+  { id: 'Kore', label: 'Kore — wanita, tegas' },
+  { id: 'Aoede', label: 'Aoede — wanita, santai' },
+  { id: 'Leda', label: 'Leda — wanita, muda' },
+  { id: 'Zephyr', label: 'Zephyr — wanita, ceria' },
+  { id: 'Charon', label: 'Charon — pria, narator' },
+  { id: 'Orus', label: 'Orus — pria, mantap' },
+  { id: 'Puck', label: 'Puck — pria, ceria' },
+  { id: 'Fenrir', label: 'Fenrir — pria, bersemangat' },
+];
+/** suara & nada bawaan per gaya */
+export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: string }> = {
+  flat: { voice: 'Kore', tone: 'jelas, ramah, bercerita', write: 'Gaya bercerita yang mengalir, mudah dibayangkan, ada tokoh dan kejadian konkret.' },
+  whiteboard: { voice: 'Charon', tone: 'jelas seperti guru yang menjelaskan, tempo sedang', write: 'Gaya menjelaskan langkah demi langkah: masalah → sebab → solusi. Pakai contoh sehari-hari.' },
+  stickman: { voice: 'Puck', tone: 'santai, lucu, seperti curhat ke teman', write: 'Gaya komedi harian yang relatable, bahasa santai (boleh "gue/lo" bila cocok), ada punchline lucu.' },
+  caveman: { voice: 'Fenrir', tone: 'jenaka dan bersemangat', write: 'Bandingkan kehidupan manusia purba dengan zaman sekarang secara lucu, atau ceritakan asal-usul sesuatu.' },
+  papercut: { voice: 'Aoede', tone: 'hangat seperti pendongeng', write: 'Gaya dongeng: "Dahulu kala…", tokoh, konflik, dan pesan moral di akhir.' },
+  map: { voice: 'Charon', tone: 'narator dokumenter yang tenang dan berwibawa', write: 'Gaya dokumenter sejarah: sebut tempat, tahun, dan pergerakan (dari mana ke mana). Urut waktu.' },
+  kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
+};
+
+export function buildScriptPrompt(style: StyleId, idea: string, seconds: number, notes?: string): { system: string; user: string } {
+  const words = Math.round(seconds * 2.1);
+  const sv = STYLE_VOICE[style];
+  const system = `Kamu penulis naskah voiceover video pendek (TikTok/Reels/Shorts) berbahasa Indonesia untuk video animasi gaya "${STYLES[style].name}".
+${sv.write}
+ATURAN:
+- Panjang ±${words} kata (dibacakan ±${seconds} detik). JANGAN lebih dari ${Math.round(words * 1.1)} kata.
+- Kalimat pertama adalah HOOK yang membuat penasaran (pertanyaan, fakta mengejutkan, atau situasi relatable).
+- Setiap kalimat diakhiri titik, tanda tanya, atau tanda seru. Satu kalimat = satu gambaran yang bisa divisualkan. Panjang kalimat 5–14 kata.
+- Bahasa sederhana, mudah diucapkan. Tanpa emoji, tanpa tagar, tanpa judul, tanpa label (seperti "Narator:" atau "[musik]"), tanpa tanda kurung.
+- Fakta harus benar. Bila ragu, jangan sebut angka spesifik.
+- Akhiri dengan kalimat penutup yang kuat (kesimpulan, pesan, atau ajakan singkat berkomentar).
+Keluarkan NASKAH SAJA, dalam satu paragraf.`;
+  const user = `Ide/topik: ${idea.trim()}${notes?.trim() ? `\nCatatan: ${notes.trim()}` : ''}\n\nTulis naskahnya sekarang.`;
+  return { system, user };
+}
+
+/** bersihkan keluaran model menjadi naskah polos */
+export function cleanScript(s: string): string {
+  return s.replace(/```[a-z]*|```/gi, '').replace(/^\s*(naskah|judul|hook)\s*:\s*/gim, '').replace(/\*\*|__|#+\s*/g, '').replace(/\[[^\]]*\]|\([^)]*\)/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+export async function generateScript(o: { style: StyleId; idea: string; seconds: number; notes?: string; generate?: GenFn; apiKey?: string; model?: string }): Promise<string> {
+  const { system, user } = buildScriptPrompt(o.style, o.idea, o.seconds, o.notes);
+  const model = o.model ?? 'gemini-flash-latest';
+  let raw: string;
+  if (o.generate) raw = await o.generate({ system, user, model });
+  else {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': o.apiKey ?? '' },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: .9 } }),
+    });
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const j = await res.json(); raw = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ?? '';
+  }
+  const s = cleanScript(raw); if (!s) throw new Error('Gemini tidak mengembalikan naskah.'); return s;
+}
+
+// ---------------- suara ----------------
+function b64ToBytes(b64: string): Uint8Array {
+  const s = b64.includes(',') && b64.startsWith('data:') ? b64.slice(b64.indexOf(',') + 1) : b64;
+  const bin = atob(s.replace(/\s/g, '')); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u;
+}
+/** PCM 16-bit mono (keluaran Gemini TTS, 24 kHz) → WAV */
+export function pcmToWav(pcm: Uint8Array, rate = 24000): Blob {
+  const h = new DataView(new ArrayBuffer(44)); const w = (o: number, s: string) => { for (let i = 0; i < 4; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); h.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, rate, true); h.setUint32(28, rate * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, pcm.length, true);
+  return new Blob([h.buffer, pcm as BlobPart], { type: 'audio/wav' });
+}
+/** terima apa pun dari fungsi TTS aplikasi (Blob, ArrayBuffer, base64, data URL) → Blob audio siap putar */
+export async function toAudioBlob(x: Blob | ArrayBuffer | Uint8Array | string, rate = 24000): Promise<Blob> {
+  let u: Uint8Array;
+  if (typeof x === 'string') { if (/^(blob:|https?:)/.test(x)) return await (await fetch(x)).blob(); u = b64ToBytes(x); }
+  else if (x instanceof Blob) u = new Uint8Array(await x.arrayBuffer());
+  else u = x instanceof Uint8Array ? x : new Uint8Array(x);
+  const tag = String.fromCharCode(...u.slice(0, 4));
+  if (tag === 'RIFF') return new Blob([u as BlobPart], { type: 'audio/wav' });
+  if (tag === 'OggS') return new Blob([u as BlobPart], { type: 'audio/ogg' });
+  if (tag.startsWith('ID3') || (u[0] === 0xff && (u[1] & 0xe0) === 0xe0)) return new Blob([u as BlobPart], { type: 'audio/mpeg' });
+  return pcmToWav(u, rate); // PCM mentah dari Gemini TTS
+}
+
+export async function synthVoice(o: { text: string; voice: string; tone: string; tts?: TtsFn; apiKey?: string; model?: string }): Promise<Blob> {
+  const model = o.model ?? 'gemini-2.5-flash-preview-tts';
+  if (o.tts) return toAudioBlob(await o.tts({ text: o.text, voice: o.voice, tone: o.tone, model }));
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': o.apiKey ?? '' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: `Bacakan dengan nada ${o.tone}:\n${o.text}` }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: o.voice } } } } }),
+  });
+  if (!res.ok) throw new Error(`Gemini TTS ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const j = await res.json(); const d = j?.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData)?.inlineData?.data;
+  if (!d) throw new Error('Gemini TTS tidak mengembalikan suara.');
+  return toAudioBlob(d);
+}

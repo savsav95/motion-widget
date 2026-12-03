@@ -9,6 +9,7 @@ import {
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
+  generateScript, synthVoice, VOICES, STYLE_VOICE, TtsFn,
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
@@ -24,6 +25,8 @@ export interface MotionFeatureProps {
   defaultModel?: string;
   /** Pemanggil Gemini milik aplikasi. Bila diisi, kolom API key disembunyikan. */
   generate?: (args: { system: string; user: string; model: string }) => Promise<string>;
+  /** Pemanggil Gemini TTS milik aplikasi (API key pengguna). Mengembalikan audio (base64 PCM/WAV, Blob, atau ArrayBuffer). */
+  tts?: TtsFn;
 }
 
 // ------- gambar kartu gaya (dirender langsung dari mesin, jadi selalu sesuai hasil) -------
@@ -55,6 +58,12 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [voFile, setVoFile] = useState<File | null>(null);
   const [orientation, setOrientation] = useState<Orientation>('vertical');
   const [subOn, setSubOn] = useState(true);
+  const [mode, setMode] = useState<'idea' | 'own'>('idea');
+  const [idea, setIdea] = useState('');
+  const [seconds, setSeconds] = useState(45);
+  const [voice, setVoice] = useState('');
+  const [writing, setWriting] = useState<'' | 'script' | 'voice'>('');
+  const [voUrl, setVoUrl] = useState('');
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
   const [notes, setNotes] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
@@ -88,15 +97,39 @@ export default function MotionFeature(props: MotionFeatureProps) {
     const p = shownPlan; ensureFonts().then(() => renderFrame(c.getContext('2d')!, p, Math.min(2.2, p.duration / 2)));
   }, [shownPlan]);
 
-  const busy = stage === 'aligning' || stage === 'planning' || stage === 'exporting';
+  const busy = stage === 'aligning' || stage === 'planning' || stage === 'exporting' || writing !== '';
 
   async function decodeVo(): Promise<AudioBuffer> {
-    if (!voFile) throw new Error('Unggah file voiceover dulu.');
+    if (!voFile) throw new Error(mode === 'idea' ? 'Buat suara dulu (langkah 3).' : 'Unggah file voiceover dulu.');
     if (!voBufRef.current || (voBufRef.current as any)._name !== voFile.name) { const b = await loadAudio(voFile); (b as any)._name = voFile.name; voBufRef.current = b; }
     return voBufRef.current!;
   }
 
   function resetResult() { stopPreview(); if (result) URL.revokeObjectURL(result.url); setResult(null); }
+
+  const canDirect = hostGen || !!apiKey.trim();
+  async function onWriteScript() {
+    setError('');
+    try {
+      if (!style) return; if (!idea.trim()) throw new Error('Tulis ide atau topik video dulu.');
+      if (!canDirect) throw new Error('Masukkan API key Gemini.');
+      setWriting('script');
+      const s = await generateScript({ style, idea, seconds, notes, generate: props.generate, apiKey: apiKey.trim(), model });
+      setScript(s); clearVoice();
+    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setWriting(''); }
+  }
+  function clearVoice() { if (voUrl) URL.revokeObjectURL(voUrl); setVoUrl(''); setVoFile(null); voBufRef.current = null; }
+  async function onMakeVoice() {
+    setError('');
+    try {
+      if (!style) return; if (!script.trim()) throw new Error('Naskah masih kosong.');
+      if (!props.tts && !apiKey.trim()) throw new Error(hostGen ? 'Aplikasi belum menyediakan fitur suara (tts). Unggah file suara sendiri di tab "Naskah & Suara Sendiri".' : 'Masukkan API key Gemini.');
+      setWriting('voice');
+      const sv = STYLE_VOICE[style]; const blob = await synthVoice({ text: script.trim(), voice: voice || sv.voice, tone: sv.tone, tts: props.tts, apiKey: apiKey.trim() });
+      clearVoice(); const f = new File([blob], `suara-${Date.now()}.${blob.type.includes('mpeg') ? 'mp3' : blob.type.includes('ogg') ? 'ogg' : 'wav'}`, { type: blob.type });
+      setVoFile(f); setVoUrl(URL.createObjectURL(f));
+    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setWriting(''); }
+  }
 
   async function onGenerate(styleOverride?: StyleId) {
     setError(''); setWarnings([]); setFit(null); resetResult();
@@ -194,12 +227,42 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <a style={st.small} href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Dapatkan API key gratis →</a>
             </label>
           )}
-          <label style={st.label}>Naskah (sama persis dengan isi voiceover)
-            <textarea style={{ ...st.input, minHeight: 160 }} value={script} onChange={e => setScript(e.target.value)} placeholder="Tulis atau tempel naskah di sini. Pisahkan kalimat dengan titik." />
-          </label>
-          <label style={st.label}>File voiceover (MP3/WAV, maks. 57 detik)
-            <input style={st.input} type="file" accept="audio/*" onChange={e => { setVoFile(e.target.files?.[0] ?? null); voBufRef.current = null; }} />
-          </label>
+          <div style={st.tabs}>
+            <button style={{ ...st.tab, ...(mode === 'idea' ? st.tabOn : {}) }} onClick={() => setMode('idea')}>✨ Dari Ide</button>
+            <button style={{ ...st.tab, ...(mode === 'own' ? st.tabOn : {}) }} onClick={() => { setMode('own'); clearVoice(); }}>📄 Naskah &amp; Suara Sendiri</button>
+          </div>
+          {mode === 'idea' ? (<>
+            <label style={st.label}><span><span style={st.stepNo}>1</span> Ide atau topik video</span>
+              <textarea style={{ ...st.input, minHeight: 70 }} value={idea} onChange={e => setIdea(e.target.value)} placeholder={style === 'map' ? 'mis. Kejayaan Majapahit menguasai Nusantara' : style === 'kinetic' ? 'mis. Kenapa kita suka menunda pekerjaan' : 'mis. Kenapa gaji selalu habis di tengah bulan'} />
+            </label>
+            <div style={st.row}>
+              <label style={{ ...st.label, flex: 1 }}>Durasi
+                <select style={st.input} value={seconds} onChange={e => setSeconds(+e.target.value)}>
+                  <option value={30}>±30 detik</option><option value={45}>±45 detik</option><option value={55}>±55 detik</option>
+                </select>
+              </label>
+              <button style={{ ...st.btn, flex: 1, alignSelf: 'flex-end', ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={onWriteScript}>{writing === 'script' ? 'Menulis naskah…' : '✍️ Buat Naskah'}</button>
+            </div>
+            <label style={st.label}><span><span style={st.stepNo}>2</span> Naskah (boleh diedit)</span>
+              <textarea style={{ ...st.input, minHeight: 130 }} value={script} onChange={e => { setScript(e.target.value); if (voFile) clearVoice(); }} placeholder="Naskah muncul di sini setelah klik Buat Naskah. Anda juga bisa menulis sendiri." />
+            </label>
+            <div style={st.row}>
+              <label style={{ ...st.label, flex: 1 }}><span><span style={st.stepNo}>3</span> Suara</span>
+                <select style={st.input} value={voice || STYLE_VOICE[style].voice} onChange={e => { setVoice(e.target.value); if (voFile) clearVoice(); }}>
+                  {VOICES.map(v => <option key={v.id} value={v.id}>{v.label}{v.id === STYLE_VOICE[style].voice ? ' (disarankan)' : ''}</option>)}
+                </select>
+              </label>
+              <button style={{ ...st.btn, flex: 1, alignSelf: 'flex-end', ...(busy || !script.trim() ? st.btnOff : {}) }} disabled={busy || !script.trim()} onClick={onMakeVoice}>{writing === 'voice' ? 'Membuat suara…' : voUrl ? '🔁 Buat Ulang Suara' : '🎙️ Buat Suara'}</button>
+            </div>
+            {voUrl && <audio src={voUrl} controls style={{ width: '100%', colorScheme: 'dark', borderRadius: 12 }} />}
+          </>) : (<>
+            <label style={st.label}>Naskah (sama persis dengan isi voiceover)
+              <textarea style={{ ...st.input, minHeight: 160 }} value={script} onChange={e => setScript(e.target.value)} placeholder="Tulis atau tempel naskah di sini. Pisahkan kalimat dengan titik." />
+            </label>
+            <label style={st.label}>File voiceover (MP3/WAV, maks. 57 detik)
+              <input style={st.input} type="file" accept="audio/*" onChange={e => { setVoFile(e.target.files?.[0] ?? null); voBufRef.current = null; }} />
+            </label>
+          </>)}
           <div style={st.row}>
             <label style={{ ...st.label, flex: 1 }}>Orientasi
               <select style={st.input} value={orientation} onChange={e => setOrientation(e.target.value as Orientation)}>
@@ -231,6 +294,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <input style={st.input} value={model} onChange={e => setModel(e.target.value)} />
             </label>
           </details>}
+          {mode === 'idea' && <div style={st.stepHead}><span style={st.stepNo}>4</span> Jadikan video animasi</div>}
           <button style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={() => onGenerate()}>
             {stage === 'aligning' ? 'Mencocokkan suara…' : stage === 'planning' ? 'AI menyusun adegan…' : '✨ Buat Adegan'}
           </button>
@@ -281,37 +345,44 @@ export default function MotionFeature(props: MotionFeatureProps) {
   );
 }
 
+// warna senada aplikasi CineDigital Studio (navy gelap + biru/cyan)
+const K = { bg: '#071229', card: '#0C1A3A', card2: '#0A1631', line: '#1C3566', line2: '#26467F', text: '#EAF1FF', muted: '#93A6CC', blue: '#2F6BFF', blue2: '#3B82F6', cyan: '#22D3EE', glow: '0 0 0 1px rgba(34,211,238,.18), 0 8px 24px rgba(0,0,0,.35)' };
 const st: Record<string, React.CSSProperties> = {
-  wrap: { fontFamily: 'system-ui, sans-serif', color: '#1E1B3A', padding: 16, maxWidth: 1100, margin: '0 auto' },
-  h2: { margin: '0 0 8px', fontSize: 22 },
-  lead: { margin: '0 0 16px', color: '#55507A', fontSize: 15 },
+  wrap: { fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', color: K.text, padding: 16, maxWidth: 1100, margin: '0 auto', background: 'transparent' },
+  h2: { margin: '0 0 8px', fontSize: 22, color: K.text, fontFamily: '"Poppins", system-ui, sans-serif' },
+  lead: { margin: '0 0 16px', color: K.muted, fontSize: 15 },
   topBar: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' },
-  back: { padding: '8px 14px', border: '1px solid #CFCBEA', borderRadius: 10, background: '#fff', color: '#1E1B3A', fontWeight: 600, cursor: 'pointer' },
+  back: { padding: '8px 14px', border: `1px solid ${K.line2}`, borderRadius: 10, background: K.card2, color: K.text, fontWeight: 600, cursor: 'pointer' },
   styleGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 14 },
-  styleCard: { textAlign: 'left', background: '#fff', border: '2px solid #E4E1F5', borderRadius: 16, padding: 10, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: 'inherit', color: 'inherit' },
-  styleCardOff: { cursor: 'not-allowed', opacity: .62 },
-  thumb: { position: 'relative', width: '100%', aspectRatio: '9 / 16', borderRadius: 12, overflow: 'hidden', background: '#EDEAFB' },
+  styleCard: { textAlign: 'left', background: K.card, border: `1px solid ${K.line}`, borderRadius: 16, padding: 10, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: 'inherit', color: 'inherit', boxShadow: K.glow },
+  styleCardOff: { cursor: 'not-allowed', opacity: .55 },
+  thumb: { position: 'relative', width: '100%', aspectRatio: '9 / 16', borderRadius: 12, overflow: 'hidden', background: K.card2 },
   thumbCanvas: { width: '100%', height: '100%', display: 'block' },
-  thumbSoon: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#7A75A0', fontSize: 13 },
-  soonBadge: { position: 'absolute', top: 8, left: 8, background: '#1E1B3A', color: '#fff', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 8 },
-  styleName: { fontWeight: 800, fontSize: 15 },
-  styleTag: { fontSize: 12, color: '#6A5AE0', fontWeight: 600 },
-  styleDesc: { fontSize: 12, color: '#55507A', lineHeight: 1.4 },
+  thumbSoon: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: K.muted, fontSize: 13 },
+  soonBadge: { position: 'absolute', top: 8, left: 8, background: K.blue, color: '#fff', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 8 },
+  styleName: { fontWeight: 800, fontSize: 15, color: K.text },
+  styleTag: { fontSize: 12, color: K.cyan, fontWeight: 600 },
+  styleDesc: { fontSize: 12, color: K.muted, lineHeight: 1.4 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 },
-  card: { background: '#fff', border: '1px solid #E4E1F5', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 },
-  label: { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600 },
-  input: { padding: '10px 12px', border: '1px solid #CFCBEA', borderRadius: 10, fontSize: 14, fontWeight: 400, width: '100%', boxSizing: 'border-box', background: '#FBFAFF', color: '#1E1B3A' },
+  card: { background: K.card, border: `1px solid ${K.line}`, borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: K.glow },
+  label: { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, fontWeight: 600, color: K.text },
+  input: { padding: '10px 12px', border: `1px solid ${K.line2}`, borderRadius: 10, fontSize: 14, fontWeight: 400, width: '100%', boxSizing: 'border-box', background: K.card2, color: K.text, colorScheme: 'dark', fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', lineHeight: 1.5 } as React.CSSProperties,
   row: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
-  btn: { padding: '12px 18px', border: 0, borderRadius: 12, background: '#6A5AE0', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
-  btn2: { padding: '12px 18px', border: '1px solid #6A5AE0', borderRadius: 12, background: '#fff', color: '#6A5AE0', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
-  btnOff: { opacity: .55, cursor: 'wait' },
-  fitBox: { background: '#FFF4D6', border: '1px solid #F0C75E', color: '#5A4300', padding: 12, borderRadius: 12, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 },
-  err: { background: '#FDECEC', color: '#A12A2A', padding: 10, borderRadius: 10, fontSize: 14 },
-  small: { fontSize: 13, color: '#55507A' },
-  preview: { width: '100%', margin: '0 auto', background: '#EDEAFB', borderRadius: 14, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  btn: { padding: '12px 18px', border: 0, borderRadius: 12, background: `linear-gradient(90deg, ${K.blue}, ${K.blue2})`, color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', boxShadow: '0 4px 14px rgba(47,107,255,.35)' },
+  btn2: { padding: '12px 18px', border: `1px solid ${K.cyan}`, borderRadius: 12, background: 'rgba(34,211,238,.08)', color: K.cyan, fontWeight: 700, fontSize: 15, cursor: 'pointer' },
+  btnOff: { opacity: .5, cursor: 'not-allowed' },
+  tabs: { display: 'flex', gap: 6, background: K.card2, border: `1px solid ${K.line}`, borderRadius: 12, padding: 4 },
+  tab: { flex: 1, padding: '9px 10px', border: 0, borderRadius: 9, background: 'transparent', color: K.muted, fontWeight: 700, fontSize: 13, cursor: 'pointer' },
+  tabOn: { background: `linear-gradient(90deg, ${K.blue}, ${K.blue2})`, color: '#fff' },
+  stepNo: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, borderRadius: 11, background: 'rgba(34,211,238,.15)', color: K.cyan, fontSize: 12, fontWeight: 800, marginRight: 6, border: `1px solid ${K.cyan}` },
+  stepHead: { fontSize: 14, fontWeight: 600, color: K.text, marginTop: 4 },
+  fitBox: { background: 'rgba(245,184,46,.1)', border: '1px solid #C9952B', color: '#FFE3A3', padding: 12, borderRadius: 12, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 },
+  err: { background: 'rgba(239,68,68,.12)', border: '1px solid #B4383B', color: '#FFB4B4', padding: 10, borderRadius: 10, fontSize: 14 },
+  small: { fontSize: 13, color: K.muted },
+  preview: { width: '100%', margin: '0 auto', background: K.card2, border: `1px solid ${K.line}`, borderRadius: 14, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   canvas: { width: '100%', height: '100%', display: 'block' },
-  empty: { padding: 20, textAlign: 'center', fontSize: 14, color: '#7A75A0' },
-  bar: { position: 'relative', height: 28, background: '#EDEAFB', borderRadius: 14, overflow: 'hidden' },
-  barIn: { height: '100%', background: '#9C86E0', transition: 'width .2s' },
-  barTxt: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600 },
+  empty: { padding: 20, textAlign: 'center', fontSize: 14, color: K.muted },
+  bar: { position: 'relative', height: 28, background: K.card2, border: `1px solid ${K.line}`, borderRadius: 14, overflow: 'hidden' },
+  barIn: { height: '100%', background: `linear-gradient(90deg, ${K.blue}, ${K.cyan})`, transition: 'width .2s' },
+  barTxt: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, color: '#fff' },
 };
