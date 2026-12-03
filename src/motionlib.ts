@@ -3,7 +3,7 @@
  * Gemini TIDAK menggambar: Gemini hanya mengisi Plan (JSON) yang memilih
  * latar, tokoh, pose, ekspresi, benda, posisi, kamera, transisi, dan SFX dari daftar di bawah.
  */
-import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw } from './core';
+import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, BOARD, sparkle } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
 import { drawStickPerson, drawStickTube } from './stick';
@@ -187,7 +187,7 @@ function actorBox(F: Frame, a: Actor): [number, number, number, number] {
 /** tangan memegang spidol (whiteboard) — ujung spidol di (x,y) */
 function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
   rawDraw(() => withT(ctx, x + Math.sin(t * 40) * 3 * F.u, y, -32, F.u * .78, () => {
-    sh(ctx, 'M-14,0 L14,0 L22,60 L-22,60Z', '#3A3A3A', true, 4); rect(ctx, -26, 60, 52, 230, 14, '#F4F4F4', true, 5); rect(ctx, -26, 190, 52, 40, 6, '#232323', true, 5);
+    rect(ctx, -16, -4, 32, 150, 10, '#F4F2EA', '#BDB8A8', 3); // kapur
     sh(ctx, 'M-70,120 Q-90,60 -40,40 Q0,30 40,60 Q90,90 90,170 Q100,260 40,330 L-80,380 Q-140,300 -120,220 Q-110,160 -70,120Z', '#F1C7A6', true, 5);
     line(ctx, 'M-40,70 Q-10,80 20,100 M-56,110 Q-20,120 16,140 M-66,150 Q-30,160 8,180', 4);
     sh(ctx, 'M-80,380 L40,330 L120,640 L-40,700Z', '#6A93E6', true, 5);
@@ -256,7 +256,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   } else lastPaper.ctx = null;
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
-  if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration); }
+  if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
@@ -355,7 +355,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
 // Tangan menggambar isi area; setelah selesai, tangan & kamera bergeser ke area berikutnya.
 // Panah penghubung antar area, kata kunci tulisan tangan 3D, akhir: kamera mundur memperlihatkan papan.
 // =====================================================================
-const KW_COLORS = ['#E8483B', '#2F6FDB', '#F28C28', '#1E9E62', '#9B4DCA'];
+const KW_COLORS = ['#FFE58A', '#FF9FB2', '#9FD8FF', '#B8F2A0', '#FFC38A']; // kapur warna
 function boardLayout(F: Frame, n: number) {
   const cols = F.v ? 2 : 3, gx = F.W * .18, gy = F.H * (F.v ? .06 : .12);
   return Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols); let col = i % cols; if (row % 2) col = cols - 1 - col; return { x: col * (F.W + gx), y: row * (F.H * .82 + gy), row, col }; });
@@ -376,9 +376,9 @@ function drawKeyword(ctx: Ctx, F: Frame, text: string, k: number, colorIdx: numb
   ctx.beginPath(); ctx.rect(x0 - 30, y - size, (tw + 60) * k, size * 2.4); ctx.clip();
   ctx.translate(x, y); ctx.rotate(-.03);
   const sc = Math.min(1, F.W * .9 / Math.max(1, ctx.measureText(text).width)); ctx.scale(sc, sc);
-  for (let d = 10; d >= 1; d--) { ctx.fillStyle = d > 7 ? '#26221F' : '#3A3430'; ctx.fillText(text, d * .9, d); } // efek 3D
+  for (let d = 10; d >= 1; d--) { ctx.fillStyle = d > 7 ? '#141E19' : '#1B2620'; ctx.fillText(text, d * .9, d); } // efek 3D
   ctx.fillStyle = col; ctx.fillText(text, 0, 0);
-  ctx.lineWidth = 5; ctx.strokeStyle = '#26221F'; ctx.lineJoin = 'round'; ctx.strokeText(text, 0, 0);
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(242,241,234,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(text, 0, 0);
   ctx.globalAlpha *= .9; ctx.lineWidth = 3; ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(-tw / sc * .42, -size * .18); ctx.lineTo(-tw / sc * .34, -size * .22); ctx.stroke();
   ctx.restore();
   line(ctx, `M${x0},${y + size * .62} Q${x},${y + size * .72} ${x0 + tw},${y + size * .58}`, 9);
@@ -398,8 +398,9 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
     if (k > 0) { const xs = L.map(l => l.x), ys = L.map(l => l.y); const bx0 = Math.min(...xs), bx1 = Math.max(...xs) + F.W, by0 = Math.min(...ys), by1 = Math.max(...ys) + F.H;
       const zf = Math.min(F.W / (bx1 - bx0), F.H / (by1 - by0)) * .95; cx = lerp(cx, (bx0 + bx1) / 2, k); cy = lerp(cy, (by0 + by1) / 2, k); z = lerp(Z0, zf, k); }
   }
-  ctx.save(); ctx.fillStyle = '#FCFCF8'; ctx.fillRect(0, 0, F.W, F.H);
+  ctx.save(); ctx.fillStyle = BOARD; ctx.fillRect(0, 0, F.W, F.H);
   ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  boardSmudges(ctx, L, F);
   let pen: [number, number] | null = null;
   const toScreen = (x: number, y: number): [number, number] => [(x - cx) * z + F.W / 2, (y - cy) * z + F.H / 2];
   for (let j = 0; j < S.length; j++) {
@@ -429,13 +430,15 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
       } else { if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc); }
     }
     if (sc.keyword && t >= kw) { const k = seg(t, kw, kw + 1.0); const tip = drawKeyword(ctx, F, sc.keyword, k, j, t); if (k < 1) pen = toScreen(ox + tip[0], oy + tip[1]); }
+    const dk = seg(t, sc.start + .9, sc.start + 2.2); if (dk > 0) chalkDoodles(ctx, F, j, dk, t);
     ctx.restore();
   }
   ctx.restore();
+  chalkDust(ctx, F);
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
-  const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
+  const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#0E1512'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 
 // =====================================================================
@@ -556,5 +559,44 @@ function cleanKinetic(k: any): KineticSpec | undefined {
   if (!k || typeof k !== 'object') return undefined;
   return { emphasis: Array.isArray(k.emphasis) ? k.emphasis.filter((x: any) => typeof x === 'string').slice(0, 4) : undefined,
     anim: (K_ANIMS as readonly string[]).includes(k.anim) ? k.anim : undefined, theme: (K_THEMES as readonly string[]).includes(k.theme) ? k.theme : undefined,
-    transition: (K_TRANS as readonly string[]).includes(k.transition) ? k.transition : undefined };
+    transition: (K_TRANS as readonly string[]).includes(k.transition) ? k.transition : undefined,
+    icons: Array.isArray(k.icons) ? k.icons.filter((x: any) => typeof x === 'string' && PROPS_ALL[x]).slice(0, 2) : undefined };
+}
+
+// ---- papan kapur: bekas hapusan, debu kapur, coretan hiasan ----
+function boardSmudges(ctx: Ctx, L: { x: number; y: number }[], F: Frame) {
+  ctx.save(); for (let j = 0; j < L.length; j++) for (let i = 0; i < 3; i++) { const r = (n: number) => { const x = Math.sin((j * 7 + i) * 91.3 + n) * 43758.5; return x - Math.floor(x); };
+    ctx.globalAlpha = .05 + r(1) * .05; ctx.fillStyle = '#9FB3A8'; ctx.beginPath(); ctx.ellipse(L[j].x + r(2) * F.W, L[j].y + r(3) * F.H, 160 + r(4) * 260, 60 + r(5) * 90, r(6) * 3, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+let dust: any = null;
+function chalkDust(ctx: Ctx, F: Frame) {
+  if (!dust) { const N = 256; const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N }); const g = c.getContext('2d'); let seed = 5; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .6 ? `rgba(36,51,44,${.35 + r() * .5})` : `rgba(230,235,228,${.04 + r() * .08})`; g.fillRect(r() * N, r() * N, 1 + r() * 2.2, 1 + r() * 2.2); } dust = c; }
+  ctx.save(); const p = ctx.createPattern(dust, 'repeat'); if (p) { ctx.fillStyle = p; ctx.fillRect(0, 0, F.W, F.H); } ctx.restore();
+}
+/** coretan kecil di ruang kosong sekitar gambar (bintang, panah, spiral, titik, tanda seru, plus, zig-zag, hati) */
+function chalkDoodles(ctx: Ctx, F: Frame, j: number, k: number, t: number) {
+  const r = (n: number) => { const x = Math.sin((j + 1) * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const spots: [number, number][] = [[.1, .3], [.9, .28], [.08, .58], [.92, .55], [.14, .86], [.86, .86], [.5, .3], [.3, .12], [.72, .12]];
+  const kinds = ['star', 'arrow', 'spiral', 'dots', 'excl', 'plus', 'zig', 'heart', 'spark'];
+  const n = 6; ctx.save(); ctx.globalAlpha *= .85 * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const sp = spots[(j * 3 + i) % spots.length]; const x = F.W * sp[0] + (r(i) - .5) * 60 * F.u, y = F.H * sp[1] + (r(i + 9) - .5) * 60 * F.u; const kind = kinds[Math.floor(r(i + 20) * kinds.length)];
+    const s = (.7 + r(i + 30) * .6) * F.u; const wob = Math.sin(t * 2 + i) * 2;
+    withT(ctx, x, y, (r(i + 40) - .5) * 40 + wob, s, () => {
+      switch (kind) {
+        case 'star': line(ctx, 'M0,-30 L9,-9 L32,-9 L13,5 L20,28 L0,14 L-20,28 L-13,5 L-32,-9 L-9,-9Z', 5); break;
+        case 'arrow': line(ctx, 'M-40,20 Q0,-30 40,-10 M28,-24 L42,-10 L24,2', 5); break;
+        case 'spiral': line(ctx, 'M0,0 Q10,-10 16,0 Q20,18 0,22 Q-26,20 -26,-4 Q-24,-34 6,-36 Q38,-34 40,0', 5); break;
+        case 'dots': for (let q = 0; q < 3; q++) circ(ctx, q * 22 - 22, Math.sin(q) * 8, 5, '#F2F1EA', false); break;
+        case 'excl': line(ctx, 'M0,-34 L-3,10 M-4,26 L-3,28', 7); break;
+        case 'plus': line(ctx, 'M-18,0 L18,0 M0,-18 L0,18', 5); break;
+        case 'zig': line(ctx, 'M-40,0 L-26,-14 L-12,0 L2,-14 L16,0 L30,-14', 5); break;
+        case 'heart': line(ctx, 'M0,22 Q-34,-2 -22,-20 Q-10,-32 0,-14 Q10,-32 22,-20 Q34,-2 0,22Z', 5); break;
+        default: sparkle(ctx, 0, 0, 1.6, '#F2F1EA');
+      }
+    });
+  }
+  ctx.restore();
 }

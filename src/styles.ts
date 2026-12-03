@@ -34,9 +34,9 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .7 }] }] }, sampleT: 1.6,
   },
   whiteboard: {
-    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Sketsa spidol berwarna, digambar tangan', ready: true, subtitles: true,
-    desc: 'Garis tangan bergores dan warna arsiran spidol, digambar satu per satu oleh tangan berspidol di papan putih. Cocok untuk edukasi, sejarah, kesehatan.',
-    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", "Segoe Print", sans-serif', size: 66, color: '#26221F', stroke: '#FCFCF8', strokeW: 12, y: .9 },
+    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Sketsa kapur di papan tulis, digambar tangan', ready: true, subtitles: true,
+    desc: 'Sketsa kapur putih di papan tulis: garis tangan dan arsiran kapur, digambar satu per satu, kata kunci kapur warna, panah dan coretan hiasan. Cocok untuk edukasi, sejarah, kesehatan.',
+    subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", "Segoe Print", sans-serif', size: 66, color: '#F2F1EA', stroke: '#16211C', strokeW: 12, y: .9 },
     promptRules: `- Video ini SATU PAPAN TULIS PANJANG. Tiap adegan = satu area papan yang digambar tangan berspidol (±0.9 detik per gambar). Setelah selesai, kamera bergeser ke area berikutnya. Gambar lama tetap di papan.
 - "bg" diabaikan (papan putih). Kamera diabaikan. Isi "bg": "plain".
 - Maksimal 3 gambar per adegan (tokoh/benda). Biarkan urutan gambar otomatis (tanpa enterAt).
@@ -119,8 +119,9 @@ export const STYLES: Record<StyleId, StyleDef> = {
   {"emphasis":[1–2 kata TERPENTING persis seperti di kalimat], "anim":"pop|slide|type|stamp|wave", "theme":"dark|yellow|pink|blue|green|cream|red|purple", "transition":"zoom|slide|rotate|cut"}
 - Pilih emphasis = kata inti yang memberi emosi/makna (angka, kata sifat kuat, kata kunci).
 - Variasikan theme antar adegan berurutan (jangan sama dua kali berturut-turut). "stamp" untuk kalimat tegas/mengejutkan, "type" untuk fakta, "wave" untuk santai, "pop"/"slide" umum.
-- "cut" untuk ketukan cepat, "zoom" untuk penekanan, "rotate"/"slide" untuk variasi.`,
-    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'dark' } }] }, sampleT: 4.8,
+- "cut" untuk ketukan cepat, "zoom" untuk penekanan, "rotate"/"slide" untuk variasi.
+- Tambahkan "icons": 0–2 nama benda dari pustaka yang mendukung makna kalimat (mis. kalimat tentang uang → ["coins"], waktu → ["clock"], ide → ["bulb"], target → ["chart-up","check"], hati/perasaan → ["heart","brain"], usaha → ["dumbbell"]). Minimal 2 dari 3 adegan punya ikon agar visual tidak hanya teks. Jangan pakai ikon yang tidak relevan.`,
+    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'dark', icons: ['clock', 'check'] } }] }, sampleT: 4.8,
   },
 };
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);

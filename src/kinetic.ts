@@ -10,7 +10,8 @@ export const K_THEMES = ['dark', 'yellow', 'pink', 'blue', 'green', 'cream', 're
 export type KTheme = typeof K_THEMES[number];
 export const K_TRANS = ['zoom', 'slide', 'rotate', 'cut'] as const;
 export type KTrans = typeof K_TRANS[number];
-export interface KineticSpec { emphasis?: string[]; anim?: KAnim; theme?: KTheme; transition?: KTrans; }
+export interface KineticSpec { emphasis?: string[]; anim?: KAnim; theme?: KTheme; transition?: KTrans; /** 0–2 ikon pendukung (nama benda pustaka) */ icons?: string[]; }
+export type IconDrawer = (ctx: Ctx, name: string, t: number) => void;
 
 const THEME: Record<KTheme, { bg: string; bg2: string; text: string; acc: string; acc2: string }> = {
   dark: { bg: '#15172B', bg2: '#23264A', text: '#FFFFFF', acc: '#FFC93C', acc2: '#FF5D73' },
@@ -90,13 +91,25 @@ function drawWord(ctx: Ctx, w: Word, t: number, anim: KAnim, th: typeof THEME['d
 
 export interface KScene { start: number; end: number; text?: string; kinetic?: KineticSpec; }
 /** Gambar satu frame kinetic typography. */
-export function renderKinetic(ctx: Ctx, scenes: KScene[], t: number, W: number, H: number, duration: number) {
+export function renderKinetic(ctx: Ctx, scenes: KScene[], t: number, W: number, H: number, duration: number, drawIcon?: IconDrawer) {
   let i = scenes.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (scenes[0]?.start ?? 0) ? 0 : scenes.length - 1;
   const draw = (j: number, tt: number) => {
     const sc = scenes[j]; const spec = sc.kinetic ?? {}; const theme = spec.theme ?? (K_THEMES[j % K_THEMES.length]); const th = THEME[theme];
     drawBackdrop(ctx, W, H, theme, tt, j);
     const L = layout(ctx, sc, sc.text ?? '', sc.start, sc.end, { ...spec, theme }, W, H, j);
     for (const w of L.words) drawWord(ctx, w, tt, spec.anim ?? K_ANIMS[j % K_ANIMS.length], th);
+    // ikon pendukung: di atas & di bawah blok teks, muncul bersama kata kunci, melayang halus
+    if (drawIcon && spec.icons?.length && L.words.length) {
+      const top = Math.min(...L.words.map(w => w.y - w.size * .6)), bot = Math.max(...L.words.map(w => w.y + w.size * .6));
+      const eW = L.words.find(w => w.emph) ?? L.words[0]; const tA = eW.t;
+      const slots: [number, number, number][] = [[W * .5, top - Math.min(W * .22, top * .55), Math.min(W * .32, top * .9)], [W * .5, bot + Math.min(W * .22, (H - bot) * .5), Math.min(W * .32, (H - bot) * .9)]];
+      spec.icons.slice(0, 2).forEach((name, n) => {
+        const [x, y, size] = slots[n]; if (size < 40) return; const k = easeBack(seg(tt, tA + n * .35, tA + n * .35 + .35)); if (k <= 0) return;
+        ctx.save(); ctx.translate(x, y + Math.sin(tt * 2.2 + n) * size * .04); ctx.rotate(Math.sin(tt * 1.6 + n) * .05); const sc = size / 420 * k; ctx.scale(sc, sc);
+        ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.ellipse(10, 230, 170, 26, 0, 0, Math.PI * 2); ctx.fill();
+        drawIcon(ctx, name, tt); ctx.restore();
+      });
+    }
   };
   const cur = scenes[i], next = scenes[i + 1]; const tr = (cur.kinetic?.transition) ?? K_TRANS[i % 3]; const TR = .35;
   const out = next && tr !== 'cut' ? easeIO(seg(t, cur.end - TR, cur.end)) : 0;

@@ -41,7 +41,9 @@ export type RenderMode = 'flat' | 'whiteboard' | 'stick' | 'paper';
 export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false, cave: false };
 /** gambar tanpa terpengaruh mode (mis. tangan berwarna di whiteboard) */
 export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
-const WB_INK = '#26221F';
+const WB_INK = '#F2F1EA'; // kapur putih
+export const BOARD = '#24332C'; // papan tulis hijau kehitaman
+const CHALK_FILL = 'rgba(242,241,234,.6)';
 function hexRgb(h: string): [number, number, number] | null { const m = /^#([0-9a-f]{6})$/i.exec(h); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 const lum = (c: [number, number, number]) => (.299 * c[0] + .587 * c[1] + .114 * c[2]) / 255;
 /** warna pastel → warna spidol (lebih jenuh & tegas) */
@@ -53,8 +55,9 @@ export function marker(c: string): string | null {
   if (rgb) {
     const [r, g, b] = rgb.map(v => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, sat = 0; const l = (mx + mn) / 2;
     if (mx !== mn) { const d = mx - mn; sat = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
-    if (l > .88) out = null; // putih/krem terang → kertas
+    if (l > .88) out = null; // putih/krem terang → papan (tanpa isi)
     else if (l < .3) out = RS.bg ? '#5A5550' : WB_INK;
+    else if (RS.mode === 'whiteboard' && !RS.bg) out = CHALK_FILL; // semua warna → arsiran kapur putih
     else if (RS.bg) { const s2 = Math.min(.75, sat * .9 + .1), l2 = Math.max(.66, Math.min(.8, l * .95)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
     else { const s2 = Math.min(1, sat * 1.15 + .15), l2 = Math.max(.5, Math.min(.66, l * .86)); out = `hsl(${Math.round(h * 360)},${Math.round(s2 * 100)}%,${Math.round(l2 * 100)}%)`; }
   }
@@ -73,13 +76,13 @@ function opsToPath(ops: { op: string; data: number[] }[]): Path2D {
   for (const o of ops) { const d = o.data; if (o.op === 'move') p.moveTo(d[0], d[1]); else if (o.op === 'bcurveTo') p.bezierCurveTo(d[0], d[1], d[2], d[3], d[4], d[5]); else if (o.op === 'lineTo') p.lineTo(d[0], d[1]); }
   return p;
 }
-function roughSets(d: string, fill: string | null, stroke: boolean, w: number, seed: number, angle = -41): RSet[] {
-  const key = `${seed}|${RS.bg ? 1 : 0}|${fill ?? ''}|${stroke ? 1 : 0}|${w}|${angle}|${d}`;
+function roughSets(d: string, fill: string | null, stroke: boolean, w: number, seed: number, angle = -41, gap = 0): RSet[] {
+  const key = `${seed}|${RS.bg ? 1 : 0}|${fill ?? ''}|${stroke ? 1 : 0}|${w}|${angle}|${gap}|${d}`;
   let sets: RSet[] | undefined = roughCache.get(key);
   if (!sets) {
     try {
       const dr = gen.path(d, { seed, roughness: 1.15, bowing: 1.1, strokeWidth: w, stroke: stroke ? WB_INK : 'none', fill: fill ?? undefined,
-        fillStyle: 'hachure', hachureAngle: angle, hachureGap: RS.bg ? 16 : 15, fillWeight: RS.bg ? 3 : 3, maxRandomnessOffset: 2.4, curveStepCount: 7 } as any);
+        fillStyle: 'hachure', hachureAngle: angle, hachureGap: gap || (RS.bg ? 16 : 15), fillWeight: RS.bg ? 3 : 2.6, maxRandomnessOffset: 2.4, curveStepCount: 7 } as any);
       sets = dr.sets.map((st: any) => ({ kind: st.type === 'path' ? 'stroke' : st.type === 'fillSketch' ? 'sketch' : 'fill', p: opsToPath(st.ops) } as RSet));
     } catch { sets = []; }
     if (roughCache.size > 6000) roughCache.delete(roughCache.keys().next().value as string);
@@ -91,7 +94,7 @@ function drawRough(ctx: Ctx, sets: RSet[], fill: string | null, w: number) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const st of sets) {
     if (st.kind === 'stroke') { ctx.strokeStyle = RS.bg ? '#4A4542' : WB_INK; ctx.lineWidth = Math.max(2.4, w * (RS.bg ? .5 : .62)); ctx.stroke(st.p); }
-    else if (st.kind === 'sketch' && fill) { ctx.strokeStyle = fill; ctx.lineWidth = 3.6; ctx.stroke(st.p); }
+    else if (st.kind === 'sketch' && fill) { ctx.strokeStyle = fill; ctx.lineWidth = 3; ctx.stroke(st.p); }
     else if (st.kind === 'fill' && fill) { ctx.fillStyle = fill; ctx.fill(st.p); }
   }
 }
@@ -150,7 +153,7 @@ export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: bo
 }
 function wbShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string, w: number) {
   const mf = fill ? marker(fill) : null;
-  let doStroke = !!stroke; if (typeof stroke === 'string') { const rgb = hexRgb(stroke); if (rgb && lum(rgb) > .85) doStroke = false; }
+  let doStroke = !!stroke; if (typeof stroke === 'string') { const rgb = hexRgb(stroke); if (rgb && lum(rgb) > .85 && w < 16) doStroke = false; } // sorotan tipis diabaikan, garis tebal putih (mis. centang) tetap digambar
   if (typeof d !== 'string') { // Path2D (jarang): isi tipis + garis
     if (mf) { const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .55; ctx.fillStyle = mf; ctx.fill(d); ctx.globalAlpha = pa; }
     if (doStroke) { ctx.strokeStyle = WB_INK; ctx.lineWidth = Math.max(3, w * .7); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(d); }
@@ -160,9 +163,13 @@ function wbShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: bool
     if (mf) { const pa = ctx.globalAlpha; ctx.globalAlpha = pa * .85; ctx.fillStyle = mf; ctx.fill(P(d)); ctx.globalAlpha = pa; }
     return;
   }
-  if (mf === WB_INK) { ctx.fillStyle = WB_INK; ctx.fill(P(d)); drawRough(ctx, roughSets(d, null, true, w, seedNow()), null, w); return; }
-  if (fill && SKINS.has(fill.toUpperCase())) { ctx.fillStyle = fill; ctx.fill(P(d)); drawRough(ctx, roughSets(d, null, true, w, seedNow()), null, w); return; } // kulit: polos lembut, wajah tetap jelas
-  drawRough(ctx, roughSets(d, mf, true, w, seedNow()), mf, w);
+  if (mf === WB_INK) { drawRough(ctx, roughSets(d, CHALK_FILL, true, w, seedNow(), -41, 5.5), CHALK_FILL, w); return; } // warna gelap → arsiran kapur rapat
+  if (fill && SKINS.has(fill.toUpperCase())) { drawRough(ctx, roughSets(d, null, true, w, seedNow()), null, w); return; } // kulit: tanpa arsiran agar wajah jelas
+  // arsiran kapur TIDAK seragam: longgar di seluruh bentuk + rapat di sebagian sisi
+  drawRough(ctx, roughSets(d, mf, true, w, seedNow(), -41, 19), mf, w);
+  if (mf) { let h = 0; for (let i = 0; i < d.length; i += 7) h = (h * 31 + d.charCodeAt(i)) | 0; const a = (h % 360) * Math.PI / 180, off = ((h >> 3) % 60) - 30;
+    ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.rect(off, -1e4, 2e4, 2e4); ctx.rotate(-a); ctx.clip();
+    drawRough(ctx, roughSets(d, mf, false, w, seedNow() + 7, -52, 6.5), mf, w); ctx.restore(); }
 }
 /** isi saja (untuk bayangan/sorotan) */
 export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) {
@@ -170,13 +177,13 @@ export function fl(ctx: Ctx, d: string | Path2D, fill: string, alpha = 1) {
   if (stickLineBg()) return;
   if (wb()) { // bayangan → arsiran silang warna spidol lebih gelap
     const rgb = hexRgb(fill); if (rgb && lum(rgb) > .86) return; const mf = marker(fill); if (!mf) return;
-    if (typeof d === 'string') { ctx.globalAlpha = pa * .8; drawRough(ctx, roughSets(d, mf, false, 3, seedNow(), 45), mf, 3); ctx.globalAlpha = pa; }
+    if (typeof d === 'string') { ctx.globalAlpha = pa * .55; drawRough(ctx, roughSets(d, mf, false, 3, seedNow(), 45, 9), mf, 3); ctx.globalAlpha = pa; }
     return;
   }
   ctx.globalAlpha = pa * alpha; ctx.fillStyle = fill; ctx.fill(typeof d === 'string' ? P(d) : d); ctx.globalAlpha = pa;
 }
 /** latar penuh (mengikuti mode) */
-export function bgFill(ctx: Ctx, col: string): string { return wb() ? '#FCFCF8' : stickLineBg() ? '#F7F6F1' : col; }
+export function bgFill(ctx: Ctx, col: string): string { return wb() ? BOARD : stickLineBg() ? '#F7F6F1' : col; }
 const rrD = (x: number, y: number, w: number, h: number, r: number) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); return `M${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} L${x + r},${y + h} Q${x},${y + h} ${x},${y + h - r} L${x},${y + r} Q${x},${y} ${x + r},${y}Z`; };
 const ellD = (x: number, y: number, rx: number, ry: number) => `M${x - rx},${y} C${x - rx},${y - ry * .552} ${x - rx * .552},${y - ry} ${x},${y - ry} C${x + rx * .552},${y - ry} ${x + rx},${y - ry * .552} ${x + rx},${y} C${x + rx},${y + ry * .552} ${x + rx * .552},${y + ry} ${x},${y + ry} C${x - rx * .552},${y + ry} ${x - rx},${y + ry * .552} ${x - rx},${y}Z`;
 export function rr(x: number, y: number, w: number, h: number, r: number): Path2D { const p = new Path2D(); (p as any).roundRect ? (p as any).roundRect(x, y, w, h, r) : p.rect(x, y, w, h); return p; }
@@ -194,8 +201,8 @@ export function tube(ctx: Ctx, d: string, col: string, w: number) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (wb()) {
     const mf = marker(col);
-    ctx.strokeStyle = WB_INK; ctx.lineWidth = w + 7; ctx.stroke(P(d));
-    ctx.strokeStyle = '#FCFCF8'; ctx.lineWidth = w; ctx.stroke(P(d));
+    ctx.strokeStyle = WB_INK; ctx.lineWidth = w + 6; ctx.stroke(P(d));
+    ctx.strokeStyle = BOARD; ctx.lineWidth = w; ctx.stroke(P(d));
     if (mf) { ctx.strokeStyle = markerHatch(ctx, mf); ctx.lineWidth = w - 4; ctx.stroke(P(d)); }
     return;
   }
