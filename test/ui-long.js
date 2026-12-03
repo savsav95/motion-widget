@@ -1,0 +1,20 @@
+const {chromium}=require('playwright');const fs=require('fs');
+const STYLE=process.env.STYLE||'Stickman';
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1280,height:1200},acceptDownloads:true});const p=await ctx.newPage();
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.addInitScript(()=>{window.LONG=1;window.DYNAMIC=1;});
+await p.goto('http://127.0.0.1:8765/test/host.html');await p.waitForSelector('text=Pilih Gaya Visual');await p.waitForTimeout(1500);
+await p.click(`button:has-text("${STYLE}")`);await p.waitForSelector('text=Ganti gaya');
+await p.fill('textarea >> nth=0','Misteri MH370');await p.selectOption('select >> nth=0','170');
+await p.click('text=Buat Naskah');await p.waitForFunction(()=>document.querySelectorAll('textarea')[1].value.length>1000);
+let t0=Date.now();await p.click('text=Buat Suara');await p.waitForSelector('audio',{timeout:60000});
+const vlen=await p.evaluate(()=>new Promise(r=>{const a=document.querySelector('audio');if(a.duration)r(a.duration);a.onloadedmetadata=()=>r(a.duration)}));
+console.log('suara',vlen.toFixed(1),'dtk, dibuat',((Date.now()-t0)/1000).toFixed(1),'s');
+t0=Date.now();await p.click('text=Buat Adegan');await p.waitForSelector('text=Render MP4',{timeout:120000});
+console.log('adegan', ((Date.now()-t0)/1000).toFixed(1),'s, bagian:',await p.evaluate(()=>window.__parts));
+const info=await p.$eval('summary:has-text("Daftar adegan")',e=>e.textContent);console.log(info);
+await p.waitForTimeout(800);await p.screenshot({path:__dirname+'/ui-long.png'});fs.writeFileSync(__dirname+'/long-plan.json',await p.$eval('details:last-of-type textarea',e=>e.value));
+if(!process.env.NORENDER){t0=Date.now();await p.click('text=Render MP4');await p.waitForSelector('button:has-text("Download")',{timeout:900000});
+const [dl]=await Promise.all([p.waitForEvent('download'),p.click('button:has-text("Download")')]);await dl.saveAs(__dirname+'/ui-long.mp4');
+console.log('render',((Date.now()-t0)/1000).toFixed(1),'s, ukuran',(fs.statSync(__dirname+'/ui-long.mp4').size/1e6).toFixed(1),'MB');}
+console.log(errs.join('\n')||'no errors');await b.close();})();
