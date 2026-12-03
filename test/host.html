@@ -1,9 +1,11 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#F5F3FF">
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:linear-gradient(180deg,#071229,#0B1838)">
 <div id="motion-root"></div>
 <script type="module">
 window.__calls = [];
 const m = await import('/motion-widget.js');
 // Tiruan pemanggil Gemini milik aplikasi (hanya untuk uji alur)
-const generate = async ({ system, user, model }) => { window.__calls.push({ sys: system.length }); return JSON.stringify(await (await fetch(window.MOCK_PLAN || '/examples/plan-demo-6-topik.json')).json()); };
-m.mount(document.getElementById('motion-root'), { generate });
+const SCRIPT = await (await fetch('/test/script.txt')).text();
+const tts = async ({ text, voice, tone }) => { window.__tts = { voice, tone, len: text.length }; const b = new Uint8Array(await (await fetch('/test/vo.wav')).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+const generate = async ({ system, user, model }) => { window.__calls.push({ sys: system.length }); if (system.includes('penulis naskah')) { window.__scriptPrompt = system; return SCRIPT; } return JSON.stringify(await (await fetch(window.MOCK_PLAN || '/examples/plan-demo-6-topik.json')).json()); };
+m.mount(document.getElementById('motion-root'), { generate, tts });
 </script></body></html>
