@@ -3,11 +3,12 @@
  * Gemini TIDAK menggambar: Gemini hanya mengisi Plan (JSON) yang memilih
  * latar, tokoh, pose, ekspresi, benda, posisi, kamera, transisi, dan SFX dari daftar di bawah.
  */
-import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, BOARD, sparkle } from './core';
+import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
-import { drawStickPerson, drawStickTube } from './stick';
-import { armsOf, drawHeadBust } from './character';
+import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
+import { drawPaperPuppet } from './puppet';
+import { armsOf } from './character';
 import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
 import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
@@ -63,6 +64,7 @@ export interface Plan {
   /** gaya visual (default 'flat') */ style?: StyleId;
   /** potongan subtitle */ subtitles?: SubtitleCue[];
   /** tampilkan subtitle? */ showSubtitles?: boolean;
+  /** whiteboard: 'dark' (papan kapur hijau gelap) atau 'white' (papan putih) */ board?: 'dark' | 'white';
   /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
 }
 
@@ -118,7 +120,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const st = personState(a, t, sc);
   const flip = a.flip ? -1 : 1;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
-  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else { drawCharacter(ctx, look, st); if (RS.mode === 'paper') paperPins(ctx, st); }
+  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
   if (a.holds && PROPS_ALL[a.holds]) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
 }
@@ -188,7 +190,8 @@ function actorBox(F: Frame, a: Actor): [number, number, number, number] {
 /** tangan memegang spidol (whiteboard) — ujung spidol di (x,y) */
 function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
   rawDraw(() => withT(ctx, x + Math.sin(t * 40) * 3 * F.u, y, -32, F.u * .78, () => {
-    rect(ctx, -16, -4, 32, 150, 10, '#F4F2EA', '#BDB8A8', 3); // kapur
+    if (WBP.white) { sh(ctx, 'M-14,-2 L0,-30 L14,-2Z', '#262A36', true, 3); rect(ctx, -18, -4, 36, 200, 8, '#2F6FD6', true, 4); rect(ctx, -20, 150, 40, 70, 8, '#262A36', true, 4); } // spidol
+    else rect(ctx, -16, -4, 32, 150, 10, '#F4F2EA', '#BDB8A8', 3); // kapur
     sh(ctx, 'M-70,120 Q-90,60 -40,40 Q0,30 40,60 Q90,90 90,170 Q100,260 40,330 L-80,380 Q-140,300 -120,220 Q-110,160 -70,120Z', '#F1C7A6', true, 5);
     line(ctx, 'M-40,70 Q-10,80 20,100 M-56,110 Q-20,120 16,140 M-66,150 Q-30,160 8,180', 4);
     sh(ctx, 'M-80,380 L40,330 L120,640 L-40,700Z', '#6A93E6', true, 5);
@@ -258,7 +261,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
   if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
-  if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
+  if (RS.mode === 'whiteboard') { setBoard(plan.board); return renderWhiteboard(ctx, plan, t); }
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
   const cur = S[i], prev = S[i - 1], next = S[i + 1];
@@ -293,7 +296,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined };
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
@@ -357,6 +360,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
 // Panah penghubung antar area, kata kunci tulisan tangan 3D, akhir: kamera mundur memperlihatkan papan.
 // =====================================================================
 const KW_COLORS = ['#FFE58A', '#FF9FB2', '#9FD8FF', '#B8F2A0', '#FFC38A']; // kapur warna
+const KW_COLORS_W = ['#E8473F', '#2F7BE0', '#1FA35B', '#F08C1A', '#8E4FD6']; // spidol warna (papan putih)
 function boardLayout(F: Frame, n: number) {
   const cols = F.v ? 2 : 3, gx = F.W * .18, gy = F.H * (F.v ? .06 : .12);
   return Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols); let col = i % cols; if (row % 2) col = cols - 1 - col; return { x: col * (F.W + gx), y: row * (F.H * .82 + gy), row, col }; });
@@ -371,15 +375,15 @@ function wbTimeline(sc: Scene) {
 }
 function bez(p0: number[], p1: number[], p2: number[], k: number) { return [(1 - k) * (1 - k) * p0[0] + 2 * (1 - k) * k * p1[0] + k * k * p2[0], (1 - k) * (1 - k) * p0[1] + 2 * (1 - k) * k * p1[1] + k * k * p2[1]]; }
 function drawKeyword(ctx: Ctx, F: Frame, text: string, k: number, colorIdx: number, t: number): [number, number] {
-  const size = (F.v ? 118 : 96) * F.u * (text.length > 14 ? .78 : 1); const col = KW_COLORS[colorIdx % KW_COLORS.length];
+  const size = (F.v ? 118 : 96) * F.u * (text.length > 14 ? .78 : 1); const KC = WBP.white ? KW_COLORS_W : KW_COLORS; const col = KC[colorIdx % KC.length];
   ctx.save(); ctx.font = `400 ${size}px "Permanent Marker", "Bangers", "Arial Black", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const x = F.W / 2, y = F.H * (F.v ? .2 : .14); const tw = Math.min(F.W * .9, ctx.measureText(text).width); const x0 = x - tw / 2;
   ctx.beginPath(); ctx.rect(x0 - 30, y - size, (tw + 60) * k, size * 2.4); ctx.clip();
   ctx.translate(x, y); ctx.rotate(-.03);
   const sc = Math.min(1, F.W * .9 / Math.max(1, ctx.measureText(text).width)); ctx.scale(sc, sc);
-  for (let d = 10; d >= 1; d--) { ctx.fillStyle = d > 7 ? '#141E19' : '#1B2620'; ctx.fillText(text, d * .9, d); } // efek 3D
+  for (let d = 10; d >= 1; d--) { ctx.fillStyle = WBP.white ? (d > 7 ? '#262A36' : '#4A4F5C') : (d > 7 ? '#141E19' : '#1B2620'); ctx.fillText(text, d * .9, d); } // efek 3D
   ctx.fillStyle = col; ctx.fillText(text, 0, 0);
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(242,241,234,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(text, 0, 0);
+  ctx.lineWidth = 3; ctx.strokeStyle = WBP.white ? '#262A36' : 'rgba(242,241,234,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(text, 0, 0);
   ctx.globalAlpha *= .9; ctx.lineWidth = 3; ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(-tw / sc * .42, -size * .18); ctx.lineTo(-tw / sc * .34, -size * .22); ctx.stroke();
   ctx.restore();
   line(ctx, `M${x0},${y + size * .62} Q${x},${y + size * .72} ${x0 + tw},${y + size * .58}`, 9);
@@ -399,7 +403,7 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
     if (k > 0) { const xs = L.map(l => l.x), ys = L.map(l => l.y); const bx0 = Math.min(...xs), bx1 = Math.max(...xs) + F.W, by0 = Math.min(...ys), by1 = Math.max(...ys) + F.H;
       const zf = Math.min(F.W / (bx1 - bx0), F.H / (by1 - by0)) * .95; cx = lerp(cx, (bx0 + bx1) / 2, k); cy = lerp(cy, (by0 + by1) / 2, k); z = lerp(Z0, zf, k); }
   }
-  ctx.save(); ctx.fillStyle = BOARD; ctx.fillRect(0, 0, F.W, F.H);
+  ctx.save(); ctx.fillStyle = WBP.board; ctx.fillRect(0, 0, F.W, F.H);
   ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
   boardSmudges(ctx, L, F);
   let pen: [number, number] | null = null;
@@ -435,11 +439,11 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
     ctx.restore();
   }
   ctx.restore();
-  chalkDust(ctx, F);
+  if (!WBP.white) chalkDust(ctx, F);
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
-  if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
-  const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#0E1512'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
+  if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, WBP.white ? { ...sty.subtitle, color: '#262A36', stroke: '#F7F6F1' } : sty.subtitle, F.v ? 1 : .8);
+  const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = WBP.white ? '#FFFFFF' : '#0E1512'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 
 // =====================================================================
@@ -547,8 +551,8 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
     ctx.save(); ctx.translate(x, y);
     ctx.fillStyle = 'rgba(40,25,10,.35)'; ctx.beginPath(); ctx.arc(8, 10, R + 18, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#B08A4E'; ctx.beginPath(); ctx.arc(0, 0, R + 18, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = MAPC.halo; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip(); const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
-    ctx.filter = 'sepia(0.35)'; ctx.translate(0, R * .12); const hs = R / 130; ctx.scale(hs, hs); drawHeadBust(ctx, look, personState(a, t, sc)); ctx.filter = 'none'; ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#E9DDBF'; ctx.fillRect(-R, -R, R * 2, R * 2); ctx.translate(0, R * .2); const hs = R / 118; ctx.scale(hs, hs); drawTubeBust(ctx, a.character ?? 'man', personState(a, t, sc)); ctx.restore();
     ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 5 * F.u; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, R + 18, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
@@ -568,7 +572,7 @@ function cleanKinetic(k: any): KineticSpec | undefined {
 // ---- papan kapur: bekas hapusan, debu kapur, coretan hiasan ----
 function boardSmudges(ctx: Ctx, L: { x: number; y: number }[], F: Frame) {
   ctx.save(); for (let j = 0; j < L.length; j++) for (let i = 0; i < 3; i++) { const r = (n: number) => { const x = Math.sin((j * 7 + i) * 91.3 + n) * 43758.5; return x - Math.floor(x); };
-    ctx.globalAlpha = .05 + r(1) * .05; ctx.fillStyle = '#9FB3A8'; ctx.beginPath(); ctx.ellipse(L[j].x + r(2) * F.W, L[j].y + r(3) * F.H, 160 + r(4) * 260, 60 + r(5) * 90, r(6) * 3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = (.05 + r(1) * .05) * (WBP.white ? .5 : 1); ctx.fillStyle = WBP.white ? '#B7BEC8' : '#9FB3A8'; ctx.beginPath(); ctx.ellipse(L[j].x + r(2) * F.W, L[j].y + r(3) * F.H, 160 + r(4) * 260, 60 + r(5) * 90, r(6) * 3, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
 let dust: any = null;
@@ -591,12 +595,12 @@ function chalkDoodles(ctx: Ctx, F: Frame, j: number, k: number, t: number) {
         case 'star': line(ctx, 'M0,-30 L9,-9 L32,-9 L13,5 L20,28 L0,14 L-20,28 L-13,5 L-32,-9 L-9,-9Z', 5); break;
         case 'arrow': line(ctx, 'M-40,20 Q0,-30 40,-10 M28,-24 L42,-10 L24,2', 5); break;
         case 'spiral': line(ctx, 'M0,0 Q10,-10 16,0 Q20,18 0,22 Q-26,20 -26,-4 Q-24,-34 6,-36 Q38,-34 40,0', 5); break;
-        case 'dots': for (let q = 0; q < 3; q++) circ(ctx, q * 22 - 22, Math.sin(q) * 8, 5, '#F2F1EA', false); break;
+        case 'dots': for (let q = 0; q < 3; q++) circ(ctx, q * 22 - 22, Math.sin(q) * 8, 5, C.O, false); break;
         case 'excl': line(ctx, 'M0,-34 L-3,10 M-4,26 L-3,28', 7); break;
         case 'plus': line(ctx, 'M-18,0 L18,0 M0,-18 L0,18', 5); break;
         case 'zig': line(ctx, 'M-40,0 L-26,-14 L-12,0 L2,-14 L16,0 L30,-14', 5); break;
         case 'heart': line(ctx, 'M0,22 Q-34,-2 -22,-20 Q-10,-32 0,-14 Q10,-32 22,-20 Q34,-2 0,22Z', 5); break;
-        default: sparkle(ctx, 0, 0, 1.6, '#F2F1EA');
+        default: sparkle(ctx, 0, 0, 1.6, C.O);
       }
     });
   }

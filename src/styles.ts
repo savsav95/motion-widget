@@ -34,8 +34,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'chart-up', slot: 'top-right', size: .7 }] }] }, sampleT: 1.6,
   },
   whiteboard: {
-    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Sketsa kapur di papan tulis, digambar tangan', ready: true, subtitles: true,
-    desc: 'Sketsa kapur putih di papan tulis: garis tangan dan arsiran kapur, digambar satu per satu, kata kunci kapur warna, panah dan coretan hiasan. Cocok untuk edukasi, sejarah, kesehatan.',
+    id: 'whiteboard', name: 'Whiteboard Sketch', tagline: 'Papan kapur atau papan putih, digambar tangan', ready: true, subtitles: true,
+    desc: 'Papan kapur hijau gelap (kapur putih) atau papan putih (spidol + arsiran warna), dipilih acak atau sesuai pilihan: garis tangan dan arsiran, digambar satu per satu, kata kunci kapur warna, panah dan coretan hiasan. Cocok untuk edukasi, sejarah, kesehatan.',
     subtitle: { font: '700 {s}px "Patrick Hand", "Comic Sans MS", "Segoe Print", sans-serif', size: 66, color: '#F2F1EA', stroke: '#16211C', strokeW: 12, y: .9 },
     promptRules: `- Video ini SATU PAPAN TULIS PANJANG. Tiap adegan = satu area papan yang digambar tangan berspidol (±0.9 detik per gambar). Setelah selesai, kamera bergeser ke area berikutnya. Gambar lama tetap di papan.
 - "bg" diabaikan (papan putih). Kamera diabaikan. Isi "bg": "plain".

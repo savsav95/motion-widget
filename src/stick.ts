@@ -165,11 +165,23 @@ export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState) {
       circ(ctx, hx, hy, 10, fill, OUT, 4);
     }
     withT(ctx, 0, -300 + breathe * .4, A.tilt, 1, () => {
-      if (T.acc === 'hijab') sh(ctx, 'M-84,90 Q-92,-80 0,-90 Q92,-80 84,90Z', T.accCol ?? '#2F9E73', OUT, 5);
-      circ(ctx, 0, 0, 70, T.pale ? '#F4F6FA' : '#FFFFFF', OUT, 6);
-      ctx.save(); ctx.globalAlpha *= .5; sh(ctx, 'M40,-50 Q78,0 40,52 Q60,0 40,-50Z', LIMB2, false); ctx.restore();
-      tubeFace(ctx, st); tubeAcc(ctx, T);
+      tubeHead(ctx, T, st);
     });
   });
   ctx.restore();
+}
+
+function tubeHead(ctx: Ctx, T: TubeLook, st: CharState) {
+  if (T.acc === 'hijab') sh(ctx, 'M-84,90 Q-92,-80 0,-90 Q92,-80 84,90Z', T.accCol ?? '#2F9E73', OUT, 5);
+  circ(ctx, 0, 0, 70, T.pale ? '#F4F6FA' : '#FFFFFF', OUT, 6);
+  ctx.save(); ctx.globalAlpha *= .5; sh(ctx, 'M40,-50 Q78,0 40,52 Q60,0 40,-50Z', LIMB2, false); ctx.restore();
+  tubeFace(ctx, st); tubeAcc(ctx, T);
+}
+/** Kepala putih + leher & bahu tabung (untuk medali peta). (0,0) = pusat kepala. */
+export function drawTubeBust(ctx: Ctx, who: CharacterName, st: CharState) {
+  const T = TUBE[who] ?? TUBE.man; const fill = T.pale ? '#F4F6FA' : LIMB;
+  tubeSeg(ctx, 'M0,60 L0,140', 17, fill);
+  tubeSeg(ctx, 'M-90,170 Q-60,112 0,108 Q60,112 90,170', 13, fill);
+  if (T.acc === 'tie') sh(ctx, 'M-8,112 L8,112 L12,170 L-12,170Z', '#C8323A', OUT, 4);
+  withT(ctx, 0, 0, 0, 1, () => tubeHead(ctx, T, st));
 }

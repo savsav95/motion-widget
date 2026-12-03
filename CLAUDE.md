@@ -23,9 +23,11 @@ Aplikasi memanggil `mount(el, { generate })`. `generate` adalah pemanggil Gemini
 - `src/sfx-data.ts`: SFX base64 (sumber MP3 ada di `sfx/`)
 - `src/MotionFeature.tsx`: UI React. `widget/widget.tsx`: pembungkus mount/unmount.
 - `src/styles.ts`: daftar 7 gaya visual (kartu menu, aturan prompt per gaya, tampilan subtitle, font Google), pembuat subtitle
-- Gaya & mesinnya: flat (`character.ts`), whiteboard (`doodle.ts` + mode rough.js di `core.ts` + `renderWhiteboard` di `motionlib.ts`: satu papan panjang, panah, kata kunci 3D), stickman (`drawStickTube` di `stick.ts`, judul besar `drawCaption`), caveman (`drawStickPerson` cave), papercut (mode 'paper' di `core.ts`, stop-motion 12 fps, paku keling), map (`map.ts` + `renderMap`; data world-atlas 110m), kinetic (`kinetic.ts`)
+- Gaya & mesinnya: flat (`character.ts`), whiteboard (`doodle.ts` + mode rough.js di `core.ts` + `renderWhiteboard` di `motionlib.ts`: satu papan panjang, panah, kata kunci 3D; `plan.board` 'dark'/'white' lewat `setBoard`/`WBP`, default acak di generatePlan), stickman (`drawStickTube` di `stick.ts`, judul besar `drawCaption`), caveman (`drawStickPerson` cave), papercut (mode 'paper' di `core.ts`, tokoh boneka kertas bersendi di `puppet.ts`, stop-motion 12 fps), map (`map.ts` + `renderMap`; data world-atlas 110m; medali kepala = `drawTubeBust` dari `stick.ts`; `plan.mapWorld:'imaginary'` = 6 pulau khayalan A–F), kinetic (`kinetic.ts`)
 - Latar khas Indonesia di `backgrounds.ts` (gang, warung, pangkalan-ojek, kos, sawah, masjid, sekolah); benda per grup di `props.ts` (termasuk monumen, purba, indonesia)
 
 ## Aturan gaya
 Setiap gaya punya aturan di `STYLES[id].promptRules`. Gaya Kartun Flat mengikuti skill "motion-graphic-style-story-adegan": ilustrasi flat pastel dengan outline gelap, tanpa teks layar, satu kalimat satu adegan, jeda lihat 1–2 detik, gerak seperlunya, zoom pelan-cepat-pelan, transisi tanpa slide ke atas, SFX wajib.
 Bahasa komunikasi dengan pengguna: Bahasa Indonesia, sederhana (pengguna bukan programmer).
+
+- Cek kecocokan topik–gaya: Gemini mengisi `fit` (ok/weak + saran gaya), `cleanFit` di `director.ts`, peringatan kuning di `MotionFeature.tsx`.

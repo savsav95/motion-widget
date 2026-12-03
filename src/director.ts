@@ -253,7 +253,7 @@ export interface GenerateOptions {
   generate?: (args: { system: string; user: string; model: string }) => Promise<string>;
   sentences: Sentence[]; orientation?: Orientation; duration: number; voOffset?: number;
   topic?: string; notes?: string; model?: string; signal?: AbortSignal;
-  /** gaya visual */ style?: StyleId; /** tampilkan subtitle (default true) */ subtitles?: boolean;
+  /** gaya visual */ style?: StyleId; /** whiteboard: jenis papan (default acak) */ board?: 'dark' | 'white' | 'random'; /** tampilkan subtitle (default true) */ subtitles?: boolean;
 }
 
 /** Ambil JSON dari teks balasan model (kadang dibungkus ```json). */
@@ -283,7 +283,7 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
     try {
       const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
-      if (style === 'whiteboard') delete json.sfx; // SFX whiteboard dibuat otomatis (goresan spidol)
+      if (style === 'whiteboard') { delete json.sfx; json.board = o.board === 'dark' || o.board === 'white' ? o.board : (Math.random() < .5 ? 'dark' : 'white'); } // SFX whiteboard dibuat otomatis (goresan spidol)
       if (style === 'kinetic') { // satu adegan per kalimat; teks dari naskah, gaya dari Gemini
         const g = Array.isArray(json.scenes) ? json.scenes : [];
         json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};

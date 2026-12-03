@@ -55,6 +55,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [voFile, setVoFile] = useState<File | null>(null);
   const [orientation, setOrientation] = useState<Orientation>('vertical');
   const [subOn, setSubOn] = useState(true);
+  const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
   const [notes, setNotes] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState('');
@@ -78,7 +79,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles } : null, [plan, subOn, sdef]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}) } : null, [plan, subOn, sdef, board]);
 
   // gambar frame diam saat rencana berubah
   useEffect(() => {
@@ -113,7 +114,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
       setSentences(sents);
       setStage('planning');
       abortRef.current = new AbortController();
-      const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style: useStyle, subtitles: subOn, signal: abortRef.current.signal });
+      const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style: useStyle, board, subtitles: subOn, signal: abortRef.current.signal });
       setPlan(r.plan); setPlanText(JSON.stringify(r.plan, null, 2)); setWarnings(r.warnings); setFit(r.fit.level === 'weak' ? r.fit : null);
       setStage('ready');
     } catch (e: any) { setError(e?.message ?? String(e)); setStage(plan ? 'ready' : 'idle'); }
@@ -213,6 +214,15 @@ export default function MotionFeature(props: MotionFeatureProps) {
               </label>
             )}
           </div>
+          {style === 'whiteboard' && (
+            <label style={st.label}>Jenis papan
+              <select style={st.input} value={board} onChange={e => setBoardOpt(e.target.value as any)}>
+                <option value="random">Acak (papan kapur atau papan putih)</option>
+                <option value="dark">Papan kapur hijau gelap</option>
+                <option value="white">Papan putih</option>
+              </select>
+            </label>
+          )}
           <label style={st.label}>Catatan untuk sutradara AI (opsional)
             <input style={st.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="mis. tokoh utama wanita berhijab, nuansa lucu" />
           </label>
