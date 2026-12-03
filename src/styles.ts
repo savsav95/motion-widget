@@ -124,7 +124,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Variasikan theme antar adegan berurutan (jangan sama dua kali berturut-turut). "stamp" untuk kalimat tegas/mengejutkan, "type" untuk fakta, "wave" untuk santai, "pop"/"slide" umum.
 - "cut" untuk ketukan cepat, "zoom" untuk penekanan, "rotate"/"slide" untuk variasi.
 - Tambahkan "icons": 0–2 nama benda dari pustaka yang mendukung makna kalimat (mis. kalimat tentang uang → ["coins"], waktu → ["clock"], ide → ["bulb"], target → ["chart-up","check"], hati/perasaan → ["heart","brain"], usaha → ["dumbbell"]). Minimal 2 dari 3 adegan punya ikon agar visual tidak hanya teks. Jangan pakai ikon yang tidak relevan.`,
-    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'dark', icons: ['clock', 'check'] } }] }, sampleT: 4.8,
+    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'yellow', icons: ['clock', 'check'] } }] }, sampleT: 4.2,
   },
 };
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
