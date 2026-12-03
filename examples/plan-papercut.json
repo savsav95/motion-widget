@@ -1,0 +1,5 @@
+{ "orientation": "vertical", "duration": 20, "style": "papercut", "scenes": [
+ { "start": 0, "end": 5, "bg": "village", "fg": "leaves", "actors": [ { "kind": "person", "character": "king", "slot": "left", "pose": "present", "expr": "talk" }, { "kind": "prop", "name": "scroll", "slot": "mid-right", "size": 0.6, "enterAt": 1.5, "anim": "pop" } ] },
+ { "start": 5, "end": 10, "bg": "forest", "fg": "grass", "camera": "dolly-in", "focus": "mid", "transitionOut": "cover-cloud", "actors": [ { "kind": "prop", "name": "dragon", "slot": "mid", "anim": "float", "size": 0.9 }, { "kind": "person", "character": "warrior", "slot": "left", "pose": "shock", "expr": "shock", "gaze": "up" } ] },
+ { "start": 10, "end": 15, "bg": "temple", "fg": "plant", "actors": [ { "kind": "prop", "name": "candi-stupa", "slot": "ground-left", "size": 0.9 }, { "kind": "person", "character": "villager", "slot": "right", "pose": "point", "expr": "happy" } ] },
+ { "start": 15, "end": 20, "bg": "sawah", "fg": "clouds", "actors": [ { "kind": "person", "character": "elder", "slot": "center", "shot": "medium", "pose": "pray", "expr": "happy" } ] } ] }

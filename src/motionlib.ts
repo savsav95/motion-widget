@@ -7,6 +7,7 @@ import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, s
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
 import { drawStickPerson, drawStickTube } from './stick';
+import { armsOf } from './character';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
@@ -112,7 +113,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const st = personState(a, t, sc);
   const flip = a.flip ? -1 : 1;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
-  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else { drawCharacter(ctx, look, st); if (RS.mode === 'paper') paperPins(ctx, st); }
   if (a.holds && PROPS_ALL[a.holds]) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
 }
@@ -237,12 +238,19 @@ function drawCaption(ctx: Ctx, F: Frame, text: string, lt: number) {
   if (small) drawLine(small.toUpperCase(), base - 105 * u, 76 * u, '#FFFFFF');
   drawLine(big.toUpperCase(), base, 150 * u, '#FFC93C');
 }
+const lastPaper: { ctx: any; plan: any; t: number } = { ctx: null, plan: null, t: -1 };
 let off: any = null;
 function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.height !== H) off = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off.getContext('2d'); }
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
-  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : 'flat'; RS.cave = plan.style === 'caveman'; RS.t = t;
+  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : plan.style === 'papercut' ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman';
+  if (RS.mode === 'paper') { // stop-motion 12 fps: frame kembar tidak digambar ulang
+    t = Math.floor(t * 12) / 12;
+    if (lastPaper.ctx === ctx && lastPaper.plan === plan && lastPaper.t === t) return;
+    lastPaper.ctx = ctx; lastPaper.plan = plan; lastPaper.t = t;
+  } else lastPaper.ctx = null;
+  RS.t = t;
   if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
@@ -252,9 +260,11 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if (next && (outT === 'blur' || outT === 'zoom-through') && t > cur.end - TR) { const k = easeIO(seg(t, cur.end - TR, cur.end)); blur = 30 * k; zoom = 1 + (outT === 'zoom-through' ? .5 : .06) * k; }
   if (prev && (inT === 'blur' || inT === 'zoom-through') && t < cur.start + TR) { const k = 1 - easeIO(seg(t, cur.start, cur.start + TR)); blur = Math.max(blur, 30 * k); zoom = 1 + (inT === 'zoom-through' ? -.15 : .06) * k; }
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H);
-  if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, t); o.restore(); ctx.filter = `blur(${blur * F.u}px)`; ctx.translate(F.W / 2, F.H / 2); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
-  else drawScene(ctx, plan, cur, t);
+  const ts = t;
+  if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore(); ctx.filter = `blur(${blur * F.u}px)`; ctx.translate(F.W / 2, F.H / 2); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
+  else drawScene(ctx, plan, cur, ts);
   ctx.restore();
+  if (RS.mode === 'paper') paperTexture(ctx, F);
   const cover = (kind: TransitionName, k: number) => {
     if (k <= 0) return;
     if (kind === 'cover-cloud') { cloud(ctx, lerp(F.W * 1.6, F.W * .65, k), lerp(F.H * 1.2, F.H * .52, k), lerp(2, 8, k) * F.u); cloud(ctx, lerp(-F.W * .6, F.W * .3, k), lerp(-F.H * .1, F.H * .45, k), lerp(2, 8, k) * F.u); }
@@ -419,4 +429,29 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
+}
+
+// =====================================================================
+// Paper cut: paku keling di sendi tokoh & tekstur serat kertas
+// =====================================================================
+function pin(ctx: Ctx, x: number, y: number) { rawDraw(() => { circ(ctx, x, y, 9, '#C9A24A', '#7A5C22', 2.5); circ(ctx, x - 3, y - 3, 3, '#F3DE9A', false); }); }
+function paperPins(ctx: Ctx, st: CharState) {
+  const A = armsOf(st);
+  withT(ctx, 0, A.knee * .6, A.lean, 1, () => { pin(ctx, -92, -175); pin(ctx, 92, -175); pin(ctx, A.l.e[0], A.l.e[1]); pin(ctx, A.r.e[0], A.r.e[1]); });
+  pin(ctx, -38, 14); pin(ctx, 38, 14);
+}
+let fiber: any = null;
+function paperTexture(ctx: Ctx, F: Frame) {
+  if (!fiber) {
+    const N = 384; const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(N, N) : Object.assign(document.createElement('canvas'), { width: N, height: N });
+    const g = c.getContext('2d'); let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 5000; i++) { const v = 205 + r() * 50; g.fillStyle = `rgba(${v},${v - 8},${v - 20},${.35 + r() * .4})`; g.fillRect(r() * N, r() * N, 1 + r() * 2, 1 + r() * 2); }
+    g.strokeStyle = 'rgba(150,120,90,.16)'; g.lineWidth = 1; for (let i = 0; i < 260; i++) { const x = r() * N, y = r() * N, a = r() * Math.PI * 2, L = 6 + r() * 22; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 1) * L * .5, y + Math.sin(a + 1) * L * .5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+    fiber = c;
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; const p = ctx.createPattern(fiber, 'repeat'); if (p) { ctx.fillStyle = p; ctx.globalAlpha = .9; ctx.fillRect(0, 0, F.W, F.H); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  const v = ctx.createRadialGradient(F.W / 2, F.H / 2, F.H * .35, F.W / 2, F.H / 2, F.H * .8); v.addColorStop(0, 'rgba(60,40,20,0)'); v.addColorStop(1, 'rgba(60,40,20,.28)'); ctx.fillStyle = v; ctx.fillRect(0, 0, F.W, F.H);
+  ctx.restore();
 }

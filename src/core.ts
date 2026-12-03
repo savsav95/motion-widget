@@ -37,7 +37,7 @@ export function P(d: string): Path2D { let p = cache.get(d); if (!p) { p = new P
 //                (rough.js), garis sedikit "bergetar" seperti animasi gambar tangan
 // =====================================================================
 import rough from 'roughjs';
-export type RenderMode = 'flat' | 'whiteboard' | 'stick';
+export type RenderMode = 'flat' | 'whiteboard' | 'stick' | 'paper';
 export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false, cave: false };
 /** gambar tanpa terpengaruh mode (mis. tangan berwarna di whiteboard) */
 export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
@@ -103,8 +103,40 @@ const stick = () => RS.mode === 'stick' && RS.raw === 0;
 export const stickLineBg = () => false; // (tidak dipakai lagi)
 /** stickman: latar flat TANPA garis tepi (ilustrasi lembut di belakang tokoh) */
 const stickSoftBg = () => stick() && RS.bg && !RS.cave;
+// ---- Paper cut: tepi guntingan tak rata (rough 'solid'), bayangan kertas, tanpa garis hitam ----
+const paper = () => RS.mode === 'paper' && RS.raw === 0;
+export const isPaper = paper;
+const paperCache = new Map<string, Path2D | null>();
+function paperPath(d: string): Path2D | null {
+  let p = paperCache.get(d);
+  if (p === undefined) {
+    try { const dr = gen.path(d, { seed: 5, roughness: .55, bowing: .4, fill: '#000', fillStyle: 'solid', stroke: 'none', maxRandomnessOffset: 1.6, curveStepCount: 9 } as any); const st = dr.sets.find((x: any) => x.type === 'fillPath'); p = st ? opsToPath(st.ops) : null; } catch { p = null; }
+    if (paperCache.size > 6000) paperCache.delete(paperCache.keys().next().value as string);
+    paperCache.set(d, p);
+  }
+  return p;
+}
+const paperCol = new Map<string, string>();
+/** warna → warna kertas karton (sedikit redup & hangat) */
+function paperColor(c: string): string {
+  let o = paperCol.get(c); if (o) return o; const rgb = hexRgb(c);
+  if (!rgb) o = c; else { const m = rgb.map((v, i) => Math.round(v * .9 + [26, 18, 6][i])); o = `rgb(${Math.min(255, m[0])},${Math.min(255, m[1])},${Math.min(255, m[2])})`; }
+  paperCol.set(c, o); return o;
+}
+function paperShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string, w: number) {
+  if (fill) {
+    const p = typeof d === 'string' ? (paperPath(d) ?? P(d)) : d;
+    const pa = ctx.globalAlpha;
+    ctx.save(); ctx.translate(5, 7); ctx.globalAlpha = pa * .28; ctx.fillStyle = '#3A2614'; ctx.fill(p); ctx.restore(); // bayangan kertas
+    ctx.fillStyle = paperColor(fill); ctx.fill(p);
+    ctx.globalAlpha = pa * .45; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke(p); ctx.globalAlpha = pa; // tepi guntingan
+    return;
+  }
+  if (stroke) { const p = typeof d === 'string' ? P(d) : d; const sc = stroke === true ? C.O : stroke; const rgb = hexRgb(sc); ctx.strokeStyle = rgb && lum(rgb) < .3 ? '#3A2E2A' : paperColor(sc); ctx.lineWidth = w * .85; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
+}
 export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string = true, w = SW) {
   if (wb()) { wbShape(ctx, d, fill, stroke, w); return; }
+  if (paper()) { paperShape(ctx, d, fill, stroke, w); return; }
   if (stick()) {
     const p = typeof d === 'string' ? P(d) : d;
     if (stickSoftBg()) { if (fill) { ctx.fillStyle = fill; ctx.fill(p); } else if (stroke) { ctx.strokeStyle = 'rgba(30,40,60,.35)'; ctx.lineWidth = Math.max(3, w * .7); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); } return; }
@@ -168,6 +200,7 @@ export function tube(ctx: Ctx, d: string, col: string, w: number) {
     return;
   }
   if (stickLineBg()) { ctx.strokeStyle = '#B9B6AE'; ctx.lineWidth = 4; ctx.stroke(P(d)); return; }
+  if (paper()) { const pa = ctx.globalAlpha; ctx.save(); ctx.translate(5, 7); ctx.globalAlpha = pa * .28; ctx.strokeStyle = '#3A2614'; ctx.lineWidth = w; ctx.stroke(P(d)); ctx.restore(); ctx.strokeStyle = paperColor(col); ctx.lineWidth = w; ctx.stroke(P(d)); return; }
   ctx.strokeStyle = stick() ? '#141414' : C.O; ctx.lineWidth = w + SW * (stick() ? 3 : 2); ctx.stroke(P(d));
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(P(d));
 }

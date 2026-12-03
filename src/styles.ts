@@ -79,10 +79,17 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'fire', slot: 'ground-right', size: .6 }] }] }, sampleT: 1.6,
   },
   papercut: {
-    id: 'papercut', name: 'Paper Cut', tagline: 'Kolase potongan kertas bertekstur', ready: false, subtitles: true,
-    desc: 'Seperti potongan kertas berlapis dengan bayangan. Terasa buatan tangan, cocok untuk sejarah, mitos, dokumenter.',
-    subtitle: { font: SANS, size: 50, color: '#FFFFFF', stroke: '#2B2238', strokeW: 0, box: 'rgba(43,34,56,.82)', boxRadius: 14, y: .82 },
-    promptRules: '', sample: null, sampleT: 1.5,
+    id: 'papercut', name: 'Paper Cut', tagline: 'Kolase potongan kertas berlapis', ready: true, subtitles: true,
+    desc: 'Semua tampak seperti potongan kertas karton berlapis dengan bayangan, tokoh boneka kertas berpaku keling, gerak stop-motion. Cocok untuk sejarah, mitos, dongeng, dokumenter.',
+    subtitle: { font: SANS, size: 50, color: '#2B2238', stroke: '#FFF8EC', strokeW: 0, box: 'rgba(255,248,236,.94)', boxRadius: 6, y: .84 },
+    promptRules: `- Nuansa buku cerita/dongeng kertas: semua tampak seperti potongan kertas berlapis, gerak stop-motion.
+- Manfaatkan lapisan kedalaman: pakai "fg" (plant, leaves, clouds, grass, curtain) di banyak adegan agar terasa berlapis seperti diorama kertas.
+- Kamera pelan: "dolly-in" sesekali untuk momen penting; selebihnya "static".
+- Transisi "cover-cloud" (awan kertas) atau "blur"; hindari "cut" beruntun.
+- Cocok untuk latar alam & sejarah (village, forest, palace, temple, sawah, mountain, river, desert). Benda besar & monumen tampil bagus sebagai potongan kertas.`,
+    sample: { orientation: 'vertical', duration: 4, style: 'papercut', scenes: [{ start: 0, end: 4, bg: 'village', fg: 'leaves', actors: [
+      { kind: 'person', character: 'king', slot: 'left', pose: 'present', expr: 'talk' },
+      { kind: 'prop', name: 'scroll', slot: 'mid-right', size: .6 }] }] }, sampleT: 1.6,
   },
   map: {
     id: 'map', name: 'Peta Sejarah', tagline: 'Peta kuno, rute, wilayah meluas', ready: false, subtitles: true,
