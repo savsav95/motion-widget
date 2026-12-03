@@ -262,7 +262,31 @@ const PURBA: Record<string, PropFn> = {
   fern: (ctx, t, a) => { const c = a.color ?? C.green2; for (let k = 0; k < 5; k++) withT(ctx, 0, 200, -50 + k * 25 + Math.sin(t + k) * 3, 1, () => { line(ctx, 'M0,0 Q-10,-200 0,-360', 6, C.green3); for (let i = 1; i < 9; i++) { const y = -i * 40; sh(ctx, `M0,${y} Q-50,${y - 10} -70,${y + 14} Q-30,${y + 10} 0,${y}Z`, c, true, 3); sh(ctx, `M0,${y} Q50,${y - 10} 70,${y + 14} Q30,${y + 10} 0,${y}Z`, c, true, 3); } }); },
 };
 
+// ======================= INDONESIA (sehari-hari) =======================
+/** motor matik tampak samping, menghadap kanan (lebar ±520) */
+export function drawMotor(ctx: Ctx, col = C.red, t = 0) {
+  for (const x of [-170, 170]) { circ(ctx, x, 60, 62, C.dark); circ(ctx, x, 60, 26, C.silver); circ(ctx, x, 60, 8, C.dark, false); }
+  sh(ctx, 'M-230,20 Q-240,-40 -170,-50 L-60,-40 Q-30,-120 40,-110 L60,-40 L150,-30 Q210,-30 230,10 Q240,40 210,50 L120,50 Q90,0 40,10 L-110,10 Q-150,-10 -200,40 L-230,40Z', col);
+  fl(ctx, 'M-200,30 Q-150,0 -110,10 L40,10 Q90,0 120,40 L120,50 L-210,50Z', shade(col, -.2));
+  sh(ctx, 'M-150,-50 Q-150,-90 -90,-90 L-20,-88 Q0,-86 -4,-60 L-60,-46Z', C.dark);
+  tube(ctx, 'M150,-30 L120,-170', C.dark, 18); tube(ctx, 'M120,-170 L180,-180', C.dark, 14); circ(ctx, 196, -168, 18, C.yellow);
+  rect(ctx, 30, -60, 70, 26, 10, C.silver);
+}
+const INDO: Record<string, PropFn> = {
+  motor: (ctx, t, a) => drawMotor(ctx, a.color ?? C.red, t),
+  helm: (ctx, t, a) => { sh(ctx, 'M-170,60 Q-180,-160 0,-170 Q180,-160 170,60 Q100,80 0,80 Q-100,80 -170,60Z', a.color ?? C.blue); fl(ctx, 'M60,-160 Q180,-120 170,60 L120,66 Q150,-60 60,-160Z', shade(a.color ?? C.blue, -.2)); sh(ctx, 'M-150,-10 Q0,-60 150,-10 L140,40 Q0,0 -140,40Z', C.dark); hl(ctx, 'M-110,-80 Q-80,-130 -30,-140', 12); },
+  gerobak: (ctx, t, a) => { const c = a.color ?? C.yellow; for (const x of [-120, 130]) { circ(ctx, x, 170, 50, C.dark); circ(ctx, x, 170, 18, C.silver); }
+    rect(ctx, -220, 20, 440, 140, 10, c); fl(ctx, rr(140, 24, 76, 132, 6), shade(c, -.15)); rect(ctx, -200, -170, 400, 190, 10, C.sky); for (let i = 0; i < 3; i++) circ(ctx, -110 + i * 110, -60, 34, [C.orange, C.cream, C.red][i]);
+    rect(ctx, -230, -200, 460, 36, 8, C.red); line(ctx, 'M220,40 L320,-20', 12, C.brown2); line(ctx, 'M-200,-170 L-200,20 M200,-170 L200,20', 8); },
+  kipas: (ctx, t, a) => { line(ctx, 'M0,40 L0,200', 16, C.O); sh(ctx, 'M-90,210 Q0,180 90,210 Q90,230 0,232 Q-90,230 -90,210Z', a.color ?? C.blue); circ(ctx, 0, -60, 120, C.white); ctx.save(); ctx.globalAlpha *= .8; withT(ctx, 0, -60, t * 900, 1, () => { for (let i = 0; i < 3; i++) withT(ctx, 0, 0, i * 120, 1, () => sh(ctx, 'M0,0 Q40,-40 20,-100 Q-20,-110 -20,-40Z', a.color ?? C.blue, true, 4)); }); ctx.restore(); circ(ctx, 0, -60, 120, null, true); for (let i = 0; i < 6; i++) line(ctx, `M${Math.cos(i) * 20},${-60 + Math.sin(i) * 20} L${Math.cos(i) * 116},${-60 + Math.sin(i) * 116}`, 3); circ(ctx, 0, -60, 22, C.grey); },
+  galon: (ctx, t, a) => { sh(ctx, 'M-110,-140 Q-130,-180 -60,-190 L-40,-230 L40,-230 L60,-190 Q130,-180 110,-140 L120,200 Q0,230 -120,200Z', a.color ?? '#A8D8F0'); rect(ctx, -46, -260, 92, 40, 10, C.blue); for (const y of [-60, 40, 130]) line(ctx, `M-118,${y} Q0,${y + 20} 118,${y}`, 5, '#7FB8D8'); hl(ctx, 'M-80,-120 L-90,150', 12); },
+  mangkok: (ctx, t, a) => { for (let i = 0; i < 3; i++) { const y = -140 - ((t * 40 + i * 30) % 90); hl(ctx, `M${-50 + i * 50},${y + 40} Q${-65 + i * 50},${y + 20} ${-50 + i * 50},${y} Q${-35 + i * 50},${y - 20} ${-50 + i * 50},${y - 40}`, 6, C.white, .7); }
+    sh(ctx, 'M-200,-40 L200,-40 Q190,120 0,140 Q-190,120 -200,-40Z', a.color ?? C.white); fl(ctx, 'M100,-40 L200,-40 Q190,120 40,138 Q170,60 100,-40Z', C.steel2); ell(ctx, 0, -40, 200, 34, '#F2D27A');
+    for (let i = 0; i < 6; i++) line(ctx, `M${-150 + i * 55},-50 q20,-20 40,0 q20,20 40,0`, 5, '#E0B24E'); circ(ctx, 60, -50, 26, '#8B5A3C'); circ(ctx, -70, -46, 22, C.green2); line(ctx, 'M120,-180 L40,-50 M150,-170 L60,-46', 8, C.wood); },
+  jemuran: (ctx, t, a) => { line(ctx, 'M-260,-120 Q0,-90 260,-120', 4); const cols = [C.dark, C.blue, C.grey, C.brown]; cols.forEach((c, i) => withT(ctx, -195 + i * 130, -104 + Math.abs(i - 1.5) * 6, Math.sin(t * 2 + i) * 3, 1, () => { sh(ctx, 'M-46,0 L-20,-10 Q0,4 20,-10 L46,0 L60,30 L40,40 L36,120 L-36,120 L-40,40 L-60,30Z', c); line(ctx, 'M-12,-10 L-12,-26 M12,-10 L12,-26', 4); })); },
+};
+
 /** Semua benda, dikelompokkan per topik (untuk prompt & galeri) */
-export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
-export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, MITOS, HOROR, KESEHATAN, ALAM);
+export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, indonesia: INDO, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
+export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, INDO, MITOS, HOROR, KESEHATAN, ALAM);
 export const PROP_NAMES = Object.keys(PROPS_ALL);

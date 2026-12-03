@@ -1,0 +1,9 @@
+{ "orientation": "vertical", "duration": 16, "style": "stickman", "scenes": [
+ { "start": 0, "end": 2, "bg": "gang", "actors": [ { "kind": "person", "character": "villager", "slot": "left", "pose": "idle", "expr": "neutral" } ] },
+ { "start": 2, "end": 4, "bg": "gang-night", "keyword": "KATANYA|UDAH OTW", "actors": [ { "kind": "person", "character": "man", "slot": "left", "pose": "phone", "holds": "phone", "expr": "sleepy" } ] },
+ { "start": 4, "end": 6, "bg": "warung", "actors": [ { "kind": "person", "character": "woman", "slot": "right", "pose": "hold", "holds": "mangkok", "expr": "happy" } ] },
+ { "start": 6, "end": 8, "bg": "pangkalan-ojek", "actors": [ { "kind": "person", "character": "man", "slot": "left", "pose": "wave", "expr": "smirk" } ] },
+ { "start": 8, "end": 10, "bg": "kos", "actors": [ { "kind": "person", "character": "man", "slot": "right", "pose": "sad", "expr": "sad" }, { "kind": "prop", "name": "kipas", "slot": "ground-left", "size": 0.6 } ] },
+ { "start": 10, "end": 12, "bg": "sawah", "actors": [ { "kind": "person", "character": "elder", "slot": "left", "pose": "present", "expr": "happy" } ] },
+ { "start": 12, "end": 14, "bg": "masjid", "actors": [ { "kind": "person", "character": "villager", "slot": "right", "pose": "pray", "expr": "neutral" } ] },
+ { "start": 14, "end": 16, "bg": "sekolah", "actors": [ { "kind": "person", "character": "kid", "slot": "left", "pose": "cheer", "expr": "happy" }, { "kind": "prop", "name": "gerobak", "slot": "ground-right", "size": 0.6 } ] } ] }

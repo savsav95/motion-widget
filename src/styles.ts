@@ -56,7 +56,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
     promptRules: `- Gaya komik harian Indonesia: tokoh lidi berkepala putih, ekspresi DATAR/lucu (neutral, sleepy, smirk, worry, angry) dengan sesekali reaksi kaget. Humor relatable.
 - Tokoh: man (biasa), woman (sanggul), elder (kacamata), kid (topi), villager (peci), businessman (dasi), king (mahkota), warrior (helm), doctor, ghost.
 - WAJIB isi "keyword" di SETIAP adegan sebagai JUDUL BESAR di atas layar: format "BARIS KECIL|BARIS BESAR" (mis. "KATANYA|UDAH OTW", "PAS GAJIAN|LANGSUNG HABIS"), atau satu baris saja. Maks. 3 kata per baris, bahasa santai.
-- Latar tempat sehari-hari yang sesuai (livingroom, kitchen, office, market, city-night, city-day, village, park, bedroom); latar tampil lembut tanpa garis.
+- Latar tempat sehari-hari Indonesia yang sesuai: gang (teras rumah di gang), gang-night (malam), warung, pangkalan-ojek, kos (kamar kos), sawah, masjid, sekolah, juga livingroom, kitchen, office, market, city-night, park. Latar tampil lembut tanpa garis.
+- Benda khas: motor, helm, gerobak, kipas, galon, mangkok, jemuran.
 - Jangan pakai slot "top", "top-left", "top-right" (dipakai judul). Tokoh di "left"/"right"/"center".
 - Ganti ekspresi di kata penekanan (1–2 events). Transisi "cut" untuk ketukan komedi, "blur" untuk ganti tempat.`,
     sample: { orientation: 'vertical', duration: 4, style: 'stickman', scenes: [{ start: 0, end: 4, bg: 'city-night', keyword: 'KATANYA|UDAH OTW', actors: [
