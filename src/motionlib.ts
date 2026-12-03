@@ -63,6 +63,7 @@ export interface Plan {
   /** gaya visual (default 'flat') */ style?: StyleId;
   /** potongan subtitle */ subtitles?: SubtitleCue[];
   /** tampilkan subtitle? */ showSubtitles?: boolean;
+  /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
 }
 
 // ===================== Frame & slot =====================
@@ -292,7 +293,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false };
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
@@ -480,7 +481,7 @@ function cleanMap(m: any): MapSpec | undefined {
     markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: PROPS_ALL[k.icon] ? k.icon : 'crown', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
     labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: String(l.text ?? '').slice(0, 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text) };
 }
-function mapView(S: Scene[], i: number): MapSpec { for (let j = i; j >= 0; j--) if (S[j].map) return S[j].map!; return { center: [110, 0], span: 60 }; }
+function mapView(S: Scene[], i: number, imag = false): MapSpec { for (let j = i; j >= 0; j--) if (S[j].map) return S[j].map!; return imag ? { center: [0, 0], span: 110 } : { center: [110, 0], span: 60 }; }
 /** jadwal kemunculan isi peta adegan (otomatis berurutan bila waktu tidak diisi) */
 function mapTimeline(sc: Scene) {
   const m = sc.map; const t0 = sc.start + 1.3; let k = 0; const step = Math.max(.9, Math.min(1.6, (sc.end - t0 - .6) / Math.max(1, (m?.highlights?.length ?? 0) + (m?.routes?.length ?? 0) + (m?.markers?.length ?? 0))));
@@ -490,7 +491,8 @@ function mapTimeline(sc: Scene) {
 function renderMap(ctx: Ctx, plan: Plan, t: number) {
   const F = frameOf(plan.orientation); const S = plan.scenes;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
-  const sc = S[i]; const cur = mapView(S, i), prev = i > 0 ? mapView(S, i - 1) : cur;
+  const imag = plan.mapWorld === 'imaginary';
+  const sc = S[i]; const cur = mapView(S, i, imag), prev = i > 0 ? mapView(S, i - 1, imag) : cur;
   // kamera terbang (lengkung: menjauh dulu bila jarak jauh)
   const k = easeIO(seg(t, sc.start, sc.start + 1.3));
   const lon = lerp(prev.center[0], cur.center[0], k), lat = lerp(prev.center[1], cur.center[1], k);
@@ -499,14 +501,14 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
   const z = F.W / (span * U); const [cx, cy] = proj(lon, lat);
   const view: [number, number, number, number] = [cx - F.W / 2 / z, cy - F.H / 2 / z, cx + F.W / 2 / z, cy + F.H / 2 / z];
   ctx.save(); ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
-  drawBaseMap(ctx, z, view);
+  drawBaseMap(ctx, z, view, imag);
   const m = sc.map; const T = mapTimeline(sc);
   if (m) {
     // wilayah menyala
     (m.highlights ?? []).forEach((h, j) => {
       const kk = seg(t, T.hl[j], T.hl[j] + .8); if (kk <= 0) return; const col = hlColor(h.color);
       let p: Path2D | null = null; let c: [number, number] = [0, 0];
-      if (h.country) { const cc = findCountry(h.country); if (cc) { p = cc.path; c = [(cc.bbox[0] + cc.bbox[2]) / 2, (cc.bbox[1] + cc.bbox[3]) / 2]; } }
+      if (h.country) { const cc = findCountry(h.country, imag); if (cc) { p = cc.path; c = [(cc.bbox[0] + cc.bbox[2]) / 2, (cc.bbox[1] + cc.bbox[3]) / 2]; } }
       else if (h.region) { const pts = smoothPath([...h.region, h.region[0]].map(q => proj(q[0], q[1])), 90); p = new Path2D(); pts.forEach((q, n) => n ? p!.lineTo(q[0], q[1]) : p!.moveTo(q[0], q[1])); p.closePath(); c = pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length], [0, 0]); }
       if (!p) return;
       ctx.save(); ctx.translate(c[0], c[1]); const g = h.region ? lerp(.55, 1, easeOut(kk)) : 1; ctx.scale(g, g); ctx.translate(-c[0], -c[1]);

@@ -8,7 +8,7 @@ import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
-  STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts,
+  STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
@@ -65,6 +65,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<{ url: string; blob: Blob; ext: string } | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [fit, setFit] = useState<StyleFit | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const voBufRef = useRef<AudioBuffer | null>(null);
@@ -96,10 +97,11 @@ export default function MotionFeature(props: MotionFeatureProps) {
 
   function resetResult() { stopPreview(); if (result) URL.revokeObjectURL(result.url); setResult(null); }
 
-  async function onGenerate() {
-    setError(''); setWarnings([]); resetResult();
+  async function onGenerate(styleOverride?: StyleId) {
+    setError(''); setWarnings([]); setFit(null); resetResult();
+    const useStyle = styleOverride ?? style;
     try {
-      if (!style) throw new Error('Pilih gaya visual dulu.');
+      if (!useStyle) throw new Error('Pilih gaya visual dulu.');
       if (!script.trim()) throw new Error('Isi naskah dulu.');
       if (!hostGen && !apiKey.trim()) throw new Error('Masukkan API key Gemini.');
       setStage('aligning');
@@ -111,8 +113,8 @@ export default function MotionFeature(props: MotionFeatureProps) {
       setSentences(sents);
       setStage('planning');
       abortRef.current = new AbortController();
-      const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style, subtitles: subOn, signal: abortRef.current.signal });
-      setPlan(r.plan); setPlanText(JSON.stringify(r.plan, null, 2)); setWarnings(r.warnings);
+      const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style: useStyle, subtitles: subOn, signal: abortRef.current.signal });
+      setPlan(r.plan); setPlanText(JSON.stringify(r.plan, null, 2)); setWarnings(r.warnings); setFit(r.fit.level === 'weak' ? r.fit : null);
       setStage('ready');
     } catch (e: any) { setError(e?.message ?? String(e)); setStage(plan ? 'ready' : 'idle'); }
   }
@@ -120,7 +122,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   function applyJson() {
     setError('');
     try {
-      const raw = JSON.parse(planText); if (style) raw.style = style;
+      const raw = JSON.parse(planText); if (style) raw.style = style; delete raw.fit;
       const { plan: p, warnings: w } = validatePlan(raw);
       const t = tidyPlan(p, sentences); setPlan(t.plan); setWarnings([...w, ...t.notes]); setStage('ready'); resetResult();
     } catch (e: any) { setError('JSON tidak valid: ' + (e?.message ?? e)); }
@@ -180,7 +182,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   return (
     <div style={st.wrap}>
       <div style={st.topBar}>
-        <button style={st.back} onClick={() => { stopPreview(); setStyle(null); setPlan(null); setStage('idle'); setResult(null); }}>← Ganti gaya</button>
+        <button style={st.back} onClick={() => { stopPreview(); setStyle(null); setPlan(null); setFit(null); setStage('idle'); setResult(null); }}>← Ganti gaya</button>
         <h2 style={{ ...st.h2, margin: 0 }}>🎬 {sdef.name}</h2>
       </div>
       <div style={st.grid}>
@@ -219,7 +221,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <input style={st.input} value={model} onChange={e => setModel(e.target.value)} />
             </label>
           </details>}
-          <button style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={onGenerate}>
+          <button style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={() => onGenerate()}>
             {stage === 'aligning' ? 'Mencocokkan suara…' : stage === 'planning' ? 'AI menyusun adegan…' : '✨ Buat Adegan'}
           </button>
           {error && <div style={st.err}>{error}</div>}
@@ -230,6 +232,20 @@ export default function MotionFeature(props: MotionFeatureProps) {
           <div style={{ ...st.preview, aspectRatio: vertical ? '9 / 16' : '16 / 9', maxWidth: vertical ? 340 : '100%' }}>
             {plan ? <canvas ref={canvasRef} style={st.canvas} /> : <div style={st.empty}>Pratinjau muncul di sini setelah adegan dibuat.</div>}
           </div>
+          {fit && plan && (
+            <div style={st.fitBox}>
+              <div style={{ fontWeight: 800 }}>⚠️ Topik ini kurang cocok dengan gaya {sdef.name}</div>
+              {fit.reason && <div>{fit.reason}</div>}
+              <div>Disarankan:</div>
+              <div style={st.row}>
+                {fit.suggest.map(id => (
+                  <button key={id} style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy}
+                    onClick={() => { stopPreview(); setStyle(id); setPlan(null); onGenerate(id); }}>Ganti ke {STYLES[id].name}</button>
+                ))}
+                <button style={st.btn2} disabled={busy} onClick={() => setFit(null)}>Tetap pakai {sdef.name}</button>
+              </div>
+            </div>
+          )}
           {plan && (<>
             <div style={st.row}>
               <button style={st.btn2} onClick={onPreview} disabled={stage === 'exporting'}>{playing ? '⏹ Stop' : '▶ Putar pratinjau'}</button>
@@ -279,6 +295,7 @@ const st: Record<string, React.CSSProperties> = {
   btn: { padding: '12px 18px', border: 0, borderRadius: 12, background: '#6A5AE0', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
   btn2: { padding: '12px 18px', border: '1px solid #6A5AE0', borderRadius: 12, background: '#fff', color: '#6A5AE0', fontWeight: 700, fontSize: 15, cursor: 'pointer' },
   btnOff: { opacity: .55, cursor: 'wait' },
+  fitBox: { background: '#FFF4D6', border: '1px solid #F0C75E', color: '#5A4300', padding: 12, borderRadius: 12, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 },
   err: { background: '#FDECEC', color: '#A12A2A', padding: 10, borderRadius: 10, fontSize: 14 },
   small: { fontSize: 13, color: '#55507A' },
   preview: { width: '100%', margin: '0 auto', background: '#EDEAFB', borderRadius: 14, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' },

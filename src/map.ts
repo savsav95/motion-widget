@@ -43,7 +43,52 @@ export function getCountries(): Country[] {
   return countries;
 }
 export const COUNTRY_NAMES = () => getCountries().map(c => c.name);
-export function findCountry(name?: string): Country | undefined {
+
+// ---------- peta khayalan (untuk topik abstrak: motivasi, psikologi, tips) ----------
+/** pulau khayalan: id, pusat [bujur, lintang], jari-jari (derajat) */
+export const ISLANDS: { id: string; c: [number, number]; r: number }[] = [
+  { id: 'A', c: [-30, 12], r: 13 }, { id: 'B', c: [2, 24], r: 9 }, { id: 'C', c: [28, 6], r: 14 },
+  { id: 'D', c: [-6, -14], r: 10 }, { id: 'E', c: [24, -24], r: 8 }, { id: 'F', c: [-36, -22], r: 7 },
+];
+let islands: Country[] | null = null;
+export function getIslands(): Country[] {
+  if (islands) return islands;
+  const make = (id: string, c: [number, number], r: number, seed: number): Country => {
+    const p = new Path2D(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const N = 90;
+    for (let i = 0; i <= N; i++) {
+      const a = i / N * Math.PI * 2;
+      const k = 1 + .22 * Math.sin(a * 3 + seed) + .12 * Math.sin(a * 5 + seed * 2.3) + .06 * Math.sin(a * 11 + seed * 4.1) + .03 * Math.sin(a * 23 + seed);
+      const [x, y] = proj(c[0] + Math.cos(a) * r * k * 1.15, c[1] + Math.sin(a) * r * k * .9);
+      i ? p.lineTo(x, y) : p.moveTo(x, y); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    p.closePath(); return { name: id, path: p, bbox: [x0, y0, x1, y1] };
+  };
+  islands = ISLANDS.map((q, i) => make(q.id, q.c, q.r, i * 1.7 + .4));
+  // pulau-pulau kecil hiasan
+  [[-50, 30], [14, -4], [44, 22], [-18, 30], [8, -34], [-52, -6], [42, -12], [-20, -32]].forEach((c, i) => islands!.push(make('_' + i, c as [number, number], 1.6 + (i % 3), i * 2.9)));
+  return islands;
+}
+/** hiasan daratan khayalan: gunung kecil & pohon (dalam koordinat dunia) */
+export function drawIslandDecor(ctx: Ctx, z: number) {
+  ctx.save(); ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 2.4 / z; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ISLANDS.forEach((q, i) => {
+    for (let k = 0; k < 4; k++) {
+      const a = i * 2.1 + k * 1.6, d = q.r * (.25 + (k % 2) * .3); const [x, y] = proj(q.c[0] + Math.cos(a) * d, q.c[1] + Math.sin(a) * d * .7); const s = q.r * U * .09;
+      if (k % 2 === 0) { ctx.fillStyle = MAPC.land2; ctx.beginPath(); ctx.moveTo(x - s, y + s * .5); ctx.lineTo(x, y - s * .8); ctx.lineTo(x + s, y + s * .5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - s * .25, y - s * .4); ctx.lineTo(x, y - s * .8); ctx.lineTo(x + s * .2, y - s * .45); ctx.stroke(); }
+      else { ctx.fillStyle = '#A9A366'; ctx.beginPath(); ctx.arc(x, y - s * .3, s * .38, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y + s * .08); ctx.lineTo(x, y + s * .5); ctx.stroke(); }
+    }
+  });
+  // ombak kecil di laut
+  ctx.strokeStyle = 'rgba(94,66,36,.35)'; ctx.lineWidth = 2 / z;
+  [[-14, 4], [14, 18], [40, -6], [-24, -6], [10, -24], [-44, 4], [36, 30], [-8, 36]].forEach(([lo, la]) => { const [x, y] = proj(lo, la); const s = 26; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.quadraticCurveTo(x - s / 2, y - s / 2, x, y); ctx.quadraticCurveTo(x + s / 2, y - s / 2, x + s, y); ctx.stroke(); });
+  ctx.restore();
+}
+export function findIsland(name?: string): Country | undefined {
+  if (!name) return; const n = name.trim().toUpperCase().replace(/^PULAU\s+/, ''); return getIslands().find(c => c.name === n);
+}
+
+export function findCountry(name?: string, imaginary = false): Country | undefined {
+  if (imaginary) return findIsland(name);
   if (!name) return; const n = name.toLowerCase().trim(); const all = getCountries();
   const alias: Record<string, string> = { 'usa': 'united states of america', 'united states': 'united states of america', 'amerika': 'united states of america', 'inggris': 'united kingdom', 'uk': 'united kingdom', 'belanda': 'netherlands', 'jepang': 'japan', 'tiongkok': 'china', 'cina': 'china', 'mesir': 'egypt', 'arab saudi': 'saudi arabia', 'perancis': 'france', 'prancis': 'france', 'jerman': 'germany', 'india': 'india', 'turki': 'turkey', 'portugis': 'portugal', 'spanyol': 'spain', 'malaysia': 'malaysia', 'filipina': 'philippines', 'thailand': 'thailand', 'vietnam': 'vietnam', 'rusia': 'russia', 'italia': 'italy', 'yunani': 'greece', 'korea selatan': 'south korea', 'korea utara': 'north korea' };
   const key = alias[n] ?? n;
@@ -69,7 +114,7 @@ export function smoothPath(pts: [number, number][], n = 80): [number, number][] 
 }
 
 /** gambar dasar peta (laut, graticule, daratan) dengan transformasi kamera yang sudah aktif */
-export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, number]) {
+export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, number], imaginary = false) {
   const [vx0, vy0, vx1, vy1] = view;
   ctx.fillStyle = MAPC.sea; ctx.fillRect(vx0 - 10, vy0 - 10, vx1 - vx0 + 20, vy1 - vy0 + 20);
   // garis lintang-bujur
@@ -77,12 +122,13 @@ export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, 
   for (let lon = -180; lon <= 180; lon += 10) { const x = (lon + 180) * U; if (x >= vx0 && x <= vx1) { ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); } }
   for (let lat = -80; lat <= 80; lat += 10) { const y = (90 - lat) * U; if (y >= vy0 && y <= vy1) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); } }
   ctx.stroke();
-  const vis = getCountries().filter(c => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1);
+  const vis = (imaginary ? getIslands() : getCountries()).filter(c => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1);
   ctx.lineJoin = 'round';
   ctx.strokeStyle = MAPC.halo; ctx.lineWidth = 16 / z; for (const c of vis) ctx.stroke(c.path); // garis pantai bercahaya
   ctx.strokeStyle = MAPC.sea2; ctx.lineWidth = 30 / z; ctx.globalAlpha *= .35; for (const c of vis) ctx.stroke(c.path); ctx.globalAlpha /= .35;
   ctx.fillStyle = MAPC.land; for (const c of vis) ctx.fill(c.path);
   ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 1.6 / z; for (const c of vis) ctx.stroke(c.path);
+  if (imaginary) drawIslandDecor(ctx, z);
 }
 
 /** mawar kompas (ruang layar) */
@@ -126,6 +172,10 @@ export function yearRibbon(ctx: Ctx, text: string, x: number, y: number, s: numb
 export function mapLabel(ctx: Ctx, text: string, x: number, y: number, z: number, big: boolean, k: number) {
   if (k <= 0) return; const size = (big ? 64 : 44) / z;
   ctx.save(); ctx.globalAlpha *= k; ctx.font = `700 ${size}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // jaga label tetap di dalam layar (geser, atau kecilkan bila terlalu panjang)
+  const T = ctx.getTransform(), CW = ctx.canvas.width, pad = 30; let w = ctx.measureText(text.toUpperCase()).width * T.a;
+  if (w > CW - pad * 2) { const f = (CW - pad * 2) / w; ctx.font = `700 ${size * f}px "Cinzel", Georgia, serif`; w *= f; }
+  const sx = Math.min(Math.max(T.a * x + T.e, w / 2 + pad), CW - w / 2 - pad); x = (sx - T.e) / T.a;
   ctx.lineJoin = 'round'; ctx.lineWidth = 10 / z; ctx.strokeStyle = 'rgba(242,230,200,.9)'; ctx.strokeText(text.toUpperCase(), x, y);
   ctx.fillStyle = MAPC.ink; ctx.fillText(text.toUpperCase(), x, y); ctx.restore();
 }

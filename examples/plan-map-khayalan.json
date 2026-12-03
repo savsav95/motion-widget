@@ -1,0 +1,14 @@
+{ "fit": { "level": "weak", "reason": "Naskah ini tentang motivasi diri, bukan tempat atau sejarah, jadi peta hanya bisa dipakai sebagai kiasan.", "suggest": ["kinetic", "stickman"] },
+  "orientation": "vertical", "duration": 22, "style": "map", "mapWorld": "imaginary", "scenes": [
+ { "start": 0, "end": 5.5, "bg": "plain", "map": { "center": [0, 0], "span": 100,
+   "labels": [ { "at": [-30, 12], "text": "Pulau Ragu", "big": true }, { "at": [28, 6], "text": "Puncak Percaya Diri", "big": true } ] }, "actors": [] },
+ { "start": 5.5, "end": 11, "bg": "plain", "map": { "center": [-30, 10], "span": 40,
+   "highlights": [ { "country": "A", "color": "purple" } ],
+   "markers": [ { "at": [-32, 14], "icon": "question", "label": "Zona Nyaman" } ] },
+   "actors": [ { "kind": "person", "character": "woman", "slot": "bottom-right", "expr": "worry", "enterAt": 7 } ] },
+ { "start": 11, "end": 16.5, "bg": "plain", "map": { "center": [0, 8], "span": 75,
+   "routes": [ { "path": [[-18, 10], [-6, 2], [8, 0], [18, 6]], "icon": "sail-ship", "color": "gold" } ],
+   "markers": [ { "at": [-6, -14], "icon": "fire", "label": "Rintangan" } ] }, "actors": [] },
+ { "start": 16.5, "end": 22, "bg": "plain", "map": { "center": [28, 6], "span": 38,
+   "highlights": [ { "country": "C", "color": "green" } ],
+   "markers": [ { "at": [28, 9], "icon": "flag", "label": "Tujuan" } ] }, "actors": [] } ] }

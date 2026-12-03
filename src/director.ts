@@ -8,7 +8,7 @@ import {
   Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
   SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
 } from './motionlib';
-import { STYLES, StyleId, buildSubtitles } from './styles';
+import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -91,6 +91,26 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 // =====================================================================
 const L = (arr: readonly string[]) => arr.join(', ');
 
+/** kegunaan tiap gaya, untuk cek kecocokan */
+const FIT_USE: Record<StyleId, string> = {
+  flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
+  whiteboard: 'penjelasan, edukasi, proses, tips, bisnis, sains',
+  stickman: 'komedi harian, relatable, motivasi santai, curhat, tips hidup',
+  caveman: 'zaman purba, evolusi, asal-usul, humor "manusia dulu vs sekarang"',
+  papercut: 'dongeng, legenda, cerita rakyat, mitos, kisah anak',
+  map: 'sejarah, geografi, perang, penjelajahan, kerajaan, rute perdagangan, peristiwa di tempat nyata',
+  kinetic: 'kutipan, motivasi, fakta singkat, pengumuman, puisi',
+};
+const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
+
+export interface StyleFit { level: 'ok' | 'weak'; reason: string; suggest: StyleId[]; }
+/** rapikan "fit" dari model */
+export function cleanFit(f: any, style: StyleId): StyleFit {
+  const level = f?.level === 'weak' ? 'weak' : 'ok';
+  const suggest = (Array.isArray(f?.suggest) ? f.suggest : []).filter((x: any) => (STYLE_IDS as readonly string[]).includes(x) && x !== style).slice(0, 2) as StyleId[];
+  return { level: level === 'weak' && suggest.length ? 'weak' : 'ok', reason: typeof f?.reason === 'string' ? f.reason.slice(0, 200) : '', suggest };
+}
+
 export function buildSystemPrompt(style: StyleId = 'flat'): string {
   const styleRules = STYLES[style]?.promptRules ? `\n## ATURAN GAYA VISUAL: ${STYLES[style].name.toUpperCase()}\n${STYLES[style].promptRules}\n` : '';
   const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).join(', ')}`).join('\n');
@@ -155,8 +175,17 @@ transitionOut: ${L(TRANSITIONS)}
 benda (name/holds/inside), per topik:
 ${props}
 
+## CEK KECOCOKAN TOPIK & GAYA (wajib, isi "fit")
+Gaya yang dipilih pengguna: ${STYLES[style]?.name ?? style}. Nilai apakah isi naskah cocok dengan gaya ini. Daftar gaya dan kegunaannya:
+${STYLE_FIT}
+- "level": "ok" bila gaya cocok atau masih bisa digambarkan dengan wajar; "weak" bila isi naskah sulit/dipaksakan di gaya ini (mis. motivasi di Peta Sejarah, tips keuangan modern di Manusia Purba).
+- "reason": 1 kalimat singkat bahasa Indonesia sederhana untuk pengguna.
+- "suggest": 1–2 id gaya lain yang lebih cocok (hanya bila "weak"), dari: ${STYLE_IDS.filter(x => x !== style).join(', ')}.
+Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
+
 ## FORMAT KELUARAN (JSON saja, tanpa penjelasan)
 {
+  "fit": { "level": "ok" | "weak", "reason": "<alasan singkat>", "suggest": ["<id gaya>"] },
   "orientation": "vertical" | "horizontal",
   "duration": <detik total>,
   "voOffset": <detik voiceover mulai>,
@@ -245,14 +274,14 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 }
 
 /** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
-export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string }> {
+export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
   const model = o.model ?? 'gemini-flash-latest'; const voOffset = o.voOffset ?? 1; const orientation = o.orientation ?? 'vertical';
   const style = o.style ?? 'flat'; const system = buildSystemPrompt(style); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
   let raw = '', lastErr: any = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     raw = o.generate ? await o.generate({ system, user, model }) : await callGemini(o.apiKey ?? '', model, system, user, o.signal);
     try {
-      const json = extractJson(raw); json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
+      const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
       if (style === 'whiteboard') delete json.sfx; // SFX whiteboard dibuat otomatis (goresan spidol)
       if (style === 'kinetic') { // satu adegan per kalimat; teks dari naskah, gaya dari Gemini
@@ -262,7 +291,7 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
         delete json.sfx;
       }
       const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences);
-      return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw };
+      return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw, fit };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }
   }
   throw new Error('Gemini tidak mengembalikan JSON valid: ' + lastErr);

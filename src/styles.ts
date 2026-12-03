@@ -104,7 +104,10 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - KOORDINAT HARUS AKURAT (bujur positif = timur, lintang negatif = selatan). Contoh: Jakarta [106.8,-6.2], Trowulan [112.4,-7.6], Palembang [104.8,-3], Malaka [102.2,2.2], Beijing [116.4,39.9], Mekkah [39.8,21.4], Lisbon [-9.1,38.7], Amsterdam [4.9,52.4].
 - Utamakan BENDA di peta: tiap adegan 2–4 isi (highlight/route/marker/label). Isi muncul berurutan otomatis.
 - TOKOH SANGAT SEDIKIT: maksimal 1 tokoh per adegan dan hanya di ±1/3 adegan; tokoh tampil sebagai KEPALA dalam medali (slot "bottom-left" atau "bottom-right"). Pilih character sesuai peran (king, warrior, villager, elder, businessman).
-- Benda besar di layar (bukan di peta) boleh 1 per adegan di slot "bottom-left"/"bottom-right" (mis. hourglass, scroll, crown).`,
+- Benda besar di layar (bukan di peta) boleh 1 per adegan di slot "bottom-left"/"bottom-right" (mis. hourglass, scroll, crown).
+- PETA KHAYALAN: bila naskah BUKAN tentang tempat/sejarah/geografi nyata (mis. motivasi, psikologi, tips, kisah fiksi), isi "mapWorld":"imaginary" di tingkat atas JSON. Peta berisi 6 pulau khayalan tanpa nama asli:
+  A [-30,12] (besar, barat), B [2,24] (utara), C [28,6] (besar, timur), D [-6,-14] (tengah selatan), E [24,-24] (tenggara), F [-36,-22] (kecil, barat daya). Laut di antaranya.
+  Jadikan pulau sebagai METAFORA perjalanan: highlight {"country":"A"} = keadaan/zona (mis. "Zona Nyaman"), route antar pulau = proses berubah, marker = tujuan/rintangan, label = nama metafora (mis. "Pulau Ragu", "Puncak Percaya Diri"). JANGAN memakai nama kota/negara sungguhan. Kamera: center pada pulau, span 30–60; pembuka span 100 center [0,0].`,
     sample: { orientation: 'vertical', duration: 6, style: 'map', scenes: [{ start: 0, end: 6, bg: 'plain', map: { center: [114, -3], span: 40, year: '1293',
       highlights: [{ region: [[95, 5], [104, 7], [112, 4], [119, 7], [127, 3], [141, -2], [141, -9], [125, -11], [112, -9], [101, -6]], color: 'red', at: 0 }],
       markers: [{ at: [112.4, -7.6], icon: 'crown', label: 'Majapahit', t: 0 }] },
