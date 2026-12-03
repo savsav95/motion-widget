@@ -7,7 +7,8 @@ import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, s
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
 import { drawStickPerson, drawStickTube } from './stick';
-import { armsOf } from './character';
+import { armsOf, drawHeadBust } from './character';
+import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
@@ -52,6 +53,7 @@ export interface Scene {
   actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
   /** whiteboard: kata kunci tulisan tangan (1–3 kata) */ keyword?: string; keywordAt?: number;
   /** whiteboard: tarik panah dari area sebelumnya */ connect?: boolean;
+  /** gaya Peta: isi peta adegan ini */ map?: MapSpec;
 }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
 export interface Plan {
@@ -251,6 +253,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
     lastPaper.ctx = ctx; lastPaper.plan = plan; lastPaper.t = t;
   } else lastPaper.ctx = null;
   RS.t = t;
+  if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
   if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
@@ -292,7 +295,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map) };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -454,4 +457,93 @@ function paperTexture(ctx: Ctx, F: Frame) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   const v = ctx.createRadialGradient(F.W / 2, F.H / 2, F.H * .35, F.W / 2, F.H / 2, F.H * .8); v.addColorStop(0, 'rgba(60,40,20,0)'); v.addColorStop(1, 'rgba(60,40,20,.28)'); ctx.fillStyle = v; ctx.fillRect(0, 0, F.W, F.H);
   ctx.restore();
+}
+
+// =====================================================================
+// PETA SEJARAH: satu peta perkamen; kamera terbang antar adegan; wilayah menyala,
+// rute + ikon bergerak, penanda ikon, label, pita tahun; tokoh hanya kepala dalam medali.
+// =====================================================================
+const ll = (v: any): [number, number] | null => Array.isArray(v) && v.length >= 2 && isFinite(+v[0]) && isFinite(+v[1]) ? [clamp(+v[0], -180, 180), clamp(+v[1], -85, 85)] : null;
+function cleanMap(m: any): MapSpec | undefined {
+  if (!m || typeof m !== 'object') return undefined; const c = ll(m.center); if (!c) return undefined;
+  const num = (x: any) => x != null && isFinite(+x) ? +x : undefined;
+  return { center: c, span: clamp(+(m.span ?? 40) || 40, 2, 360), year: typeof m.year === 'string' || typeof m.year === 'number' ? String(m.year).slice(0, 16) : undefined,
+    highlights: (Array.isArray(m.highlights) ? m.highlights : []).slice(0, 6).map((h: any) => ({ country: typeof h.country === 'string' ? h.country : undefined, region: Array.isArray(h.region) ? h.region.map(ll).filter(Boolean) : undefined, color: h.color, at: num(h.at) })).filter((h: any) => h.country || (h.region && h.region.length >= 3)),
+    routes: (Array.isArray(m.routes) ? m.routes : []).slice(0, 4).map((r: any) => ({ path: (Array.isArray(r.path) ? r.path : []).map(ll).filter(Boolean), color: r.color, icon: PROPS_ALL[r.icon] ? r.icon : undefined, at: num(r.at), dur: num(r.dur) })).filter((r: any) => r.path.length >= 2),
+    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: PROPS_ALL[k.icon] ? k.icon : 'crown', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
+    labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: String(l.text ?? '').slice(0, 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text) };
+}
+function mapView(S: Scene[], i: number): MapSpec { for (let j = i; j >= 0; j--) if (S[j].map) return S[j].map!; return { center: [110, 0], span: 60 }; }
+/** jadwal kemunculan isi peta adegan (otomatis berurutan bila waktu tidak diisi) */
+function mapTimeline(sc: Scene) {
+  const m = sc.map; const t0 = sc.start + 1.3; let k = 0; const step = Math.max(.9, Math.min(1.6, (sc.end - t0 - .6) / Math.max(1, (m?.highlights?.length ?? 0) + (m?.routes?.length ?? 0) + (m?.markers?.length ?? 0))));
+  const at = (x?: number) => x != null ? Math.max(sc.start, x) : t0 + (k++) * step;
+  return { hl: (m?.highlights ?? []).map(h => at(h.at)), rt: (m?.routes ?? []).map(r => at(r.at)), mk: (m?.markers ?? []).map(q => at(q.t)), lb: (m?.labels ?? []).map(l => l.t ?? t0 + .4) };
+}
+function renderMap(ctx: Ctx, plan: Plan, t: number) {
+  const F = frameOf(plan.orientation); const S = plan.scenes;
+  let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
+  const sc = S[i]; const cur = mapView(S, i), prev = i > 0 ? mapView(S, i - 1) : cur;
+  // kamera terbang (lengkung: menjauh dulu bila jarak jauh)
+  const k = easeIO(seg(t, sc.start, sc.start + 1.3));
+  const lon = lerp(prev.center[0], cur.center[0], k), lat = lerp(prev.center[1], cur.center[1], k);
+  const s0 = prev.span ?? 40, s1 = cur.span ?? 40; const dist = Math.hypot(cur.center[0] - prev.center[0], cur.center[1] - prev.center[1]);
+  const smid = Math.max(s0, s1, dist * 1.5); const span = k < .5 ? Math.exp(lerp(Math.log(s0), Math.log(smid), easeIO(k * 2))) : Math.exp(lerp(Math.log(smid), Math.log(s1), easeIO(k * 2 - 1)));
+  const z = F.W / (span * U); const [cx, cy] = proj(lon, lat);
+  const view: [number, number, number, number] = [cx - F.W / 2 / z, cy - F.H / 2 / z, cx + F.W / 2 / z, cy + F.H / 2 / z];
+  ctx.save(); ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
+  drawBaseMap(ctx, z, view);
+  const m = sc.map; const T = mapTimeline(sc);
+  if (m) {
+    // wilayah menyala
+    (m.highlights ?? []).forEach((h, j) => {
+      const kk = seg(t, T.hl[j], T.hl[j] + .8); if (kk <= 0) return; const col = hlColor(h.color);
+      let p: Path2D | null = null; let c: [number, number] = [0, 0];
+      if (h.country) { const cc = findCountry(h.country); if (cc) { p = cc.path; c = [(cc.bbox[0] + cc.bbox[2]) / 2, (cc.bbox[1] + cc.bbox[3]) / 2]; } }
+      else if (h.region) { const pts = smoothPath([...h.region, h.region[0]].map(q => proj(q[0], q[1])), 90); p = new Path2D(); pts.forEach((q, n) => n ? p!.lineTo(q[0], q[1]) : p!.moveTo(q[0], q[1])); p.closePath(); c = pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length], [0, 0]); }
+      if (!p) return;
+      ctx.save(); ctx.translate(c[0], c[1]); const g = h.region ? lerp(.55, 1, easeOut(kk)) : 1; ctx.scale(g, g); ctx.translate(-c[0], -c[1]);
+      ctx.globalAlpha = .5 * kk; ctx.fillStyle = col; ctx.fill(p); ctx.globalAlpha = kk;
+      ctx.strokeStyle = col; ctx.lineWidth = 6 / z; if (h.region) ctx.setLineDash([22 / z, 12 / z]); ctx.stroke(p); ctx.setLineDash([]);
+      const pulse = .5 + .5 * Math.sin(t * 4); ctx.globalAlpha = kk * .25 * pulse; ctx.lineWidth = 18 / z; ctx.stroke(p); ctx.restore();
+    });
+    // rute + ikon bergerak
+    (m.routes ?? []).forEach((r, j) => {
+      const dur = r.dur ?? 2.2; const kk = easeIO(seg(t, T.rt[j], T.rt[j] + dur)); if (kk <= 0) return; const col = hlColor(r.color ?? 'black');
+      const pts = smoothPath(r.path.map(q => proj(q[0], q[1])), 120); const n = Math.max(2, Math.round(pts.length * kk));
+      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 7 / z; ctx.lineCap = 'round'; ctx.setLineDash([26 / z, 16 / z]); ctx.beginPath(); pts.slice(0, n).forEach((q, x) => x ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.setLineDash([]);
+      const tip = pts[n - 1], pre = pts[Math.max(0, n - 4)]; const ang = Math.atan2(tip[1] - pre[1], tip[0] - pre[0]);
+      if (!r.icon || kk >= 1) { ctx.fillStyle = col; ctx.beginPath(); const L2 = 34 / z; ctx.moveTo(tip[0] + Math.cos(ang) * L2 * .6, tip[1] + Math.sin(ang) * L2 * .6); ctx.lineTo(tip[0] + Math.cos(ang + 2.5) * L2, tip[1] + Math.sin(ang + 2.5) * L2); ctx.lineTo(tip[0] + Math.cos(ang - 2.5) * L2, tip[1] + Math.sin(ang - 2.5) * L2); ctx.closePath(); ctx.fill(); }
+      if (r.icon && kk < 1.0001) { const f = PROPS_ALL[r.icon]; ctx.save(); ctx.translate(tip[0], tip[1] - 30 / z); ctx.scale((Math.cos(ang) < 0 ? -1 : 1) * .3 / z, .3 / z); f(ctx, t, { progress: 0 }); ctx.restore(); }
+      ctx.restore();
+    });
+    // penanda ikon
+    (m.markers ?? []).forEach((q, j) => {
+      const kk = easeBack(seg(t, T.mk[j], T.mk[j] + .35)); if (kk <= 0) return; const [x, y] = proj(q.at[0], q.at[1]); const s = (q.size ?? 1) * .42 / z * kk;
+      ctx.save(); ctx.fillStyle = MAPC.ink; ctx.beginPath(); ctx.arc(x, y, 10 / z, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 60 / z); ctx.stroke();
+      ctx.translate(x, y - 60 / z - 110 * s); ctx.scale(s, s); PROPS_ALL[q.icon](ctx, t, { progress: 1 }); ctx.restore();
+      if (q.label) mapLabel(ctx, q.label, x, y + 40 / z, z, false, seg(t, T.mk[j] + .2, T.mk[j] + .6));
+    });
+    (m.labels ?? []).forEach((l, j) => { const [x, y] = proj(l.at[0], l.at[1]); mapLabel(ctx, l.text, x, y, z, !!l.big, seg(t, T.lb[j], T.lb[j] + .5)); });
+  }
+  ctx.restore();
+  agedPaper(ctx, F.W, F.H);
+  compass(ctx, F.W - 130 * F.u, F.v ? F.H * .12 : F.H * .2, .9 * F.u);
+  if (m?.year) yearRibbon(ctx, m.year, F.W / 2, F.v ? F.H * .1 : F.H * .12, F.u, easeBack(seg(t, sc.start + .2, sc.start + .6)));
+  // aktor layar: benda besar & tokoh (kepala dalam medali)
+  for (const a of sc.actors) {
+    const t0 = a.enterAt ?? sc.start + .8; if (t < t0 || (a.exitAt != null && t > a.exitAt)) continue;
+    if (a.kind === 'prop') { drawProp(ctx, F, { ...a, enterAt: t0 }, t, sc); continue; }
+    const [x, y] = slotPos(F, a.slot, 'prop'); const kk = easeBack(seg(t, t0, t0 + .4)); const R = 150 * F.u * (a.size ?? 1) * kk; if (R <= 1) continue;
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = 'rgba(40,25,10,.35)'; ctx.beginPath(); ctx.arc(8, 10, R + 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#B08A4E'; ctx.beginPath(); ctx.arc(0, 0, R + 18, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = MAPC.halo; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip(); const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
+    ctx.filter = 'sepia(0.35)'; ctx.translate(0, R * .12); const hs = R / 130; ctx.scale(hs, hs); drawHeadBust(ctx, look, personState(a, t, sc)); ctx.filter = 'none'; ctx.restore();
+    ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 5 * F.u; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, R + 18, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
+  if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
+  const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }

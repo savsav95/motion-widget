@@ -307,6 +307,11 @@ export function tidyPlan(plan: Plan, sentences: Sentence[] = []): { plan: Plan; 
     const map: Record<string, string> = { top: 'mid', 'top-left': 'mid-left', 'top-right': 'mid-right', bottom: 'center', 'bottom-left': 'left', 'bottom-right': 'right', 'sky-left': 'mid-left', 'sky-right': 'mid-right', water: 'center' };
     for (const sc of plan.scenes) for (const a of sc.actors) { if (a.kind === 'prop' && map[a.slot]) a.slot = map[a.slot] as any; if (a.kind === 'person') a.shot = 'full'; }
   }
+  // peta: tokoh (kepala) sedikit — maks. 1 per adegan & ±1/3 adegan; bg tidak dipakai
+  if (plan.style === 'map') {
+    let withPerson = 0; const maxP = Math.max(1, Math.round(plan.scenes.length / 3));
+    for (const sc of plan.scenes) { let first = true; sc.actors = sc.actors.filter(a => { if (a.kind !== 'person') return true; if (!first || withPerson >= maxP) { notes.push('Tokoh di peta dikurangi (fokus pada benda)'); return false; } first = false; withPerson++; return true; }); }
+  }
   // batasi benda "hidup" maksimal 2 per video
   let alive = 0; for (const s of plan.scenes) for (const a of s.actors) if (a.alive && ++alive > 2) { a.alive = false; notes.push(`"${a.name}" tidak dihidupkan (maksimal 2 per video)`); }
   // naskah yang terlewat (tidak ada adegan yang menutupinya) → catatan

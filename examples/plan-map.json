@@ -1,0 +1,14 @@
+{ "orientation": "vertical", "duration": 22, "style": "map", "scenes": [
+ { "start": 0, "end": 5.5, "bg": "plain", "map": { "center": [112, -7.5], "span": 18, "year": "1293",
+   "markers": [ { "at": [112.38, -7.55], "icon": "crown", "label": "Trowulan" } ],
+   "labels": [ { "at": [111, -9.6], "text": "Jawa", "big": true } ] },
+   "actors": [ { "kind": "person", "character": "king", "slot": "bottom-left", "expr": "neutral", "enterAt": 3.0, "size": 0.9 } ] },
+ { "start": 5.5, "end": 11, "bg": "plain", "map": { "center": [116, -2], "span": 48,
+   "highlights": [ { "region": [[95,5],[104,7],[112,4],[119,7],[127,3],[141,-2],[141,-9],[125,-11],[112,-9],[101,-6]], "color": "red" } ],
+   "labels": [ { "at": [117, 1], "text": "Nusantara", "big": true } ] }, "actors": [] },
+ { "start": 11, "end": 16.5, "bg": "plain", "map": { "center": [114, 9], "span": 55,
+   "routes": [ { "path": [[112,-6.5],[108,4],[110,13],[114,20],[117,25]], "icon": "sail-ship", "color": "blue" } ],
+   "markers": [ { "at": [116.4, 31], "icon": "coins", "label": "Tiongkok" } ] }, "actors": [] },
+ { "start": 16.5, "end": 22, "bg": "plain", "map": { "center": [111.5, -7.4], "span": 14, "year": "1527",
+   "markers": [ { "at": [111.2, -7.1], "icon": "sword", "label": "Perang" }, { "at": [110.2, -7.6], "icon": "candi-stupa", "label": "Borobudur" } ] },
+   "actors": [ { "kind": "prop", "name": "hourglass", "slot": "bottom-right", "anim": "pop", "size": 0.5, "enterAt": 19.5 } ] } ] }

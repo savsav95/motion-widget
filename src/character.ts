@@ -288,3 +288,9 @@ export function armsOf(st: CharState): { l: { e: [number, number]; h: [number, n
   const pd = POSE[st.pose] ?? POSE.idle, pp = POSE[st.prevPose] ?? pd; const k = st.poseK;
   return { l: mixArm(pp.l, pd.l, k), r: mixArm(pp.r, pd.r, k), tilt: lerp(pp.tilt ?? 0, pd.tilt ?? 0, k), lean: lerp(pp.lean ?? 0, pd.lean ?? 0, k), knee: lerp(pp.knee ?? 0, pd.knee ?? 0, k) };
 }
+
+/** Kepala saja (untuk medali di gaya Peta). Titik (0,0) = tengah kepala. */
+export function drawHeadBust(ctx: Ctx, L: Look, st: CharState) {
+  const [skin, skin2] = SKIN[L.skin ?? 'light'] ?? SKIN.light;
+  drawBackHair(ctx, L); drawHead(ctx, L, st, skin, skin2);
+}

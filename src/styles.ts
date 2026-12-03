@@ -92,10 +92,23 @@ export const STYLES: Record<StyleId, StyleDef> = {
       { kind: 'prop', name: 'scroll', slot: 'mid-right', size: .6 }] }] }, sampleT: 1.6,
   },
   map: {
-    id: 'map', name: 'Peta Sejarah', tagline: 'Peta kuno, rute, wilayah meluas', ready: false, subtitles: true,
-    desc: 'Kamera terbang di atas peta perkamen, wilayah menyala, panah pasukan dan rute kapal. Cocok untuk sejarah dan geografi.',
-    subtitle: { font: '700 {s}px "Cinzel", Georgia, serif', size: 50, color: '#FFF1D6', stroke: '#3B2A1A', strokeW: 10, box: 'rgba(59,42,26,.75)', boxRadius: 10, y: .84 },
-    promptRules: '', sample: null, sampleT: 1.5,
+    id: 'map', name: 'Peta Sejarah', tagline: 'Peta kuno, rute, wilayah meluas', ready: true, subtitles: true,
+    desc: 'Kamera terbang di atas peta perkamen, wilayah menyala, rute kapal & pasukan, ikon di lokasi, pita tahun; tokoh hanya sesekali berupa kepala dalam medali. Cocok untuk sejarah & geografi.',
+    subtitle: { font: '700 {s}px "Cinzel", Georgia, serif', size: 48, color: '#F6E7C6', stroke: '#3B2A1A', strokeW: 0, box: 'rgba(59,42,26,.82)', boxRadius: 8, y: .86 },
+    promptRules: `- Video ini SATU PETA DUNIA perkamen. Setiap adegan WAJIB punya objek "map" (bg diabaikan, isi "plain"). Kamera terbang otomatis dari pandangan adegan sebelumnya.
+- Format "map": {"center":[bujur,lintang], "span":<lebar pandangan derajat: 8–15 kota/pulau, 20–50 negara/kawasan, 60–120 benua>, "year":"1293"(opsional),
+  "highlights":[{"country":"Indonesia"(nama negara modern bahasa Inggris) ATAU "region":[[bujur,lintang],...≥4 titik batas wilayah kuno], "color":"red|blue|green|gold|purple|orange|black"}],
+  "routes":[{"path":[[bujur,lintang],...≥2 titik, lewati laut untuk kapal], "icon":"sail-ship|ship|plane|car|flag|sword", "color":"..."}],
+  "markers":[{"at":[bujur,lintang], "icon":<nama benda: crown, sword, shield, castle, flag, candi-stupa, candi-prambanan, pyramid, great-wall, taj-mahal, colosseum, coins, gold, scroll, fire, sail-ship, ship, cannon>, "label":"Nama Tempat"}],
+  "labels":[{"at":[bujur,lintang], "text":"Nama", "big":true}]}
+- KOORDINAT HARUS AKURAT (bujur positif = timur, lintang negatif = selatan). Contoh: Jakarta [106.8,-6.2], Trowulan [112.4,-7.6], Palembang [104.8,-3], Malaka [102.2,2.2], Beijing [116.4,39.9], Mekkah [39.8,21.4], Lisbon [-9.1,38.7], Amsterdam [4.9,52.4].
+- Utamakan BENDA di peta: tiap adegan 2–4 isi (highlight/route/marker/label). Isi muncul berurutan otomatis.
+- TOKOH SANGAT SEDIKIT: maksimal 1 tokoh per adegan dan hanya di ±1/3 adegan; tokoh tampil sebagai KEPALA dalam medali (slot "bottom-left" atau "bottom-right"). Pilih character sesuai peran (king, warrior, villager, elder, businessman).
+- Benda besar di layar (bukan di peta) boleh 1 per adegan di slot "bottom-left"/"bottom-right" (mis. hourglass, scroll, crown).`,
+    sample: { orientation: 'vertical', duration: 6, style: 'map', scenes: [{ start: 0, end: 6, bg: 'plain', map: { center: [114, -3], span: 40, year: '1293',
+      highlights: [{ region: [[95, 5], [104, 7], [112, 4], [119, 7], [127, 3], [141, -2], [141, -9], [125, -11], [112, -9], [101, -6]], color: 'red', at: 0 }],
+      markers: [{ at: [112.4, -7.6], icon: 'crown', label: 'Majapahit', t: 0 }] },
+      actors: [{ kind: 'person', character: 'king', slot: 'bottom-left', expr: 'neutral', enterAt: 0 }] }] }, sampleT: 1.9,
   },
   kinetic: {
     id: 'kinetic', name: 'Kinetic Typography', tagline: 'Kata-kata bergerak mengikuti suara', ready: false, subtitles: false,
