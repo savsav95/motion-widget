@@ -1,0 +1,6 @@
+{ "orientation": "vertical", "duration": 18, "style": "kinetic", "scenes": [
+ { "start": 0, "end": 4, "text": "Kamu nggak butuh motivasi.", "bg": "plain", "actors": [], "kinetic": { "emphasis": ["motivasi"], "anim": "pop", "theme": "dark", "transition": "zoom" } },
+ { "start": 4, "end": 7.5, "text": "Kamu butuh kebiasaan kecil.", "bg": "plain", "actors": [], "kinetic": { "emphasis": ["kebiasaan", "kecil"], "anim": "slide", "theme": "yellow", "transition": "slide" } },
+ { "start": 7.5, "end": 11, "text": "Satu persen setiap hari.", "bg": "plain", "actors": [], "kinetic": { "emphasis": ["persen"], "anim": "type", "theme": "blue", "transition": "rotate" } },
+ { "start": 11, "end": 14.5, "text": "Setahun kemudian, kamu 37 kali lebih baik!", "bg": "plain", "actors": [], "kinetic": { "emphasis": ["37", "kali"], "anim": "stamp", "theme": "red", "transition": "zoom" } },
+ { "start": 14.5, "end": 18, "text": "Mulai sekarang, jangan ditunda.", "bg": "plain", "actors": [], "kinetic": { "emphasis": ["sekarang"], "anim": "wave", "theme": "cream", "transition": "cut" } } ] }

@@ -111,10 +111,16 @@ export const STYLES: Record<StyleId, StyleDef> = {
       actors: [{ kind: 'person', character: 'king', slot: 'bottom-left', expr: 'neutral', enterAt: 0 }] }] }, sampleT: 1.9,
   },
   kinetic: {
-    id: 'kinetic', name: 'Kinetic Typography', tagline: 'Kata-kata bergerak mengikuti suara', ready: false, subtitles: false,
-    desc: 'Isi naskah tampil sebagai teks besar yang bergerak, berganti font dan warna mengikuti suara. Cocok untuk kutipan, motivasi, fakta singkat.',
+    id: 'kinetic', name: 'Kinetic Typography', tagline: 'Kata-kata bergerak mengikuti suara', ready: true, subtitles: false,
+    desc: 'Isi naskah tampil sebagai teks besar yang muncul kata demi kata sesuai suara; kata kunci beda font, warna, dan bergaris bawah. Cocok untuk kutipan, motivasi, fakta singkat.',
     subtitle: { font: SANS, size: 52, color: '#FFFFFF', stroke: '#000000', strokeW: 10, y: .8 },
-    promptRules: '', sample: null, sampleT: 1.5,
+    promptRules: `- Video ini TEKS BERGERAK: setiap kalimat tampil sebagai teks besar, muncul kata demi kata sesuai suara. Tidak ada tokoh/benda/latar (actors kosong, bg "plain").
+- Buat 1 adegan per kalimat naskah (start/end sama dengan kalimatnya). Setiap adegan WAJIB punya objek "kinetic":
+  {"emphasis":[1–2 kata TERPENTING persis seperti di kalimat], "anim":"pop|slide|type|stamp|wave", "theme":"dark|yellow|pink|blue|green|cream|red|purple", "transition":"zoom|slide|rotate|cut"}
+- Pilih emphasis = kata inti yang memberi emosi/makna (angka, kata sifat kuat, kata kunci).
+- Variasikan theme antar adegan berurutan (jangan sama dua kali berturut-turut). "stamp" untuk kalimat tegas/mengejutkan, "type" untuk fakta, "wave" untuk santai, "pop"/"slide" umum.
+- "cut" untuk ketukan cepat, "zoom" untuk penekanan, "rotate"/"slide" untuk variasi.`,
+    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'dark' } }] }, sampleT: 4.8,
   },
 };
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
@@ -169,7 +175,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -177,7 +183,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

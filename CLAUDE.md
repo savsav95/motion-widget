@@ -22,7 +22,10 @@ Aplikasi memanggil `mount(el, { generate })`. `generate` adalah pemanggil Gemini
 - `src/exporter.ts`: mixing audio dan ekspor MP4 (mediabunny/WebCodecs)
 - `src/sfx-data.ts`: SFX base64 (sumber MP3 ada di `sfx/`)
 - `src/MotionFeature.tsx`: UI React. `widget/widget.tsx`: pembungkus mount/unmount.
+- `src/styles.ts`: daftar 7 gaya visual (kartu menu, aturan prompt per gaya, tampilan subtitle, font Google), pembuat subtitle
+- Gaya & mesinnya: flat (`character.ts`), whiteboard (`doodle.ts` + mode rough.js di `core.ts` + `renderWhiteboard` di `motionlib.ts`: satu papan panjang, panah, kata kunci 3D), stickman (`drawStickTube` di `stick.ts`, judul besar `drawCaption`), caveman (`drawStickPerson` cave), papercut (mode 'paper' di `core.ts`, stop-motion 12 fps, paku keling), map (`map.ts` + `renderMap`; data world-atlas 110m), kinetic (`kinetic.ts`)
+- Latar khas Indonesia di `backgrounds.ts` (gang, warung, pangkalan-ojek, kos, sawah, masjid, sekolah); benda per grup di `props.ts` (termasuk monumen, purba, indonesia)
 
 ## Aturan gaya
-Ikuti skill "motion-graphic-style-story-adegan": ilustrasi flat pastel dengan outline gelap, tanpa teks layar, satu kalimat satu adegan, jeda lihat 1–2 detik, gerak seperlunya, zoom pelan-cepat-pelan, transisi tanpa slide ke atas, SFX wajib.
+Setiap gaya punya aturan di `STYLES[id].promptRules`. Gaya Kartun Flat mengikuti skill "motion-graphic-style-story-adegan": ilustrasi flat pastel dengan outline gelap, tanpa teks layar, satu kalimat satu adegan, jeda lihat 1–2 detik, gerak seperlunya, zoom pelan-cepat-pelan, transisi tanpa slide ke atas, SFX wajib.
 Bahasa komunikasi dengan pengguna: Bahasa Indonesia, sederhana (pengguna bukan programmer).

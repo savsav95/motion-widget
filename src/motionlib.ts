@@ -8,6 +8,7 @@ import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from '
 import { drawDoodlePerson } from './doodle';
 import { drawStickPerson, drawStickTube } from './stick';
 import { armsOf, drawHeadBust } from './character';
+import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
 import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
@@ -54,6 +55,7 @@ export interface Scene {
   /** whiteboard: kata kunci tulisan tangan (1–3 kata) */ keyword?: string; keywordAt?: number;
   /** whiteboard: tarik panah dari area sebelumnya */ connect?: boolean;
   /** gaya Peta: isi peta adegan ini */ map?: MapSpec;
+  /** gaya Kinetic Typography */ kinetic?: KineticSpec;
 }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
 export interface Plan {
@@ -254,6 +256,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   } else lastPaper.ctx = null;
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
+  if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration); }
   if (RS.mode === 'whiteboard') return renderWhiteboard(ctx, plan, t);
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
@@ -295,7 +298,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map) };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic) };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -322,6 +325,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
 /** SFX otomatis dari isi Plan */
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];
+  if (plan.style === 'kinetic') { plan.scenes.forEach((s, i) => { if (i < plan.scenes.length - 1 && s.kinetic?.transition !== 'cut') out.push({ t: s.end - .3, name: 'whoosh-soft' }); if (s.kinetic?.anim === 'stamp') out.push({ t: s.start + .1, name: 'hit', gain: .6 }); }); return out; }
   if (plan.style === 'whiteboard') { // goresan spidol tiap gambar & kata kunci, desis saat kamera bergeser
     plan.scenes.forEach((s, i) => { const { times, kw } = wbTimeline(s); if (i > 0) out.push({ t: s.start - .15, name: 'whoosh-soft', gain: .6 });
       for (const tt of times.values()) out.push({ t: tt, name: 'scribble', gain: .8 }); if (s.keyword) out.push({ t: kw, name: 'scribble' }); });
@@ -546,4 +550,11 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
+}
+
+function cleanKinetic(k: any): KineticSpec | undefined {
+  if (!k || typeof k !== 'object') return undefined;
+  return { emphasis: Array.isArray(k.emphasis) ? k.emphasis.filter((x: any) => typeof x === 'string').slice(0, 4) : undefined,
+    anim: (K_ANIMS as readonly string[]).includes(k.anim) ? k.anim : undefined, theme: (K_THEMES as readonly string[]).includes(k.theme) ? k.theme : undefined,
+    transition: (K_TRANS as readonly string[]).includes(k.transition) ? k.transition : undefined };
 }

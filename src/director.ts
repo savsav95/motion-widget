@@ -255,6 +255,12 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
       const json = extractJson(raw); json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
       if (style === 'whiteboard') delete json.sfx; // SFX whiteboard dibuat otomatis (goresan spidol)
+      if (style === 'kinetic') { // satu adegan per kalimat; teks dari naskah, gaya dari Gemini
+        const g = Array.isArray(json.scenes) ? json.scenes : [];
+        json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
+          return { start: i === 0 ? 0 : st.start, end: i < o.sentences.length - 1 ? o.sentences[i + 1].start : o.duration, text: st.text, bg: 'plain', actors: [], kinetic: src.kinetic }; });
+        delete json.sfx;
+      }
       const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences);
       return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }
