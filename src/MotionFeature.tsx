@@ -9,7 +9,7 @@ import {
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
-  generateScript, synthVoice, VOICES, STYLE_VOICE, TtsFn,
+  generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
@@ -241,13 +241,14 @@ export default function MotionFeature(props: MotionFeatureProps) {
             <div style={st.row}>
               <label style={{ ...st.label, flex: 1 }}>Durasi
                 <select style={st.input} value={seconds} onChange={e => setSeconds(+e.target.value)}>
-                  <option value={30}>±30 detik</option><option value={55}>±1 menit</option><option value={115}>±2 menit</option><option value={170}>±3 menit</option>
+                  <option value={30}>±30 detik</option><option value={55}>±1 menit</option><option value={85}>±1,5 menit</option><option value={115}>±2 menit</option><option value={145}>±2,5 menit</option><option value={170}>±3 menit (maksimal)</option>
                 </select>
               </label>
               <button style={{ ...st.btn, flex: 1, alignSelf: 'flex-end', ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={onWriteScript}>{writing === 'script' ? 'Menulis naskah…' : '✍️ Buat Naskah'}</button>
             </div>
             <label style={st.label}><span><span style={st.stepNo}>2</span> Naskah (boleh diedit)</span>
               <textarea style={{ ...st.input, minHeight: 130 }} value={script} onChange={e => { setScript(e.target.value); if (voFile) clearVoice(); }} placeholder="Naskah muncul di sini setelah klik Buat Naskah. Anda juga bisa menulis sendiri." />
+              {script.trim() && <span style={st.small}>{countWords(script)} kata ≈ {fmtDur(estimateSeconds(script))} (maks. 3 menit ≈ 380 kata)</span>}
             </label>
             <div style={st.row}>
               <label style={{ ...st.label, flex: 1 }}><span><span style={st.stepNo}>3</span> Suara</span>

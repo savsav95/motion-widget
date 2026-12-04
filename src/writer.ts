@@ -55,6 +55,20 @@ export function cleanScript(s: string): string {
 
 export async function generateScript(o: { style: StyleId; idea: string; seconds: number; notes?: string; generate?: GenFn; apiKey?: string; model?: string }): Promise<string> {
   const { system, user } = buildScriptPrompt(o.style, o.idea, o.seconds, o.notes);
+  const target = Math.round(o.seconds * 2.1);
+  let best = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const u = attempt === 0 ? user : `${user}\n\nNaskah sebelumnya TERLALU PENDEK (${countWords(best)} kata), padahal video harus ±${o.seconds} detik. Tulis ulang naskah LENGKAP sepanjang ±${target} kata (minimal ${Math.round(target * .9)} kata): tambah contoh, fakta, dan langkah. Naskah sebelumnya:\n${best}`;
+    const s1 = await generateScriptOnce(o, system, u);
+    if (countWords(s1) > countWords(best)) best = s1;
+    if (countWords(best) >= target * .8) break;
+  }
+  if (!best) throw new Error('Gemini tidak mengembalikan naskah.'); return best;
+}
+export const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
+/** perkiraan durasi baca (detik) */
+export const estimateSeconds = (s: string) => Math.round(countWords(s) / 2.1);
+async function generateScriptOnce(o: { generate?: GenFn; apiKey?: string; model?: string }, system: string, user: string): Promise<string> {
   const model = o.model ?? 'gemini-flash-latest';
   let raw: string;
   if (o.generate) raw = await o.generate({ system, user, model });
@@ -66,7 +80,7 @@ export async function generateScript(o: { style: StyleId; idea: string; seconds:
     if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const j = await res.json(); raw = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ?? '';
   }
-  const s = cleanScript(raw); if (!s) throw new Error('Gemini tidak mengembalikan naskah.'); return s;
+  return cleanScript(raw);
 }
 
 // ---------------- suara ----------------
