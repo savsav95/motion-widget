@@ -1,0 +1,217 @@
+/**
+ * Penata adegan otomatis: membuat hasil tiap video lebih hidup & bervariasi (acak),
+ * tanpa mengubah isi cerita dari Gemini.
+ *  - kamera bervariasi (zoom, geser, mengelilingi, zoom cepat, naik)
+ *  - benda masuk/keluar frame dengan cara berbeda-beda
+ *  - tokoh lebih banyak bergerak (duduk, mengetik, melompat, joget, tepuk tangan, ...)
+ *  - latar luas: 2–3 adegan berturut-turut di satu latar bersambung, tokoh berjalan antar ruang
+ *  - kata penekanan, set interaktif (rumah berpintu, toko, bahtera, gua)
+ *  - whiteboard: efek hapus / garis pindah, zoom-out akhir acak
+ */
+import type { Plan, Scene, Actor, CameraMove, PropAnim, ExitName, WideSet, StageSpec } from './motionlib';
+import type { BgName } from './backgrounds';
+import type { PoseName } from './character';
+
+type R = () => number;
+const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
+
+const BIG = new Set(['house', 'car', 'tree', 'big-tree', 'ship', 'sail-ship', 'mountain', 'volcano', 'castle', 'candi-stupa', 'candi-prambanan', 'great-wall', 'pyramid', 'sphinx', 'monas', 'stonehenge', 'colosseum', 'pagoda', 'moai', 'gapura-bali', 'taj-mahal', 'eiffel', 'motor', 'gerobak', 'mammoth', 'dino', 'statue', 'plane', 'dragon', 'thought', 'speech']);
+
+/** latar luas: ruang-ruang yang bersambung */
+const SETS: { rooms: BgName[]; outdoor: boolean; styles?: string[] }[] = [
+  { rooms: ['livingroom', 'kitchen', 'bedroom'], outdoor: false },
+  { rooms: ['office', 'bank'], outdoor: false },
+  { rooms: ['sekolah', 'classroom'], outdoor: false },
+  { rooms: ['kos', 'gang', 'warung'], outdoor: true },
+  { rooms: ['city-day', 'gang', 'warung', 'pangkalan-ojek'], outdoor: true },
+  { rooms: ['city-night', 'gang-night'], outdoor: true },
+  { rooms: ['village', 'sawah', 'masjid'], outdoor: true },
+  { rooms: ['forest', 'river', 'mountain'], outdoor: true },
+  { rooms: ['cave', 'prehistoric', 'forest', 'river'], outdoor: true },
+  { rooms: ['graveyard', 'haunted-house', 'forest-night'], outdoor: true },
+  { rooms: ['palace', 'temple', 'village'], outdoor: true },
+  { rooms: ['beach', 'village'], outdoor: true },
+  { rooms: ['hospital', 'livingroom'], outdoor: false },
+];
+
+const POSE_WORDS: [RegExp, PoseName][] = [
+  [/\b(laptop|komputer|ketik|mengetik|email|online|internet|kuliah|tugas|aplikasi|website|coding|freelance)/i, 'type'],
+  [/\b(duduk|santai|istirahat|menunggu|nonton|rebahan|bersantai|ngopi)/i, 'sit'],
+  [/\b(senang|berhasil|menang|hore|lulus|gajian|untung|bahagia|sukses|cuan)/i, 'jump'],
+  [/\b(pesta|joget|musik|rayakan|merayakan|menari|lagu)/i, 'dance'],
+  [/\b(selamat|hebat|keren|tepuk|bangga|apresiasi)/i, 'clap'],
+  [/\b(cari|mencari|jauh|melihat|menatap|tujuan|masa depan|impian|cakrawala)/i, 'lookfar'],
+  [/\b(pintu|ketuk|bertamu|tamu)/i, 'knock'],
+  [/\b(bingung|kenapa|mengapa|pikir|berpikir|apakah|ragu|bagaimana)/i, 'think'],
+  [/\b(kaget|ternyata|tiba-tiba|terkejut|bahaya|awas)/i, 'shock'],
+  [/\b(sedih|rugi|bangkrut|gagal|kehilangan|menyesal)/i, 'sad'],
+  [/\b(telepon|chat|whatsapp|hp|ponsel|pesan)/i, 'phone'],
+  [/\b(berdoa|doa|ibadah|syukur)/i, 'pray'],
+];
+const FILLER: PoseName[] = ['point', 'present', 'count', 'think', 'wave', 'shrug', 'lookfar'];
+const FILLER_NEG: PoseName[] = ['shock', 'facepalm', 'scared', 'think', 'shrug', 'sad'];
+
+const STORES: [RegExp, Partial<StageSpec>][] = [
+  [/indomaret/i, { text: 'INDOMARET', colors: ['#FFD23F', '#D62828'], ink: '#1E4FA3' }],
+  [/alfamart/i, { text: 'ALFAMART', colors: ['#FFFFFF', '#E3262F'], ink: '#E3262F' }],
+  [/alfamidi/i, { text: 'ALFAMIDI', colors: ['#FFFFFF', '#E3262F'], ink: '#1E4FA3' }],
+  [/(mini ?market|swalayan|supermarket)/i, { text: 'MINIMARKET', colors: ['#4FB06D', '#FFD23F'], ink: '#FFFFFF' }],
+  [/apotek/i, { text: 'APOTEK', colors: ['#2E9E5B', '#FFFFFF'], ink: '#FFFFFF' }],
+  [/\bbank\b/i, { text: 'BANK', colors: ['#1E4FA3', '#FFD23F'], ink: '#FFFFFF' }],
+  [/(kafe|cafe|coffee shop|kedai kopi)/i, { text: 'KOPI', colors: ['#6B4226', '#F2D7A6'], ink: '#FFFFFF' }],
+  [/(toko|warung|kios)\s+([A-Za-z]+)/i, {}],
+];
+
+function textOf(plan: Plan, sc: Scene) { return sc.text || (plan.subtitles ?? []).filter(c => c.end > sc.start + .1 && c.start < sc.end - .1).map(c => c.text).join(' '); }
+const firstPerson = (sc: Scene) => sc.actors.find(a => a.kind === 'person');
+
+export function enliven(plan: Plan, r: R = Math.random): Plan {
+  const style = plan.style ?? 'flat';
+  if (style === 'map') return enlivenMap(plan);
+  if (style === 'kinetic') return enlivenKinetic(plan, r);
+  if (style === 'whiteboard') enlivenWhiteboard(plan, r);
+  const S = plan.scenes;
+
+  // ---------- 1. set interaktif (rumah, toko, bahtera, gua) ----------
+  if (style === 'stickman' || style === 'caveman' || style === 'flat') {
+    let stages = 0;
+    S.forEach(sc => {
+      if (sc.stage || stages >= Math.max(1, Math.ceil(S.length / 2))) return; const tx = textOf(plan, sc); let st: StageSpec | undefined;
+      if (style === 'caveman') {
+        if (/(bahtera|kapal|perahu)/i.test(tx)) st = { kind: 'ark' }; else if (/\bgua\b|\bgoa\b/i.test(tx)) st = { kind: 'cave' }; else if (/(gubuk|pondok|tempat tinggal|rumah)/i.test(tx)) st = { kind: 'hut' };
+      } else {
+        for (const [re, v] of STORES) { const m = tx.match(re); if (m) { st = { kind: 'store', ...v }; if (!v.text) st.text = m[2].toUpperCase(); break; } }
+        if (!st && /(pulang|masuk rumah|ke rumah|rumahnya|di rumah|rumah)/i.test(tx) && style === 'stickman') st = { kind: 'house' };
+      }
+      if (!st) return;
+      stages++; st.side = r() < .5 ? 'left' : 'right';
+      const p = firstPerson(sc);
+      // benda besar lain disingkirkan agar set terlihat
+      sc.actors = sc.actors.filter(a => a.kind === 'person' || !BIG.has(a.name ?? '')).map(a => a.kind === 'prop' && a.slot.startsWith('ground') ? { ...a, slot: st!.side === 'left' ? 'top-right' : 'top-left', size: Math.min(a.size ?? 1, .7) } : a);
+      if (p) { p.slot = st.side === 'left' ? 'right' : 'left'; p.shot = 'full'; p.size = Math.min(p.size ?? 1, .9); if (/(masuk|naik|menaiki|pulang|belanja|ke dalam|memasuki|berlindung)/i.test(tx) && sc.end - sc.start > 2.6) st.enterAt = Math.max(sc.start + 1, sc.end - 1.9); }
+      sc.stage = st; if (sc.camera === 'push' || sc.camera === 'orbit') sc.camera = 'static';
+    });
+  }
+
+  // ---------- 2. latar luas berjalan antar ruang ----------
+  if (style !== 'whiteboard') {
+    for (let i = 0; i < S.length - 1; i++) {
+      const sc = S[i]; const lead = firstPerson(sc);
+      if (sc.set || sc.stage || !lead || lead.shot === 'close' || r() > .5) continue;
+      const set = SETS.find(x => x.rooms.includes(sc.bg)); if (!set || set.rooms.length < 2) continue;
+      if (style === 'caveman' && !set.rooms.includes('cave') && !set.rooms.includes('forest')) continue;
+      let room = set.rooms.indexOf(sc.bg); const n = r() < .55 ? 2 : 3;
+      sc.set = { rooms: set.rooms, from: room, to: room, outdoor: set.outdoor };
+      if (!sc.camera || sc.camera === 'static') { sc.camera = 'dolly-in'; sc.focus = lead.slot; } // kamera mendekat dulu ke tokoh
+      let prev = sc, prevLead = lead;
+      for (let j = 1; j < n && i + j < S.length; j++) {
+        const nx = S[i + j]; if (nx.set || nx.stage || nx.actors.some(a => a.kind === 'person' && a.shot === 'close')) break;
+        let to = set.rooms.indexOf(nx.bg);
+        if (to < 0) { if (nx.bg !== 'plain') break; to = room + 1 < set.rooms.length ? room + 1 : room - 1; } // latar lain → set selesai
+        nx.set = { rooms: set.rooms, from: room, to, outdoor: set.outdoor }; nx.bg = set.rooms[to];
+        prev.transitionOut = 'cut';
+        let p = firstPerson(nx); if (p && p.character !== prevLead.character) break; // tokoh lain → bukan kelanjutan
+        if (!p) { p = { ...prevLead, events: [], holds: undefined, anim: 'none', enterAt: undefined, exitAt: undefined, pose: 'idle' }; nx.actors.unshift(p); }
+        else { nx.actors = [p, ...nx.actors.filter(a => a !== p)]; p.character = prevLead.character; p.look = prevLead.look; p.anim = 'none'; p.enterAt = undefined; }
+        p.slot = prevLead.slot === 'center' ? (r() < .5 ? 'left' : 'right') : prevLead.slot; p.shot = 'full';
+        p.events = (p.events ?? []).filter(e => e.t > nx.start + 1.7);
+        for (const a of nx.actors) if (a !== p) a.enterAt = Math.max(a.enterAt ?? nx.start, nx.start + 1.6);
+        // benda tidak menumpuk di sisi tokoh
+        for (const a of nx.actors) if (a.kind === 'prop' && side(a.slot) === side(p.slot) && !a.slot.startsWith('top')) a.slot = (side(p.slot) === 'L' ? 'mid-right' : 'mid-left') as any;
+        if (nx.camera === 'push' || nx.camera === 'orbit' || nx.camera === 'zoom-fast') nx.camera = 'static';
+        nx.cameraAt = nx.start + 1.6;
+        room = to; prev = nx; prevLead = p;
+      }
+      i += n - 1;
+    }
+  }
+
+  // ---------- 3. tokoh lebih banyak bergerak ----------
+  S.forEach(sc => {
+    const tx = textOf(plan, sc); const len = sc.end - sc.start;
+    for (const p of sc.actors.filter(a => a.kind === 'person')) {
+      const full = (p.shot ?? 'full') === 'full';
+      const t0 = Math.max(p.enterAt ?? sc.start, sc.set && sc.set.from !== sc.set.to ? sc.start + 1.7 : sc.start);
+      const want = POSE_WORDS.filter(([re, pz]) => re.test(tx) && (full || (pz !== 'sit' && pz !== 'type')) && !(style === 'caveman' && pz === 'type')).map(([, pz]) => pz);
+      if (want.length && (p.pose ?? 'idle') === 'idle' && !(p.events ?? []).length) { p.events = [{ t: +(t0 + .3).toFixed(2), pose: want[0] }]; continue; }
+      if ((p.events ?? []).length >= 2 || len < 2.6) continue;
+      const cur = (p.events ?? []).slice(-1)[0]?.pose ?? p.pose ?? 'idle';
+      const neg = /^(sad|shock|scared|worry|angry)$/.test(p.expr ?? '');
+      const opts = [...want, ...(neg ? FILLER_NEG : FILLER)].filter(x => x !== cur && (full || (x !== 'sit' && x !== 'type')));
+      const k = style === 'papercut' ? 2 : 1; p.events = p.events ?? [];
+      for (let q = 0; q < k; q++) { const tt = t0 + (len - (t0 - sc.start)) * (q + 1) / (k + 1.2); if (tt > sc.end - .6) break; p.events.push({ t: +tt.toFixed(2), pose: pickOf(r, opts) }); }
+      if (!p.anim || p.anim === 'none') if (!sc.set && !sc.stage && full && p.slot !== 'center' && r() < .3) p.anim = p.slot.includes('left') ? 'walk-in-left' : 'walk-in-right';
+    }
+  });
+
+  // ---------- 4. benda masuk & keluar bervariasi ----------
+  const IN_SMALL: PropAnim[] = ['pop', 'drop', 'fly-in-left', 'fly-in-right', 'spin-in', 'swing-in', 'rise', 'grow'];
+  const IN_BIG: PropAnim[] = ['rise', 'grow', 'pop'];
+  const OUTS: ExitName[] = ['shrink', 'slide-left', 'slide-right', 'fly-up', 'drop-down', 'spin-out'];
+  S.forEach((sc, i) => {
+    const props = sc.actors.filter(a => a.kind === 'prop');
+    let tNext = sc.start + .45;
+    for (const a of props) {
+      if (!a.anim || a.anim === 'none' || a.anim === 'pop') a.anim = BIG.has(a.name ?? '') || a.slot.startsWith('ground') ? pickOf(r, IN_BIG) : pickOf(r, IN_SMALL);
+      if (a.enterAt == null) { a.enterAt = Math.min(+tNext.toFixed(2), sc.end - .8); tNext += 1.1; }
+      const keep = S[i + 1]?.set && S[i + 1].set!.from !== S[i + 1].set!.to; // jangan ganggu peralihan ruang
+      if (!a.exit && !keep && (style === 'papercut' ? true : r() < .35) && sc.end - (a.enterAt ?? sc.start) > 1.6) a.exit = pickOf(r, OUTS);
+    }
+  });
+
+  // ---------- 5. kamera bervariasi ----------
+  const CAMS: [CameraMove, number][] = style === 'flat' || style === 'papercut'
+    ? [['static', .2], ['dolly-in', .14], ['pan-left', .13], ['pan-right', .13], ['orbit', .14], ['zoom-fast', .08], ['tilt-up', .08], ['push', .1]]
+    : [['static', .34], ['dolly-in', .16], ['pan-left', .14], ['pan-right', .14], ['zoom-fast', .08], ['tilt-up', .14]];
+  let last: CameraMove | undefined;
+  S.forEach(sc => {
+    if (sc.set && sc.set.from !== sc.set.to) { last = sc.camera; return; }
+    if (sc.camera && sc.camera !== 'static') { last = sc.camera; return; }
+    let pick: CameraMove = 'static'; for (let g = 0; g < 4; g++) { let x = r(); for (const [c, w] of CAMS) { x -= w; if (x <= 0) { pick = c; break; } } if (pick !== last) break; }
+    const focusA = sc.actors.find(a => a.kind === 'prop' && !BIG.has(a.name ?? '') && /^(center|mid)$/.test(a.slot)) ?? sc.actors.find(a => a.kind === 'person' && a.slot === 'center');
+    if (sc.set && (pick === 'orbit' || pick === 'push' || pick === 'zoom-fast')) pick = r() < .5 ? 'pan-left' : 'tilt-up';
+    if ((pick === 'orbit' || pick === 'push' || pick === 'zoom-fast') && !focusA) pick = 'pan-left';
+    if (pick === 'orbit' || pick === 'push' || pick === 'zoom-fast') { sc.focus = focusA!.slot; sc.cameraAt = Math.min(sc.end - 1, (focusA!.enterAt ?? sc.start) + .2); }
+    if (sc.actors.some(a => a.kind === 'person' && a.shot === 'close') && pick !== 'static') pick = 'dolly-in';
+    sc.camera = pick; last = pick;
+  });
+
+  // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
+  if (style !== 'whiteboard') S.forEach(sc => {
+    if (sc.keyword) return; const m = textOf(plan, sc).match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)|tahun\s\d{3,4})/i);
+    if (m) sc.keyword = m[0].trim().slice(0, 24);
+  });
+  return plan;
+}
+const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
+
+// ---------- whiteboard: efek hapus & garis pindah di sebagian adegan, zoom-out akhir acak ----------
+function enlivenWhiteboard(plan: Plan, r: R) {
+  const S = plan.scenes; let fx = 0;
+  S.forEach((sc, i) => {
+    if (i === 0) return;
+    if (r() < .28 && fx < Math.ceil(S.length / 3)) { sc.wbFx = r() < .5 ? 'erase' : 'line'; fx++; }
+  });
+  plan.wbZoomOut = r() < .5;
+}
+
+// ---------- peta: label nama pada benda; medali tokoh tidak di bawah (tertutup subtitle) ----------
+function enlivenMap(plan: Plan) {
+  const TOP = ['top-left', 'top-right', 'mid-left', 'mid-right'];
+  plan.scenes.forEach((sc, i) => {
+    for (const a of sc.actors) {
+      if (a.kind === 'person' && !TOP.includes(a.slot)) a.slot = (i % 2 ? 'top-left' : 'top-right') as any;
+      if (a.kind === 'prop' && a.slot.startsWith('bottom')) a.slot = (a.slot.endsWith('left') ? 'mid-left' : 'mid-right') as any;
+    }
+  });
+  return plan;
+}
+
+// ---------- kinetic: ikon di setiap adegan & arsiran pada sebagian kata ----------
+function enlivenKinetic(plan: Plan, r: R) {
+  plan.scenes.forEach(sc => {
+    const k = sc.kinetic ?? (sc.kinetic = {});
+    if (!k.hatch && r() < .45) k.hatch = true;
+  });
+  return plan;
+}

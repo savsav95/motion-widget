@@ -1,0 +1,9 @@
+{"orientation":"vertical","duration":17,"style":"flat","showSubtitles":true,
+ "subtitles":[{"start":0,"end":3.5,"text":"Budi bekerja dari rumah setiap hari."},{"start":3.5,"end":7,"text":"Ia mengetik laporan di laptop sampai sore."},{"start":7,"end":10.5,"text":"Lalu ia ke dapur membuat kopi."},{"start":10.5,"end":14,"text":"Gajinya naik 20 persen bulan ini!"},{"start":14,"end":17,"text":"Kenapa bisa begitu?"}],
+ "scenes":[
+  {"start":0,"end":3.5,"bg":"livingroom","text":"Budi bekerja dari rumah setiap hari.","actors":[{"kind":"person","character":"man","slot":"left","pose":"wave","expr":"happy"},{"kind":"prop","name":"question","slot":"top-right"}]},
+  {"start":3.5,"end":7,"bg":"livingroom","text":"Ia mengetik laporan di laptop sampai sore.","actors":[{"kind":"person","character":"man","slot":"center","expr":"talk"},{"kind":"prop","name":"clock","slot":"top-right","size":0.6}]},
+  {"start":7,"end":10.5,"bg":"kitchen","text":"Lalu ia ke dapur membuat kopi.","actors":[{"kind":"person","character":"man","slot":"left","holds":"kopi"},{"kind":"prop","name":"uang-kertas","slot":"mid-right"}]},
+  {"start":10.5,"end":14,"bg":"bank","text":"Gajinya naik 20 persen bulan ini!","actors":[{"kind":"person","character":"man","slot":"right","expr":"happy"},{"kind":"prop","name":"chart-up","slot":"mid-left"},{"kind":"prop","name":"coins","slot":"top-left","size":0.6}]},
+  {"start":14,"end":17,"bg":"plain","bgColor":"#BFE3F5","keyword":"Rahasianya?","text":"Kenapa bisa begitu?","actors":[{"kind":"person","character":"man","slot":"center","shot":"medium","pose":"think"},{"kind":"prop","name":"magnifier","slot":"top-right","size":0.6}]}
+ ]}

@@ -290,3 +290,31 @@ const INDO: Record<string, PropFn> = {
 export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, indonesia: INDO, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
 export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, INDO, MITOS, HOROR, KESEHATAN, ALAM);
 export const PROP_NAMES = Object.keys(PROPS_ALL);
+
+/** padanan nama benda dari AI (bahasa Indonesia/Inggris) → nama benda yang ada */
+const PROP_SYN: Record<string, string> = {
+  uang: 'money', cash: 'money', duit: 'money', rupiah: 'money', dollar: 'money', koin: 'coin', emas: 'gold', dompet: 'wallet', celengan: 'piggy', kartu: 'card', 'credit-card': 'card',
+  hp: 'phone', handphone: 'phone', smartphone: 'phone', ponsel: 'phone', computer: 'laptop', komputer: 'laptop', pc: 'laptop', jam: 'clock', watch: 'clock', kalender: 'calendar', buku: 'book',
+  ide: 'bulb', idea: 'bulb', lampu: 'bulb', rumah: 'house', home: 'house', mobil: 'car', pesawat: 'plane', kapal: 'ship', boat: 'ship', roket: 'rocket', awan: 'cloud', hadiah: 'gift', kado: 'gift',
+  kopi: 'cup', coffee: 'cup', mug: 'cup', grafik: 'chart-up', chart: 'chart-up', graph: 'chart-up', kalkulator: 'calculator', tas: 'bag', struk: 'receipt', brankas: 'safe', persen: 'percent',
+  peta: 'old-map', map: 'old-map', mahkota: 'crown', pedang: 'sword', perisai: 'shield', obor: 'torch', patung: 'statue', meriam: 'cannon', bendera: 'flag', naga: 'dragon', tengkorak: 'skull',
+  lilin: 'candle', kelelawar: 'bat', laba: 'spider', gagak: 'raven', boneka: 'doll', nisan: 'tombstone', peti: 'coffin', cermin: 'mirror', obat: 'pill', medicine: 'pills', suntik: 'syringe',
+  apel: 'apple', air: 'water', jantung: 'heart-organ', otak: 'brain', virus: 'virus', kuman: 'virus', germ: 'virus', gigi: 'tooth', paru: 'lungs', pohon: 'tree', bunga: 'flower', gunung: 'mountain',
+  hujan: 'rain-cloud', petir: 'lightning', pelangi: 'rainbow', burung: 'bird', ikan: 'fish', daun: 'leaf', batu: 'rock', stone: 'rock', api: 'fire', ombak: 'wave', salju: 'snowflake', snow: 'snowflake',
+  kupu: 'butterfly', gunungapi: 'volcano', matahari: 'sun', bulan: 'moon', bumi: 'earth', planet: 'earth', world: 'globe', dunia: 'globe', candi: 'candi-stupa', borobudur: 'candi-stupa', prambanan: 'candi-prambanan',
+  piramida: 'pyramid', tembok: 'great-wall', kastil: 'castle', benteng: 'castle', tombak: 'spear', tulang: 'bone', daging: 'meat', dinosaurus: 'dino', dinosaur: 'dino', motorcycle: 'motor', ojek: 'motor',
+  kipas: 'kipas', fan: 'kipas', mangkuk: 'mangkok', bowl: 'mangkok', bakso: 'mangkok', mie: 'mangkok', noodle: 'mangkok', gerobak: 'gerobak', cart: 'gerobak', helmet: 'helm', ship2: 'sail-ship',
+  warning: 'warning', bahaya: 'warning', danger: 'warning', alert: 'warning', target: 'check', sukses: 'check', success: 'check', gagal: 'cross', fail: 'cross', salah: 'cross', benar: 'check', love: 'heart', cinta: 'heart',
+  bintang: 'sparkle', star: 'sparkle', stars: 'sparkle', kaca: 'magnifier', search: 'magnifier', cari: 'magnifier', kaya: 'money-stack', rich: 'money-stack', hutang: 'receipt', debt: 'receipt', bill: 'receipt', tagihan: 'receipt',
+  pil: 'pill', vitamin: 'pills', olahraga: 'dumbbell', gym: 'dumbbell', timbangan: 'scale', masker: 'mask', baju: 'jemuran', laundry: 'jemuran', galon: 'galon', gallon: 'galon', bola: 'globe', kristal: 'crystal-ball',
+};
+/** nama benda dari AI → nama yang ada, atau undefined (benda tidak dikenal TIDAK digambar sebagai "?") */
+export function matchProp(name: any): string | undefined {
+  if (typeof name !== 'string') return; const n = name.toLowerCase().trim().replace(/[\s_]+/g, '-'); if (!n) return;
+  if (PROPS_ALL[n]) return n;
+  const words = n.split('-');
+  for (const w of [n, ...words]) if (PROP_SYN[w] && PROPS_ALL[PROP_SYN[w]]) return PROP_SYN[w];
+  for (const w of words) if (w.length >= 3 && PROPS_ALL[w]) return w;
+  const sing = n.replace(/s$/, ''); if (PROPS_ALL[sing]) return sing;
+  return PROP_NAMES.find(p => p.length >= 4 && (n.startsWith(p) || p.startsWith(n) && n.length >= 4));
+}

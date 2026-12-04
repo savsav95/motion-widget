@@ -2,7 +2,7 @@
 import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, clamp } from './core';
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
-  'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count'] as const;
+  'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
@@ -54,7 +54,32 @@ const POSE: Record<PoseName, PoseDef> = {
   facepalm: { l: A(-118, -80, -116, 10), r: A(95, -130, 30, -330, 'palm'), tilt: 6 },
   pray: { l: A(-120, -95, -14, -200, 'palm'), r: A(120, -95, 14, -200, 'palm') },
   count: { l: A(-130, -85, -60, -130, 'hold'), r: A(140, -90, 70, -170, 'open'), tilt: 5 },
+  type: { l: A(-120, -60, -60, -70, 'fist'), r: A(120, -60, 60, -70, 'fist'), lean: 3 },
+  sit: { l: A(-115, -60, -70, 30), r: A(115, -60, 70, 30) },
+  jump: { l: A(-180, -270, -210, -405, 'fist'), r: A(180, -270, 210, -405, 'fist'), knee: 10 },
+  dance: { l: A(-175, -170, -230, -290, 'palm'), r: A(160, -40, 220, 40, 'palm'), tilt: 6 },
+  clap: { l: A(-125, -120, -30, -175, 'palm'), r: A(125, -120, 30, -175, 'palm') },
+  lookfar: { l: A(-118, -80, -116, 10), r: A(150, -210, 60, -345, 'palm'), tilt: -4 },
+  knock: { l: A(-118, -80, -116, 10), r: A(175, -175, 250, -235, 'fist') },
 };
+/** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
+function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
+  switch (pose) {
+    case 'type': return { ...a, h: [a.h[0] + Math.sin(t * 22 + side) * 10, a.h[1] - Math.max(0, Math.sin(t * 22 + side * 2)) * 18] };
+    case 'clap': { const o = (Math.sin(t * 13) + 1) * 22; return { ...a, h: [a.h[0] + side * o, a.h[1]], e: [a.e[0] + side * o * .3, a.e[1]] }; }
+    case 'dance': { const w = Math.sin(t * 5 + (side > 0 ? Math.PI : 0)); return { ...a, h: [a.h[0], a.h[1] - w * 150], e: [a.e[0], a.e[1] - w * 60] }; }
+    case 'knock': return side > 0 ? { ...a, h: [a.h[0] - Math.max(0, Math.sin(t * 12)) * 40, a.h[1]] } : a;
+    case 'lookfar': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 1.5) * 6, a.h[1]] } : a;
+    default: return a;
+  }
+}
+function armsNow(st: CharState) {
+  const pd = POSE[st.pose] ?? POSE.idle, pp = POSE[st.prevPose] ?? pd; const k = st.poseK;
+  let l = mixArm(pp.l, pd.l, k), r = mixArm(pp.r, pd.r, k);
+  if (k > .6) { l = animArm(st.pose, l, -1, st.t); r = animArm(st.pose, r, 1, st.t); }
+  const tilt = lerp(pp.tilt ?? 0, pd.tilt ?? 0, k) + (st.pose === 'dance' ? Math.sin(st.t * 5) * 8 : 0);
+  return { l, r, tilt, lean: lerp(pp.lean ?? 0, pd.lean ?? 0, k), knee: lerp(pp.knee ?? 0, pd.knee ?? 0, k) };
+}
 
 export interface CharState {
   pose: PoseName; prevPose: PoseName; poseK: number; expr: ExprName; look: [number, number];
@@ -251,9 +276,7 @@ export function shade(hex: string, k: number): string {
 /** Gambar tokoh. Titik (0,0) = pinggul; tinggi total ±720 px (kepala sampai sepatu). */
 export function drawCharacter(ctx: Ctx, L: Look, st: CharState) {
   const [skin, skin2] = SKIN[L.skin ?? 'light'] ?? SKIN.light;
-  const pd = POSE[st.pose] ?? POSE.idle, pp = POSE[st.prevPose] ?? pd; const k = st.poseK;
-  const l = mixArm(pp.l, pd.l, k), r = mixArm(pp.r, pd.r, k);
-  const tilt = lerp(pp.tilt ?? 0, pd.tilt ?? 0, k), lean = lerp(pp.lean ?? 0, pd.lean ?? 0, k), knee = lerp(pp.knee ?? 0, pd.knee ?? 0, k);
+  const { l, r, tilt, lean, knee } = armsNow(st);
   const breathe = Math.sin(st.t * 2.4) * 2.5;
   // bayangan lantai
   ctx.save(); ctx.globalAlpha *= (.22); ell(ctx, 0, 262, 150, 22, C.O, false); ctx.restore();
@@ -275,8 +298,7 @@ export function drawCharacter(ctx: Ctx, L: Look, st: CharState) {
 
 /** Posisi tangan (untuk menempelkan benda yang dipegang) */
 export function handPoint(st: CharState): [number, number] {
-  const pd = POSE[st.pose] ?? POSE.idle, pp = POSE[st.prevPose] ?? pd; const k = st.poseK;
-  const l = mixArm(pp.l, pd.l, k), r = mixArm(pp.r, pd.r, k);
+  const { l, r } = armsNow(st);
   if (st.pose === 'hold' || st.pose === 'count' || st.pose === 'pray') return [(l.h[0] + r.h[0]) / 2, (l.h[1] + r.h[1]) / 2 - 30];
   return [r.h[0], r.h[1] - 30];
 }
@@ -285,8 +307,7 @@ export function poseBlendK(t: number, t0: number) { return easeBack(seg(t, t0, t
 
 /** Posisi siku & tangan saat ini (dipakai gaya lain, mis. doodle whiteboard) */
 export function armsOf(st: CharState): { l: { e: [number, number]; h: [number, number]; type: string }; r: { e: [number, number]; h: [number, number]; type: string }; tilt: number; lean: number; knee: number } {
-  const pd = POSE[st.pose] ?? POSE.idle, pp = POSE[st.prevPose] ?? pd; const k = st.poseK;
-  return { l: mixArm(pp.l, pd.l, k), r: mixArm(pp.r, pd.r, k), tilt: lerp(pp.tilt ?? 0, pd.tilt ?? 0, k), lean: lerp(pp.lean ?? 0, pd.lean ?? 0, k), knee: lerp(pp.knee ?? 0, pd.knee ?? 0, k) };
+  return armsNow(st);
 }
 
 /** Kepala saja (untuk medali di gaya Peta). Titik (0,0) = tengah kepala. */

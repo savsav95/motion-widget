@@ -10,7 +10,7 @@ export const K_THEMES = ['dark', 'yellow', 'pink', 'blue', 'green', 'cream', 're
 export type KTheme = typeof K_THEMES[number];
 export const K_TRANS = ['zoom', 'slide', 'rotate', 'cut'] as const;
 export type KTrans = typeof K_TRANS[number];
-export interface KineticSpec { emphasis?: string[]; anim?: KAnim; theme?: KTheme; transition?: KTrans; /** 0–2 ikon pendukung (nama benda pustaka) */ icons?: string[]; }
+export interface KineticSpec { emphasis?: string[]; anim?: KAnim; theme?: KTheme; transition?: KTrans; /** 0–2 ikon pendukung (nama benda pustaka) */ icons?: string[]; /** arsiran pada kata penekanan */ hatch?: boolean; }
 export type IconDrawer = (ctx: Ctx, name: string, t: number) => void;
 
 const THEME: Record<KTheme, { bg: string; bg2: string; text: string; acc: string; acc2: string }> = {

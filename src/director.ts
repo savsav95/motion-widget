@@ -9,6 +9,7 @@ import {
   SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
 } from './motionlib';
 import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
+import { enliven } from './enliven';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -113,7 +114,7 @@ export function cleanFit(f: any, style: StyleId): StyleFit {
 
 export function buildSystemPrompt(style: StyleId = 'flat'): string {
   const styleRules = STYLES[style]?.promptRules ? `\n## ATURAN GAYA VISUAL: ${STYLES[style].name.toUpperCase()}\n${STYLES[style].promptRules}\n` : '';
-  const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).join(', ')}`).join('\n');
+  const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).filter(k => k !== 'question').join(', ')}`).join('\n');
   return `Kamu adalah sutradara motion graphic bergaya "story adegan": ilustrasi vektor flat pastel, tokoh kartun dan benda yang dihidupkan MEMERANKAN isi naskah yang dibacakan, TANPA teks di dalam adegan (subtitle ditambahkan otomatis oleh sistem, bukan tugasmu).
 Tugasmu: mengubah naskah bertimestamp menjadi RENCANA ADEGAN dalam JSON. Kamu tidak menggambar. Kamu hanya MEMILIH dari daftar aset di bawah. Nama di luar daftar dilarang.
 
@@ -155,7 +156,7 @@ ${styleRules}
 - Jika ada tokoh DAN benda besar: taruh di sisi berlawanan (tokoh "right" + benda "ground-left", atau sebaliknya), dan beri benda besar size 0.8–1.0.
 - Benda kecil yang dipegang tokoh → pakai "holds" pada tokoh, bukan aktor terpisah (phone, coin, money, book, scroll, pill, apple, candle, wand, torch).
 - Gelembung (thought/speech) di top-left/top-right/mid-left/mid-right, isi dengan "inside": nama benda.
-- Benda melayang pendukung (question, exclaim, sparkle, heart, coin) di top/top-left/top-right, size 0.5–0.8.
+- Benda pendukung kecil (sparkle, heart, coin, exclaim) di top/top-left/top-right, size 0.5–0.8, HANYA bila berhubungan dengan kalimat. JANGAN memakai tanda tanya.
 - Latar harus cocok dengan tempat di kalimat. Benda besar yang sudah ada di latar tidak perlu ditambahkan lagi.
 
 ## DAFTAR ASET (HANYA boleh pakai nama ini)
@@ -325,7 +326,7 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
           return { start: i === 0 ? 0 : st.start, end: i < o.sentences.length - 1 ? o.sentences[i + 1].start : o.duration, text: st.text, bg: 'plain', actors: [], kinetic: src.kinetic }; });
         delete json.sfx;
       }
-      const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences);
+      const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences); enliven(fixed.plan);
       return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw, fit };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }
   }

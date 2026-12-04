@@ -3,17 +3,18 @@
  * Gemini TIDAK menggambar: Gemini hanya mengisi Plan (JSON) yang memilih
  * latar, tokoh, pose, ekspresi, benda, posisi, kamera, transisi, dan SFX dari daftar di bawah.
  */
+import { stickLineBg } from './core';
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
-import { armsOf } from './character';
+import { armsOf, shade } from './character';
 import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
 import { resolvePlace, scanAll, Resolved } from './places';
 import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
-import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
+import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
@@ -24,13 +25,15 @@ export type Orientation = 'vertical' | 'horizontal';
 export const SLOTS = ['center', 'left', 'right', 'top', 'top-left', 'top-right', 'mid', 'mid-left', 'mid-right',
   'bottom', 'bottom-left', 'bottom-right', 'ground', 'ground-left', 'ground-right', 'water', 'sky-left', 'sky-right'] as const;
 export type SlotName = typeof SLOTS[number];
-export const PROP_ANIMS = ['none', 'pop', 'float', 'fly-lr', 'fly-rl', 'drop', 'pulse', 'shake', 'spin', 'grow', 'sink', 'rise', 'vanish', 'bounce'] as const;
+export const PROP_ANIMS = ['none', 'pop', 'float', 'fly-lr', 'fly-rl', 'drop', 'pulse', 'shake', 'spin', 'grow', 'sink', 'rise', 'vanish', 'bounce', 'fly-in-left', 'fly-in-right', 'spin-in', 'swing-in'] as const;
+export const EXITS = ['shrink', 'slide-left', 'slide-right', 'fly-up', 'drop-down', 'spin-out'] as const;
+export type ExitName = typeof EXITS[number];
 export type PropAnim = typeof PROP_ANIMS[number];
 export const PERSON_ANIMS = ['none', 'pop', 'walk-in-left', 'walk-in-right', 'walk-out-left', 'walk-out-right', 'float'] as const;
 export type PersonAnim = typeof PERSON_ANIMS[number];
 export const SHOTS = ['full', 'medium', 'close'] as const;
 export type Shot = typeof SHOTS[number];
-export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push'] as const;
+export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push', 'pan-left', 'pan-right', 'orbit', 'zoom-fast', 'tilt-up'] as const;
 export type CameraMove = typeof CAMERAS[number];
 export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-dark', 'zoom-through'] as const;
 export type TransitionName = typeof TRANSITIONS[number];
@@ -50,7 +53,11 @@ export interface Actor {
   pose?: PoseName; expr?: ExprName; gaze?: LookDir; events?: ActorEvent[];
   /** person: framing tokoh */ shot?: Shot;
   /** person: benda yang dipegang */ holds?: string;
+  /** cara keluar frame menjelang exitAt (atau akhir adegan bila exitAt kosong & exit diisi) */ exit?: ExitName;
+  /** tulisan nama di bawah benda (mis. "MAJAPAHIT") */ label?: string;
 }
+/** latar luas: beberapa ruang bersambung; kamera bergeser dari ruang "from" ke "to" sambil tokoh berjalan */
+export interface WideSet { rooms: BgName[]; from: number; to: number; fromX?: number; outdoor?: boolean; }
 export interface Scene {
   start: number; end: number; text?: string; bg: BgName; bgColor?: string; beats?: { t: number; color: string }[];
   actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
@@ -58,7 +65,11 @@ export interface Scene {
   /** whiteboard: tarik panah dari area sebelumnya */ connect?: boolean;
   /** gaya Peta: isi peta adegan ini */ map?: MapSpec;
   /** gaya Kinetic Typography */ kinetic?: KineticSpec;
+  /** latar luas bersambung */ set?: WideSet;
+  /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
+  /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
 }
+export interface StageSpec { kind: 'house' | 'store' | 'ark' | 'cave' | 'hut'; text?: string; colors?: [string, string]; ink?: string; enterAt?: number; side?: 'left' | 'right'; }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
 export interface Plan {
   orientation: Orientation; duration: number; voOffset?: number; scenes: Scene[]; sfx?: SfxEvent[];
@@ -66,6 +77,7 @@ export interface Plan {
   /** potongan subtitle */ subtitles?: SubtitleCue[];
   /** tampilkan subtitle? */ showSubtitles?: boolean;
   /** whiteboard: 'dark' (papan kapur hijau gelap) atau 'white' (papan putih) */ board?: 'dark' | 'white';
+  /** whiteboard: kamera menjauh di akhir (default ya) */ wbZoomOut?: boolean;
   /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
 }
 
@@ -119,11 +131,45 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (an.startsWith('walk-out') && a.exitAt != null) x = lerp(x, an.endsWith('left') ? -320 * F.u : F.W + 320 * F.u, easeIO(seg(t, a.exitAt - 1.2, a.exitAt)));
   if (an === 'float' || a.character === 'ghost') { y += Math.sin(t * 2) * 14 * F.u - 30 * F.u; alpha = .95; }
   const st = personState(a, t, sc);
-  const flip = a.flip ? -1 : 1;
-  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s * flip, s);
+  let flip = a.flip ? -1 : 1; let rot = 0;
+  // latar luas: tokoh utama berjalan selama kamera bergeser ke ruang berikutnya
+  const pan = sc.set && sc.set.from !== sc.set.to && a === sc.actors.find(q => q.kind === 'person') ? seg(t, sc.start, sc.start + SET_PAN) : -1;
+  if (pan >= 0 && pan < 1) { st.pose = 'walk'; st.walking = true; st.poseK = 1; x = lerp(sc.set!.fromX ?? x, x, easeIO(pan)); flip = sc.set!.to > sc.set!.from ? 1 : -1; }
+  // stage: tokoh berjalan ke pintu lalu masuk
+  let enterK = 0; if (sc.stage && sc.stage.enterAt != null && a === sc.actors.find(q => q.kind === 'person')) {
+    const e0 = sc.stage.enterAt; const door = stageDoor(F, sc.stage); const k = seg(t, e0, e0 + 1.4);
+    if (k > 0) { x = lerp(x, door[0], easeIO(Math.min(1, k * 1.25))); if (k < .8) { st.pose = 'walk'; st.walking = true; st.poseK = 1; } flip = door[0] > slotPos(F, a.slot, 'person')[0] ? 1 : -1; enterK = seg(t, e0 + 1.0, e0 + 1.6); s *= 1 - .18 * enterK; y -= 40 * F.u * enterK; if (sc.stage.kind === 'ark') y -= 300 * F.u * (F.v ? .85 : 1) * easeIO(Math.min(1, k * 1.25)); }
+    if (enterK >= 1) return;
+  }
+  const bodyPose = st.poseK > .5 ? st.pose : st.prevPose;
+  if (bodyPose === 'jump') y -= Math.abs(Math.sin(t * 5.5)) * 110 * s;
+  if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
+  const seated = bodyPose === 'sit' || bodyPose === 'type';
+  ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
+  if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
+  ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
   if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
-  if (a.holds && PROPS_ALL[a.holds]) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
+  if (a.holds && PROPS_ALL[a.holds] && !seated) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
+  if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
+}
+const SET_PAN = 1.6;
+/** kursi/sofa (duduk) atau meja + laptop (mengetik); 'back' digambar di belakang tokoh, 'front' di depan */
+function drawSeat(ctx: Ctx, pose: string, layer: 'back' | 'front', t: number) {
+  const paper = RS.mode === 'paper', stick = RS.mode === 'stick', wb = RS.mode === 'whiteboard';
+  const wood = stickLineBg() ? '#FFFFFF' : paper ? '#C98B5A' : '#C88B5E', sofa = stickLineBg() ? '#FFFFFF' : paper ? '#6FA3C9' : '#7FA7E8';
+  if (pose === 'type') {
+    if (layer === 'back') { rect(ctx, -190, 150, 380, 40, 14, shade(sofa, -.1)); return; }
+    // meja
+    rect(ctx, -330, 150, 660, 44, 10, wood); rect(ctx, -300, 194, 40, 70, 6, shade(wood, -.15)); rect(ctx, 260, 194, 40, 70, 6, shade(wood, -.15));
+    // laptop dari belakang (layar menghadap tokoh)
+    rect(ctx, -150, 20, 300, 140, 16, wb ? '#FFFFFF' : stick ? '#FFFFFF' : '#5B6270'); circ(ctx, 0, 88, 20, stick || wb ? null : '#E8ECF4', stick || wb ? C.O : null as any, 6);
+    ctx.save(); ctx.globalAlpha *= .35 + .25 * Math.sin(t * 3); if (!stick && !wb) { ctx.fillStyle = '#BFE3F5'; ctx.fillRect(-170, 6, 340, 12); } ctx.restore();
+    rect(ctx, -170, 150, 340, 14, 6, wb || stick ? '#FFFFFF' : '#3D424C');
+    return;
+  }
+  if (layer === 'back') { rect(ctx, -230, -120, 460, 300, 60, sofa); return; }
+  rect(ctx, -270, 150, 540, 110, 40, shade(sofa, -.08)); rect(ctx, -300, 60, 80, 200, 36, sofa); rect(ctx, 220, 60, 80, 200, 36, sofa);
 }
 
 // ===================== Benda =====================
@@ -135,7 +181,7 @@ function drawFace(ctx: Ctx, t: number, ph: number) {
 }
 function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const dur = sc.end - t0; const progress = clamp(lt / Math.max(.5, dur));
-  const anim = (a.anim ?? 'none') as string; const fn = PROPS_ALL[a.name ?? ''] ?? PROPS_ALL.question;
+  const anim = (a.anim ?? 'none') as string; const fn = PROPS_ALL[a.name ?? '']; if (!fn) return;
   let [x, y] = slotPos(F, a.slot, 'prop');
   let s = (a.size ?? 1) * F.u * (PROP_SIZE[a.name ?? ''] ?? .9), rot = a.rotate ?? 0, sx = a.flip ? -1 : 1, sy = 1, alpha = 1;
   switch (anim) {
@@ -152,7 +198,15 @@ function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
     case 'rise': y = lerp(y + .3 * F.H, y, easeOut(seg(lt, 0, 1.2))); break;
     case 'vanish': { const v = seg(lt, .4, 1); alpha = v >= 1 ? 0 : v > 0 ? (Math.floor(lt * 16) % 2 ? 1 : .15) : 1; break; }
     case 'bounce': { const b = Math.abs(Math.sin(t * 4)); y -= b * 40 * F.u; sy = 1 - .08 * (1 - b); sx *= 1 + .06 * (1 - b); break; }
+    case 'fly-in-left': { const k = seg(lt, 0, .7); x = lerp(-.35 * F.W, x, easeOut(k)); rot += (1 - easeOut(k)) * -25; break; }
+    case 'fly-in-right': { const k = seg(lt, 0, .7); x = lerp(1.35 * F.W, x, easeOut(k)); rot += (1 - easeOut(k)) * 25; break; }
+    case 'spin-in': { const k = seg(lt, 0, .6); s *= easeBack(k); rot += (1 - easeOut(k)) * 360; break; }
+    case 'swing-in': { const k = seg(lt, 0, 1.2); s *= easeBack(seg(lt, 0, .3)); rot += Math.sin(lt * 9) * 22 * (1 - k); break; }
   }
+  const ex = a.exit ? (a.exitAt ?? sc.end) : null;
+  if (ex != null && a.exit) { const k = easeIO(seg(t, ex - .45, ex)); if (k > 0) switch (a.exit) {
+    case 'shrink': s *= 1 - k; break; case 'slide-left': x = lerp(x, -.4 * F.W, k); break; case 'slide-right': x = lerp(x, 1.4 * F.W, k); break;
+    case 'fly-up': y = lerp(y, -.4 * F.H, k); rot += k * 20; break; case 'drop-down': y = lerp(y, 1.4 * F.H, k); rot -= k * 30; break; case 'spin-out': s *= 1 - k; rot += k * 300; break; } }
   if (a.slot.startsWith('ground')) y -= (PROP_FOOT[a.name ?? ''] ?? 200) * s;
   if (a.alive) { const hop = Math.max(0, Math.sin(t * 3.2)), land = Math.max(0, -Math.sin(t * 3.2)); y -= hop * 30 * F.u; sy *= 1 + .08 * hop - .1 * land; sx *= 1 - .05 * hop + .08 * land; }
   if (s <= .001 || alpha <= 0) return;
@@ -160,6 +214,17 @@ function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   fn(ctx, t, { color: a.color, progress, inside: a.inside });
   if (a.alive) { ctx.scale(sx < 0 ? -1 : 1, 1); ctx.scale(1.2, 1.2); drawFace(ctx, t, x * .001); }
   ctx.restore();
+  if (a.label) propLabel(ctx, F, a.label, x, y + (a.slot.startsWith('ground') ? (PROP_FOOT[a.name ?? ''] ?? 200) : 230) * s + 30 * F.u, seg(lt, .35, .75) * alpha);
+}
+/** papan nama di bawah benda */
+export function propLabel(ctx: Ctx, F: Frame, text: string, x: number, y: number, k: number) {
+  if (k <= 0) return; const sz = 46 * F.u; ctx.save(); ctx.font = `800 ${sz}px "Fredoka", "Poppins", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text.toUpperCase()).width + sz * 1.1, h = sz * 1.5; x = clamp(x, w / 2 + 16, F.W - w / 2 - 16);
+  ctx.translate(x, y); const e = easeBack(k); ctx.scale(e, e);
+  const map = RS.mode === 'flat' && (RS as any).map;
+  ctx.fillStyle = map ? 'rgba(59,42,26,.9)' : RS.mode === 'whiteboard' ? 'rgba(0,0,0,0)' : '#1F2A44'; ctx.strokeStyle = map ? '#C9922E' : '#FFFFFF'; ctx.lineWidth = 5 * F.u;
+  ctx.beginPath(); (ctx as any).roundRect(-w / 2, -h / 2, w, h, h / 2.4); ctx.fill(); if (RS.mode !== 'whiteboard') ctx.stroke();
+  ctx.fillStyle = map ? '#F6E7C6' : RS.mode === 'whiteboard' ? WBP.ink : '#FFD84D'; ctx.fillText(text.toUpperCase(), 0, sz * .06); ctx.restore();
 }
 
 // ===================== Kamera & adegan =====================
@@ -172,11 +237,16 @@ function cameraOf(F: Frame, sc: Scene, t: number) {
     case 'dolly-in': return { z: lerp(1, 1.15, k), cx: lerp(mx, focus[0], k * .5), cy: lerp(my, focus[1], k * .5) };
     case 'dolly-out': return { z: lerp(1.2, 1, k), cx: lerp(focus[0], mx, k), cy: lerp(focus[1], my, k) };
     case 'push': return { z: lerp(1, 1.5, k), cx: lerp(mx, focus[0], k), cy: lerp(my, focus[1], k) };
+    case 'pan-left': case 'pan-right': { const p = easeIO(seg(t, sc.start, sc.end)); const d = (mv === 'pan-left' ? 1 : -1) * .07 * F.W; return { z: 1.16, cx: mx + lerp(d, -d, p), cy: my }; }
+    case 'tilt-up': { const p = easeIO(seg(t, sc.start, sc.end)); return { z: 1.14, cx: mx, cy: lerp(my + .06 * F.H, my - .05 * F.H, p) }; }
+    case 'orbit': { const p = seg(t, sc.start, sc.end); const th = lerp(-1.2, 1.2, easeIO(p)); const fx = sc.focus ? focus[0] : mx, fy = sc.focus ? focus[1] : my;
+      return { z: 1.22 + .06 * Math.sin(p * Math.PI), cx: lerp(mx, fx, .6) + Math.sin(th) * .06 * F.W, cy: lerp(my, fy, .6) + Math.cos(th) * .02 * F.H, r: Math.sin(th) * 3.5 }; }
+    case 'zoom-fast': { const q = easeOut(seg(t, at, at + .35)); return { z: lerp(1, 1.32, q), cx: lerp(mx, focus[0], q * .7), cy: lerp(my, focus[1], q * .7) }; }
     default: return { z: 1, cx: mx, cy: my };
   }
 }
-function applyCam(ctx: Ctx, F: Frame, c: { z: number; cx: number; cy: number }, depth: number) {
-  const z = 1 + (c.z - 1) * depth; ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-lerp(F.W / 2, c.cx, depth), -lerp(F.H / 2, c.cy, depth));
+function applyCam(ctx: Ctx, F: Frame, c: { z: number; cx: number; cy: number; r?: number }, depth: number) {
+  const z = 1 + (c.z - 1) * depth; ctx.translate(F.W / 2, F.H / 2); if (c.r) ctx.rotate(c.r * depth * Math.PI / 180); ctx.scale(z, z); ctx.translate(-lerp(F.W / 2, c.cx, depth), -lerp(F.H / 2, c.cy, depth));
 }
 /** kotak perkiraan aktor (untuk efek digambar) */
 function actorBox(F: Frame, a: Actor): [number, number, number, number] {
@@ -201,8 +271,9 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation); const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  ctx.save(); applyCam(ctx, F, cam, .45); RS.bg = true; try { (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; } ctx.restore();
+  ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; } ctx.restore();
   ctx.save(); applyCam(ctx, F, cam, 1);
+  if (sc.stage) drawStage(ctx, F, sc, t);
   const bubble = (a: Actor) => (a.name === 'thought' || a.name === 'speech') ? 2 : a.kind === 'person' ? 1 : 0;
   const ordered = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => bubble(p.a) - bubble(q.a) || p.i - q.i).map(p => p.a);
   const wbMode = RS.mode === 'whiteboard'; let pen: [number, number] | null = null; let auto = 0;
@@ -231,6 +302,77 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter') { ctx.save(); applyCam(ctx, F, cam, 1.6); RS.bg = true; try { FG[sc.fg]?.(ctx, F, t); } finally { RS.bg = false; } ctx.restore(); }
 }
 
+/** latar luas: ruang-ruang berjejer; kamera bergeser dari ruang from → to */
+function drawWideBg(ctx: Ctx, F: Frame, sc: Scene, t: number, col?: string) {
+  const S = sc.set!; const px = lerp(S.from, S.to, easeIO(seg(t, sc.start, sc.start + SET_PAN)));
+  for (let k = 0; k < S.rooms.length; k++) {
+    const off = (k - px) * F.W; if (Math.abs(off) > F.W * 1.6) continue;
+    ctx.save(); ctx.translate(off, 0); ctx.beginPath(); ctx.rect(k === 0 ? -F.W * 2 : 0, -F.H * 2, (k === 0 ? F.W * 2 : 0) + (k === S.rooms.length - 1 ? F.W * 3 : F.W), F.H * 5); ctx.clip();
+    (BG[S.rooms[k]] ?? BG.plain)(ctx, F, t, k === S.to ? col : undefined); ctx.restore();
+  }
+  for (let k = 1; k < S.rooms.length; k++) { const off = (k - px) * F.W; if (Math.abs(off - F.W / 2) > F.W) continue; ctx.save(); ctx.translate(off, 0); seamDivider(ctx, F, !!S.outdoor, t, k); ctx.restore(); }
+}
+/** sambungan antar ruang: dinding berpintu (dalam ruang) atau pohon/tiang (luar ruang) */
+function seamDivider(ctx: Ctx, F: Frame, outdoor: boolean, t: number, k: number) {
+  const fl = F.floor, u = F.u;
+  if (outdoor) { withT(ctx, 0, fl - 330 * u, 0, 1.25 * u, () => (PROPS_ALL[RS.cave ? 'big-tree' : k % 2 ? 'tree' : 'big-tree'] ?? PROPS_ALL.tree)(ctx, t, { progress: 1 })); return; }
+  const wall = stickLineBg() || RS.mode === 'whiteboard' ? '#FFFFFF' : RS.mode === 'paper' ? '#E9D9BC' : '#F3E6D3';
+  rect(ctx, -70 * u, -F.H, 140 * u, F.H + fl, 0, wall); fl_(ctx, -70 * u, fl);
+  rect(ctx, -58 * u, fl - 620 * u, 116 * u, 620 * u, 8, stickLineBg() ? '#FFFFFF' : '#B98A5E');
+}
+function fl_(ctx: Ctx, x: number, y: number) { line(ctx, `M${x},${y} L${-x},${y}`, 6); }
+
+// ===================== Set besar interaktif =====================
+function stageDoor(F: Frame, st: StageSpec): [number, number] { const x = st.side === 'left' ? F.W * .32 : F.W * .68; return [x, F.floor]; }
+/** rumah berpintu, toko bertulisan, kapal (bahtera), gua, gubuk — tokoh bisa berjalan ke pintunya lalu masuk */
+function drawStage(ctx: Ctx, F: Frame, sc: Scene, t: number) {
+  const st = sc.stage!; const [dx, fy] = stageDoor(F, st); const u = F.u; const stick = RS.mode === 'whiteboard' || stickLineBg();
+  const open = st.enterAt != null ? easeIO(seg(t, st.enterAt + .6, st.enterAt + 1.1)) : 0;
+  const W = Math.min((st.kind === 'ark' ? 980 : 760) * u, F.W * (st.kind === 'ark' ? .9 : .6)), H = (st.kind === 'ark' ? 720 : 760) * u * (F.v ? .85 : 1); const x0 = dx - W / 2;
+  const c1 = st.colors?.[0] ?? (stick ? '#FFFFFF' : '#F2D7A6'), c2 = st.colors?.[1] ?? (stick ? '#FFFFFF' : '#D9534F');
+  const door = (w: number, h: number, colr: string) => { rect(ctx, dx - w / 2, fy - h, w, h, 10, '#2A2238'); ctx.save(); ctx.translate(dx - w / 2, fy - h); ctx.scale(1 - .85 * open, 1); rect(ctx, 0, 0, w, h, 10, colr); circ(ctx, w * .82, h * .52, 9 * u, stick ? null : '#F4C542', C.O as any, 4); ctx.restore(); };
+  switch (st.kind) {
+    case 'house': case 'hut': {
+      const hut = st.kind === 'hut';
+      rect(ctx, x0, fy - H * .62, W, H * .62, 8, hut ? (stick ? '#FFFFFF' : '#C9A06A') : c1);
+      sh(ctx, `M${x0 - 50 * u},${fy - H * .6} L${dx},${fy - H} L${x0 + W + 50 * u},${fy - H * .6}Z`, hut ? (stick ? '#FFFFFF' : '#9C7A43') : c2);
+      if (hut && !stick) for (let i = 1; i < 6; i++) line(ctx, `M${dx},${fy - H} L${x0 - 50 * u + i * (W + 100 * u) / 6},${fy - H * .6}`, 3);
+      if (!hut) for (const wx of [x0 + W * .16, x0 + W * .84 - 150 * u]) { rect(ctx, wx, fy - H * .48, 150 * u, 130 * u, 8, stick ? '#FFFFFF' : '#BFE3F5'); line(ctx, `M${wx + 75 * u},${fy - H * .48} L${wx + 75 * u},${fy - H * .48 + 130 * u} M${wx},${fy - H * .48 + 65 * u} L${wx + 150 * u},${fy - H * .48 + 65 * u}`, 5); }
+      door(170 * u, 300 * u, hut ? '#7A5A2E' : stick ? '#FFFFFF' : '#9A6B43'); break;
+    }
+    case 'store': {
+      rect(ctx, x0, fy - H * .72, W, H * .72, 8, stick ? '#FFFFFF' : '#F7F7F2');
+      // papan nama khas: dua warna bergaris
+      const bh = 150 * u; rect(ctx, x0 - 20 * u, fy - H * .72 - bh, W + 40 * u, bh, 10, c1);
+      if (!stick) { ctx.save(); ctx.fillStyle = c2; ctx.fillRect(x0 - 20 * u, fy - H * .72 - bh * .32, W + 40 * u, bh * .32); ctx.restore(); }
+      ctx.save(); ctx.font = `900 ${bh * .52}px "Fredoka", "Poppins", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const txt = (st.text ?? 'TOKO').toUpperCase().slice(0, 18); const sc2 = Math.min(1, (W - 40 * u) / Math.max(1, ctx.measureText(txt).width));
+      ctx.translate(dx, fy - H * .72 - bh * .6); ctx.scale(sc2, sc2); ctx.lineJoin = 'round'; ctx.lineWidth = bh * .08; ctx.strokeStyle = stick ? '#111' : '#FFFFFF'; ctx.fillStyle = stick ? '#111' : (st.ink ?? '#1D4F9C');
+      if (!stick) ctx.strokeText(txt, 0, 0); ctx.fillText(txt, 0, 0); ctx.restore();
+      for (const wx of [x0 + 30 * u, dx + 110 * u]) { rect(ctx, wx, fy - H * .58, W * .5 - 140 * u, H * .42, 6, stick ? '#FFFFFF' : '#CFE8F7'); for (let r = 1; r < 3; r++) line(ctx, `M${wx},${fy - H * .58 + r * H * .14} L${wx + W * .5 - 140 * u},${fy - H * .58 + r * H * .14}`, 4); }
+      door(190 * u, 330 * u, stick ? '#FFFFFF' : '#BFE3F5'); break;
+    }
+    case 'ark': {
+      const bob = Math.sin(t * 1.3) * 6 * u;
+      ctx.save(); ctx.translate(0, bob);
+      sh(ctx, `M${x0},${fy - H * .5} L${x0 + W},${fy - H * .5} L${x0 + W - 90 * u},${fy - 20 * u} L${x0 + 90 * u},${fy - 20 * u}Z`, stick ? '#FFFFFF' : '#9B6A3C');
+      if (!stick) for (let i = 1; i < 4; i++) line(ctx, `M${x0 + 30 * u * i},${fy - H * .5 + i * 70 * u} L${x0 + W - 30 * u * i},${fy - H * .5 + i * 70 * u}`, 4);
+      rect(ctx, x0 + W * .18, fy - H * .86, W * .64, H * .36, 8, stick ? '#FFFFFF' : '#B98252');
+      sh(ctx, `M${x0 + W * .14},${fy - H * .86} L${dx},${fy - H} L${x0 + W * .86},${fy - H * .86}Z`, stick ? '#FFFFFF' : '#7E5230');
+      for (let i = 0; i < 4; i++) circ(ctx, x0 + W * (.27 + i * .15), fy - H * .7, 22 * u, stick ? null : '#2A2238', C.O as any, 4);
+      ctx.restore();
+      // jembatan papan menuju pintu
+      sh(ctx, `M${dx - 420 * u},${fy} L${dx - 60 * u},${fy - H * .5 + bob} L${dx + 20 * u},${fy - H * .5 + bob} L${dx - 340 * u},${fy}Z`, stick ? '#FFFFFF' : '#C9965E');
+      break;
+    }
+    case 'cave': {
+      sh(ctx, `M${x0 - 60 * u},${fy} Q${x0 - 40 * u},${fy - H * .9} ${dx},${fy - H} Q${x0 + W + 40 * u},${fy - H * .9} ${x0 + W + 60 * u},${fy}Z`, stick ? '#FFFFFF' : '#8C8479');
+      sh(ctx, `M${dx - 170 * u},${fy} Q${dx - 170 * u},${fy - 380 * u} ${dx},${fy - 390 * u} Q${dx + 170 * u},${fy - 380 * u} ${dx + 170 * u},${fy}Z`, '#1E1A22');
+      break;
+    }
+  }
+}
+
 // ===================== Frame lengkap + transisi =====================
 /** Judul besar (hook) di atas: "BARIS KECIL|BARIS BESAR" — huruf tebal membulat, garis gelap, bayangan, muncul memantul. */
 function drawCaption(ctx: Ctx, F: Frame, text: string, lt: number) {
@@ -246,6 +388,23 @@ function drawCaption(ctx: Ctx, F: Frame, text: string, lt: number) {
   const u = F.u, base = F.v ? F.H * .2 : F.H * .17;
   if (small) drawLine(small.toUpperCase(), base - 105 * u, 76 * u, '#FFFFFF');
   drawLine(big.toUpperCase(), base, 150 * u, '#FFC93C');
+}
+/** kata penekanan bergaya stiker: huruf tebal warna mencolok, garis gelap, miring sedikit, muncul memantul */
+function drawEmphasis(ctx: Ctx, F: Frame, text: string, lt: number, left: number, paper: boolean) {
+  if (lt < 0) return; const k = easeBack(seg(lt, 0, .3)) * (1 - easeIO(seg(.3 - left, 0, .3)));
+  if (k <= 0) return; let h = 0; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const COLS = ['#FFD84D', '#FF6B8B', '#4FD1C5', '#7C9CFF', '#FF9F43', '#B6F36B']; const col = COLS[h % COLS.length];
+  const rot = ((h >> 3) % 2 ? 1 : -1) * (3 + (h % 4)) + Math.sin(lt * 3) * 1.2;
+  const words = text.toUpperCase().split(/\s+/); const size = (words.join(' ').length > 12 ? 104 : 128) * F.u;
+  ctx.save(); ctx.font = `900 ${size}px "Fredoka", "Baloo 2", "Poppins", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const lines = words.join(' ').length > 12 && words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [words.join(' ')];
+  const wMax = Math.max(...lines.map(l => ctx.measureText(l).width)); const fit = Math.min(1, F.W * .86 / Math.max(1, wMax));
+  ctx.translate(F.W / 2, F.v ? F.H * .15 : F.H * .17); ctx.rotate(rot * Math.PI / 180); ctx.scale(k * fit, k * fit); ctx.lineJoin = 'round';
+  if (paper) { ctx.fillStyle = '#FBF6EA'; const bw = wMax + size * .7, bh = lines.length * size * 1.05 + size * .5; ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowOffsetY = 8; ctx.shadowBlur = 10; ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.shadowColor = 'transparent'; }
+  lines.forEach((l, i) => { const y = (i - (lines.length - 1) / 2) * size * 1.02;
+    if (!paper) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillText(l, 8, y + 10); ctx.lineWidth = size * .2; ctx.strokeStyle = '#1F2A44'; ctx.strokeText(l, 0, y); ctx.lineWidth = size * .08; ctx.strokeStyle = '#FFFFFF'; ctx.strokeText(l, 0, y); }
+    ctx.fillStyle = paper ? shade(col, -.25) : col; ctx.fillText(l, 0, y); });
+  ctx.restore();
 }
 const lastPaper: { ctx: any; plan: any; t: number } = { ctx: null, plan: null, t: -1 };
 let off: any = null;
@@ -284,7 +443,8 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   };
   if (next && outT.startsWith('cover')) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
   if (prev && inT.startsWith('cover')) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
-  if (plan.style === 'stickman' && cur.keyword) drawCaption(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .15));
+  if ((plan.style === 'stickman' || plan.style === 'caveman') && cur.keyword) drawCaption(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .15));
+  if ((plan.style === 'flat' || plan.style === 'papercut' || !plan.style) && cur.keyword) drawEmphasis(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .3), cur.end - t, plan.style === 'papercut');
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
@@ -297,23 +457,28 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined };
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic) };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
       const act: Actor = { ...a, kind, slot: pick(SLOTS, a.slot, kind === 'person' ? 'center' : 'mid', 'slot'), size: clamp(+(a.size ?? 1) || 1, .3, 2.5) };
       if (a.enterAt != null) act.enterAt = +a.enterAt; if (a.exitAt != null) act.exitAt = +a.exitAt;
-      if (kind === 'prop') { act.name = pick(PROP_NAMES, a.name, 'question', 'benda'); act.anim = pick(PROP_ANIMS, a.anim ?? 'none', 'none', 'anim'); if (a.inside) act.inside = pick(PROP_NAMES, a.inside, 'question', 'inside'); }
+      if (kind === 'prop') {
+        const nm = matchProp(a.name); if (!nm || nm === 'question') { if (nm !== 'question') w.push(`benda "${a.name}" tidak dikenal → dilewati`); continue; }
+        act.name = nm; act.anim = pick(PROP_ANIMS, a.anim ?? 'none', 'none', 'anim'); const ins = matchProp(a.inside); act.inside = ins && ins !== 'question' ? ins : undefined;
+        if ((nm === 'thought' || nm === 'speech') && !act.inside) continue; // gelembung kosong tidak perlu
+        if (a.exit) act.exit = a.exit; if (a.label) act.label = String(a.label).slice(0, 22);
+      }
       else {
         act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character'); act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
-        if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) act.holds = pick(PROP_NAMES, a.holds, 'phone', 'holds');
+        if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) { const h = matchProp(a.holds); act.holds = h && h !== 'question' ? h : undefined; }
         act.events = (Array.isArray(a.events) ? a.events : []).map((e: any) => ({ t: +e.t, pose: e.pose ? pick(POSES, e.pose, 'idle', 'pose') : undefined, expr: e.expr ? pick(EXPRESSIONS, e.expr, 'neutral', 'expr') : undefined, look: e.look ? pick(LOOKS, e.look, 'center', 'look') : undefined }));
       }
       sc.actors.push(act);
@@ -539,7 +704,7 @@ function cleanMap(m: any): MapSpec | undefined {
   return { center: c, span: clamp(+(m.span ?? 40) || 40, 2, 360), focus: focus.length ? focus : undefined, year: typeof m.year === 'string' || typeof m.year === 'number' ? String(m.year).slice(0, 16) : undefined,
     highlights: (Array.isArray(m.highlights) ? m.highlights : []).slice(0, 6).map((h: any) => ({ country: typeof h.country === 'string' ? h.country : undefined, region: Array.isArray(h.region) ? h.region.map(ll).filter(Boolean) : undefined, color: h.color, at: num(h.at) })).filter((h: any) => h.country || (h.region && h.region.length >= 3)),
     routes: (Array.isArray(m.routes) ? m.routes : []).slice(0, 4).map((r: any) => ({ path: (Array.isArray(r.path) ? r.path : []).map(ll).filter(Boolean), color: r.color, icon: PROPS_ALL[r.icon] ? r.icon : undefined, at: num(r.at), dur: num(r.dur) })).filter((r: any) => r.path.length >= 2),
-    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: PROPS_ALL[k.icon] ? k.icon : 'crown', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
+    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: matchProp(k.icon) ?? 'pin', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
     labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: String(l.text ?? '').slice(0, 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text) };
 }
 type View = { center: [number, number]; span: number };
@@ -639,6 +804,16 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 
+function cleanSet(g: any): WideSet | undefined {
+  if (!g || !Array.isArray(g.rooms)) return undefined; const rooms = g.rooms.filter((x: any) => (BACKGROUNDS as readonly string[]).includes(x)); if (rooms.length < 2) return undefined;
+  const ix = (v: any) => clamp(Math.round(+v || 0), 0, rooms.length - 1); return { rooms, from: ix(g.from), to: ix(g.to), outdoor: !!g.outdoor };
+}
+function cleanStage(g: any): StageSpec | undefined {
+  if (!g || typeof g !== 'object' || !['house', 'store', 'ark', 'cave', 'hut'].includes(g.kind)) return undefined;
+  const hex = (c: any) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined;
+  const cols = Array.isArray(g.colors) ? g.colors.map(hex).filter(Boolean) : [];
+  return { kind: g.kind, text: typeof g.text === 'string' ? g.text.slice(0, 18) : undefined, colors: cols.length >= 2 ? [cols[0], cols[1]] : undefined, enterAt: g.enterAt != null && isFinite(+g.enterAt) ? +g.enterAt : undefined, side: g.side === 'left' ? 'left' : 'right' };
+}
 function cleanKinetic(k: any): KineticSpec | undefined {
   if (!k || typeof k !== 'object') return undefined;
   return { emphasis: Array.isArray(k.emphasis) ? k.emphasis.filter((x: any) => typeof x === 'string').slice(0, 4) : undefined,

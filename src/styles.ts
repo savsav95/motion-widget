@@ -43,7 +43,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Tokoh di slot "left"/"right"; benda di "mid-left", "mid-right", "mid", "center"; JANGAN pakai slot "top", "top-left", "top-right" (dipakai kata kunci).
 - WAJIB: isi "keyword" pada minimal separuh adegan: 1–3 kata INTI dari kalimat itu, HURUF BESAR, boleh tanda seru/tanya (mis. "GAJI HABIS?!", "BOCOR", "TABUNG DULU"). Kata kunci ditulis tangan besar berwarna 3D.
 - Isi "connect": true bila adegan ini lanjutan/akibat dari adegan sebelumnya (minimal 40% adegan), maka ditarik panah dari area sebelumnya.
-- Pakai benda penjelas: arrow-up, arrow-down, check, cross, question, bulb, chart-up, chart-down, magnifier, clock, calendar.
+- Pakai benda penjelas: arrow-up, arrow-down, check, cross, bulb, chart-up, chart-down, magnifier, clock, calendar.
 - Shot "close" dan "medium" jangan dipakai.`,
     sample: { orientation: 'vertical', duration: 6, style: 'whiteboard', scenes: [{ start: 0, end: 6, bg: 'plain', keyword: 'TABUNG DULU', actors: [
       { kind: 'person', character: 'woman', slot: 'right', pose: 'hold', holds: 'coin', expr: 'happy' },
