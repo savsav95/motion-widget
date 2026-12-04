@@ -26,7 +26,7 @@ const THEME: Record<KTheme, { bg: string; bg2: string; text: string; acc: string
 const EMPH_FONTS = ['400 {s}px "Anton", "Bebas Neue", Impact, sans-serif', '400 {s}px "Pacifico", "Brush Script MT", cursive', '400 {s}px "Permanent Marker", "Comic Sans MS", cursive', '700 {s}px "Fredoka", "Poppins", sans-serif', '400 {s}px "Bebas Neue", "Anton", Impact, sans-serif'];
 const BASE_FONT = '800 {s}px "Poppins", "Segoe UI", system-ui, sans-serif';
 
-interface Word { text: string; emph: boolean; t: number; font: string; size: number; w: number; x: number; y: number; col: string; }
+interface Word { fx?: 'hatch' | 'outline' | 'box'; text: string; emph: boolean; t: number; font: string; size: number; w: number; x: number; y: number; col: string; }
 interface Layout { words: Word[]; lines: number; }
 const cache = new WeakMap<object, Layout>();
 const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -51,6 +51,11 @@ function layout(ctx: Ctx, key: object, text: string, start: number, end: number,
     cur.push(w); cw += w.w + (cur.length > 1 ? gap : 0);
   }
   if (cur.length) lines.push(cur);
+  // variasi gaya per kata (tidak semua): arsiran, garis tepi saja, kotak sorot
+  let hatched = false; words.forEach((w, i) => { const hsh = (w.text.length * 7 + i * 13 + idx * 5) % 10;
+    if (w.emph && spec.hatch && !hatched) { w.fx = 'hatch'; hatched = true; }
+    else if (!w.emph && w.text.length > 3 && hsh === 3) w.fx = 'outline';
+    else if (!w.emph && w.text.length > 3 && hsh === 7) w.fx = 'box'; });
   const lh = (l: Word[]) => Math.max(...l.map(w => w.size)) * 1.12; const total = lines.reduce((a, l) => a + lh(l), 0); let y = H * .5 - total / 2;
   for (const l of lines) { const h = lh(l); const lw = l.reduce((a, w) => a + w.w, 0) + gap * (l.length - 1); let x = W / 2 - lw / 2; for (const w of l) { w.x = x + w.w / 2; w.y = y + h / 2; x += w.w + gap; } y += h; }
   L = { words, lines: lines.length }; cache.set(key, L); return L;
@@ -83,12 +88,39 @@ function drawWord(ctx: Ctx, w: Word, t: number, anim: KAnim, th: typeof THEME['d
     const k = easeOut(seg(lt, .15, .5)); ctx.save(); ctx.globalAlpha *= .9; ctx.fillStyle = w.col === th.acc ? th.acc2 : th.acc; ctx.globalAlpha *= .35;
     ctx.fillRect(-w.w / 2 - w.size * .1, -w.size * .05, (w.w + w.size * .2) * k, w.size * .42); ctx.restore();
   }
-  ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillText(text, w.size * .04, w.size * .06);
-  ctx.fillStyle = w.col; ctx.fillText(text, 0, 0);
+  ctx.lineJoin = 'round';
+  if (w.fx === 'box') { const k = easeOut(seg(lt, 0, .25)); ctx.save(); ctx.fillStyle = th.acc; ctx.rotate(-.03); const pw = (w.w + w.size * .4) * k; ctx.beginPath(); (ctx as any).roundRect(-w.w / 2 - w.size * .2, -w.size * .55, pw, w.size * 1.05, w.size * .2); ctx.fill(); ctx.restore(); }
+  if (w.fx === 'hatch' || w.fx === 'outline') {
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillText(text, w.size * .05, w.size * .07);
+    if (w.fx === 'hatch') { ctx.fillStyle = hatchPattern(ctx, w.col, Math.max(6, w.size * .07)) ?? w.col; ctx.fillText(text, 0, 0); }
+    ctx.strokeStyle = w.col; ctx.lineWidth = Math.max(3, w.size * .045); ctx.strokeText(text, 0, 0);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillText(text, w.size * .04, w.size * .06);
+    ctx.fillStyle = w.fx === 'box' ? th.bg : w.col; ctx.fillText(text, 0, 0);
+  }
   if (w.emph) { const k = easeOut(seg(lt, .25, .6)); ctx.strokeStyle = w.col; ctx.lineWidth = w.size * .06; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-w.w / 2, w.size * .5); ctx.quadraticCurveTo(0, w.size * .58, -w.w / 2 + w.w * k, w.size * .48); ctx.stroke(); }
   ctx.restore();
 }
 
+const hatchCache = new Map<string, CanvasPattern | null>();
+/** pola arsiran miring */
+function hatchPattern(ctx: Ctx, col: string, gap: number): CanvasPattern | null {
+  const g = Math.round(gap); const key = col + g; if (hatchCache.has(key)) return hatchCache.get(key)!;
+  const n = g * 2; const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(n, n) : Object.assign(document.createElement('canvas'), { width: n, height: n });
+  const x = c.getContext('2d'); x.strokeStyle = col; x.lineWidth = g * .55; x.lineCap = 'square';
+  for (const o of [-n, 0, n]) { x.beginPath(); x.moveTo(o, n); x.lineTo(o + n, 0); x.stroke(); }
+  const p = ctx.createPattern(c, 'repeat'); hatchCache.set(key, p); return p;
+}
+/** ikon kecil melayang di sudut-sudut (selalu ada di setiap frame) */
+function cornerIcons(ctx: Ctx, names: string[], W: number, H: number, tt: number, t0: number, drawIcon: IconDrawer, j: number) {
+  const P: [number, number][] = W < H ? [[.15, .1], [.86, .13], [.12, .9], [.88, .87]] : [[.08, .15], [.93, .18], [.07, .85], [.92, .83]];
+  const size = Math.min(W, H) * .15;
+  P.forEach(([px, py], n) => {
+    const name = names[(n + j) % names.length]; const k = easeBack(seg(tt, t0 + .15 + n * .12, t0 + .5 + n * .12)); if (k <= 0) return;
+    ctx.save(); ctx.translate(W * px + Math.sin(tt * 1.3 + n) * 10, H * py + Math.cos(tt * 1.1 + n * 2) * 12); ctx.rotate(Math.sin(tt * .9 + n) * .18 + (n % 2 ? .15 : -.15)); const sc = size / 420 * k; ctx.scale(sc, sc);
+    ctx.globalAlpha *= .92; drawIcon(ctx, name, tt); ctx.restore();
+  });
+}
 export interface KScene { start: number; end: number; text?: string; kinetic?: KineticSpec; }
 /** Gambar satu frame kinetic typography. */
 export function renderKinetic(ctx: Ctx, scenes: KScene[], t: number, W: number, H: number, duration: number, drawIcon?: IconDrawer) {
@@ -97,6 +129,7 @@ export function renderKinetic(ctx: Ctx, scenes: KScene[], t: number, W: number, 
     const sc = scenes[j]; const spec = sc.kinetic ?? {}; const theme = spec.theme ?? (K_THEMES[j % K_THEMES.length]); const th = THEME[theme];
     drawBackdrop(ctx, W, H, theme, tt, j);
     const L = layout(ctx, sc, sc.text ?? '', sc.start, sc.end, { ...spec, theme }, W, H, j);
+    if (drawIcon && spec.icons?.length) cornerIcons(ctx, spec.icons.length > 2 ? spec.icons.slice(2) : spec.icons, W, H, tt, sc.start, drawIcon, j);
     for (const w of L.words) drawWord(ctx, w, tt, spec.anim ?? K_ANIMS[j % K_ANIMS.length], th);
     // ikon pendukung: di atas & di bawah blok teks, muncul bersama kata kunci, melayang halus
     if (drawIcon && spec.icons?.length && L.words.length) {

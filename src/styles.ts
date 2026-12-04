@@ -128,6 +128,25 @@ export const STYLES: Record<StyleId, StyleDef> = {
     sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'yellow', icons: ['clock', 'check'] } }] }, sampleT: 4.2,
   },
 };
+// ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
+const EXTRA: Partial<Record<StyleId, string>> = {
+  flat: `- KATA PENEKANAN: isi "keyword" (1–3 kata INTI, mis. "GAJI HABIS", "20 PERSEN", "HEMAT!") di ±separuh adegan; tampil besar berwarna mencolok di atas layar.
+- Isi tiap adegan 2–3 benda yang BERHUBUNGAN dengan kalimat, muncul bergantian (enterAt berbeda), boleh dipegang tokoh ("holds"). Benda boleh keluar frame lewat "exit": shrink|slide-left|slide-right|fly-up|drop-down|spin-out.
+- Toko/tempat bernama di kalimat (mis. Indomaret, apotek, bank): pakai "stage": {"kind":"store","text":"NAMA TOKO"}; rumah yang dimasuki tokoh: {"kind":"house","enterAt":<detik>}.`,
+  papercut: `- Isi tiap adegan 2–4 benda kertas yang BERHUBUNGAN dengan kalimat, muncul bergantian (enterAt berbeda) dan boleh keluar frame lewat "exit": shrink|slide-left|slide-right|fly-up|drop-down|spin-out.
+- Tokoh banyak bergerak: isi "events" 2 kali per adegan (mis. walk, point, jump, dance, clap, sit, type, lookfar, think).
+- Isi "keyword" (1–3 kata INTI) di ±1/3 adegan.`,
+  stickman: `- SET INTERAKTIF: bila kalimat menyebut toko/minimarket/tempat bernama (mis. Indomaret, Alfamart, apotek, bank, kafe) isi "stage": {"kind":"store","text":"INDOMARET"} (tulisan papan nama). Bila tokoh pulang/masuk rumah: {"kind":"house","enterAt":<detik tokoh masuk>}. Tokoh akan berjalan ke pintu, pintu terbuka, tokoh masuk.
+- Tokoh banyak bergerak: pakai pose walk, sit, type (mengetik laptop), jump, dance, clap, knock, lookfar sesuai kalimat lewat "events".`,
+  caveman: `- SET INTERAKTIF: kapal/bahtera (mis. kisah Nabi Nuh) → "stage": {"kind":"ark","enterAt":<detik tokoh naik>}; gua → {"kind":"cave"}; gubuk/tempat tinggal → {"kind":"hut"}. Tokoh berjalan lalu naik/masuk ke dalamnya.
+- Isi "keyword" sebagai judul besar ("BARIS KECIL|BARIS BESAR") di ±separuh adegan. Tokoh banyak bergerak lewat "events" (walk, jump, lookfar, point, scared, cheer).`,
+  whiteboard: `- Boleh isi "wbFx" di beberapa adegan (bukan semua, maks. 1 dari 3): "erase" = papan dihapus dulu sebelum adegan ini, "line" = goresan spidol menyapu layar saat pindah adegan.`,
+  map: `- Benda layar & medali tokoh di slot "mid-left"/"mid-right" (JANGAN bottom, tertutup subtitle). Beri "label" = nama yang tertulis di bawahnya (mis. benda crown → "label":"MAJAPAHIT", tokoh raja → "label":"HAYAM WURUK").
+- Isi "keyword" (1–3 kata penting, mis. "SUMPAH PALAPA") di ±separuh adegan; tampil sebagai papan nama di atas peta.`,
+  kinetic: `- Isi "icons" 3–6 nama benda yang BERHUBUNGAN dengan kalimat (2 pertama tampil besar, sisanya kecil di sudut). Boleh "hatch": true di sebagian adegan (kata penting bergaya arsiran).`,
+};
+for (const [id, txt] of Object.entries(EXTRA)) STYLES[id as StyleId].promptRules += '\n' + txt;
+
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
 
 // =====================================================================

@@ -123,7 +123,7 @@ ${styleRules}
 1. Setiap kalimat naskah = 1 adegan (kalimat sangat pendek boleh digabung, kalimat panjang boleh 2 adegan). Adegan HARUS menggambarkan isi kalimat itu.
 2. Gambarkan harfiah dulu (kegiatan nyata apa adanya), pakai metafora hanya untuk konsep abstrak (inflasi → koin menyusut/chart-down; takut → pose scared; ide → bulb).
 3. Bangun eskalasi kecil → besar bila naskah membahas sebab-akibat: orang → benda → tempat → dunia.
-4. Satu fokus utama per adegan. Maksimal 3 aktor per adegan (termasuk gelembung).
+4. Satu fokus utama per adegan. Maksimal 4 aktor per adegan (termasuk gelembung).
 5. Ekspresi & pose tokoh mengikuti nada kalimat. Ubah pose/ekspresi lewat "events" tepat di kata penekanan.
 6. Benda yang sedang dibahas boleh dihidupkan ("alive": true) agar lucu dan mudah diingat (jangan untuk topik horor/duka).
 7. Penonton harus paham cerita walau suara dimatikan.
@@ -132,7 +132,7 @@ ${styleRules}
 - Adegan minimal 1.5 detik, idealnya 2–5 detik. Jangan lebih dari 6 detik tanpa perubahan (pose/benda baru/kamera).
 - Setelah sesuatu muncul, beri jeda lihat ±1–2 detik sebelum ada kemunculan berikutnya. Jangan munculkan 2 hal di detik yang sama.
 - Aksi visual dimulai ±0.1–0.2 detik SEBELUM kata yang digambarkan (pakai timestamp kalimat).
-- Kamera: kebanyakan "static". Pakai "dolly-in"/"push" hanya untuk momen penekanan emosi, maksimal 1 dari 3 adegan. "push" butuh "focus".
+- Kamera bervariasi: static, dolly-in, push (butuh "focus"), pan-left/pan-right (geser pelan), orbit (mengelilingi benda, butuh "focus"), zoom-fast (zoom cepat saat penekanan), tilt-up. Jangan sama 2 adegan berturut-turut.
 - shot "close" (wajah besar) untuk puncak emosi (kaget, takut, sedih) — maksimal 1 dari 4 adegan, biasanya hanya 1 tokoh.
 - Transisi keluar default "blur". Pakai "cover-water" bila topik air/laut, "cover-cloud" untuk langit/perjalanan, "cover-dark" untuk horor/misteri, "cut" untuk ketukan cepat di lokasi sama, "zoom-through" untuk lompatan skala besar. Jangan pakai jenis yang sama lebih dari 3 kali berturut-turut kecuali blur.
 - Untuk daftar/hitungan beruntun di lokasi yang sama: satu adegan dengan "beats" (ganti bgColor tiap ±0.5–1 dtk) dan benda muncul bergantian.
@@ -165,6 +165,7 @@ fg (lapisan depan, opsional): ${L(FOREGROUNDS)}
 character (tokoh): ${L(CHARACTERS)}
   (man=pria muda, woman=wanita, elder=kakek, kid=anak, doctor=dokter, king=raja, warrior=prajurit, ghost=hantu wanita rambut panjang, businessman=pengusaha, villager=warga berhijab)
 pose: ${L(POSES)}
+  (type=duduk mengetik laptop, sit=duduk di sofa, jump=melompat senang, dance=joget, clap=tepuk tangan, lookfar=memandang jauh, knock=mengetuk pintu)
 expr: ${L(EXPRESSIONS)}
 gaze: ${L(LOOKS)}
 shot: ${L(SHOTS)}
@@ -195,14 +196,16 @@ Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
       "start": <detik>, "end": <detik>, "text": "<kalimat yang digambarkan>",
       "bg": "<bg>", "bgColor": "<#hex opsional>", "fg": "<fg opsional>",
       "camera": "<camera>", "focus": "<slot opsional>", "cameraAt": <detik opsional>,
-      "transitionOut": "<transisi>",
+      "transitionOut": "<transisi>", "keyword": "<kata penekanan opsional>",
+      "stage": { "kind": "house|store|ark|cave|hut", "text": "<papan nama toko>", "enterAt": <detik tokoh masuk> } (opsional),
       "beats": [ { "t": <detik>, "color": "<#hex>" } ],
       "actors": [
         { "kind": "person", "character": "<tokoh>", "slot": "<slot>", "pose": "<pose>", "expr": "<expr>", "gaze": "<gaze>",
           "shot": "<shot>", "holds": "<benda opsional>", "anim": "<anim tokoh>", "enterAt": <detik opsional>, "size": <0.6-1.2>,
           "events": [ { "t": <detik>, "pose": "<pose>", "expr": "<expr>", "look": "<gaze>" } ] },
         { "kind": "prop", "name": "<benda>", "slot": "<slot>", "anim": "<anim benda>", "enterAt": <detik opsional>,
-          "size": <0.4-1.5>, "alive": <true/false>, "inside": "<benda, untuk thought/speech>", "rotate": <derajat opsional> }
+          "size": <0.4-1.5>, "alive": <true/false>, "inside": "<benda, untuk thought/speech>", "rotate": <derajat opsional>,
+          "exit": "<cara keluar opsional: shrink|slide-left|slide-right|fly-up|drop-down|spin-out>", "label": "<tulisan nama opsional>" }
       ]
     }
   ]

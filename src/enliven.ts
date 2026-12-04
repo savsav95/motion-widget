@@ -11,6 +11,7 @@
 import type { Plan, Scene, Actor, CameraMove, PropAnim, ExitName, WideSet, StageSpec } from './motionlib';
 import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
+import { matchProp } from './props';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -103,7 +104,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
       let room = set.rooms.indexOf(sc.bg); const n = r() < .55 ? 2 : 3;
       sc.set = { rooms: set.rooms, from: room, to: room, outdoor: set.outdoor };
       if (!sc.camera || sc.camera === 'static') { sc.camera = 'dolly-in'; sc.focus = lead.slot; } // kamera mendekat dulu ke tokoh
-      let prev = sc, prevLead = lead;
+      let prev = sc, prevLead = lead; let used = 1;
       for (let j = 1; j < n && i + j < S.length; j++) {
         const nx = S[i + j]; if (nx.set || nx.stage || nx.actors.some(a => a.kind === 'person' && a.shot === 'close')) break;
         let to = set.rooms.indexOf(nx.bg);
@@ -120,9 +121,9 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
         for (const a of nx.actors) if (a.kind === 'prop' && side(a.slot) === side(p.slot) && !a.slot.startsWith('top')) a.slot = (side(p.slot) === 'L' ? 'mid-right' : 'mid-left') as any;
         if (nx.camera === 'push' || nx.camera === 'orbit' || nx.camera === 'zoom-fast') nx.camera = 'static';
         nx.cameraAt = nx.start + 1.6;
-        room = to; prev = nx; prevLead = p;
+        room = to; prev = nx; prevLead = p; used++;
       }
-      i += n - 1;
+      if (used === 1) { delete sc.set; } i += used - 1;
     }
   }
 
@@ -148,14 +149,14 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   const IN_SMALL: PropAnim[] = ['pop', 'drop', 'fly-in-left', 'fly-in-right', 'spin-in', 'swing-in', 'rise', 'grow'];
   const IN_BIG: PropAnim[] = ['rise', 'grow', 'pop'];
   const OUTS: ExitName[] = ['shrink', 'slide-left', 'slide-right', 'fly-up', 'drop-down', 'spin-out'];
-  S.forEach((sc, i) => {
+  if (style !== 'whiteboard') S.forEach((sc, i) => {
     const props = sc.actors.filter(a => a.kind === 'prop');
     let tNext = sc.start + .45;
     for (const a of props) {
       if (!a.anim || a.anim === 'none' || a.anim === 'pop') a.anim = BIG.has(a.name ?? '') || a.slot.startsWith('ground') ? pickOf(r, IN_BIG) : pickOf(r, IN_SMALL);
       if (a.enterAt == null) { a.enterAt = Math.min(+tNext.toFixed(2), sc.end - .8); tNext += 1.1; }
       const keep = S[i + 1]?.set && S[i + 1].set!.from !== S[i + 1].set!.to; // jangan ganggu peralihan ruang
-      if (!a.exit && !keep && (style === 'papercut' ? true : r() < .35) && sc.end - (a.enterAt ?? sc.start) > 1.6) a.exit = pickOf(r, OUTS);
+      if (!a.exit && !keep && (style === 'papercut' ? true : r() < .35) && sc.end - (a.enterAt ?? sc.start) > 1.6) a.exit = BIG.has(a.name ?? '') ? pickOf(r, ['shrink', 'slide-left', 'slide-right'] as ExitName[]) : pickOf(r, OUTS);
     }
   });
 
@@ -164,7 +165,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     ? [['static', .2], ['dolly-in', .14], ['pan-left', .13], ['pan-right', .13], ['orbit', .14], ['zoom-fast', .08], ['tilt-up', .08], ['push', .1]]
     : [['static', .34], ['dolly-in', .16], ['pan-left', .14], ['pan-right', .14], ['zoom-fast', .08], ['tilt-up', .14]];
   let last: CameraMove | undefined;
-  S.forEach(sc => {
+  if (style !== 'whiteboard') S.forEach(sc => {
     if (sc.set && sc.set.from !== sc.set.to) { last = sc.camera; return; }
     if (sc.camera && sc.camera !== 'static') { last = sc.camera; return; }
     let pick: CameraMove = 'static'; for (let g = 0; g < 4; g++) { let x = r(); for (const [c, w] of CAMS) { x -= w; if (x <= 0) { pick = c; break; } } if (pick !== last) break; }
@@ -177,7 +178,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   });
 
   // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
-  if (style !== 'whiteboard') S.forEach(sc => {
+  S.forEach(sc => {
     if (sc.keyword) return; const m = textOf(plan, sc).match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)|tahun\s\d{3,4})/i);
     if (m) sc.keyword = m[0].trim().slice(0, 24);
   });
@@ -197,11 +198,16 @@ function enlivenWhiteboard(plan: Plan, r: R) {
 
 // ---------- peta: label nama pada benda; medali tokoh tidak di bawah (tertutup subtitle) ----------
 function enlivenMap(plan: Plan) {
-  const TOP = ['top-left', 'top-right', 'mid-left', 'mid-right'];
   plan.scenes.forEach((sc, i) => {
+    const tx = textOf(plan, sc);
+    // nama diri di kalimat (huruf besar, bukan kata pertama) → label benda
+    const names = (tx.match(/(?<=\s)[A-Z][a-zA-Z'-]{3,}(?:\s[A-Z][a-zA-Z'-]{2,})?/g) ?? []).filter(w => !/^(Pada|Namun|Lalu|Kemudian|Akhirnya|Mereka|Sejak|Saat|Ketika|Ini|Itu|Tahun)$/.test(w));
+    let ni = 0; let side = i % 2;
     for (const a of sc.actors) {
-      if (a.kind === 'person' && !TOP.includes(a.slot)) a.slot = (i % 2 ? 'top-left' : 'top-right') as any;
-      if (a.kind === 'prop' && a.slot.startsWith('bottom')) a.slot = (a.slot.endsWith('left') ? 'mid-left' : 'mid-right') as any;
+      // medali tokoh & benda layar tidak di bawah (tertutup subtitle) dan tidak menabrak kompas
+      if (!/^mid-(left|right)$/.test(a.slot)) { a.slot = (side ? 'mid-left' : 'mid-right') as any; side ^= 1; }
+      if (a.kind === 'person' && !a.label && names[ni] && !/^(Majapahit|Sriwijaya|Nusantara|Indonesia)$/.test(names[ni])) { a.label = names[ni++].slice(0, 20); continue; }
+      if (a.kind === 'prop' && !a.label) { const nm = sc.keyword && !/\d/.test(sc.keyword) ? sc.keyword.split('|').pop()! : names[ni++]; if (nm) a.label = nm.slice(0, 20); }
     }
   });
   return plan;
@@ -212,6 +218,12 @@ function enlivenKinetic(plan: Plan, r: R) {
   plan.scenes.forEach(sc => {
     const k = sc.kinetic ?? (sc.kinetic = {});
     if (!k.hatch && r() < .45) k.hatch = true;
+    // ikon di setiap adegan: dari kata-kata kalimat, lalu ikon umum
+    const icons = [...(k.icons ?? [])];
+    for (const w of textOf(plan, sc).toLowerCase().split(/[^a-z0-9-]+/)) { if (w.length < 3) continue; const m = matchProp(w); if (m && m !== 'question' && !icons.includes(m)) icons.push(m); if (icons.length >= 6) break; }
+    const GEN = ['sparkle', 'bulb', 'check', 'arrow-up', 'heart', 'clock', 'chart-up', 'gift', 'rocket', 'coin'];
+    while (icons.length < 6) { const g = pickOf(r, GEN); if (!icons.includes(g)) icons.push(g); }
+    k.icons = icons;
   });
   return plan;
 }
