@@ -198,6 +198,8 @@ Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
       "camera": "<camera>", "focus": "<slot opsional>", "cameraAt": <detik opsional>,
       "transitionOut": "<transisi>", "keyword": "<kata penekanan opsional>",
       "stage": { "kind": "house|store|ark|cave|hut", "text": "<papan nama toko>", "enterAt": <detik tokoh masuk> } (opsional),
+      "stage2": { "kind": "store", "text": "<toko asal>", "small": true, "side": "left|right" } (opsional, toko kedua),
+      "crowd": { "mode": "walk|stand", "n": <2-6> } (opsional, tokoh pendukung/orang ramai),
       "beats": [ { "t": <detik>, "color": "<#hex>" } ],
       "actors": [
         { "kind": "person", "character": "<tokoh>", "slot": "<slot>", "pose": "<pose>", "expr": "<expr>", "gaze": "<gaze>",

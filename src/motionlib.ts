@@ -12,7 +12,8 @@ import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
 import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
 import { resolvePlace, scanAll, Resolved } from './places';
-import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC } from './map';
+import { drawWavingFlag, hasFlag, REGION_FLAG } from './flags';
+import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC, countryAt, drawConvoyIcon } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
@@ -68,8 +69,11 @@ export interface Scene {
   /** latar luas bersambung */ set?: WideSet;
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
+  /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
+  /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
 }
-export interface StageSpec { kind: 'house' | 'store' | 'ark' | 'cave' | 'hut'; text?: string; colors?: [string, string]; ink?: string; enterAt?: number; side?: 'left' | 'right'; }
+export interface CrowdSpec { mode: 'walk' | 'stand'; n?: number; from?: 'left' | 'right'; at?: number; }
+export interface StageSpec { small?: boolean; kind: 'house' | 'store' | 'ark' | 'cave' | 'hut'; text?: string; colors?: [string, string]; ink?: string; enterAt?: number; side?: 'left' | 'right'; }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
 export interface Plan {
   orientation: Orientation; duration: number; voOffset?: number; scenes: Scene[]; sfx?: SfxEvent[];
@@ -149,12 +153,38 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
-  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, a.character ?? 'man', st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
+  drawBody(ctx, look, a.character ?? 'man', st);
   if (a.holds && PROPS_ALL[a.holds] && !seated) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
 }
 const SET_PAN = 1.6;
+function drawBody(ctx: Ctx, look: Look, ch: CharacterName, st: CharState) {
+  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
+}
+const CROWD_CH: CharacterName[] = ['woman', 'man', 'kid', 'villager', 'elder', 'businessman', 'woman', 'man'];
+const CROWD_TOP = ['#F59C8E', '#7EA8F3', '#9FD8BA', '#FFD97A', '#C9C3F6', '#F3B37A', '#8FD3E8', '#E8A0C8'];
+/** tokoh pendukung: orang-orang berjalan beriringan dari kiri/kanan (atau dari pintu set kedua ke pintu set utama), atau berdiri mengobrol di latar */
+function drawCrowd(ctx: Ctx, F: Frame, sc: Scene, t: number) {
+  const cr = sc.crowd!; const n = clamp(cr.n ?? 4, 2, 7); const lead = sc.actors.find(a => a.kind === 'person')?.character;
+  const chars = CROWD_CH.filter(c => c !== lead); const base = (F.v ? 1.1 : 1) * F.u * (RS.mode === 'stick' ? 1.15 : 1) * .62; const y = F.floor - 50 * F.u;
+  const at = cr.at ?? sc.start + .4;
+  for (let k = 0; k < n; k++) {
+    const ch = chars[k % chars.length]; const look: Look = { ...(PRESETS[ch] ?? PRESETS.man), top: RS.mode === 'flat' || RS.mode === 'paper' ? CROWD_TOP[(k * 3) % CROWD_TOP.length] : undefined } as Look;
+    let x: number, walking = cr.mode === 'walk', alpha = 1, dir = 1;
+    if (cr.mode === 'walk') {
+      const fromLeft = sc.stage2 ? sc.stage2.side === 'left' : (cr.from ?? 'left') === 'left'; dir = fromLeft ? 1 : -1;
+      const x0 = sc.stage2 ? stageDoor(F, sc.stage2)[0] : fromLeft ? -150 * F.u : F.W + 150 * F.u;
+      const x1 = sc.stage && sc.stage2 ? stageDoor(F, sc.stage)[0] : fromLeft ? F.W + 150 * F.u : -150 * F.u;
+      const t0 = at + k * .5; const dur = Math.max(2, Math.min(4.2, sc.end - at - n * .5)); const p = seg(t, t0, t0 + dur); if (p <= 0) continue;
+      x = lerp(x0, x1, p); if (sc.stage2) alpha = Math.min(seg(p, 0, .1), 1 - seg(p, .9, 1)); if (p >= 1) continue;
+    } else { const xs = [.14, .86, .32, .68, .05, .95, .5]; x = F.W * xs[k % xs.length]; dir = x < F.W / 2 ? 1 : -1; if (t < at + k * .3) continue; alpha = seg(t, at + k * .3, at + k * .3 + .4); }
+    const pose: PoseName = walking ? 'walk' : (['wave', 'point', 'idle', 'think', 'present'] as PoseName[])[(k + Math.floor(t / 2.2)) % 5];
+    const st: CharState = { pose, prevPose: pose, poseK: 1, expr: k % 3 ? 'happy' : 'talk', look: [dir, 0], blink: blink(t, k * .9), mouth: walking ? 0 : Math.abs(Math.sin(t * 9 + k)) * (k % 2), walkPhase: t * 9 + k * 1.7, walking, running: false, t: t + k };
+    const s = base * (1 - .05 * (k % 3));
+    ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s + (walking ? Math.abs(Math.sin(st.walkPhase)) * -6 : 0)); ctx.scale(s * dir, s); drawBody(ctx, look, ch, st); ctx.restore();
+  }
+}
 /** kursi/sofa (duduk) atau meja + laptop (mengetik); 'back' digambar di belakang tokoh, 'front' di depan */
 function drawSeat(ctx: Ctx, pose: string, layer: 'back' | 'front', t: number) {
   const paper = RS.mode === 'paper', stick = RS.mode === 'stick', wb = RS.mode === 'whiteboard';
@@ -274,7 +304,9 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
   ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; } ctx.restore();
   ctx.save(); applyCam(ctx, F, cam, 1);
-  if (sc.stage) drawStage(ctx, F, sc, t);
+  if (sc.stage2) drawStage(ctx, F, sc.stage2, t);
+  if (sc.stage) drawStage(ctx, F, sc.stage, t);
+  if (sc.crowd) drawCrowd(ctx, F, sc, t);
   const bubble = (a: Actor) => (a.name === 'thought' || a.name === 'speech') ? 2 : a.kind === 'person' ? 1 : 0;
   const ordered = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => bubble(p.a) - bubble(q.a) || p.i - q.i).map(p => p.a);
   const wbMode = RS.mode === 'whiteboard'; let pen: [number, number] | null = null; let auto = 0;
@@ -324,12 +356,12 @@ function seamDivider(ctx: Ctx, F: Frame, outdoor: boolean, t: number, k: number)
 function fl_(ctx: Ctx, x: number, y: number) { line(ctx, `M${x},${y} L${-x},${y}`, 6); }
 
 // ===================== Set besar interaktif =====================
-function stageDoor(F: Frame, st: StageSpec): [number, number] { const x = st.side === 'left' ? F.W * .32 : F.W * .68; return [x, F.floor]; }
+function stageDoor(F: Frame, st: StageSpec): [number, number] { const x = st.side === 'left' ? F.W * (st.small ? .25 : .32) : F.W * (st.small ? .75 : .68); return [x, F.floor]; }
 /** rumah berpintu, toko bertulisan, kapal (bahtera), gua, gubuk — tokoh bisa berjalan ke pintunya lalu masuk */
-function drawStage(ctx: Ctx, F: Frame, sc: Scene, t: number) {
-  const st = sc.stage!; const [dx, fy] = stageDoor(F, st); const u = F.u; const stick = RS.mode === 'whiteboard' || stickLineBg();
+function drawStage(ctx: Ctx, F: Frame, st: StageSpec, t: number) {
+  const [dx, fy] = stageDoor(F, st); const u = F.u; const stick = RS.mode === 'whiteboard' || stickLineBg();
   const open = st.enterAt != null ? easeIO(seg(t, st.enterAt + .6, st.enterAt + 1.1)) : 0;
-  const W = Math.min((st.kind === 'ark' ? 980 : 760) * u, F.W * (st.kind === 'ark' ? .9 : .6)), H = (st.kind === 'ark' ? 720 : 760) * u * (F.v ? .85 : 1); const x0 = dx - W / 2;
+  const W = Math.min((st.kind === 'ark' ? 980 : 760) * u, F.W * (st.kind === 'ark' ? .9 : st.small ? .45 : .6)), H = (st.kind === 'ark' ? 720 : 760) * u * (F.v ? .85 : 1) * (st.small ? .85 : 1); const x0 = dx - W / 2;
   const c1 = st.colors?.[0] ?? (stick ? '#FFFFFF' : '#F2D7A6'), c2 = st.colors?.[1] ?? (stick ? '#FFFFFF' : '#D9534F');
   const door = (w: number, h: number, colr: string) => { rect(ctx, dx - w / 2, fy - h, w, h, 10, '#2A2238'); ctx.save(); ctx.translate(dx - w / 2, fy - h); ctx.scale(1 - .85 * open, 1); rect(ctx, 0, 0, w, h, 10, colr); circ(ctx, w * .82, h * .52, 9 * u, stick ? null : '#F4C542', C.O as any, 4); ctx.restore(); };
   switch (st.kind) {
@@ -464,7 +496,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -683,11 +715,14 @@ const ll = (v: any): [number, number] | null => Array.isArray(v) && v.length >= 
  * Peta nyata: cari nama tempat/negara yang disebut di kalimat adegan (dan di "focus"),
  * lalu kamera terbang & zoom ke sana tepat saat disebut, dengan penanda dan sorotan perbatasan.
  */
+const MOVE_RE = /(menyerang|menyerbu|menyisir|bergerak|berlayar|menuju|dikirim|mengirim|invasi|menginvasi|bermigrasi|migrasi|berangkat|merebut|menaklukkan|ekspedisi|menyeberang|mengungsi|berbaris|maju ke|masuk ke|tiba di|sampai di|hingga ke|\bdari\b.+\bke\b)/i;
 export function autoMap(plan: Plan) {
+  // bendera umum dari Gemini → bendera negara di titik itu (bukan lagi bendera merah-putih untuk semua)
+  for (const sc of plan.scenes) for (const k of sc.map?.markers ?? []) if (k.icon === 'flag') { const rg = REGION_FLAG[(k.label ?? '').toLowerCase()]; if (rg) { k.icon = 'flag:' + rg; continue; } const c = countryAt(k.at[0], k.at[1]); k.icon = c && hasFlag(c) ? 'flag:' + c : 'pin'; }
   const F = frameOf(plan.orientation); const aspect = F.W / F.H; const COLS = ['red', 'blue', 'green', 'gold', 'purple', 'orange'];
   const textOf = (sc: Scene) => sc.text || (plan.subtitles ?? []).filter(c => c.end > sc.start + .1 && c.start < sc.end - .1).map(c => c.text).join(' ');
   const title = (n: string) => n.replace(/\b\w/g, c => c.toUpperCase()).slice(0, 24);
-  let col = 0;
+  let col = 0, routeN = 0;
   for (const sc of plan.scenes) {
     const len = Math.max(1.2, sc.end - sc.start);
     const hits: (Resolved & { t: number })[] = [];
@@ -706,6 +741,22 @@ export function autoMap(plan: Plan) {
       const dLon = Math.max(...lo) - Math.min(...lo), dLat = Math.max(...la) - Math.min(...la);
       return { center: [(Math.max(...lo) + Math.min(...lo)) / 2, (Math.max(...la) + Math.min(...la)) / 2], span: clamp(Math.max(dLon * 1.6, dLat * 1.6 * aspect, ...g.map(h => h.span * .8)), 6, 140) };
     };
+    // gerakan (pasukan/armada/perjalanan) dari tempat pertama ke tempat terakhir → rute + rombongan
+    const tx = textOf(sc) ?? '';
+    if (!m.routes?.length && hits.length >= 2 && MOVE_RE.test(tx)) {
+      const from = hits.find(h => h.country) ?? hits[0]; const to = [...hits].reverse().find(h => h !== from)!;
+      const convoy = /(armada|kapal|laut|berlayar|angkatan laut|perahu|pelaut)/i.test(tx) ? 'ship' : /(tank|lapis baja)/i.test(tx) ? 'tank' : /(kavaleri|berkuda|kuda|mongol)/i.test(tx) ? 'horse' : /(pasukan|tentara|prajurit|serang|serbu|invasi|sisir|militer|rakyat|pengungsi|migrasi|bala)/i.test(tx) ? 'soldier' : undefined;
+      const b = to.center; let a = from.center;
+      if (from.country && countryAt(b[0], b[1]) !== from.country) { // mulai dari dalam wilayah asal, dekat perbatasan yang menghadap tujuan
+        let inside: [number, number] | null = null;
+        for (let q = 1; q <= 40; q++) { const u = q / 40; const p: [number, number] = [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u]; if (countryAt(p[0], p[1]) === from.country) { inside = p; break; } }
+        if (inside) { const d = Math.hypot(a[0] - inside[0], a[1] - inside[1]); const k2 = Math.min(1, Math.max(8, Math.hypot(b[0] - inside[0], b[1] - inside[1])) / Math.max(.001, d)); a = [inside[0] + (a[0] - inside[0]) * k2, inside[1] + (a[1] - inside[1]) * k2]; }
+      }
+      const dx = b[0] - a[0], dy = b[1] - a[1]; const bend = (routeN % 2 ? -1 : 1) * .22;
+      const mid: [number, number] = [(a[0] + b[0]) / 2 - dy * bend, (a[1] + b[1]) / 2 + dx * bend];
+      if (a !== from.center) { from.center = a; from.span = Math.min(from.span, 30); }
+      m.routes = [{ path: [a, mid, b], color: COLS[col % COLS.length], at: Math.min(Math.max(from.t, to.t) + .7, sc.end - 2), dur: 2.6, convoy, style: (['dash', 'solid', 'dots', 'double'] as const)[routeN++ % 4] }];
+    }
     if (m.routes?.length) {
       // ada rute: satu pandangan yang memuat rute + semua tempat
       const pts = [...m.routes.flatMap(r => r.path), ...hits.map(h => h.center)];
@@ -723,9 +774,11 @@ export function autoMap(plan: Plan) {
       if (h.country) { if (!m.highlights.some(x => x.country && findCountry(x.country)?.name === h.country) && m.highlights.length < 6) m.highlights.push({ country: h.country, color: COLS[col++ % COLS.length], at: h.t + .7 }); if (!m.labels.some(l => Math.hypot(l.at[0] - h.center[0], l.at[1] - h.center[1]) < 3) && m.labels.length < 6) m.labels.push({ at: h.center, text: title(h.name), t: tm, big: true, span: h.span } as any); }
       else if (h.area) { if (m.labels.length < 6) m.labels.push({ at: h.center, text: title(h.name), t: tm, big: true }); }
       else if (!m.markers.some(k => Math.hypot(k.at[0] - h.center[0], k.at[1] - h.center[1]) < Math.max(1.5, h.span * .12)) && m.markers.length < 6) m.markers.push({ at: h.center, icon: 'pin', label: title(h.name), t: tm });
+      const fk = h.country && hasFlag(h.country) ? h.country : REGION_FLAG[h.name];
+      if (fk && !m.markers.some(k => k.icon === 'flag:' + fk) && m.markers.length < 6) m.markers.push({ at: [h.center[0], h.center[1] + h.span * .1], icon: 'flag:' + fk, t: Math.min(h.t + .6, sc.end - .7) });
     }
     // label negara tidak menimpa penanda kota
-    for (const l of m.labels as any[]) { if (!l.span) continue; const sp = l.span; delete l.span; if (m.markers.some(k => Math.hypot(k.at[0] - l.at[0], k.at[1] - l.at[1]) < sp * .25)) l.at = [l.at[0], l.at[1] - sp * .2]; }
+    for (const l of m.labels as any[]) { if (!l.span) continue; const sp = l.span; delete l.span; if (m.markers.some(k => !k.icon.startsWith('flag:') && Math.hypot(k.at[0] - l.at[0], k.at[1] - l.at[1]) < sp * .25)) l.at = [l.at[0], l.at[1] - sp * .2]; }
   }
 }
 function cleanMap(m: any): MapSpec | undefined {
@@ -734,8 +787,9 @@ function cleanMap(m: any): MapSpec | undefined {
   const focus = (Array.isArray(m.focus) ? m.focus : typeof m.focus === 'string' ? [m.focus] : []).filter((x: any) => typeof x === 'string' && x.trim()).slice(0, 6).map((x: string) => x.trim());
   return { center: c, span: clamp(+(m.span ?? 40) || 40, 2, 360), focus: focus.length ? focus : undefined, year: typeof m.year === 'string' || typeof m.year === 'number' ? String(m.year).slice(0, 16) : undefined,
     highlights: (Array.isArray(m.highlights) ? m.highlights : []).slice(0, 6).map((h: any) => ({ country: typeof h.country === 'string' ? h.country : undefined, region: Array.isArray(h.region) ? h.region.map(ll).filter(Boolean) : undefined, color: h.color, at: num(h.at) })).filter((h: any) => h.country || (h.region && h.region.length >= 3)),
-    routes: (Array.isArray(m.routes) ? m.routes : []).slice(0, 4).map((r: any) => ({ path: (Array.isArray(r.path) ? r.path : []).map(ll).filter(Boolean), color: r.color, icon: PROPS_ALL[r.icon] ? r.icon : undefined, at: num(r.at), dur: num(r.dur) })).filter((r: any) => r.path.length >= 2),
-    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: matchProp(k.icon) ?? 'pin', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
+    routes: (Array.isArray(m.routes) ? m.routes : []).slice(0, 4).map((r: any) => ({ path: (Array.isArray(r.path) ? r.path : []).map(ll).filter(Boolean), color: r.color, icon: PROPS_ALL[r.icon] && !['soldier', 'ship', 'tank', 'horse'].includes(r.convoy) ? r.icon : undefined, at: num(r.at), dur: num(r.dur),
+      convoy: ['soldier', 'ship', 'tank', 'horse'].includes(r.convoy) ? r.convoy : ['sail-ship', 'ship'].includes(r.icon) ? 'ship' : r.icon === 'sword' ? 'soldier' : undefined, style: ['dash', 'solid', 'dots', 'double'].includes(r.style) ? r.style : undefined })).filter((r: any) => r.path.length >= 2).map((r: any, i: number) => { if (r.path.length === 2) { const [p, q] = r.path; const dx = q[0] - p[0], dy = q[1] - p[1]; const b = (i % 2 ? -.22 : .22); r.path = [p, [(p[0] + q[0]) / 2 - dy * b, (p[1] + q[1]) / 2 + dx * b], q]; } if (!r.style) r.style = (['dash', 'solid', 'dots', 'double'] as const)[i % 4]; return r; }),
+    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: typeof k.icon === 'string' && k.icon.startsWith('flag:') && hasFlag(k.icon.slice(5)) ? k.icon : matchProp(k.icon) ?? 'pin', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
     labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: String(l.text ?? '').slice(0, 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text) };
 }
 type View = { center: [number, number]; span: number };
@@ -794,15 +848,29 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
     (m.routes ?? []).forEach((r, j) => {
       const dur = r.dur ?? 2.2; const kk = easeIO(seg(t, T.rt[j], T.rt[j] + dur)); if (kk <= 0) return; const col = hlColor(r.color ?? 'black');
       const pts = smoothPath(r.path.map(q => proj(q[0], q[1])), 120); const n = Math.max(2, Math.round(pts.length * kk));
-      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 7 / z; ctx.lineCap = 'round'; ctx.setLineDash([26 / z, 16 / z]); ctx.beginPath(); pts.slice(0, n).forEach((q, x) => x ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.setLineDash([]);
+      ctx.save(); ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const trace = () => { ctx.beginPath(); pts.slice(0, n).forEach((q, x) => x ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); };
+      const sty = r.style ?? 'dash';
+      if (sty === 'solid') { ctx.globalAlpha = .35; ctx.lineWidth = 22 / z; trace(); ctx.globalAlpha = 1; ctx.lineWidth = 9 / z; trace(); }
+      else if (sty === 'dots') { ctx.lineWidth = 11 / z; ctx.setLineDash([.1, 22 / z]); ctx.lineDashOffset = -t * 40 / z; trace(); }
+      else if (sty === 'double') { ctx.lineWidth = 16 / z; trace(); ctx.strokeStyle = MAPC.sea; ctx.lineWidth = 7 / z; trace(); ctx.strokeStyle = col; }
+      else { ctx.lineWidth = 7 / z; ctx.setLineDash([26 / z, 16 / z]); ctx.lineDashOffset = -t * 30 / z; trace(); }
+      ctx.setLineDash([]); ctx.lineDashOffset = 0;
       const tip = pts[n - 1], pre = pts[Math.max(0, n - 4)]; const ang = Math.atan2(tip[1] - pre[1], tip[0] - pre[0]);
-      if (!r.icon || kk >= 1) { ctx.fillStyle = col; ctx.beginPath(); const L2 = 34 / z; ctx.moveTo(tip[0] + Math.cos(ang) * L2 * .6, tip[1] + Math.sin(ang) * L2 * .6); ctx.lineTo(tip[0] + Math.cos(ang + 2.5) * L2, tip[1] + Math.sin(ang + 2.5) * L2); ctx.lineTo(tip[0] + Math.cos(ang - 2.5) * L2, tip[1] + Math.sin(ang - 2.5) * L2); ctx.closePath(); ctx.fill(); }
+      if (r.convoy) { // rombongan kecil berjajar mengikuti garis
+        const N = 6; const want = 58 / z; const idx: number[] = [n - 1]; let acc = 0;
+        for (let ix = n - 2; ix >= 0 && idx.length < N; ix--) { acc += Math.hypot(pts[ix + 1][0] - pts[ix][0], pts[ix + 1][1] - pts[ix][1]); if (acc >= want) { idx.push(ix); acc = 0; } }
+        for (let q = idx.length - 1; q >= 0; q--) { const ix = idx[q]; const p = pts[ix], pp = pts[Math.max(0, ix - 3)]; const dir = p[0] - pp[0] < 0 ? -1 : 1;
+          ctx.save(); ctx.translate(p[0], p[1]); const sc2 = 1.05 / z; ctx.scale(sc2 * dir, sc2); drawConvoyIcon(ctx, r.convoy, col, t, q); ctx.restore(); }
+      }
+      if ((!r.icon && !r.convoy) || kk >= 1) { ctx.fillStyle = col; ctx.beginPath(); const L2 = 34 / z; ctx.moveTo(tip[0] + Math.cos(ang) * L2 * .6, tip[1] + Math.sin(ang) * L2 * .6); ctx.lineTo(tip[0] + Math.cos(ang + 2.5) * L2, tip[1] + Math.sin(ang + 2.5) * L2); ctx.lineTo(tip[0] + Math.cos(ang - 2.5) * L2, tip[1] + Math.sin(ang - 2.5) * L2); ctx.closePath(); ctx.fill(); }
       if (r.icon && kk < 1.0001) { const f = PROPS_ALL[r.icon]; ctx.save(); ctx.translate(tip[0], tip[1] - 30 / z); ctx.scale((Math.cos(ang) < 0 ? -1 : 1) * .3 / z, .3 / z); f(ctx, t, { progress: 0 }); ctx.restore(); }
       ctx.restore();
     });
     // penanda ikon
     (m.markers ?? []).forEach((q, j) => {
       const kk = easeBack(seg(t, T.mk[j], T.mk[j] + .35)); if (kk <= 0) return; const [x, y] = proj(q.at[0], q.at[1]); const s = (q.size ?? 1) * .42 / z * kk;
+      if (q.icon.startsWith('flag:')) { ctx.save(); ctx.translate(x, y); ctx.scale(1 / z, 1 / z); drawWavingFlag(ctx, q.icon.slice(5), t, 170 * (q.size ?? 1) * Math.max(.01, kk)); ctx.restore(); return; }
       ctx.save(); ctx.strokeStyle = HL_RED; for (let n = 0; n < 3; n++) { const ph = ((t - T.mk[j]) * .7 + n / 3) % 1; if (ph < 0) continue; ctx.globalAlpha = (1 - ph) * .7 * Math.min(1, kk); ctx.lineWidth = 5 / z; ctx.beginPath(); ctx.arc(x, y, (14 + ph * 90) / z, 0, Math.PI * 2); ctx.stroke(); } ctx.globalAlpha = 1;
       ctx.fillStyle = HL_RED; ctx.beginPath(); ctx.arc(x, y, 15 / z, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = MAPC.ink; ctx.beginPath(); ctx.arc(x, y, 10 / z, 0, Math.PI * 2); ctx.fill(); if (PROPS_ALL[q.icon]) { ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 60 / z); ctx.stroke(); }
       if (PROPS_ALL[q.icon]) { ctx.translate(x, y - 60 / z - 110 * s); ctx.scale(s, s); PROPS_ALL[q.icon](ctx, t, { progress: 1 }); }
@@ -846,7 +914,7 @@ function cleanStage(g: any): StageSpec | undefined {
   if (!g || typeof g !== 'object' || !['house', 'store', 'ark', 'cave', 'hut'].includes(g.kind)) return undefined;
   const hex = (c: any) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined;
   const cols = Array.isArray(g.colors) ? g.colors.map(hex).filter(Boolean) : [];
-  return { kind: g.kind, text: typeof g.text === 'string' ? g.text.slice(0, 18) : undefined, colors: cols.length >= 2 ? [cols[0], cols[1]] : undefined, enterAt: g.enterAt != null && isFinite(+g.enterAt) ? +g.enterAt : undefined, side: g.side === 'left' ? 'left' : 'right' };
+  return { small: !!g.small || undefined, kind: g.kind, text: typeof g.text === 'string' ? g.text.slice(0, 18) : undefined, colors: cols.length >= 2 ? [cols[0], cols[1]] : undefined, enterAt: g.enterAt != null && isFinite(+g.enterAt) ? +g.enterAt : undefined, side: g.side === 'left' ? 'left' : 'right' };
 }
 function cleanKinetic(k: any): KineticSpec | undefined {
   if (!k || typeof k !== 'object') return undefined;

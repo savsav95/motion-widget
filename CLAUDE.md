@@ -34,4 +34,6 @@ Aplikasi memanggil `mount(el, { generate, tts })`. `generate` (teks) dan `tts` (
 Setiap gaya punya aturan di `STYLES[id].promptRules`. Gaya Kartun Flat mengikuti skill "motion-graphic-style-story-adegan": ilustrasi flat pastel dengan outline gelap, tanpa teks layar, satu kalimat satu adegan, jeda lihat 1–2 detik, gerak seperlunya, zoom pelan-cepat-pelan, transisi tanpa slide ke atas, SFX wajib.
 Bahasa komunikasi dengan pengguna: Bahasa Indonesia, sederhana (pengguna bukan programmer).
 
+- Tokoh pendukung: `scene.crowd` {mode walk/stand, n} → `drawCrowd` (motionlib); `scene.stage2` + `small` = dua toko berhadapan, orang berjalan dari pintu toko A ke toko B. Deteksi otomatis di enliven langkah 1b (CROWD_RE).
+- Peta: bendera asli per negara di `src/flags.ts` (Eropa → bendera UE); rute `convoy` (soldier/ship/tank/horse) + `style` (dash/solid/dots/double), jalur melengkung, mulai dari dalam perbatasan negara asal (`countryAt`).
 - Cek kecocokan topik–gaya: Gemini mengisi `fit` (ok/weak + saran gaya), `cleanFit` di `director.ts`, peringatan kuning di `MotionFeature.tsx`.

@@ -17,7 +17,9 @@ export interface MapSpec {
   /** lebar pandangan dalam derajat bujur (kecil = dekat). Default 40 */ span?: number;
   /** teks tahun di pita atas, mis. "1293" */ year?: string;
   highlights?: { country?: string; region?: [number, number][]; color?: string; at?: number }[];
-  routes?: { path: [number, number][]; color?: string; icon?: string; at?: number; dur?: number }[];
+  routes?: { path: [number, number][]; color?: string; icon?: string; at?: number; dur?: number;
+    /** rombongan kecil berjajar di sepanjang rute */ convoy?: 'soldier' | 'ship' | 'tank' | 'horse';
+    /** gaya garis */ style?: 'dash' | 'solid' | 'dots' | 'double' }[];
   markers?: { at: [number, number]; icon: string; label?: string; t?: number; size?: number }[];
   labels?: { at: [number, number]; text: string; t?: number; big?: boolean }[];
 }
@@ -199,3 +201,42 @@ export function mapLabel(ctx: Ctx, text: string, x: number, y: number, z: number
   ctx.lineJoin = 'round'; ctx.lineWidth = 10 / z; ctx.strokeStyle = 'rgba(242,230,200,.9)'; ctx.strokeText(text.toUpperCase(), x, y);
   ctx.fillStyle = MAPC.ink; ctx.fillText(text.toUpperCase(), x, y); ctx.restore();
 }
+
+/** negara di titik [bujur, lintang] (nama Natural Earth) */
+let hitCtx: any = null;
+export function countryAt(lon: number, lat: number): string | undefined {
+  if (!hitCtx) { const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(2, 2) : Object.assign(document.createElement('canvas'), { width: 2, height: 2 }); hitCtx = c.getContext('2d'); }
+  const [x, y] = proj(lon, lat); for (const c of getCountries()) { const b = c.bbox; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (hitCtx.isPointInPath(c.path, x, y)) return c.name; }
+}
+
+/** ikon mini rombongan (prajurit, kapal, tank, kuda) — digambar ±60 px, menghadap kanan */
+export function drawConvoyIcon(ctx: Ctx, kind: string, col: string, t: number, ph: number) {
+  const O = '#2E2015'; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = O; ctx.lineWidth = 5;
+  if (kind === 'ship') {
+    const bob = Math.sin(t * 4 + ph) * 3; ctx.translate(0, bob);
+    ctx.fillStyle = '#7A4E2A'; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.lineTo(24, 16); ctx.lineTo(-26, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -46); ctx.stroke();
+    ctx.fillStyle = '#F4EBD6'; ctx.beginPath(); ctx.moveTo(4, -42); ctx.quadraticCurveTo(30, -24, 4, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -46); ctx.lineTo(-16, -40); ctx.lineTo(0, -35); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-44, 20); ctx.quadraticCurveTo(-52, 14, -60, 20); ctx.stroke(); return;
+  }
+  if (kind === 'tank') {
+    ctx.fillStyle = col; ctx.beginPath(); (ctx as any).roundRect(-34, -10, 68, 22, 10); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); (ctx as any).roundRect(-16, -26, 30, 18, 6); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(12, -18); ctx.lineTo(44, -22); ctx.stroke();
+    ctx.fillStyle = O; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-24 + i * 16, 12, 5, 0, Math.PI * 2); ctx.fill(); } return;
+  }
+  if (kind === 'horse') {
+    const g = Math.sin(t * 12 + ph) * 8; ctx.fillStyle = '#8A5A33';
+    ctx.beginPath(); ctx.ellipse(0, -14, 26, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(20, -20); ctx.lineTo(34, -40); ctx.lineTo(40, -32); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-16, -4); ctx.lineTo(-16 + g, 18); ctx.moveTo(16, -4); ctx.lineTo(16 - g, 18); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(-2, -40, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-2, -32); ctx.lineTo(-2, -22); ctx.stroke(); return;
+  }
+  // prajurit berbaris
+  const sw = Math.sin(t * 10 + ph) * 9;
+  ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(-7 + sw * .6, 16); ctx.moveTo(0, -14); ctx.lineTo(7 - sw * .6, 16); ctx.stroke();
+  ctx.fillStyle = col; ctx.beginPath(); (ctx as any).roundRect(-10, -40, 20, 30, 6); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(18, -60); ctx.stroke();
+  ctx.fillStyle = '#F2D6B3'; ctx.beginPath(); ctx.arc(0, -50, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = shadeHex(col); ctx.beginPath(); ctx.arc(0, -53, 11, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function shadeHex(c: string) { const n = parseInt(c.slice(1), 16); const f = (v: number) => Math.max(0, Math.round(v * .7)); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); }

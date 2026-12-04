@@ -60,9 +60,12 @@ const STORES: [RegExp, Partial<StageSpec>][] = [
   [/apotek/i, { text: 'APOTEK', colors: ['#2E9E5B', '#FFFFFF'], ink: '#FFFFFF' }],
   [/\bbank\b/i, { text: 'BANK', colors: ['#1E4FA3', '#FFD23F'], ink: '#FFFFFF' }],
   [/(kafe|cafe|coffee shop|kedai kopi)/i, { text: 'KOPI', colors: ['#6B4226', '#F2D7A6'], ink: '#FFFFFF' }],
-  [/(toko|warung|kios)\s+([A-Za-z]+)/i, {}],
+  [/(toko|warung|kios)\s+(?!sebelah|lain|itu|ini|yang|kecil|besar|baru|tersebut)([A-Za-z]+)/i, {}],
 ];
 
+const CROWD_RE = /(berbondong|ramai-ramai|beramai|orang-orang|banyak orang|warga|kerumunan|\bantre|\bantri|penonton|pembeli|pelanggan|rombongan|masyarakat|semua orang|\bpara\b|orang ramai|pengunjung|massa\b|jutaan orang|ribuan orang|ratusan orang)/i;
+const MOVE_RE = /(berbondong|pindah|beralih|menuju|datang|berjalan|ke toko|ke warung|ke pasar|berduyun|berangkat|pergi|lari|berlari|meninggalkan|ke sebelah)/i;
+const PUBLIC_BG = new Set(['market', 'warung', 'city-day', 'city-night', 'gang', 'sekolah', 'classroom', 'office', 'bank', 'hospital', 'masjid', 'village', 'sawah', 'pangkalan-ojek', 'palace', 'battlefield', 'prehistoric', 'cave', 'street', 'park']);
 function textOf(plan: Plan, sc: Scene) { return sc.text || (plan.subtitles ?? []).filter(c => c.end > sc.start + .1 && c.start < sc.end - .1).map(c => c.text).join(' '); }
 const firstPerson = (sc: Scene) => sc.actors.find(a => a.kind === 'person');
 
@@ -94,11 +97,36 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     });
   }
 
+  // ---------- 1b. tokoh pendukung (orang-orang beriringan / ramai di latar) ----------
+  if (style !== 'whiteboard' || r() < .7) {
+    let extras = 0; const maxExtra = Math.max(1, Math.ceil(S.length / 4));
+    S.forEach(sc => {
+      if (sc.crowd) return; const tx = textOf(plan, sc); const len = sc.end - sc.start;
+      const many = CROWD_RE.test(tx); const pub = PUBLIC_BG.has(sc.bg) && !sc.actors.some(a => a.kind === 'person' && a.shot === 'close');
+      if (!many && !(pub && extras < maxExtra && r() < .25 && !sc.stage)) return;
+      if (!many) extras++;
+      const walk = many && (MOVE_RE.test(tx) || r() < .4) && len > 2.4;
+      const shop = /(ke|menuju|beralih ke|pindah ke)\s+(toko|warung|kios|pasar|minimarket|indomaret|alfamart|swalayan|supermarket|apotek|kafe|bank)|toko sebelah|warung sebelah/i.test(tx);
+      sc.crowd = { mode: walk ? 'walk' : 'stand', n: many ? 4 + Math.floor(r() * 3) : 2 + Math.floor(r() * 2), from: r() < .5 ? 'left' : 'right', at: sc.start + .5 };
+      // pindah dari toko A ke toko B: dua toko berhadapan, orang berjalan dari pintu A ke pintu B
+      if (walk && shop && style !== 'papercut' && style !== 'caveman') {
+        const sideB: 'left' | 'right' = sc.stage?.side ?? (r() < .5 ? 'left' : 'right'); const sideA = sideB === 'left' ? 'right' : 'left';
+        const label = /warung/i.test(tx) ? 'WARUNG' : /pasar/i.test(tx) ? 'PASAR' : 'TOKO';
+        sc.stage = { ...(sc.stage ?? { kind: 'store', text: /sebelah/i.test(tx) ? label + ' B' : label, colors: ['#4FB06D', '#FFD23F'], ink: '#FFFFFF' }), side: sideB, small: true, enterAt: undefined };
+        sc.stage2 = { kind: 'store', text: /sebelah/i.test(tx) ? label + ' A' : label + ' LAMA', colors: ['#8C9BB0', '#E9EDF2'], ink: '#FFFFFF', side: sideA, small: true };
+        sc.actors = sc.actors.filter(a => a.kind === 'person' || a.slot.startsWith('top')).map(a => a.kind === 'prop' ? { ...a, slot: 'top-center' as any, size: Math.min(a.size ?? 1, .6) } : a);
+        const ps = sc.actors.filter(a => a.kind === 'person'); ps.slice(1).forEach(a => sc.actors.splice(sc.actors.indexOf(a), 1));
+        if (ps[0]) { ps[0].slot = 'center'; ps[0].shot = 'full'; ps[0].size = Math.min(ps[0].size ?? 1, .8); ps[0].anim = 'none'; }
+        sc.crowd.at = sc.start + .3; if (sc.camera !== 'static' && sc.camera !== 'dolly-in') sc.camera = 'static';
+      } else if (walk && sc.camera && ['push', 'orbit', 'zoom-fast'].includes(sc.camera)) sc.camera = 'static';
+    });
+  }
+
   // ---------- 2. latar luas berjalan antar ruang ----------
   if (style !== 'whiteboard') {
     for (let i = 0; i < S.length - 1; i++) {
       const sc = S[i]; const lead = firstPerson(sc);
-      if (sc.set || sc.stage || !lead || lead.shot === 'close' || r() > .5) continue;
+      if (sc.set || sc.stage || sc.crowd || !lead || lead.shot === 'close' || r() > .5) continue;
       const set = SETS.find(x => x.rooms.includes(sc.bg)); if (!set || set.rooms.length < 2) continue;
       if (style === 'caveman' && !set.rooms.includes('cave') && !set.rooms.includes('forest')) continue;
       let room = set.rooms.indexOf(sc.bg); const n = r() < .55 ? 2 : 3;
@@ -106,7 +134,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
       if (!sc.camera || sc.camera === 'static') { sc.camera = 'dolly-in'; sc.focus = lead.slot; } // kamera mendekat dulu ke tokoh
       let prev = sc, prevLead = lead; let used = 1;
       for (let j = 1; j < n && i + j < S.length; j++) {
-        const nx = S[i + j]; if (nx.set || nx.stage || nx.actors.some(a => a.kind === 'person' && a.shot === 'close')) break;
+        const nx = S[i + j]; if (nx.set || nx.stage || nx.crowd || nx.actors.some(a => a.kind === 'person' && a.shot === 'close')) break;
         let to = set.rooms.indexOf(nx.bg);
         if (to < 0) { if (nx.bg !== 'plain') break; to = room + 1 < set.rooms.length ? room + 1 : room - 1; } // latar lain → set selesai
         nx.set = { rooms: set.rooms, from: room, to, outdoor: set.outdoor }; nx.bg = set.rooms[to];
