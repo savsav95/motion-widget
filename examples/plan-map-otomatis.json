@@ -1,0 +1,8 @@
+{"orientation":"vertical","duration":20,"style":"map","showSubtitles":true,
+ "subtitles":[{"start":0,"end":5,"text":"Pada 8 Maret 2014, pesawat MH370 lepas landas dari Kuala Lumpur."},{"start":5,"end":10,"text":"Tujuannya Beijing, ibu kota China."},{"start":10,"end":15,"text":"Namun pesawat berbelok ke Samudra Hindia dan hilang dari radar."},{"start":15,"end":20,"text":"Puing-puingnya diduga terbawa arus hingga dekat Perth, Australia."}],
+ "scenes":[
+  {"start":0,"end":5,"bg":"plain","text":"Pada 8 Maret 2014, pesawat MH370 lepas landas dari Kuala Lumpur.","map":{"year":"2014","focus":["Malaysia"]}},
+  {"start":5,"end":10,"bg":"plain","text":"Tujuannya Beijing, ibu kota China."},
+  {"start":10,"end":15,"bg":"plain","text":"Namun pesawat berbelok ke Samudra Hindia dan hilang dari radar.","map":{"markers":[{"at":[93,-5],"icon":"plane","label":"Radar hilang"}]}},
+  {"start":15,"end":20,"bg":"plain","text":"Puing-puingnya diduga terbawa arus hingga dekat Perth, Australia."}
+ ]}

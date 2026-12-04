@@ -96,7 +96,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
     desc: 'Kamera terbang di atas peta perkamen, wilayah menyala, rute kapal & pasukan, ikon di lokasi, pita tahun; tokoh hanya sesekali berupa kepala dalam medali. Cocok untuk sejarah & geografi.',
     subtitle: { font: '700 {s}px "Cinzel", Georgia, serif', size: 48, color: '#F6E7C6', stroke: '#3B2A1A', strokeW: 0, box: 'rgba(59,42,26,.82)', boxRadius: 8, y: .86 },
     promptRules: `- Video ini SATU PETA DUNIA perkamen. Setiap adegan WAJIB punya objek "map" (bg diabaikan, isi "plain"). Kamera terbang otomatis dari pandangan adegan sebelumnya.
-- Format "map": {"center":[bujur,lintang], "span":<lebar pandangan derajat: 8–15 kota/pulau, 20–50 negara/kawasan, 60–120 benua>, "year":"1293"(opsional),
+- KAMERA OTOMATIS: setiap nama kota/negara/pulau/laut yang disebut di kalimat akan dicari sendiri oleh sistem; kamera terbang & zoom ke sana tepat saat disebut, lengkap dengan pin dan sorotan perbatasan negara. Tulis nama tempat itu di "focus" (urut sesuai naskah), mis. "focus":["Malaka","Portugal"]. Untuk tempat kuno/tidak umum, tetap isi "center".
+- Format "map": {"focus":["Nama Tempat",...], "center":[bujur,lintang](boleh kosong bila focus diisi), "span":<lebar pandangan derajat: 8–15 kota/pulau, 20–50 negara/kawasan, 60–120 benua>, "year":"1293"(opsional),
   "highlights":[{"country":"Indonesia"(nama negara modern bahasa Inggris) ATAU "region":[[bujur,lintang],...≥4 titik batas wilayah kuno], "color":"red|blue|green|gold|purple|orange|black"}],
   "routes":[{"path":[[bujur,lintang],...≥2 titik, lewati laut untuk kapal], "icon":"sail-ship|ship|plane|car|flag|sword", "color":"..."}],
   "markers":[{"at":[bujur,lintang], "icon":<nama benda: crown, sword, shield, castle, flag, candi-stupa, candi-prambanan, pyramid, great-wall, taj-mahal, colosseum, coins, gold, scroll, fire, sail-ship, ship, cannon>, "label":"Nama Tempat"}],

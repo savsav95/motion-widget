@@ -10,7 +10,10 @@ export const U = 20; // satuan dunia per derajat
 export const proj = (lon: number, lat: number): [number, number] => [(lon + 180) * U, (90 - lat) * U];
 
 export interface MapSpec {
-  /** titik tengah pandangan [bujur, lintang] */ center: [number, number];
+  /** titik tengah pandangan [bujur, lintang] (kosong = ikut pandangan sebelumnya / diisi otomatis dari "focus") */ center?: [number, number];
+  /** nama tempat yang disebut di adegan ini; koordinat dicari otomatis */ focus?: string[];
+  /** kamera berpindah lagi di tengah adegan (diisi otomatis saat tempat berikutnya disebut) */ keys?: { t: number; center: [number, number]; span: number }[];
+  /** waktu kamera mulai terbang ke "center" (default awal adegan) */ flyAt?: number;
   /** lebar pandangan dalam derajat bujur (kecil = dekat). Default 40 */ span?: number;
   /** teks tahun di pita atas, mis. "1293" */ year?: string;
   highlights?: { country?: string; region?: [number, number][]; color?: string; at?: number }[];
@@ -19,7 +22,7 @@ export interface MapSpec {
   labels?: { at: [number, number]; text: string; t?: number; big?: boolean }[];
 }
 
-interface Country { name: string; path: Path2D; bbox: [number, number, number, number]; }
+export interface Country { name: string; path: Path2D; bbox: [number, number, number, number]; /** kotak daratan utama (poligon terbesar) */ core?: [number, number, number, number]; }
 let countries: Country[] | null = null;
 export function getCountries(): Country[] {
   if (countries) return countries;
@@ -28,7 +31,12 @@ export function getCountries(): Country[] {
   for (const f of fc.features) {
     if (!f.geometry || f.properties.name === 'Antarctica') continue;
     const polys: number[][][][] = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-    const p = new Path2D(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const p = new Path2D(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; let best = -1; let core: [number, number, number, number] = [0, 0, 0, 0];
+    for (const poly of polys) {
+      const r0 = poly[0]; let a = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+      r0.forEach(([lo, la], i) => { const [lo2, la2] = r0[(i + 1) % r0.length]; a += lo * la2 - lo2 * la; const [x, y] = proj(lo, la); bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); });
+      if (Math.abs(a) > best && bx1 - bx0 < 180 * U) { best = Math.abs(a); core = [bx0, by0, bx1, by1]; }
+    }
     for (const poly of polys) for (const ring of poly) {
       let prevLon = 1e9;
       ring.forEach(([lon, lat], i) => {
@@ -38,7 +46,7 @@ export function getCountries(): Country[] {
       });
       p.closePath();
     }
-    countries.push({ name: f.properties.name, path: p, bbox: [x0, y0, x1, y1] });
+    countries.push({ name: f.properties.name, path: p, bbox: [x0, y0, x1, y1], core: best > 0 ? core : [x0, y0, x1, y1] });
   }
   return countries;
 }
@@ -87,10 +95,22 @@ export function findIsland(name?: string): Country | undefined {
   if (!name) return; const n = name.trim().toUpperCase().replace(/^PULAU\s+/, ''); return getIslands().find(c => c.name === n);
 }
 
+/** nama negara bahasa Indonesia → nama Natural Earth */
+export const COUNTRY_ALIAS: Record<string, string> = {
+  'usa': 'united states of america', 'united states': 'united states of america', 'amerika serikat': 'united states of america', 'amerika': 'united states of america',
+  'inggris': 'united kingdom', 'britania raya': 'united kingdom', 'uk': 'united kingdom', 'belanda': 'netherlands', 'jepang': 'japan', 'tiongkok': 'china', 'cina': 'china', 'mesir': 'egypt',
+  'arab saudi': 'saudi arabia', 'perancis': 'france', 'prancis': 'france', 'jerman': 'germany', 'turki': 'turkey', 'portugis': 'portugal', 'spanyol': 'spain', 'filipina': 'philippines',
+  'rusia': 'russia', 'uni soviet': 'russia', 'italia': 'italy', 'yunani': 'greece', 'korea selatan': 'south korea', 'korea utara': 'north korea', 'korea': 'south korea',
+  'kamboja': 'cambodia', 'irak': 'iraq', 'suriah': 'syria', 'palestina': 'palestine', 'yordania': 'jordan', 'afganistan': 'afghanistan', 'yaman': 'yemen',
+  'meksiko': 'mexico', 'brasil': 'brazil', 'kanada': 'canada', 'ukraina': 'ukraine', 'polandia': 'poland', 'belgia': 'belgium', 'swiss': 'switzerland', 'swedia': 'sweden', 'norwegia': 'norway',
+  'finlandia': 'finland', 'denmark': 'denmark', 'irlandia': 'ireland', 'selandia baru': 'new zealand', 'papua nugini': 'papua new guinea', 'timor leste': 'timor-leste', 'aljazair': 'algeria',
+  'maroko': 'morocco', 'etiopia': 'ethiopia', 'afrika selatan': 'south africa', 'kongo': 'dem. rep. congo', 'kolombia': 'colombia', 'kuba': 'cuba', 'burma': 'myanmar', 'libanon': 'lebanon', 'lebanon': 'lebanon',
+  'uni emirat arab': 'united arab emirates', 'persia': 'iran', 'hindia belanda': 'indonesia',
+};
 export function findCountry(name?: string, imaginary = false): Country | undefined {
   if (imaginary) return findIsland(name);
   if (!name) return; const n = name.toLowerCase().trim(); const all = getCountries();
-  const alias: Record<string, string> = { 'usa': 'united states of america', 'united states': 'united states of america', 'amerika': 'united states of america', 'inggris': 'united kingdom', 'uk': 'united kingdom', 'belanda': 'netherlands', 'jepang': 'japan', 'tiongkok': 'china', 'cina': 'china', 'mesir': 'egypt', 'arab saudi': 'saudi arabia', 'perancis': 'france', 'prancis': 'france', 'jerman': 'germany', 'india': 'india', 'turki': 'turkey', 'portugis': 'portugal', 'spanyol': 'spain', 'malaysia': 'malaysia', 'filipina': 'philippines', 'thailand': 'thailand', 'vietnam': 'vietnam', 'rusia': 'russia', 'italia': 'italy', 'yunani': 'greece', 'korea selatan': 'south korea', 'korea utara': 'north korea' };
+  const alias = COUNTRY_ALIAS;
   const key = alias[n] ?? n;
   return all.find(c => c.name.toLowerCase() === key) ?? all.find(c => c.name.toLowerCase().includes(key));
 }

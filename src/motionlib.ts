@@ -10,6 +10,7 @@ import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
 import { armsOf } from './character';
 import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
+import { resolvePlace, scanAll, Resolved } from './places';
 import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS } from './props';
@@ -322,6 +323,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   for (let i = 0; i < plan.scenes.length - 1; i++) plan.scenes[i].end = plan.scenes[i + 1].start;
   if (plan.scenes.length) { plan.scenes[0].start = 0; const last = plan.scenes[plan.scenes.length - 1]; plan.duration = Math.max(plan.duration, last.end); last.end = plan.duration; }
   plan.sfx = (Array.isArray(input?.sfx) ? input.sfx : []).filter((e: any) => (SFX_NAMES as readonly string[]).includes(e?.name)).map((e: any) => ({ t: +e.t, name: e.name, gain: e.gain }));
+  if (plan.style === 'map' && !plan.mapWorld) autoMap(plan);
   if (!plan.sfx!.length) plan.sfx = autoSfx(plan);
   return { plan, warnings: w };
 }
@@ -479,17 +481,88 @@ function paperTexture(ctx: Ctx, F: Frame) {
 // PETA SEJARAH: satu peta perkamen; kamera terbang antar adegan; wilayah menyala,
 // rute + ikon bergerak, penanda ikon, label, pita tahun; tokoh hanya kepala dalam medali.
 // =====================================================================
+const HL_RED = '#B5452F';
 const ll = (v: any): [number, number] | null => Array.isArray(v) && v.length >= 2 && isFinite(+v[0]) && isFinite(+v[1]) ? [clamp(+v[0], -180, 180), clamp(+v[1], -85, 85)] : null;
+/**
+ * Peta nyata: cari nama tempat/negara yang disebut di kalimat adegan (dan di "focus"),
+ * lalu kamera terbang & zoom ke sana tepat saat disebut, dengan penanda dan sorotan perbatasan.
+ */
+export function autoMap(plan: Plan) {
+  const F = frameOf(plan.orientation); const aspect = F.W / F.H; const COLS = ['red', 'blue', 'green', 'gold', 'purple', 'orange'];
+  const textOf = (sc: Scene) => sc.text || (plan.subtitles ?? []).filter(c => c.end > sc.start + .1 && c.start < sc.end - .1).map(c => c.text).join(' ');
+  const title = (n: string) => n.replace(/\b\w/g, c => c.toUpperCase()).slice(0, 24);
+  let col = 0;
+  for (const sc of plan.scenes) {
+    const len = Math.max(1.2, sc.end - sc.start);
+    const hits: (Resolved & { t: number })[] = [];
+    const add = (name: string, t: number) => { const r = resolvePlace(name, aspect); if (r && !hits.some(h => h.name === r.name || (h.country && h.country === r.country))) hits.push({ ...r, t }); };
+    for (const f of sc.map?.focus ?? []) add(f, sc.start);
+    for (const h of scanAll(textOf(sc) ?? '')) add(h.name, clamp(sc.start + h.pos * len * .8 - .2, sc.start, sc.end - 1.4));
+    if (!hits.length) continue;
+    hits.sort((a, b) => a.t - b.t);
+    const m: MapSpec = sc.map ?? {}; sc.map = m;
+    // kelompok: tempat yang disebut berdekatan (<1,5 dtk) ditampilkan bersama
+    const groups: (typeof hits)[] = [];
+    for (const h of hits) { const g = groups[groups.length - 1]; if (g && h.t - g[0].t < 1.5) g.push(h); else groups.push([h]); }
+    const viewOf = (g: typeof hits): { center: [number, number]; span: number } => {
+      if (g.length === 1) return { center: g[0].center, span: g[0].span };
+      const lo = g.map(h => h.center[0]), la = g.map(h => h.center[1]);
+      const dLon = Math.max(...lo) - Math.min(...lo), dLat = Math.max(...la) - Math.min(...la);
+      return { center: [(Math.max(...lo) + Math.min(...lo)) / 2, (Math.max(...la) + Math.min(...la)) / 2], span: clamp(Math.max(dLon * 1.6, dLat * 1.6 * aspect, ...g.map(h => h.span * .8)), 6, 140) };
+    };
+    if (m.routes?.length) {
+      // ada rute: satu pandangan yang memuat rute + semua tempat
+      const pts = [...m.routes.flatMap(r => r.path), ...hits.map(h => h.center)];
+      const v = viewOf(pts.map(c => ({ ...hits[0], center: c, span: 6 })));
+      m.center = v.center; m.span = Math.max(v.span, m.span ?? 0) || v.span;
+    } else {
+      const v0 = viewOf(groups[0]); m.center = v0.center; m.span = v0.span;
+      m.flyAt = clamp(groups[0][0].t - .2, sc.start, Math.max(sc.start, sc.end - 1.6));
+      m.keys = groups.slice(1).map(g => ({ t: clamp(g[0].t - .2, sc.start, sc.end - .9), ...viewOf(g) }));
+    }
+    // penanda & sorotan
+    m.markers = m.markers ?? []; m.highlights = m.highlights ?? []; m.labels = m.labels ?? [];
+    for (const h of hits) {
+      const tm = Math.min(h.t + .9, sc.end - .6);
+      if (h.country) { if (!m.highlights.some(x => x.country && findCountry(x.country)?.name === h.country) && m.highlights.length < 6) m.highlights.push({ country: h.country, color: COLS[col++ % COLS.length], at: h.t + .7 }); if (!m.labels.some(l => Math.hypot(l.at[0] - h.center[0], l.at[1] - h.center[1]) < 3) && m.labels.length < 6) m.labels.push({ at: h.center, text: title(h.name), t: tm, big: true, span: h.span } as any); }
+      else if (h.area) { if (m.labels.length < 6) m.labels.push({ at: h.center, text: title(h.name), t: tm, big: true }); }
+      else if (!m.markers.some(k => Math.hypot(k.at[0] - h.center[0], k.at[1] - h.center[1]) < Math.max(1.5, h.span * .12)) && m.markers.length < 6) m.markers.push({ at: h.center, icon: 'pin', label: title(h.name), t: tm });
+    }
+    // label negara tidak menimpa penanda kota
+    for (const l of m.labels as any[]) { if (!l.span) continue; const sp = l.span; delete l.span; if (m.markers.some(k => Math.hypot(k.at[0] - l.at[0], k.at[1] - l.at[1]) < sp * .25)) l.at = [l.at[0], l.at[1] - sp * .2]; }
+  }
+}
 function cleanMap(m: any): MapSpec | undefined {
-  if (!m || typeof m !== 'object') return undefined; const c = ll(m.center); if (!c) return undefined;
+  if (!m || typeof m !== 'object') return undefined; const c = ll(m.center) ?? undefined;
   const num = (x: any) => x != null && isFinite(+x) ? +x : undefined;
-  return { center: c, span: clamp(+(m.span ?? 40) || 40, 2, 360), year: typeof m.year === 'string' || typeof m.year === 'number' ? String(m.year).slice(0, 16) : undefined,
+  const focus = (Array.isArray(m.focus) ? m.focus : typeof m.focus === 'string' ? [m.focus] : []).filter((x: any) => typeof x === 'string' && x.trim()).slice(0, 6).map((x: string) => x.trim());
+  return { center: c, span: clamp(+(m.span ?? 40) || 40, 2, 360), focus: focus.length ? focus : undefined, year: typeof m.year === 'string' || typeof m.year === 'number' ? String(m.year).slice(0, 16) : undefined,
     highlights: (Array.isArray(m.highlights) ? m.highlights : []).slice(0, 6).map((h: any) => ({ country: typeof h.country === 'string' ? h.country : undefined, region: Array.isArray(h.region) ? h.region.map(ll).filter(Boolean) : undefined, color: h.color, at: num(h.at) })).filter((h: any) => h.country || (h.region && h.region.length >= 3)),
     routes: (Array.isArray(m.routes) ? m.routes : []).slice(0, 4).map((r: any) => ({ path: (Array.isArray(r.path) ? r.path : []).map(ll).filter(Boolean), color: r.color, icon: PROPS_ALL[r.icon] ? r.icon : undefined, at: num(r.at), dur: num(r.dur) })).filter((r: any) => r.path.length >= 2),
     markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: PROPS_ALL[k.icon] ? k.icon : 'crown', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
     labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: String(l.text ?? '').slice(0, 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text) };
 }
-function mapView(S: Scene[], i: number, imag = false): MapSpec { for (let j = i; j >= 0; j--) if (S[j].map) return S[j].map!; return imag ? { center: [0, 0], span: 110 } : { center: [110, 0], span: 60 }; }
+type View = { center: [number, number]; span: number };
+const DRIFT = .08; // dorongan zoom pelan sepanjang adegan agar peta tidak diam
+/** daftar sasaran kamera adegan i: [awal (center), ...keys] */
+function mapTargets(S: Scene[], i: number, imag: boolean): { t: number; v: View }[] {
+  const m = S[i].map; const first: View = m?.center ? { center: m.center, span: m.span ?? 40 } : i > 0 ? mapEnd(S, i - 1, imag) : imag ? { center: [0, 0], span: 110 } : { center: [110, 0], span: 60 };
+  return [{ t: m?.flyAt ?? S[i].start, v: first }, ...(m?.keys ?? []).map(k => ({ t: k.t, v: { center: k.center, span: k.span } }))];
+}
+/** pandangan kamera di akhir adegan i */
+function mapEnd(S: Scene[], i: number, imag: boolean): View { const T = mapTargets(S, i, imag); const v = T[T.length - 1].v; return { center: v.center, span: v.span * (1 - DRIFT) }; }
+/** terbang a→b; menjauh dulu bila jaraknya jauh */
+function flyView(a: View, b: View, k: number): View {
+  if (k <= 0) return a; if (k >= 1) return b;
+  const dist = Math.hypot(b.center[0] - a.center[0], b.center[1] - a.center[1]); const smid = Math.max(a.span, b.span, dist * 1.3);
+  const span = k < .5 ? Math.exp(lerp(Math.log(a.span), Math.log(smid), easeIO(k * 2))) : Math.exp(lerp(Math.log(smid), Math.log(b.span), easeIO(k * 2 - 1)));
+  const e = easeIO(k); return { center: [lerp(a.center[0], b.center[0], e), lerp(a.center[1], b.center[1], e)], span };
+}
+function mapCamera(S: Scene[], i: number, imag: boolean, t: number): View {
+  const sc = S[i]; const T = mapTargets(S, i, imag); let v: View = i > 0 ? mapEnd(S, i - 1, imag) : T[0].v;
+  for (let j = 0; j < T.length; j++) { const d = j === 0 ? 1.3 : 1.2; v = flyView(v, T[j].v, seg(t, T[j].t, T[j].t + d)); }
+  return { center: v.center, span: v.span * (1 - DRIFT * seg(t, sc.start, sc.end)) };
+}
 /** jadwal kemunculan isi peta adegan (otomatis berurutan bila waktu tidak diisi) */
 function mapTimeline(sc: Scene) {
   const m = sc.map; const t0 = sc.start + 1.3; let k = 0; const step = Math.max(.9, Math.min(1.6, (sc.end - t0 - .6) / Math.max(1, (m?.highlights?.length ?? 0) + (m?.routes?.length ?? 0) + (m?.markers?.length ?? 0))));
@@ -500,12 +573,7 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
   const F = frameOf(plan.orientation); const S = plan.scenes;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
   const imag = plan.mapWorld === 'imaginary';
-  const sc = S[i]; const cur = mapView(S, i, imag), prev = i > 0 ? mapView(S, i - 1, imag) : cur;
-  // kamera terbang (lengkung: menjauh dulu bila jarak jauh)
-  const k = easeIO(seg(t, sc.start, sc.start + 1.3));
-  const lon = lerp(prev.center[0], cur.center[0], k), lat = lerp(prev.center[1], cur.center[1], k);
-  const s0 = prev.span ?? 40, s1 = cur.span ?? 40; const dist = Math.hypot(cur.center[0] - prev.center[0], cur.center[1] - prev.center[1]);
-  const smid = Math.max(s0, s1, dist * 1.5); const span = k < .5 ? Math.exp(lerp(Math.log(s0), Math.log(smid), easeIO(k * 2))) : Math.exp(lerp(Math.log(smid), Math.log(s1), easeIO(k * 2 - 1)));
+  const sc = S[i]; const cam = mapCamera(S, i, imag, t); const [lon, lat] = cam.center; const span = cam.span;
   const z = F.W / (span * U); const [cx, cy] = proj(lon, lat);
   const view: [number, number, number, number] = [cx - F.W / 2 / z, cy - F.H / 2 / z, cx + F.W / 2 / z, cy + F.H / 2 / z];
   ctx.save(); ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
@@ -521,7 +589,8 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
       if (!p) return;
       ctx.save(); ctx.translate(c[0], c[1]); const g = h.region ? lerp(.55, 1, easeOut(kk)) : 1; ctx.scale(g, g); ctx.translate(-c[0], -c[1]);
       ctx.globalAlpha = .5 * kk; ctx.fillStyle = col; ctx.fill(p); ctx.globalAlpha = kk;
-      ctx.strokeStyle = col; ctx.lineWidth = 6 / z; if (h.region) ctx.setLineDash([22 / z, 12 / z]); ctx.stroke(p); ctx.setLineDash([]);
+      ctx.strokeStyle = col; ctx.lineWidth = 6 / z; if (h.region) { ctx.setLineDash([22 / z, 12 / z]); ctx.lineDashOffset = -t * 30 / z; } ctx.stroke(p); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      if (h.country) { ctx.save(); ctx.strokeStyle = MAPC.halo; ctx.lineWidth = 2.5 / z; ctx.setLineDash([16 / z, 14 / z]); ctx.lineDashOffset = -t * 40 / z; ctx.stroke(p); ctx.restore(); }
       const pulse = .5 + .5 * Math.sin(t * 4); ctx.globalAlpha = kk * .25 * pulse; ctx.lineWidth = 18 / z; ctx.stroke(p); ctx.restore();
     });
     // rute + ikon bergerak
@@ -537,8 +606,13 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
     // penanda ikon
     (m.markers ?? []).forEach((q, j) => {
       const kk = easeBack(seg(t, T.mk[j], T.mk[j] + .35)); if (kk <= 0) return; const [x, y] = proj(q.at[0], q.at[1]); const s = (q.size ?? 1) * .42 / z * kk;
-      ctx.save(); ctx.fillStyle = MAPC.ink; ctx.beginPath(); ctx.arc(x, y, 10 / z, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 60 / z); ctx.stroke();
-      ctx.translate(x, y - 60 / z - 110 * s); ctx.scale(s, s); PROPS_ALL[q.icon](ctx, t, { progress: 1 }); ctx.restore();
+      ctx.save(); ctx.strokeStyle = HL_RED; for (let n = 0; n < 3; n++) { const ph = ((t - T.mk[j]) * .7 + n / 3) % 1; if (ph < 0) continue; ctx.globalAlpha = (1 - ph) * .7 * Math.min(1, kk); ctx.lineWidth = 5 / z; ctx.beginPath(); ctx.arc(x, y, (14 + ph * 90) / z, 0, Math.PI * 2); ctx.stroke(); } ctx.globalAlpha = 1;
+      ctx.fillStyle = HL_RED; ctx.beginPath(); ctx.arc(x, y, 15 / z, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = MAPC.ink; ctx.beginPath(); ctx.arc(x, y, 10 / z, 0, Math.PI * 2); ctx.fill(); if (PROPS_ALL[q.icon]) { ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 3 / z; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 60 / z); ctx.stroke(); }
+      if (PROPS_ALL[q.icon]) { ctx.translate(x, y - 60 / z - 110 * s); ctx.scale(s, s); PROPS_ALL[q.icon](ctx, t, { progress: 1 }); }
+      else { const b = 1 + .06 * Math.sin((t - T.mk[j]) * 5); ctx.translate(x, y); ctx.scale(kk * b / z, kk * b / z); ctx.fillStyle = 'rgba(40,25,10,.3)'; ctx.beginPath(); ctx.ellipse(6, 4, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = HL_RED; ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-14, -30, -34, -48, -34, -74); ctx.arc(0, -74, 34, Math.PI, 0); ctx.bezierCurveTo(34, -48, 14, -30, 0, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = MAPC.halo; ctx.beginPath(); ctx.arc(0, -74, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
       if (q.label) mapLabel(ctx, q.label, x, y + 40 / z, z, false, seg(t, T.mk[j] + .2, T.mk[j] + .6));
     });
     (m.labels ?? []).forEach((l, j) => { const [x, y] = proj(l.at[0], l.at[1]); mapLabel(ctx, l.text, x, y, z, !!l.big, seg(t, T.lb[j], T.lb[j] + .5)); });
