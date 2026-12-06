@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -434,6 +434,22 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: pot → two → plan → portal → jelly → nope → mug → scream → montage → normal → home → alive → decaf → toss. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'scifi-toon', scenes: [{ start: 0, end: 6, text: 'Portal pun terbuka.', bg: 'plain', actors: [], scifi: { shot: 'portal' } }] } as any, sampleT: 3,
   },
+  'impasto': {
+    id: 'impasto', name: 'Lukisan Cat Tebal', tagline: 'Lukisan minyak pisau palet: dari kelabu jadi penuh warna', ready: true, subtitles: false,
+    desc: 'Lukisan minyak impasto: goresan pisau palet yang tebal dan bertekstur, tersorot cahaya seperti kanvas asli. Alun-alun kelabu di bawah hujan, pemain cello yang diabaikan, lalu payung merah seorang gadis kecil menjadi warna pertama dan warna menular ke seluruh kota. Puitis dan menyentuh. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: 'italic 600 {s}px "Cormorant Garamond", serif', size: 52, color: '#f6ead0', stroke: '#16122a', strokeW: 9, y: .9 },
+    promptRules: `- Video ini LUKISAN MINYAK CAT TEBAL (pisau palet) tentang alun-alun kelabu di bawah hujan: pemain cello yang diabaikan, gadis kecil membuka payung merah (warna pertama), lalu warna menular ke semua orang. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil sebagai teks miring di bawah.
+- Gaya bahasa: puitis, lembut, menyentuh. Topik apa pun diceritakan sebagai perubahan dari sepi/kelabu menjadi hangat/berwarna karena satu tindakan kecil yang menular.
+- Tingkat atas JSON: "title" = judul 1–5 kata (dilukis dengan pisau palet di langit kelabu), "outro" = penutup 2–8 kata (kartu akhir lukisan).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "impasto": {"shot":"cello|square|alone|giveup|splash|umbrella|lookup|street|dance|chord"}
+- Arti shot: cello = busur menggesek cello dari dekat, satu pita nada kuning (awal, satu harapan kecil); square = alun-alun kelabu diguyur hujan, orang bergegas (latar, kota sibuk, kesepian);
+  alone = pemain cello di bawah lengkung, orang lewat tanpa berhenti (diabaikan); giveup = ia berhenti dan menunduk (menyerah, sedih); splash = sepatu kecil mendarat di genangan, muncul gadis kecil (kedatangan, sesuatu berubah);
+  umbrella = payung merah terbuka, warna pertama (satu tindakan kecil, harapan, kejutan); lookup = ia mengangkat wajah dan bermain lagi, warna mengalir (bangkit, semangat kembali);
+  street = payung-payung berubah warna satu per satu (menular, orang lain ikut); dance = dilihat dari atas, payung berdansa membentuk mandala warna (kebersamaan, harmoni);
+  chord = seluruh alun-alun penuh warna, hujan reda, matahari (kemenangan, akhir bahagia).
+- Urutan alami: cello → square → alone → giveup → splash → umbrella → lookup → street → dance → chord. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'impasto', scenes: [{ start: 0, end: 6, text: 'Satu per satu, payung pun berwarna.', bg: 'plain', actors: [], impasto: { shot: 'street' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -460,7 +476,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut', 'rubber-hose', 'scifi-toon'] },
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book', 'urban-sketch'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
-  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red'] },
+  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red', 'impasto'] },
   { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon', 'art-deco', 'cel-anime-80s'] },
 ];
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {

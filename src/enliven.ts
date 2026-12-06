@@ -356,6 +356,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'impasto': { key: 'impasto', first: 'cello', last: 'chord', order: ['cello', 'square', 'alone', 'giveup', 'splash', 'umbrella', 'lookup', 'street', 'dance', 'chord'], rules: [
+    [/\b(musik|lagu|nada|cello|bermain)/i, 'cello'], [/\b(kota|hujan|kelabu|sibuk|bergegas|ramai)/i, 'square'], [/\b(tak ada yang|diabaikan|sendiri|sepi|lewat)/i, 'alone'],
+    [/\b(menyerah|berhenti|menunduk|sedih|putus asa)/i, 'giveup'], [/\b(datang|muncul|genangan|langkah kecil)/i, 'splash'], [/\b(payung|warna pertama|tindakan kecil|kejutan)/i, 'umbrella'],
+    [/\b(bangkit|semangat|lagi|mengangkat)/i, 'lookup'], [/\b(satu per satu|menular|ikut|berwarna)/i, 'street'], [/\b(bersama|berdansa|harmoni|gotong royong|semua orang)/i, 'dance'],
+    [/\b(akhirnya|matahari|reda|bahagia|penuh warna)/i, 'chord']] },
   'scifi-toon': { key: 'scifi', first: 'pot', last: 'toss', order: ['pot', 'two', 'plan', 'portal', 'jelly', 'nope', 'mug', 'scream', 'montage', 'normal', 'home', 'alive', 'decaf', 'toss'], rules: [
     [/\b(habis|kosong|tetes|masalah kecil)/i, 'pot'], [/\b(asisten|gugup|cemas|berdua)/i, 'two'], [/\b(ide|rencana|memutuskan|remote)/i, 'plan'],
     [/\b(portal|berangkat|melompat|petualangan)/i, 'portal'], [/\b(aneh|asing|jeli|dunia lain|dimensi)/i, 'jelly'], [/\b(tidak|gagal|jijik|menolak)/i, 'nope'],
