@@ -17,7 +17,7 @@ import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
-import { InteractSpec, cleanInteract, drawInteract, drawCalloutLines, drawCalloutWords } from './interact';
+import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords } from './interact';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -484,9 +484,8 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if ((plan.style === 'flat' || plan.style === 'papercut' || !plan.style) && cur.keyword && !cur.interact) drawEmphasis(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .3), cur.end - t, plan.style === 'papercut');
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   const subOn = plan.showSubtitles && sty.subtitles && plan.subtitles?.length; const subScale = F.v ? 1 : .8;
-  if (subOn && cur.interact) drawCalloutLines(ctx, F, cur, plan.subtitles!, t, sty.subtitle, subScale);
   if (subOn) drawSubtitle(ctx, plan.subtitles!, t, F.W, F.H, sty.subtitle, subScale);
-  if (subOn && cur.interact) drawCalloutWords(ctx, F, cur, plan.subtitles!, t, sty.subtitle, subScale);
+  if (cur.interact) drawCalloutWords(ctx, F, cur, subOn ? plan.subtitles : undefined, t, sty.subtitle, subScale);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 

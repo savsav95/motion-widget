@@ -129,55 +129,49 @@ export function linkInteract(scenes: { start: number; end: number; interact?: In
 /** bagian aturan Gemini: daftar aksi */
 export function interactPromptList(): string { return ACTIONS.map(a => `- "${a.id}": ${a.desc}`).join('\n'); }
 
-// ---------------- garis penunjuk ke kata di subtitle ----------------
+// ---------------- garis penekanan: dari titik benda ke label kata (melayang di dekat benda) ----------------
 const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9à-ÿ-]/gi, '');
-interface WordHit { x: number; y: number; w: number; h: number; t0: number; font: string; text: string }
-function findWord(ctx: Ctx, cues: SubtitleCue[], t: number, W: number, H: number, look: SubtitleLook, scale: number, word: string): WordHit | null {
-  const cue = cues.find(c => t >= c.start && t < c.end); if (!cue) return null;
-  const size = look.size * scale, font = look.font.replace('{s}', String(Math.round(size)));
-  ctx.save(); ctx.font = font;
-  const text = look.upper ? cue.text.toUpperCase() : cue.text; const words = text.split(' ');
-  const lines: string[][] = [[]]; for (const w of words) { const test = [...lines[lines.length - 1], w].join(' '); if (ctx.measureText(test).width > W * .82 && lines[lines.length - 1].length) lines.push([w]); else lines[lines.length - 1].push(w); }
-  let target = word.split(/\s+/).map(norm).filter(Boolean);
-  if (target.length > 1 && !text.toLowerCase().includes(word.toLowerCase())) target = target.slice(0, 1); const lh = size * 1.22; const cy = H * look.y - (lines.length - 1) * lh / 2;
-  let res: WordHit | null = null; let idx = 0;
-  lines.forEach((L, li) => {
-    if (res) return; const lw = ctx.measureText(L.join(' ')).width; const x0 = W / 2 - lw / 2;
-    for (let i = 0; i < L.length; i++) {
-      if (target.every((tw, j) => norm(L[i + j] ?? '') === tw)) {
-        const pre = L.slice(0, i).join(' ') + (i ? ' ' : ''); const seg2 = L.slice(i, i + target.length).join(' ');
-        const chars = words.slice(0, idx + i).join(' ').length;
-        res = { x: x0 + ctx.measureText(pre).width, y: cy + li * lh, w: ctx.measureText(seg2.replace(/[.,!?;:]+$/, '')).width, h: size, t0: cue.start + (cue.end - cue.start) * (chars / Math.max(1, text.length)) * .9, font, text: seg2.replace(/[.,!?;:]+$/, '') };
-        return;
-      }
+/** detik saat kata diucapkan (dari subtitle di dalam adegan); tanpa subtitle → awal adegan */
+function wordTime(cues: SubtitleCue[] | undefined, sc: { start: number; end: number }, word: string, i: number): number {
+  const target = word.split(/\s+/).map(norm).filter(Boolean)[0];
+  for (const c of cues ?? []) {
+    if (c.end <= sc.start || c.start >= sc.end) continue;
+    const words = c.text.split(/\s+/); const k = words.findIndex(w => norm(w) === target || (target.length > 3 && norm(w).startsWith(target)));
+    if (k >= 0) return Math.max(sc.start, c.start + (c.end - c.start) * (words.slice(0, k).join(' ').length / Math.max(1, c.text.length)) * .9);
+  }
+  return sc.start + .35 + i * .8;
+}
+export function drawCalloutWords(ctx: Ctx, F: Frame, sc: { start: number; end: number; interact?: InteractSpec }, cues: SubtitleCue[] | undefined, t: number, look: SubtitleLook, scale: number) {
+  const list = sc.interact?.callouts ?? []; if (!list.length) return;
+  const u = F.u, size = Math.round(58 * scale), font = look.font.replace('{s}', String(size));
+  const bottom = F.H * look.y - look.size * scale * 1.5 - 14 * u; // jangan menutupi subtitle
+  const boxes: { x: number; y: number; w: number; h: number }[] = []; let side0 = 0;
+  list.forEach((c, i) => {
+    const an = ANCH[c.at]; if (!an) return;
+    const t0 = wordTime(cues, sc, c.word, i); const k = easeOut(seg(t, t0, t0 + .35)); if (k <= 0) return;
+    const fade = 1 - seg(t, sc.end - .2, sc.end);
+    const text = c.word.charAt(0).toUpperCase() + c.word.slice(1);
+    ctx.save(); ctx.font = font; const bw = ctx.measureText(text).width + 44 * u, bh = size * 1.45; ctx.restore();
+    const [ax, ay] = an; const pad = 30 * u;
+    const side = i === 0 || !side0 ? (ax < F.W / 2 ? -1 : 1) : -side0; side0 = side;
+    let lx = clamp(ax + side * (bw / 2 + 120 * u), pad + bw / 2, F.W - pad - bw / 2), ly = clamp(ay - 230 * u, pad + bh / 2, bottom - bh / 2);
+    for (const b of boxes) if (Math.abs(lx - b.x) < (bw + b.w) / 2 + 10 && Math.abs(ly - b.y) < (bh + b.h) / 2 + 10) ly = b.y - (bh + b.h) / 2 - 16 * u < pad + bh / 2 ? b.y + (bh + b.h) / 2 + 16 * u : b.y - (bh + b.h) / 2 - 16 * u;
+    boxes.push({ x: lx, y: ly, w: bw, h: bh });
+    // titik di tepi kotak yang paling dekat ke benda
+    const ex = clamp(ax, lx - bw / 2, lx + bw / 2), ey = clamp(ay, ly - bh / 2, ly + bh / 2);
+    const mx = lerp(ax, ex, .5) + (ex > ax ? -40 : 40) * u, my = lerp(ay, ey, .5);
+    const d = new Path2D(`M${ax},${ay} Q${lerp(ax, mx, k)},${lerp(ay, my, k)} ${lerp(ax, ex, k)},${lerp(ay, ey, k)}`);
+    ctx.save(); ctx.globalAlpha *= Math.min(1, k * 2) * fade; ctx.lineCap = 'round';
+    ctx.strokeStyle = C.O; ctx.lineWidth = 13 * u; ctx.stroke(d); ctx.strokeStyle = C.yellow; ctx.lineWidth = 6 * u; ctx.stroke(d);
+    circ(ctx, ax, ay, (16 + 5 * Math.sin(t * 8)) * u, null, C.yellow, 6 * u); circ(ctx, ax, ay, 8 * u, C.yellow, true, 4 * u);
+    const pop = easeBack(seg(t, t0 + .2, t0 + .5));
+    if (pop > 0) {
+      ctx.translate(lx, ly); ctx.scale(pop, pop);
+      const p = new Path2D(); (p as any).roundRect ? (p as any).roundRect(-bw / 2, -bh / 2, bw, bh, 18 * u) : p.rect(-bw / 2, -bh / 2, bw, bh);
+      ctx.fillStyle = 'rgba(30,27,58,.25)'; ctx.translate(0, 7 * u); ctx.fill(p); ctx.translate(0, -7 * u);
+      ctx.fillStyle = C.yellow; ctx.fill(p); ctx.strokeStyle = C.O; ctx.lineWidth = 6 * u; ctx.stroke(p);
+      ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.O; ctx.fillText(text, 0, 2 * u);
     }
-    idx += L.length;
+    ctx.restore();
   });
-  ctx.restore(); return res;
-}
-/** pass 1 (sebelum subtitle): garis dari titik benda ke kata */
-export function drawCalloutLines(ctx: Ctx, F: Frame, sc: { interact?: InteractSpec }, cues: SubtitleCue[], t: number, look: SubtitleLook, scale: number) {
-  for (const c of sc.interact?.callouts ?? []) {
-    const an = ANCH[c.at]; const w = findWord(ctx, cues, t, F.W, F.H, look, scale, c.word); if (!an || !w) continue;
-    const k = easeOut(seg(t, w.t0, w.t0 + .45)); if (k <= 0) continue;
-    const [ax, ay] = an; const wx = w.x + w.w / 2, wy = w.y - w.h * .62;
-    const mx = lerp(ax, wx, .5) + (wx > ax ? -60 : 60) * F.u, my = lerp(ay, wy, .45);
-    const d = new Path2D(`M${ax},${ay} Q${lerp(ax, mx, k)},${lerp(ay, my, k)} ${lerp(ax, wx, k)},${lerp(ay, wy, k)}`);
-    ctx.save(); ctx.globalAlpha = Math.min(1, k * 2); ctx.lineCap = 'round';
-    ctx.strokeStyle = C.O; ctx.lineWidth = 14 * F.u; ctx.stroke(d); ctx.strokeStyle = C.yellow; ctx.lineWidth = 7 * F.u; ctx.stroke(d);
-    circ(ctx, ax, ay, (16 + 5 * Math.sin(t * 8)) * F.u, null, C.yellow, 6 * F.u); circ(ctx, ax, ay, 8 * F.u, C.yellow, true, 4 * F.u);
-    ctx.restore();
-  }
-}
-/** pass 2 (sesudah subtitle): kata yang ditunjuk diberi kotak kuning */
-export function drawCalloutWords(ctx: Ctx, F: Frame, sc: { interact?: InteractSpec }, cues: SubtitleCue[], t: number, look: SubtitleLook, scale: number) {
-  for (const c of sc.interact?.callouts ?? []) {
-    if (!ANCH[c.at]) continue; const w = findWord(ctx, cues, t, F.W, F.H, look, scale, c.word); if (!w || t < w.t0) continue;
-    const pop = easeBack(seg(t, w.t0, w.t0 + .3)); const s = 1 + .1 * Math.sin(pop * Math.PI);
-    ctx.save(); ctx.translate(w.x + w.w / 2, w.y); ctx.scale(s, s);
-    const p = new Path2D(); const pw = w.w + 24 * F.u, ph = w.h * 1.25; (p as any).roundRect ? (p as any).roundRect(-pw / 2, -ph / 2, pw, ph, 16 * F.u) : p.rect(-pw / 2, -ph / 2, pw, ph);
-    ctx.fillStyle = C.yellow; ctx.fill(p); ctx.strokeStyle = C.O; ctx.lineWidth = 5 * F.u; ctx.stroke(p);
-    ctx.font = w.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.O; ctx.fillText(w.text, 0, 0);
-    ctx.restore();
-  }
 }
