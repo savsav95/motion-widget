@@ -362,6 +362,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(ratusan|ribuan|jumlah|menumpuk|angka)/i, 'shelf'], [/\b(menunggu|hari demi hari|tak pernah|sia-sia)/i, 'days'], [/\b(badai|krisis|masalah|tiba-tiba)/i, 'storm'],
     [/\b(sementara|di sisi lain|padahal|ironis)/i, 'split'], [/\b(gratis|berbagi|membuka|ambil)/i, 'shutter'], [/\b(bersama|serentak|gotong royong|bersatu)/i, 'bloom'],
     [/\b(menyebar|setiap|seluruh|semua tempat)/i, 'route'], [/\b(keesokan|besok|harapan|kembali)/i, 'morning']] },
+  'silkscreen-poster': { key: 'silk', first: 'sun', last: 'night', order: ['sun', 'build', 'home', 'istanbul', 'paris', 'boca', 'far', 'sea', 'dusk', 'snap', 'night'], rules: [
+    [/\b(fajar|pagi|awal|memulai)/i, 'sun'], [/\b(membangun|lapis|tahap|perlahan)/i, 'build'], [/\b(rumah|titik nol|asal|kampung)/i, 'home'],
+    [/\b(berangkat|pergi|kota baru|menyeberang)/i, 'istanbul'], [/\b(naik|tinggi|ambisi|menara)/i, 'paris'], [/\b(warna|beragam|ramai|jauh sekali)/i, 'boca'],
+    [/\b(terjauh|ujung|hening|renung)/i, 'far'], [/\b(pulang|malam|laut|kembali ke)/i, 'sea'], [/\b(senja|hampir|sampai)/i, 'dusk'],
+    [/\b(pas|utuh|mengerti|akhirnya)/i, 'snap'], [/\b(damai|tenang|selesai|terang)/i, 'night']] },
   'spy-titles': { key: 'spy', first: 'keyhole', last: 'roof', order: ['keyhole', 'credits', 'velvet', 'chase', 'airport', 'plane', 'train', 'casino', 'pupil', 'roof'], rules: [
     [/\b(rahasia|misteri|kunci|tersembunyi)/i, 'keyhole'], [/\b(memperkenalkan|inilah|babak|judul)/i, 'credits'], [/\b(dicuri|mencuri|diambil|hilang)/i, 'velvet'],
     [/\b(mengejar|berlari|kejar)/i, 'chase'], [/\b(bersembunyi|mengintai|diam-diam|menyelinap)/i, 'airport'], [/\b(pesawat|terbang|berangkat|kabur)/i, 'plane'],
