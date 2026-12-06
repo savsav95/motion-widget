@@ -356,6 +356,12 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'woodcut': { key: 'woodcut', first: 'village', last: 'ring', order: ['carve', 'village', 'hands', 'gifts', 'furnace', 'fail', 'silence', 'sacrifice', 'pour', 'ring'], rules: [
+    [/\b(mengukir|mencipta|membuat|memulai|awal)/i, 'carve'], [/\b(desa|kampung|musim|salju|dingin|sepi)/i, 'village'],
+    [/\b(tangan|bekerja|pengrajin|tukang|keahlian|kerja keras)/i, 'hands'], [/\b(memberi|menyumbang|gotong|bersama|setiap rumah|warga)/i, 'gifts'],
+    [/\b(tungku|api|membakar|menuang|logam|panas)/i, 'furnace'], [/\b(gagal|retak|pecah|kecewa|rusak)/i, 'fail'],
+    [/\b(hening|diam|sedih|menangis|merenung)/i, 'silence'], [/\b(mengorbankan|berharga|satu-satunya|merelakan)/i, 'sacrifice'],
+    [/\b(sekali lagi|mencoba lagi|kedua|harapan|bersinar)/i, 'pour'], [/\b(berbunyi|berdentang|lonceng|berhasil|akhirnya)/i, 'ring']] },
   'ink-wash': { key: 'ink', first: 'drop', last: 'bow', order: ['drop', 'scroll', 'ready', 'cross', 'rise', 'draw', 'cut', 'flow', 'bow'], rules: [
     [/\b(hening|sunyi|awal|setetes|kosong|ide)/i, 'drop'], [/\b(gunung|lembah|negeri|dahulu|hiduplah|tebing)/i, 'scroll'],
     [/\b(bersiap|memutuskan|berani|melompat|tekad)/i, 'ready'], [/\b(melangkah|berjalan|menyeberang|perjalanan|proses|ringan)/i, 'cross'],

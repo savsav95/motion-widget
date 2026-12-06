@@ -38,6 +38,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   'stained-glass': { voice: "Charon", tone: "khidmat dan tenang seperti pencerita di katedral", write: "Tulis naskah seperti legenda: kalimat khidmat, ada tugas, perjalanan, konflik, kebenaran terungkap, lalu perdamaian." },
   'risograph': { voice: "Puck", tone: "santai, hangat dan ringan seperti cerita pagi hari", write: "Tulis naskah ringan sehari-hari: suasana awal yang sepi, satu demi satu hal baik datang, ada kejutan kecil, lalu kebersamaan." },
   'ink-wash': { voice: "Orus", tone: "tenang, dalam dan bijak seperti guru tua", write: "Tulis naskah seperti perumpamaan Timur: kalimat pendek dan tenang, ada perjalanan, ujian, usaha melawan, lalu kebijaksanaan menerima." },
+  'woodcut': { voice: "Charon", tone: "berat, pelan dan hangat seperti pendongeng tua", write: "Tulis naskah seperti dongeng rakyat: ada kekurangan, kerja bersama, kegagalan, pengorbanan, lalu keberhasilan yang mengharukan." },
   'pixel-rpg': { voice: 'Puck', tone: 'seperti narator game petualangan, hangat dan bersemangat', write: 'Bingkai isi seperti perjalanan RPG: awal perjalanan, rintangan/musuh (masalah), pilihan, naik level (hasil), dan pesan penutup. Kalimat pendek-pendek (±8–14 kata), mudah dibaca di kotak dialog.' },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };
