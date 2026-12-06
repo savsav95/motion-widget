@@ -93,7 +93,7 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 const L = (arr: readonly string[]) => arr.join(', ');
 
 /** gaya Lemo: kunci objek per adegan */
-const LEMO_KEY: Record<string, string> = { 'stick-explainer': 'stickx', 'ascii-crt': 'ascii', 'scratch-film': 'scratch', 'silkscreen-poster': 'silk', 'pictogram-motion': 'pictogram', 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
+const LEMO_KEY: Record<string, string> = { 'engraving': 'engrave', 'stick-explainer': 'stickx', 'ascii-crt': 'ascii', 'scratch-film': 'scratch', 'silkscreen-poster': 'silk', 'pictogram-motion': 'pictogram', 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -132,6 +132,7 @@ const FIT_USE: Record<StyleId, string> = {
   'scratch-film': "alam dan hewan, laut, kisah inspiratif, perjuangan kecil, puisi, refleksi, sains populer, dokumenter, malam dan cahaya",
   'ascii-crt': "teknologi, komputer, data, komunikasi, luar angkasa, kesetiaan, menunggu, kisah mesin, nostalgia retro, fiksi ilmiah",
   'stick-explainer': "penjelasan konsep, sains populer, sosial, jaringan, ekonomi, edukasi, statistik sederhana, kerja sama, hubungan antar orang",
+  'engraving': "alam, hewan, serangga, laut, sains, ensiklopedia, museum, ketelitian, kerajinan tangan, proses yang sabar",
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');

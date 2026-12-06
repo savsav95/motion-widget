@@ -381,6 +381,10 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(berapa|antara|menghubungkan|langkah)/i, 'hook'], [/\b(terhubung|berhasil|bersama|mengangkat)/i, 'lift'], [/\b(jalur|estafet|mengirim|surat)/i, 'chains'],
     [/\b(putus|gagal|hilang|sebagian)/i, 'breaks'], [/\b(teman|lingkaran|kenal|jaringan)/i, 'rings'], [/\b(berlipat|jutaan|miliar|tumbuh|lebih banyak)/i, 'grow'],
     [/\b(lebih dalam|fokus|sebenarnya)/i, 'dive'], [/\b(dibanding|makin pendek|grafik|data)/i, 'bars'], [/\b(dunia|bumi|seluruh|semua orang)/i, 'globe']] },
+  'engraving': { key: 'engrave', first: 'plate', last: 'final', order: ['burin', 'proof', 'plate', 'd1', 'd2', 'd3', 'whole', 'colour', 'final'], rules: [
+    [/\b(teliti|tangan|pahat|mengukir|dibuat)/i, 'burin'], [/\b(terbentuk|lapis|tersusun|lahir)/i, 'proof'], [/\b(inilah|perkenalkan|bernama)/i, 'plate'],
+    [/\b(mata|lensa|ribuan|engsel|tertua)/i, 'd1'], [/\b(sayap|kait|garis|cincin|musim)/i, 'd2'], [/\b(kaki|serbuk|membawa|rusuk|kokoh)/i, 'd3'],
+    [/\b(kecil|ukuran|sebenarnya|utuh)/i, 'whole'], [/\b(warna|indah|hidup|cat)/i, 'colour'], [/\b(akhirnya|pelajaran|selesai|kesimpulan)/i, 'final']] },
   'spy-titles': { key: 'spy', first: 'keyhole', last: 'roof', order: ['keyhole', 'credits', 'velvet', 'chase', 'airport', 'plane', 'train', 'casino', 'pupil', 'roof'], rules: [
     [/\b(rahasia|misteri|kunci|tersembunyi)/i, 'keyhole'], [/\b(memperkenalkan|inilah|babak|judul)/i, 'credits'], [/\b(dicuri|mencuri|diambil|hilang)/i, 'velvet'],
     [/\b(mengejar|berlari|kejar)/i, 'chase'], [/\b(bersembunyi|mengintai|diam-diam|menyelinap)/i, 'airport'], [/\b(pesawat|terbang|berangkat|kabur)/i, 'plane'],
