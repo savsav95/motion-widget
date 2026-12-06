@@ -356,6 +356,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'spy-titles': { key: 'spy', first: 'keyhole', last: 'roof', order: ['keyhole', 'credits', 'velvet', 'chase', 'airport', 'plane', 'train', 'casino', 'pupil', 'roof'], rules: [
+    [/\b(rahasia|misteri|kunci|tersembunyi)/i, 'keyhole'], [/\b(memperkenalkan|inilah|babak|judul)/i, 'credits'], [/\b(dicuri|mencuri|diambil|hilang)/i, 'velvet'],
+    [/\b(mengejar|berlari|kejar)/i, 'chase'], [/\b(bersembunyi|mengintai|diam-diam|menyelinap)/i, 'airport'], [/\b(pesawat|terbang|berangkat|kabur)/i, 'plane'],
+    [/\b(kereta|melompat|rintangan|aksi)/i, 'train'], [/\b(taruhan|peluang|risiko|untung)/i, 'casino'], [/\b(diawasi|waspada|mata|mengawasi)/i, 'pupil'],
+    [/\b(akhirnya|tertangkap|berhasil|atap|puncak)/i, 'roof']] },
   'one-line': { key: 'oneline', first: 'touch', last: 'handoff', order: ['touch', 'kite', 'bike', 'love', 'house', 'stop', 'goes', 'old', 'reveal', 'handoff'], rules: [
     [/\b(lahir|awal|memulai|menggenggam)/i, 'touch'], [/\b(kecil|bermain|mimpi|layang)/i, 'kite'], [/\b(belajar|sepeda|melepas|mandiri)/i, 'bike'],
     [/\b(cinta|bertemu|berdua|pasangan)/i, 'love'], [/\b(rumah|keluarga|membangun)/i, 'house'], [/\b(berhenti|kehilangan|duka|pergi untuk selamanya)/i, 'stop'],
