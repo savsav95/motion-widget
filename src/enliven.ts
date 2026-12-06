@@ -74,6 +74,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'map') return enlivenMap(plan);
   if (style === 'kinetic') return enlivenKinetic(plan, r);
   if (style === 'editorial') return enlivenEditorial(plan, r);
+  if (style === 'pixel-rpg') return enlivenPixel(plan, r);
   if (style === 'whiteboard') enlivenWhiteboard(plan, r);
   const S = plan.scenes;
 
@@ -283,5 +284,37 @@ function enlivenEditorial(plan: Plan, r: R) {
   });
   if (!plan.title && S[0]) plan.title = (S[0].editorial?.head ?? '').split(/\s+/).slice(0, 4).join(' ');
   if (!plan.outro && S.length) plan.outro = (S[S.length - 1].editorial?.head ?? '').split(/\s+/).slice(0, 5).join(' ');
+  return plan;
+}
+
+// ---------- pixel-rpg: pilih shot dari isi kalimat bila Gemini tidak mengisi, cegah shot kembar beruntun ----------
+const PX_RULES: [RegExp, string][] = [
+  [/\b(masalah|musuh|lawan|serang|hutang|utang|gagal|bahaya|ancam|krisis|inflasi|sakit|takut|melawan|perang|tantangan|rintangan|godaan)/i, 'battle'],
+  [/\b(pilih|pilihan|langkah|cara|tips|pertama|kedua|ketiga|opsi|atau)\b/i, 'menu'],
+  [/\b(naik|berhasil|sukses|hasil|tumbuh|meningkat|level|menang|kaya|untung|bisa)\b/i, 'levelup'],
+  [/\b(dulu|kecil|kenangan|masa lalu|kampung|desa|ingat|waktu itu)\b/i, 'village'],
+  [/\b(malam|istirahat|teman|sahabat|keluarga|bersama|cerita|nasihat|renung)/i, 'campfire'],
+  [/\b(akhirnya|keputusan|pintu|gerbang|babak|mulai hari ini|siap|berani)/i, 'gate'],
+  [/\b(temukan|menemukan|rahasia|kunci|inti|penting|tujuan|impian|mimpi)/i, 'shrine'],
+];
+const PX_ORDER = ['corridor', 'battle', 'menu', 'campfire', 'levelup', 'village', 'shrine', 'gate'];
+function enlivenPixel(plan: Plan, r: R) {
+  const S = plan.scenes; let prev = '', prev2 = '';
+  S.forEach((sc, i) => {
+    const tx = textOf(plan, sc); const p: any = sc.pixel ?? (sc.pixel = { shot: '' as any });
+    if (!p.shot || (p.shot === prev && p.shot === prev2)) {
+      let want = i === 0 ? 'corridor' : (PX_RULES.find(([re]) => re.test(tx))?.[1] ?? PX_ORDER[(i + Math.floor(r() * 3)) % PX_ORDER.length]);
+      if (want === prev) want = PX_ORDER.filter(x => x !== prev)[Math.floor(r() * 7)];
+      p.shot = want;
+    }
+    if (!p.who) p.who = p.shot === 'campfire' || r() < .25 ? 'wren' : 'arlo';
+    if (!p.expr) p.expr = /\b(sedih|kehilangan|gagal|sepi|hampa|menyesal)/i.test(tx) ? 'sad' : /\b(senang|bahagia|berhasil|sukses)/i.test(tx) ? 'smile' : p.shot === 'battle' || p.shot === 'gate' ? 'determined' : p.shot === 'village' ? 'wistful' : 'neutral';
+    if (p.shot === 'battle' && !p.msg) { const ws = tx.split(/\s+/), w = ws.find(x => PX_RULES[0][0].test(x) && !/^musuh|^lawan/i.test(x)) ?? ws.find(x => PX_RULES[0][0].test(x)); p.msg = ((w ?? 'MUSUH').replace(/[^\p{L}\p{N}]/gu, '') + ' MUNCUL!').toUpperCase(); }
+    if (p.shot === 'menu' && !(p.items?.length)) { const parts = (tx.includes(':') ? tx.slice(tx.indexOf(':') + 1) : tx).split(/,|\batau\b|\bdan\b|;/).map(x => x.trim().split(/\s+/).slice(0, 3).join(' ')).filter(x => x.length > 1); p.items = (parts.length >= 2 ? parts : ['YA', 'TIDAK']).slice(0, 4).map(x => x.toUpperCase()); }
+    if (p.shot === 'levelup' && !p.level) p.level = 2 + Math.floor(r() * 40);
+    prev2 = prev; prev = p.shot;
+  });
+  if (!plan.title) plan.title = 'PETUALANGAN DIMULAI';
+  if (!plan.outro) plan.outro = 'SAMPAI JUMPA';
   return plan;
 }

@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -142,6 +142,25 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Hook di adegan pertama: layout headline/number dengan bg black atau accent. Adegan terakhir sebelum penutup: quote atau headline.
 - JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
     sample: { orientation: 'vertical', duration: 4, style: 'editorial', scenes: [{ start: 0, end: 4, text: '70 persen orang gagal menabung karena hal ini.', bg: 'plain', actors: [], editorial: { layout: 'number', number: '70%', head: 'gagal menabung', emph: 'gagal', sub: 'karena satu kebiasaan kecil', icon: 'piggy', accent: 'yellow', bg: 'white' } }] }, sampleT: 3.2,
+  },
+  'pixel-rpg': {
+    id: 'pixel-rpg', name: '16-bit Pixel RPG', tagline: 'Game RPG retro: dialog mengetik, pertarungan, menu save', ready: true, subtitles: false,
+    desc: 'Seperti game RPG 16-bit: layar piksel 320×180, kotak dialog biru yang mengetik kalimat, potret tokoh, lorong kristal, gerbang raksasa, kenangan 4-warna & 8-bit, pertarungan, menu SAVE, LEVEL UP. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: SANS, size: 50, color: '#FFFFFF', stroke: '#000000', strokeW: 10, y: .86 },
+    promptRules: `- Video ini bergaya GAME RPG PIKSEL 16-bit. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat naskah otomatis tampil di kotak dialog game.
+- Tingkat atas JSON: "title" = judul game 2–4 kata (tampil sebelum suara, huruf besar), "outro" = 2–5 kata penutup (layar akhir "CONTINUE").
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "pixel":
+  {"shot":"corridor|shrine|gate|village|campfire|battle|menu|levelup", "who":"arlo|wren|none", "expr":"neutral|wistful|smile|sad|determined",
+   "palette":"full|faded|gb|nes", "msg":"teks pendek HURUF BESAR ≤22 huruf", "items":["≤4 pilihan pendek"], "level":angka, "transition":"mosaic|fade|swirl|flash|cut"}
+- Arti shot: corridor = pahlawan berjalan di lorong kuno (awal perjalanan, mencari, proses); shrine = berdiri di depan kristal bercahaya (penemuan, momen penting, tujuan);
+  gate = gerbang raksasa terbuka, kamera menengadah (tantangan besar, keputusan, babak baru); village = kenangan desa 4-warna hijau seperti Game Boy (masa lalu, masa kecil, asal-usul);
+  campfire = api unggun malam 8-bit (istirahat, renungan, kebersamaan, nasihat); battle = pertarungan melawan bayangan, "msg" = nama serangan/masalah (mis. "INFLASI MENYERANG!") (konflik, masalah, rintangan);
+  menu = jendela pilihan RPG, "msg" = judul menu, "items" = 2–4 pilihan/langkah dari kalimat (pilihan, daftar, langkah, tips); levelup = bar EXP penuh lalu "LEVEL UP!", "msg" = nama hal yang naik (mis. "TABUNGAN") (hasil, kemajuan, sukses).
+- who: arlo = pemuda berpedang, wren = gadis penyihir; "none" = narator tanpa potret. expr sesuai perasaan kalimat.
+- palette: faded = abu-biru sendu (masa kini yang hampa), full = warna penuh, gb = 4 warna hijau (kenangan lama), nes = 8-bit (kenangan). Biarkan kosong bila ragu.
+- VARIASI: jangan pakai shot yang sama lebih dari 2 kali berturut-turut; masalah → battle, pilihan/langkah → menu, hasil → levelup, kenangan → village/campfire, awal → corridor, klimaks → gate/shrine.
+- JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
+    sample: { orientation: 'horizontal', duration: 5, style: 'pixel-rpg', scenes: [{ start: 0, end: 5, text: 'Setiap petualangan dimulai dari satu langkah kecil.', bg: 'plain', actors: [], pixel: { shot: 'corridor', who: 'arlo', expr: 'determined' } }] } as any, sampleT: 3.4,
   },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----

@@ -28,6 +28,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   papercut: { voice: 'Aoede', tone: 'hangat seperti pendongeng', write: 'Gaya dongeng: "Dahulu kala…", tokoh, konflik, dan pesan moral di akhir.' },
   map: { voice: 'Charon', tone: 'narator dokumenter yang tenang dan berwibawa', write: 'Gaya dokumenter sejarah: sebut tempat, tahun, dan pergerakan (dari mana ke mana). Urut waktu.' },
   editorial: { voice: 'Charon', tone: 'jelas, yakin, seperti presenter explainer profesional', write: 'Struktur: HOOK di kalimat pertama (fakta/angka/pertanyaan yang memancing), lalu 2–3 poin inti, lalu penutup yang menancap. Kalimat pendek dan padat. Angka, singkatan, dan istilah asing ditulis agar mudah dibaca mesin suara (mis. "tujuh puluh persen" boleh ditulis "70 persen"). Jangan mengarang data.' },
+  'pixel-rpg': { voice: 'Puck', tone: 'seperti narator game petualangan, hangat dan bersemangat', write: 'Bingkai isi seperti perjalanan RPG: awal perjalanan, rintangan/musuh (masalah), pilihan, naik level (hasil), dan pesan penutup. Kalimat pendek-pendek (±8–14 kata), mudah dibaca di kotak dialog.' },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };
 
