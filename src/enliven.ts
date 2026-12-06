@@ -73,6 +73,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   const style = plan.style ?? 'flat';
   if (style === 'map') return enlivenMap(plan);
   if (style === 'kinetic') return enlivenKinetic(plan, r);
+  if (style === 'editorial') return enlivenEditorial(plan, r);
   if (style === 'whiteboard') enlivenWhiteboard(plan, r);
   const S = plan.scenes;
 
@@ -253,5 +254,34 @@ function enlivenKinetic(plan: Plan, r: R) {
     while (icons.length < 6) { const g = pickOf(r, GEN); if (!icons.includes(g)) icons.push(g); }
     k.icons = icons;
   });
+  return plan;
+}
+
+// ---------- editorial: lengkapi tata letak, ikon, variasi warna & transisi ----------
+const ED_LAYOUTS = ['headline', 'number', 'split', 'list', 'quote', 'compare'] as const;
+const ED_TRANS = ['wipe', 'circle', 'whip', 'scale', 'bars'] as const;
+const STOP = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'akan', 'juga', 'ada', 'tidak', 'bisa', 'kita', 'kamu', 'anda', 'saya', 'karena', 'jadi', 'atau', 'pada', 'dalam', 'lebih', 'sudah', 'masih', 'agar', 'supaya', 'kalau', 'jika', 'bahwa', 'adalah', 'para', 'saat', 'tapi', 'namun', 'sangat', 'banyak', 'hanya', 'begitu', 'semua', 'mereka', 'kami', 'dia', 'ia', 'lagi', 'pun', 'nya']);
+function enlivenEditorial(plan: Plan, r: R) {
+  const S = plan.scenes; let prevLay = '', prevBg = '';
+  S.forEach((sc, i) => {
+    const e = sc.editorial ?? (sc.editorial = {}); const tx = textOf(plan, sc); const words = tx.split(/\s+/).filter(Boolean);
+    const num = tx.match(/(Rp\s?)?\d+(?:[.,]\d+)*\s?(%|persen|x|kali|juta|ribu|miliar|triliun|tahun|jam|menit|detik|hari|kg|km)?/i);
+    if (!e.head) { const key = words.filter(w => !STOP.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))); e.head = (key.length >= 2 ? key : words).slice(0, words.length <= 6 ? 6 : 5).join(' ').replace(/[.,!?;:]+$/, ''); }
+    if (!e.layout || e.layout === prevLay) {
+      const want = num && !e.number ? 'number' : /\b(vs|versus|dibanding|daripada|dulu|sekarang|bukan)\b/i.test(tx) ? 'compare' : /\b(pertama|kedua|ketiga|langkah|cara|tips|yaitu)\b/i.test(tx) ? 'list' : i === S.length - 1 ? 'quote' : i % 2 ? 'split' : 'headline';
+      e.layout = want !== prevLay ? want : (ED_LAYOUTS.filter(l => l !== prevLay && l !== 'list' && l !== 'compare')[Math.floor(r() * 3)]);
+    }
+    if (e.layout === 'number' && !e.number) { if (num) e.number = num[0].replace(/\s?persen/i, '%').trim(); else e.layout = 'headline'; }
+    if (e.layout === 'list' && !(e.items?.length)) { const parts = tx.split(/,|\bdan\b|;/).map(x => x.trim()).filter(x => x.split(/\s+/).length <= 7 && x.length > 2); if (parts.length >= 2) e.items = parts.slice(0, 3); else e.layout = 'headline'; }
+    if (e.layout === 'compare' && (e.items?.length ?? 0) < 2) { const parts = tx.split(/\b(?:vs|versus|dibanding|daripada|bukan)\b|,/i).map(x => x.trim()).filter(Boolean); if (parts.length >= 2) e.items = parts.slice(0, 2).map(x => x.split(/\s+/).slice(0, 6).join(' ')); else e.layout = 'split'; }
+    if (!e.icon) { for (const w of tx.toLowerCase().split(/[^a-z0-9-]+/)) { if (w.length < 3) continue; const m = matchProp(w); if (m && m !== 'question') { e.icon = m; break; } } }
+    if (!e.icon && (e.layout === 'split' || e.layout === 'headline')) e.icon = pickOf(r, ['bulb', 'chart-up', 'check', 'rocket', 'target', 'clock', 'sparkle'].filter(x => matchProp(x)));
+    if (!e.accent) e.accent = (['yellow', 'yellow', 'orange', 'lime', 'cyan', 'pink'] as const)[Math.floor(i / 3 + (r() < .3 ? 1 : 0)) % 6];
+    if (!e.bg || e.bg === prevBg && e.bg !== 'white') e.bg = i === 0 ? (r() < .5 ? 'black' : 'accent') : r() < .15 ? 'black' : r() < .12 ? 'accent' : r() < .5 ? 'white' : 'gray';
+    if (!e.transition) e.transition = ED_TRANS[(i + Math.floor(r() * 2)) % ED_TRANS.length];
+    prevLay = e.layout!; prevBg = e.bg!;
+  });
+  if (!plan.title && S[0]) plan.title = (S[0].editorial?.head ?? '').split(/\s+/).slice(0, 4).join(' ');
+  if (!plan.outro && S.length) plan.outro = (S[S.length - 1].editorial?.head ?? '').split(/\s+/).slice(0, 5).join(' ');
   return plan;
 }

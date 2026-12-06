@@ -11,6 +11,7 @@ import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
 import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
+import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial } from './editorial';
 import { resolvePlace, scanAll, Resolved } from './places';
 import { drawWavingFlag, hasFlag, REGION_FLAG } from './flags';
 import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC, countryAt, drawConvoyIcon } from './map';
@@ -66,6 +67,7 @@ export interface Scene {
   /** whiteboard: tarik panah dari area sebelumnya */ connect?: boolean;
   /** gaya Peta: isi peta adegan ini */ map?: MapSpec;
   /** gaya Kinetic Typography */ kinetic?: KineticSpec;
+  /** gaya Editorial */ editorial?: EditorialSpec;
   /** latar luas bersambung */ set?: WideSet;
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
@@ -82,6 +84,7 @@ export interface Plan {
   /** tampilkan subtitle? */ showSubtitles?: boolean;
   /** whiteboard: 'dark' (papan kapur hijau gelap) atau 'white' (papan putih) */ board?: 'dark' | 'white';
   /** whiteboard: kamera menjauh di akhir (default ya) */ wbZoomOut?: boolean;
+  /** editorial: judul kartu pembuka & kalimat kartu penutup */ title?: string; outro?: string;
   /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
 }
 
@@ -453,6 +456,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   } else lastPaper.ctx = null;
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
+  if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, { title: plan.title, outro: plan.outro, duration: plan.duration, introEnd: plan.title ? (plan.voOffset ?? 1) : 0, outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration }, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (RS.mode === 'whiteboard') { setBoard(plan.board); return renderWhiteboard(ctx, plan, t); }
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
@@ -490,13 +494,13 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined };
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -530,6 +534,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
 /** SFX otomatis dari isi Plan */
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];
+  if (plan.style === 'editorial') return editorialCues(plan.scenes, plan).map(c => ({ t: c.t, name: c.kind === 'pop' ? 'pop' : 'whoosh-soft', gain: c.kind === 'pop' ? .5 : .8 } as SfxEvent));
   if (plan.style === 'kinetic') { plan.scenes.forEach((s, i) => { if (i < plan.scenes.length - 1 && s.kinetic?.transition !== 'cut') out.push({ t: s.end - .3, name: 'whoosh-soft' }); if (s.kinetic?.anim === 'stamp') out.push({ t: s.start + .1, name: 'hit', gain: .6 }); }); return out; }
   if (plan.style === 'whiteboard') { // goresan spidol tiap gambar & kata kunci, desis saat kamera bergeser
     plan.scenes.forEach((s, i) => { const { times, kw } = wbTimeline(s); if (i > 0) out.push({ t: s.start - .15, name: 'whoosh-soft', gain: .6 });
@@ -916,6 +921,7 @@ function cleanStage(g: any): StageSpec | undefined {
   const cols = Array.isArray(g.colors) ? g.colors.map(hex).filter(Boolean) : [];
   return { small: !!g.small || undefined, kind: g.kind, text: typeof g.text === 'string' ? g.text.slice(0, 18) : undefined, colors: cols.length >= 2 ? [cols[0], cols[1]] : undefined, enterAt: g.enterAt != null && isFinite(+g.enterAt) ? +g.enterAt : undefined, side: g.side === 'left' ? 'left' : 'right' };
 }
+function cleanEd(k: any): EditorialSpec | undefined { const e = cleanEditorial(k); if (e?.icon) e.icon = PROPS_ALL[e.icon] ? e.icon : matchProp(e.icon) ?? undefined; return e; }
 function cleanKinetic(k: any): KineticSpec | undefined {
   if (!k || typeof k !== 'object') return undefined;
   return { emphasis: Array.isArray(k.emphasis) ? k.emphasis.filter((x: any) => typeof x === 'string').slice(0, 4) : undefined,

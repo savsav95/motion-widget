@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -127,6 +127,22 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Tambahkan "icons": 0–2 nama benda dari pustaka yang mendukung makna kalimat (mis. kalimat tentang uang → ["coins"], waktu → ["clock"], ide → ["bulb"], target → ["chart-up","check"], hati/perasaan → ["heart","brain"], usaha → ["dumbbell"]). Minimal 2 dari 3 adegan punya ikon agar visual tidak hanya teks. Jangan pakai ikon yang tidak relevan.`,
     sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'yellow', icons: ['clock', 'check'] } }] }, sampleT: 4.2,
   },
+  editorial: {
+    id: 'editorial', name: 'Editorial Explainer', tagline: 'Motion graphic modern & premium', ready: true, subtitles: false,
+    desc: 'Gaya majalah modern: tipografi hitam tebal, satu warna aksen, angka besar, ikon cut-out, transisi wipe/lingkaran/whip. Ada kartu judul & penutup. Cocok untuk penjelasan, fakta, bisnis, tips.',
+    subtitle: { font: SANS, size: 50, color: '#121212', stroke: '#FFFFFF', strokeW: 10, y: .86 },
+    promptRules: `- Video ini MOTION GRAPHIC EDITORIAL (gaya majalah modern, minimalis, premium). Tidak ada tokoh/latar kartun (actors kosong, bg "plain").
+- Isi di tingkat atas JSON: "title" = judul pembuka 2–5 kata yang memancing (tampil sebelum suara mulai), "outro" = kalimat penutup 2–6 kata yang menancap (ringkasan/ajakan).
+- Buat 1 adegan per kalimat naskah (start/end sama dengan kalimatnya). Setiap adegan WAJIB punya objek "editorial":
+  {"layout":"headline|number|split|list|quote|compare", "head":"2–6 kata INTI yang diambil dari kalimat (ejaan persis, jangan paragraf)", "emph":"1 kata dari head yang disorot warna aksen",
+   "sub":"teks pendukung pendek ≤10 kata (opsional)", "number":"angka besar, mis. 70%, 3x, Rp2 juta (wajib untuk layout number)", "items":["≤3 butir pendek untuk list; tepat 2 sisi untuk compare"],
+   "icon":"nama benda dari pustaka yang mewakili makna", "accent":"yellow|orange|lime|cyan|pink", "bg":"white|gray|black|accent", "transition":"wipe|circle|whip|scale|bars|cut"}
+- Pilih layout sesuai isi: ada angka/persen/data → number; ada beberapa poin/langkah → list; perbandingan/dulu vs sekarang → compare; kutipan/pesan kuat → quote; benda/konsep utama → split; selain itu headline.
+- VARIASI: jangan pakai layout yang sama dua kali berturut-turut; ganti bg sesekali (kebanyakan white/gray, sesekali black atau accent untuk penekanan); accent tetap satu keluarga warna (boleh berganti tiap 2–3 adegan); variasikan transition.
+- Hook di adegan pertama: layout headline/number dengan bg black atau accent. Adegan terakhir sebelum penutup: quote atau headline.
+- JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
+    sample: { orientation: 'vertical', duration: 4, style: 'editorial', scenes: [{ start: 0, end: 4, text: '70 persen orang gagal menabung karena hal ini.', bg: 'plain', actors: [], editorial: { layout: 'number', number: '70%', head: 'gagal menabung', emph: 'gagal', sub: 'karena satu kebiasaan kecil', icon: 'piggy', accent: 'yellow', bg: 'white' } }] }, sampleT: 3.2,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -199,7 +215,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -207,7 +223,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

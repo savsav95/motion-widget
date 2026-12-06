@@ -27,6 +27,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   caveman: { voice: 'Fenrir', tone: 'jenaka dan bersemangat', write: 'Bandingkan kehidupan manusia purba dengan zaman sekarang secara lucu, atau ceritakan asal-usul sesuatu.' },
   papercut: { voice: 'Aoede', tone: 'hangat seperti pendongeng', write: 'Gaya dongeng: "Dahulu kala…", tokoh, konflik, dan pesan moral di akhir.' },
   map: { voice: 'Charon', tone: 'narator dokumenter yang tenang dan berwibawa', write: 'Gaya dokumenter sejarah: sebut tempat, tahun, dan pergerakan (dari mana ke mana). Urut waktu.' },
+  editorial: { voice: 'Charon', tone: 'jelas, yakin, seperti presenter explainer profesional', write: 'Struktur: HOOK di kalimat pertama (fakta/angka/pertanyaan yang memancing), lalu 2–3 poin inti, lalu penutup yang menancap. Kalimat pendek dan padat. Angka, singkatan, dan istilah asing ditulis agar mudah dibaca mesin suara (mis. "tujuh puluh persen" boleh ditulis "70 persen"). Jangan mengarang data.' },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };
 
