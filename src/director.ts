@@ -93,7 +93,7 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 const L = (arr: readonly string[]) => arr.join(', ');
 
 /** gaya Lemo: kunci objek per adegan */
-const LEMO_KEY: Record<string, string> = { 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
+const LEMO_KEY: Record<string, string> = { 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -109,6 +109,7 @@ const FIT_USE: Record<StyleId, string> = {
   'blueprint': "penjelasan cara kerja, rencana, bisnis, produk, teknik, proses langkah demi langkah, startup, penemuan",
   'dataviz': "data, statistik, angka, survei, ekonomi, keuangan, perbandingan, tren, laporan, riset",
   'silent-film': "cerita lucu, kisah klasik, nostalgia, sejarah, dongeng, kisah moral, komedi, zaman dulu",
+  'ukiyoe': "perjalanan hidup, kisah inspiratif, sejarah Jepang, filosofi, alam, puisi, refleksi diri",
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');

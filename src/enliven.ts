@@ -351,6 +351,11 @@ function enlivenWatercolor(plan: Plan, r: R) {
 
 // ---------- gaya Lemo lain: pilih shot dari kata kunci, urutan cadangan, tanpa shot kembar beruntun ----------
 const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order: string[]; first?: string; last?: string; title?: string }> = {
+  ukiyoe: { key: 'ukiyoe', first: 'field', last: 'mountain', order: ['field', 'rain', 'tea', 'sea', 'wave', 'mountain', 'scroll'], rules: [
+    [/\b(hujan|sedih|rintang|susah|sulit|berat|air mata)/i, 'rain'], [/\b(istirahat|teh|jeda|renung|duduk|tenang)/i, 'tea'],
+    [/\b(badai|krisis|ombak|gelombang|bencana|kejutan|hantam|runtuh)/i, 'wave'], [/\b(angin|firasat|tegang|cemas|laut|pantai)/i, 'sea'],
+    [/\b(gunung|puncak|tujuan|berhasil|sampai|tercapai|akhirnya)/i, 'mountain'], [/\b(siap|persiapan|membangun|menyusun|merancang)/i, 'print'],
+    [/\b(kesimpulan|ringkas|semua itu|pada akhirnya)/i, 'scroll'], [/\b(mulai|langkah|jalan|pagi|perjalanan)/i, 'field']] },
   'silent-film': { key: 'silent', first: 'bakery', last: 'iris', order: ['bakery', 'chase', 'market', 'roll', 'tender'], rules: [
     [/\b(kejar|lari|buru|hilang|kabur|pergi)/i, 'chase'], [/\b(kacau|ribut|pasar|sial|masalah|polisi|tabrak|jatuh)/i, 'market'],
     [/\b(pelan|menggelinding|berhenti|bertemu|takdir)/i, 'roll'], [/\b(hening|diam|sunyi|tiba-tiba)/i, 'sil'],
