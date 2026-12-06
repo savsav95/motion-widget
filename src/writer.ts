@@ -34,6 +34,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   'dataviz': { voice: "Charon", tone: "tenang, jelas seperti pembawa berita data", write: "Tulis naskah cerita data: sebut angka yang jelas dan nyata (tahun, persen, jumlah), satu fakta per kalimat, bandingkan dan beri makna. Jangan mengarang angka; bila tidak yakin, tulis tanpa angka." },
   'silent-film': { voice: "Orus", tone: "hangat seperti pendongeng tua di bioskop lama", write: "Tulis naskah kisah pendek bergaya film bisu: kalimat pendek, jelas, sedikit jenaka, ada kejadian lucu, kejar-kejaran, lalu akhir yang hangat." },
   'ukiyoe': { voice: "Orus", tone: "tenang dan bijak seperti pendongeng", write: "Tulis naskah seperti kisah perjalanan seorang pengembara: kalimat tenang dan puitis, ada rintangan (hujan, ombak) lalu tujuan tercapai (gunung)." },
+  'shadow-puppet': { voice: "Orus", tone: "berwibawa seperti dalang bercerita", write: "Tulis naskah seperti dalang bercerita: kalimat pendek dan berirama, ada masalah besar, pahlawan datang, aksi, lalu pelajaran bijak di akhir." },
   'pixel-rpg': { voice: 'Puck', tone: 'seperti narator game petualangan, hangat dan bersemangat', write: 'Bingkai isi seperti perjalanan RPG: awal perjalanan, rintangan/musuh (masalah), pilihan, naik level (hasil), dan pesan penutup. Kalimat pendek-pendek (±8–14 kata), mudah dibaca di kotak dialog.' },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };

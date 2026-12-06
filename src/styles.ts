@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -245,6 +245,20 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: field → rain → tea → sea → wave → mountain → scroll. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'ukiyoe', scenes: [{ start: 0, end: 6, text: 'Perjalanan panjang dimulai dari satu langkah kecil.', bg: 'plain', actors: [], ukiyoe: { shot: 'wave' } }] } as any, sampleT: 4.4,
   },
+  'shadow-puppet': {
+    id: 'shadow-puppet', name: 'Wayang Bayangan', tagline: 'Teater bayangan kulit berwarna di layar kain, disinari lampu minyak', ready: true, subtitles: false,
+    desc: 'Pertunjukan bayangan kulit berukir: boneka berwarna dengan tongkat, layar kain bercahaya lampu minyak, panggung kayu & penonton, sang pemanah dan sepuluh matahari, tanah terbakar lalu pulih, serta pemandangan dari balik layar. Kalimat tampil di papan dalang. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '600 {s}px "Cormorant Garamond", serif', size: 48, color: '#f3e2bf', stroke: '#1e0e09', strokeW: 10, y: .9 },
+    promptRules: `- Video ini PERTUNJUKAN WAYANG BAYANGAN (boneka kulit di layar kain bercahaya lampu) tentang seorang pahlawan pemanah dan sepuluh matahari. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil di papan dalang.
+- Tingkat atas JSON: "title" = judul 2–5 kata (di papan judul), "spSub" = anak judul 3–6 kata (boleh kosong), "outro" = kesimpulan 2–7 kata (papan "TAMAT").
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "shadow": {"shot":"house|suns|burn|hero|aim|volley|spare|heal|backstage"}
+- Arti shot: house = panggung & lampu dinyalakan (pembuka, suasana); suns = sepuluh matahari muncul (masalah datang bertubi-tubi, berlebihan, serakah);
+  burn = sungai mendidih, tanah terbakar (bencana, krisis, dampak buruk); hero = pemanah masuk & berpose gagah (pahlawan/tokoh datang, tekad);
+  aim = menarik busur, panah pertama (fokus, keputusan penting); volley = panah beruntun, matahari padam (aksi cepat, menyelesaikan masalah satu per satu);
+  spare = busur diturunkan, satu matahari disisakan (menahan diri, secukupnya, bijak); heal = sungai & pohon pulih (pulih, harapan, damai); backstage = di balik layar, tangan dalang (rahasia, refleksi, pelajaran).
+- Urutan alami: house → suns → burn → hero → aim → volley → spare → heal → backstage. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'shadow-puppet', scenes: [{ start: 0, end: 6, text: 'Sang pemanah datang dengan tekad bulat.', bg: 'plain', actors: [], shadow: { shot: 'aim' } }] } as any, sampleT: 3.2,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -271,7 +285,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut'] },
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
-  { name: 'Seni Klasik Dunia', ids: ['ukiyoe'] },
+  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'shadow-puppet'] },
   { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon'] },
 ];
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
@@ -331,7 +345,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -339,7 +353,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

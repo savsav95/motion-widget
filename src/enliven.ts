@@ -351,6 +351,11 @@ function enlivenWatercolor(plan: Plan, r: R) {
 
 // ---------- gaya Lemo lain: pilih shot dari kata kunci, urutan cadangan, tanpa shot kembar beruntun ----------
 const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order: string[]; first?: string; last?: string; title?: string }> = {
+  'shadow-puppet': { key: 'shadow', first: 'house', last: 'heal', order: ['house', 'suns', 'burn', 'hero', 'aim', 'volley', 'spare', 'heal', 'backstage'], rules: [
+    [/\b(terlalu banyak|berlebih|serakah|bertubi|sepuluh|banyak sekali)/i, 'suns'], [/\b(bencana|krisis|terbakar|panas|kering|rusak|hancur)/i, 'burn'],
+    [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
+    [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
+    [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
   ukiyoe: { key: 'ukiyoe', first: 'field', last: 'mountain', order: ['field', 'rain', 'tea', 'sea', 'wave', 'mountain', 'scroll'], rules: [
     [/\b(hujan|sedih|rintang|susah|sulit|berat|air mata)/i, 'rain'], [/\b(istirahat|teh|jeda|renung|duduk|tenang)/i, 'tea'],
     [/\b(badai|krisis|ombak|gelombang|bencana|kejutan|hantam|runtuh)/i, 'wave'], [/\b(angin|firasat|tegang|cemas|laut|pantai)/i, 'sea'],
