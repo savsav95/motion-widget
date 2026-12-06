@@ -356,6 +356,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'urban-sketch': { key: 'sketch', first: 'bench', last: 'page', order: ['bench', 'park', 'gust', 'chase', 'lamp', 'trees', 'sky', 'fall', 'dive', 'wave', 'page'], rules: [
+    [/\b(duduk|bangku|sore|berdua|bersama)/i, 'bench'], [/\b(taman|kota|suasana|hari itu|biasa)/i, 'park'], [/\b(angin|tiba-tiba|terbang|terbawa)/i, 'gust'],
+    [/\b(mengejar|berlari|nyaris|hampir)/i, 'chase'], [/\b(melompat|lompat|mencoba lagi)/i, 'lamp'], [/\b(pohon|terus|tak menyerah|pantang)/i, 'trees'],
+    [/\b(tinggi|langit|seluruh|dari atas)/i, 'sky'], [/\b(hening|jatuh|turun|detik)/i, 'fall'], [/\b(menangkap|tertangkap|berhasil|kolam)/i, 'dive'],
+    [/\b(melambai|tertawa|senyum|bahagia|lega)/i, 'wave'], [/\b(kenangan|halaman|catatan|akhirnya)/i, 'page']] },
   'cel-anime-80s': { key: 'cel', first: 'crane', last: 'smile', order: ['crane', 'tape', 'eyes', 'side', 'rear', 'bust', 'wheel', 'highway', 'bridge', 'throttle', 'charge', 'jump', 'land', 'dawnride', 'handoff', 'deck', 'liftoff', 'smile'], rules: [
     [/\b(kota|malam|hujan|dahulu)/i, 'crane'], [/\b(kaset|paket|barang|pesan|misi)/i, 'tape'], [/\b(mata|siap|fokus|bertekad)/i, 'eyes'],
     [/\b(melaju|motor|berangkat|perjalanan|pergi)/i, 'side'], [/\b(maju|menembus|lorong|terus)/i, 'rear'], [/\b(wajah|berpikir|serius|diam)/i, 'bust'],
