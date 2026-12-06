@@ -356,6 +356,12 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'scifi-toon': { key: 'scifi', first: 'pot', last: 'toss', order: ['pot', 'two', 'plan', 'portal', 'jelly', 'nope', 'mug', 'scream', 'montage', 'normal', 'home', 'alive', 'decaf', 'toss'], rules: [
+    [/\b(habis|kosong|tetes|masalah kecil)/i, 'pot'], [/\b(asisten|gugup|cemas|berdua)/i, 'two'], [/\b(ide|rencana|memutuskan|remote)/i, 'plan'],
+    [/\b(portal|berangkat|melompat|petualangan)/i, 'portal'], [/\b(aneh|asing|jeli|dunia lain|dimensi)/i, 'jelly'], [/\b(tidak|gagal|jijik|menolak)/i, 'nope'],
+    [/\b(kacau|makin aneh|terbalik)/i, 'mug'], [/\b(panik|menjerit|ngeri|takut)/i, 'scream'], [/\b(satu per satu|berganti|banyak pilihan|cepat)/i, 'montage'],
+    [/\b(akhirnya|normal|berhasil|lega)/i, 'normal'], [/\b(pulang|menikmati|menyeruput)/i, 'home'], [/\b(kejutan|ternyata hidup|wajah|menyapa)/i, 'alive'],
+    [/\b(ternyata|kecewa|salah|tanpa kafein)/i, 'decaf'], [/\b(lagi|sekali lagi|tak menyerah|ulang)/i, 'toss']] },
   'urban-sketch': { key: 'sketch', first: 'bench', last: 'page', order: ['bench', 'park', 'gust', 'chase', 'lamp', 'trees', 'sky', 'fall', 'dive', 'wave', 'page'], rules: [
     [/\b(duduk|bangku|sore|berdua|bersama)/i, 'bench'], [/\b(taman|kota|suasana|hari itu|biasa)/i, 'park'], [/\b(angin|tiba-tiba|terbang|terbawa)/i, 'gust'],
     [/\b(mengejar|berlari|nyaris|hampir)/i, 'chase'], [/\b(melompat|lompat|mencoba lagi)/i, 'lamp'], [/\b(pohon|terus|tak menyerah|pantang)/i, 'trees'],
