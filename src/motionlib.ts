@@ -19,6 +19,7 @@ import { SilentSpec, renderSilent, cleanSilent, silentCues } from './lemo/silent
 import { UkiyoeSpec, renderUkiyoe, cleanUkiyoe, ukiyoeCues } from './lemo/ukiyoe/index';
 import { ShadowSpec, renderShadow, cleanShadow, shadowCues } from './lemo/shadow-puppet/index';
 import { GlassSpec, renderGlass, cleanGlass, glassCues } from './lemo/stained-glass/index';
+import { RisoSpec, renderRiso, cleanRiso, risoCues } from './lemo/risograph/index';
 import { PixelSpec, renderPixelRpg, cleanPixel, pixelCues } from './lemo/pixel-rpg/index';
 import { WatercolorSpec, renderWatercolor, cleanWatercolor, watercolorCues } from './lemo/watercolor/index';
 import { resolvePlace, scanAll, Resolved } from './places';
@@ -84,6 +85,7 @@ export interface Scene {
   /** gaya ukiyoe (Lemo-Opuscar) */ ukiyoe?: UkiyoeSpec;
   /** gaya shadow-puppet (Lemo-Opuscar) */ shadow?: ShadowSpec;
   /** gaya stained-glass (Lemo-Opuscar) */ glass?: GlassSpec;
+  /** gaya risograph (Lemo-Opuscar) */ riso?: RisoSpec;
   /** gaya Pixel RPG (Lemo-Opuscar) */ pixel?: PixelSpec;
   /** gaya Watercolor (Lemo-Opuscar) */ watercolor?: WatercolorSpec;
   /** latar luas bersambung */ set?: WideSet;
@@ -486,6 +488,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if (plan.style === 'ukiyoe') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderUkiyoe(ctx, plan, t, F.W, F.H); const sty = STYLES['ukiyoe']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'shadow-puppet') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderShadow(ctx, plan, t, F.W, F.H); const sty = STYLES['shadow-puppet']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'stained-glass') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderGlass(ctx, plan, t, F.W, F.H); const sty = STYLES['stained-glass']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'risograph') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderRiso(ctx, plan, t, F.W, F.H); const sty = STYLES['risograph']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'pixel-rpg') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderPixelRpg(ctx, plan, t, F.W, F.H); }
   if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, { title: plan.title, outro: plan.outro, duration: plan.duration, introEnd: plan.title ? (plan.voOffset ?? 1) : 0, outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration }, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
@@ -531,7 +534,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), glass: cleanGlass(s.glass), shadow: cleanShadow(s.shadow), ukiyoe: cleanUkiyoe(s.ukiyoe), silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: cleanBlueprint(s.blueprint), neon: cleanNeon(s.neon), watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), riso: cleanRiso(s.riso), glass: cleanGlass(s.glass), shadow: cleanShadow(s.shadow), ukiyoe: cleanUkiyoe(s.ukiyoe), silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: cleanBlueprint(s.blueprint), neon: cleanNeon(s.neon), watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -573,6 +576,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
   if (plan.style === 'ukiyoe') return ukiyoeCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'shadow-puppet') return shadowCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'stained-glass') return glassCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'risograph') return risoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'pixel-rpg') return pixelCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'typing' ? .35 : c.kind === 'tick' ? .5 : .8 } as SfxEvent));
   if (plan.style === 'editorial') return editorialCues(plan.scenes, plan).map(c => ({ t: c.t, name: c.kind === 'pop' ? 'pop' : 'whoosh-soft', gain: c.kind === 'pop' ? .5 : .8 } as SfxEvent));
   if (plan.style === 'kinetic') { plan.scenes.forEach((s, i) => { if (i < plan.scenes.length - 1 && s.kinetic?.transition !== 'cut') out.push({ t: s.end - .3, name: 'whoosh-soft' }); if (s.kinetic?.anim === 'stamp') out.push({ t: s.start + .1, name: 'hit', gain: .6 }); }); return out; }

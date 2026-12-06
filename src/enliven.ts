@@ -356,6 +356,12 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'risograph': { key: 'riso', first: 'street', last: 'pull', order: ['street', 'bakery', 'park', 'pigeons', 'passenger', 'sun', 'stop', 'share', 'pull'], rules: [
+    [/\b(bel|berdering|panggilan|alarm|bangun)/i, 'bell'], [/\b(pagi|kota|rutinitas|setiap hari|berangkat|bersepeda)/i, 'street'],
+    [/\b(toko|roti|warung|membeli|menerima|usaha|jualan)/i, 'bakery'], [/\b(taman|lapang|luas|tempat baru)/i, 'park'],
+    [/\b(burung|merpati|terbang|ramai|kerumunan|bebas)/i, 'pigeons'], [/\b(teman|ikut|menumpang|tak terduga|tiba-tiba)/i, 'passenger'],
+    [/\b(berubah|perubahan|puncak|matahari|cerah)/i, 'sun'], [/\b(berhenti|merenung|diam|sadar|sungai)/i, 'stop'],
+    [/\b(berbagi|bersama|makan|kebersamaan|memberi)/i, 'share'], [/\b(ternyata|gambaran|akhirnya|kesimpulan|selalu)/i, 'pull']] },
   'stained-glass': { key: 'glass', first: 'window', last: 'night', order: ['window', 'knight', 'journey', 'duel', 'blow', 'ember', 'mend', 'night'], rules: [
     [/\b(tugas|misi|tekad|bertekad|diutus|bersumpah)/i, 'knight'], [/\b(perjalanan|berjalan|melewati|waktu berlalu|proses)/i, 'journey'],
     [/\b(bertarung|berperang|melawan|konflik|bertengkar|bersaing|debat)/i, 'duel'], [/\b(retak|pecah|kesalahan|salah langkah|tiba-tiba|kaget)/i, 'blow'],
