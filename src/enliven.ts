@@ -356,6 +356,12 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'silhouette-rhythm': { key: 'silhouette', first: 'beat', last: 'join', order: ['beat', 'march', 'lineup', 'takeoff', 'leftbehind', 'fall', 'alone', 'ripple', 'path', 'count', 'run', 'freeze', 'climb', 'join'], rules: [
+    [/\b(serempak|semua sama|berbeda|aturan)/i, 'beat'], [/\b(berbaris|berjalan|kikuk|menabrak|tertinggal)/i, 'march'], [/\b(bersiap|matahari terbenam|berbaris rapi)/i, 'lineup'],
+    [/\b(terbang|berangkat|satu per satu|pergi)/i, 'takeoff'], [/\b(ditinggal|tak ada siapa|menoleh)/i, 'leftbehind'], [/\b(jatuh|gagal|tersandung|tercebur)/i, 'fall'],
+    [/\b(sendiri|sepi|sedih|merenung)/i, 'alone'], [/\b(riak|petunjuk|sadar|menemukan)/i, 'ripple'], [/\b(jalan|harapan|langkah demi langkah)/i, 'path'],
+    [/\b(hitung|fokus|siap)/i, 'count'], [/\b(berlari|mencoba lagi|usaha)/i, 'run'], [/\b(puncak|momen|detik itu)/i, 'freeze'],
+    [/\b(berhasil|bebas|naik)/i, 'climb'], [/\b(bersama|seirama|kembali|diterima)/i, 'join']] },
   'impasto': { key: 'impasto', first: 'cello', last: 'chord', order: ['cello', 'square', 'alone', 'giveup', 'splash', 'umbrella', 'lookup', 'street', 'dance', 'chord'], rules: [
     [/\b(musik|lagu|nada|cello|bermain)/i, 'cello'], [/\b(kota|hujan|kelabu|sibuk|bergegas|ramai)/i, 'square'], [/\b(tak ada yang|diabaikan|sendiri|sepi|lewat)/i, 'alone'],
     [/\b(menyerah|berhenti|menunduk|sedih|putus asa)/i, 'giveup'], [/\b(datang|muncul|genangan|langkah kecil)/i, 'splash'], [/\b(payung|warna pertama|tindakan kecil|kejutan)/i, 'umbrella'],

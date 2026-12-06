@@ -93,7 +93,7 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 const L = (arr: readonly string[]) => arr.join(', ');
 
 /** gaya Lemo: kunci objek per adegan */
-const LEMO_KEY: Record<string, string> = { 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
+const LEMO_KEY: Record<string, string> = { 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -123,6 +123,7 @@ const FIT_USE: Record<StyleId, string> = {
   'urban-sketch': "cerita sehari-hari, kota, taman, jalan-jalan, catatan perjalanan, kenangan, romansa ringan, kejadian lucu, gaya hidup santai",
   'scifi-toon': "komedi, sains populer, teknologi, eksperimen, mencoba banyak pilihan, perbandingan produk, cerita absurd, kehidupan sehari-hari yang lucu",
   'impasto': "cerita inspiratif, perubahan kecil berdampak besar, seni dan musik, kepedulian, harapan, kebersamaan, kisah emosional, puisi visual",
+  'silhouette-rhythm': "kerja tim, merasa berbeda, belajar dengan tempo sendiri, bangkit setelah gagal, motivasi, olahraga, musik, persahabatan, cerita tanpa banyak kata",
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
