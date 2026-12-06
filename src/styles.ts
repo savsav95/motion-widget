@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -205,6 +205,32 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: draft → machine → explode → run → (nocloud) → catch → rain → stamp. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 5, style: 'blueprint', title: 'RENCANA HEMAT', scenes: [{ start: 0, end: 5, text: 'Setiap rencana besar dimulai dari satu gambar sederhana.', bg: 'plain', actors: [], blueprint: { shot: 'machine' } }] } as any, sampleT: 4,
   },
+  dataviz: {
+    id: 'dataviz', name: 'Data Storytelling', tagline: 'Grafik digambar pensil di kertas krem, angka dari naskah', ready: true, subtitles: false,
+    desc: 'Kertas krem bertitik, pensil merah–biru menggambar grafik sendiri: garis, batang, pita warna, angka besar, perbandingan, dengan catatan tulisan tangan merah. Angka HANYA diambil dari naskah. Kalimat tampil sebagai keterangan gambar kata demi kata. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '400 {s}px Newsreader, Georgia, serif', size: 46, color: '#2B2723', stroke: '#F6F3EC', strokeW: 10, y: .9 },
+    promptRules: `- Video ini CERITA DATA: tiap kalimat digambar sebagai grafik pensil di kertas krem. Tidak memakai tokoh/latar kartun (actors kosong, bg "plain"). Kalimat otomatis tampil sebagai keterangan di bawah.
+- Tingkat atas JSON: "title" = judul cerita 2–5 kata (huruf biasa), "dvSub" = anak judul 3–7 kata (boleh kosong), "outro" = kesimpulan 2–7 kata.
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "dataviz": {"chart":"line|bar|stripes|number|compare|note","values":[angka],"labels":["..."],"unit":"%|Rp|juta|orang|°C|...","title":"judul grafik 2–6 kata","note":"catatan tangan 2–5 kata","highlight":indeks}
+- ANGKA WAJIB JUJUR: "values" hanya boleh berisi angka yang benar-benar disebut di naskah (kalimat itu atau kalimat dekatnya). DILARANG mengarang angka. Kalimat tanpa angka → chart "note" (values kosong) dengan "note" = inti kalimat 2–5 kata.
+- Pilih chart: 1 angka → number; 2 angka → compare (labels = nama kedua hal); deret waktu 3+ angka → line (labels = tahun/bulan); beberapa kategori → bar; deret panjang perubahan → stripes.
+- "note" = komentar singkat bergaya coretan tangan (mis. "naik terus!", "hampir dua kali lipat"); "highlight" = indeks angka yang paling penting.`,
+    sample: { orientation: 'vertical', duration: 5, style: 'dataviz', scenes: [{ start: 0, end: 5, text: 'Tabungan naik dari 2 juta menjadi 9 juta dalam empat tahun.', bg: 'plain', actors: [], dataviz: { chart: 'line', values: [2, 4, 6, 9], labels: ['2021', '2022', '2023', '2024'], unit: 'juta', title: 'Tabungan per tahun', note: 'naik terus!', highlight: 3 } }] } as any, sampleT: 4.6,
+  },
+  'silent-film': {
+    id: 'silent-film', name: 'Film Bisu 1920-an', tagline: 'Film hitam-putih tua: tirai bioskop, kartu judul, gerak patah-patah', ready: true, subtitles: false,
+    desc: 'Film bisu bergaya 1920-an: gambar tinta hitam-putih/sepia berbutir, kedip & goresan film, gerak "diengkol tangan", tirai beludru yang terbuka, kartu judul art-deco berisi kalimat, iris bulat. Tokoh tukang roti, gadis kecil, polisi & pedagang di jalan dan pasar. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: 'italic 400 {s}px "Old Standard TT", Georgia, serif', size: 50, color: '#ece5d5', stroke: '#0e0d0b', strokeW: 10, y: .9 },
+    promptRules: `- Video ini FILM BISU 1920-an (hitam-putih, komedi slapstick ala zaman dulu). Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain").
+- Tingkat atas JSON: "title" = judul film 2–5 kata (tampil di kartu pembuka), "silentSub" = anak judul 3–7 kata (boleh kosong), "outro" = kalimat penutup 2–7 kata (di kartu "Tamat").
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "silent": {"shot":"bakery|chase|market|roll|sil|tender|iris","card":"none|narr|shout|tender","cardText":"..."}
+- Arti shot: bakery = tukang roti bangga mengangkat roti lalu roti jatuh (awal, kebanggaan, kerja keras, kesalahan kecil); chase = berlari mengejar roti di jalan (mengejar, buru-buru, kehilangan);
+  market = kekacauan di pasar, semangka menimpa polisi (kacau, sial, masalah membesar); roll = roti menggelinding lalu berhenti di kaki gadis (perlahan, takdir, pertemuan);
+  sil = siluet hening (diam, momen penting, jeda); tender = berlutut & berbagi roti dengan gadis (kebaikan, berbagi, persahabatan, hikmah); iris = lingkaran menutup pada si gadis (penutup, akhir manis) — hanya untuk kalimat terakhir.
+- "card" = kartu judul hitam yang tampil sebentar sebelum gambar, berisi "cardText" (kalimat pendek ≤ 10 kata, boleh sama dengan kalimatnya). narr = narasi; shout = seruan HURUF BESAR (kalimat seru/kaget); tender = lembut, berhias bunga. Pakai kartu di ±1 dari 3 adegan, sisanya "none".
+- Urutan alami: bakery → chase → market → roll → (sil) → tender → iris. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'vertical', duration: 6, style: 'silent-film', title: 'Roti yang Kabur', scenes: [{ start: 0, end: 5, text: 'Roti kebanggaannya tiba-tiba menggelinding pergi.', bg: 'plain', actors: [], silent: { shot: 'bakery', card: 'none' } }] } as any, sampleT: 4.6,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -226,6 +252,19 @@ const EXTRA: Partial<Record<StyleId, string>> = {
 for (const [id, txt] of Object.entries(EXTRA)) STYLES[id as StyleId].promptRules += '\n' + txt;
 
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
+/** kelompok di menu pilih gaya (gaya yang belum masuk kelompok tampil di "Lainnya") */
+export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
+  { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut'] },
+  { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint'] },
+  { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
+  { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon'] },
+];
+export function groupedStyles(): { name: string; items: StyleDef[] }[] {
+  const used = new Set(STYLE_GROUPS.flatMap(g => g.ids));
+  const out = STYLE_GROUPS.map(g => ({ name: g.name, items: g.ids.filter(id => (STYLE_IDS as readonly string[]).includes(id)).map(id => STYLES[id as StyleId]) })).filter(g => g.items.length);
+  const rest = STYLE_LIST.filter(d => !used.has(d.id)); if (rest.length) out.push({ name: 'Lainnya', items: rest });
+  return out;
+}
 
 // =====================================================================
 // Subtitle
@@ -277,7 +316,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -285,7 +324,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

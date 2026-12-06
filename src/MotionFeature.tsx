@@ -8,7 +8,7 @@ import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
-  STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
+  groupedStyles, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
 } from './index';
 
@@ -201,8 +201,10 @@ export default function MotionFeature(props: MotionFeatureProps) {
       <div style={st.wrap}>
         <h2 style={st.h2}>🎬 Motion — Pilih Gaya Visual</h2>
         <p style={st.lead}>Pilih gaya video yang ingin dibuat. Gambar di setiap kartu adalah contoh hasilnya.</p>
+        {groupedStyles().map(gr => (<div key={gr.name}>
+        <h3 style={{ color: '#cfd8ea', fontSize: 15, fontWeight: 700, margin: '18px 0 8px', letterSpacing: .3 }}>{gr.name} <span style={{ color: '#7f8aa3', fontWeight: 500 }}>· {gr.items.length} gaya</span></h3>
         <div style={st.styleGrid}>
-          {STYLE_LIST.map(d => (
+          {gr.items.map(d => (
             <button key={d.id} style={{ ...st.styleCard, ...(d.ready ? {} : st.styleCardOff) }} disabled={!d.ready} onClick={() => setStyle(d.id)}>
               <div style={st.thumb}><StyleThumb def={d} />{!d.ready && <span style={st.soonBadge}>Segera hadir</span>}</div>
               <div style={st.styleName}>{d.name}</div>
@@ -210,7 +212,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <div style={st.styleDesc}>{d.desc}</div>
             </button>
           ))}
-        </div>
+        </div></div>))}
       </div>
     );
   }

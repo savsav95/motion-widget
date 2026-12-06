@@ -76,6 +76,8 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'editorial') return enlivenEditorial(plan, r);
   if (style === 'pixel-rpg') return enlivenPixel(plan, r);
   if (style === 'watercolor') return enlivenWatercolor(plan, r);
+  if (style === 'dataviz') return enlivenDataviz(plan);
+  if (style === 'silent-film') return enlivenSilent(plan, r);
   if (LEMO_RULES[style]) return enlivenLemo(plan, r, style);
   if (style === 'whiteboard') enlivenWhiteboard(plan, r);
   const S = plan.scenes;
@@ -349,6 +351,10 @@ function enlivenWatercolor(plan: Plan, r: R) {
 
 // ---------- gaya Lemo lain: pilih shot dari kata kunci, urutan cadangan, tanpa shot kembar beruntun ----------
 const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order: string[]; first?: string; last?: string; title?: string }> = {
+  'silent-film': { key: 'silent', first: 'bakery', last: 'iris', order: ['bakery', 'chase', 'market', 'roll', 'tender'], rules: [
+    [/\b(kejar|lari|buru|hilang|kabur|pergi)/i, 'chase'], [/\b(kacau|ribut|pasar|sial|masalah|polisi|tabrak|jatuh)/i, 'market'],
+    [/\b(pelan|menggelinding|berhenti|bertemu|takdir)/i, 'roll'], [/\b(hening|diam|sunyi|tiba-tiba)/i, 'sil'],
+    [/\b(berbagi|baik|tolong|sahabat|teman|bersama|hikmah|senyum)/i, 'tender'], [/\b(bangga|kerja|roti|pagi|mulai)/i, 'bakery']] },
   neon: { key: 'neon', first: 'wake', last: 'close', order: ['wake', 'sign', 'leap', 'karaoke', 'street', 'climb', 'close'], rules: [
     [/\b(masalah|gagal|retak|hilang|kehilangan|rusak|salah|jatuh)/i, 'crack'], [/\b(ingin|mau|target|impian|godaan|tergiur)/i, 'sign'],
     [/\b(lompat|cepat|nekat|aksi|tiba-tiba|hujan)/i, 'leap'], [/\b(ramai|musik|pesta|semangat|lagu|nyanyi)/i, 'karaoke'],
@@ -367,5 +373,45 @@ function enlivenLemo(plan: Plan, r: R, style: string) {
     prev = o.shot;
   });
   if (!plan.title) plan.title = L.title ?? (textOf(plan, S[0] ?? ({} as any)) || '').split(/\s+/).slice(0, 3).join(' ').replace(/[.,!?;:]+$/, '');
+  return plan;
+}
+
+// ---------- Data Storytelling: angka hanya dari naskah ----------
+const NUM_RE = new RegExp('(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d+))?\\s*(%|persen|ribu|rb|juta|jt|miliar|triliun)?', 'gi');
+const MULT: Record<string, number> = { ribu: 1e3, rb: 1e3, juta: 1e6, jt: 1e6, miliar: 1e9, triliun: 1e12 };
+function numsIn(s: string) {
+  const out: { v: number; unit: string; year: boolean }[] = []; let m: RegExpExecArray | null; NUM_RE.lastIndex = 0;
+  while ((m = NUM_RE.exec(s))) { const v = Number(m[1].replace(/\./g, '') + (m[2] ? '.' + m[2] : '')); const u = (m[3] || '').toLowerCase();
+    out.push({ v, unit: u === 'persen' ? '%' : u === 'rb' ? 'ribu' : u === 'jt' ? 'juta' : u, year: !m[2] && !u && v >= 1900 && v <= 2100 && Number.isInteger(v) }); }
+  return out;
+}
+function enlivenDataviz(plan: Plan) {
+  const all = plan.scenes.map(sc => textOf(plan, sc)).join(' ') + ' ' + (plan.subtitles ?? []).map(c => c.text).join(' ');
+  const pool = numsIn(all), ok = (v: number) => pool.some(p => [1, 1e3, 1e6, 1e9, 1e12].some(k => Math.abs(p.v * k - v) < 1e-6 * Math.max(1, Math.abs(v)) || Math.abs(p.v - v * k) < 1e-6 * Math.max(1, Math.abs(p.v))));
+  plan.scenes.forEach(sc => {
+    const o: any = (sc as any).dataviz ?? ((sc as any).dataviz = {}); const tx = textOf(plan, sc);
+    let vals: number[] = Array.isArray(o.values) ? o.values : [], labs: string[] = Array.isArray(o.labels) ? o.labels : [];
+    const keep = vals.map(v => ok(+v)); vals = vals.filter((_, i) => keep[i]); if (labs.length === keep.length) labs = labs.filter((_, i) => keep[i]);
+    if (!vals.length) {
+      const ns = numsIn(tx), years = ns.filter(n => n.year), data = ns.filter(n => !n.year);
+      if (data.length) {
+        vals = data.map(n => n.v).slice(0, 12); if (!o.unit) o.unit = data[0].unit;
+        if (years.length === data.length && years.length >= 2) { labs = years.map(y => String(y.v)); o.chart = 'line'; } else labs = years.length === 1 && data.length === 1 ? [String(years[0].v)] : [];
+      }
+    }
+    o.values = vals; o.labels = labs;
+    if (!vals.length) { o.chart = 'note'; if (!o.note) o.note = tx.replace(/[.,!?;:"]/g, '').split(/\s+/).filter(w => w.length > 3).slice(0, 4).join(' '); }
+  });
+  if (!plan.title) plan.title = (textOf(plan, plan.scenes[0] ?? ({} as any)) || '').split(/\s+/).slice(0, 4).join(' ').replace(/[.,!?;:]+$/, '');
+  return plan;
+}
+
+function enlivenSilent(plan: Plan, r: R) {
+  const S = plan.scenes;
+  S.forEach(sc => { const o: any = (sc as any).silent; if (o?.shot === 'iris') o.shot = ''; });
+  enlivenLemo(plan, r, 'silent-film');
+  S.forEach((sc, i) => { const o: any = (sc as any).silent; if (i === S.length - 1 && S.length > 2) o.shot = 'iris'; else if (o.shot === 'iris') o.shot = 'tender'; });
+  if (!S.some(sc => (sc as any).silent.card && (sc as any).silent.card !== 'none'))
+    S.forEach((sc, i) => { const o: any = (sc as any).silent, tx = textOf(plan, sc); if (i % 3 === 1 || /!/.test(tx)) o.card = /!/.test(tx) ? 'shout' : /\b(berbagi|sahabat|senyum|bersama|terima kasih)/i.test(tx) ? 'tender' : 'narr'; });
   return plan;
 }
