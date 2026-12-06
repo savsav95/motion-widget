@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -177,6 +177,20 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
     sample: { orientation: 'horizontal', duration: 5, style: 'watercolor', scenes: [{ start: 0, end: 5, text: 'Di tanah yang paling kering pun, kehidupan menemukan jalan.', bg: 'plain', actors: [], watercolor: { shot: 'desert', head: 'Tanah Merah', sub: 'awal yang sederhana' } }] } as any, sampleT: 3,
   },
+  neon: {
+    id: 'neon', name: 'Neon Tubes', tagline: 'Papan neon tabung kaca di jalan malam basah', ready: true, subtitles: true,
+    desc: 'Film neon malam: tabung kaca menyala berkedip, pantulan di jalan basah, hujan, kucing neon & ikan mas yang bergerak seperti papan reklame animasi. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '700 {s}px "Barlow Condensed", "Arial Narrow", sans-serif', size: 76, color: '#FFFFFF', stroke: '#0a0612', strokeW: 12, y: .88 },
+    promptRules: `- Video ini FILM NEON MALAM: jalan basah penuh papan neon tabung kaca, tokohnya kucing neon & ikan mas neon. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain").
+- Tingkat atas JSON: "title" = judul 1–3 kata (tampil sebagai tulisan neon sebelum suara), "outro" = 1–4 kata penutup.
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "neon": {"shot":"wake|sign|leap|karaoke|crack|dive|street|climb|close"}
+- Arti shot: wake = mata kucing menyala, papan mulai menyala (pembuka, bangun, ide muncul); sign = papan ikan mas menyala (keinginan, target, godaan);
+  leap = kucing melompat & hujan mulai (aksi, nekat, gerak cepat); karaoke = deretan papan menyala, kucing berlari (ramai, semangat, perjalanan);
+  crack = mangkuk ikan retak & air surut (masalah, kehilangan, salah langkah); dive = kucing menyelam menangkap ikan (berani, menyelamatkan);
+  street = jalan basah berkilau, berlari (perjuangan, terus melaju); climb = memanjat & ikan hidup lagi (bangkit, berhasil, harapan); close = papan padam, kucing tidur (penutup, tenang, selesai).
+- Urutkan sesuai alur cerita; jangan pakai shot yang sama dua kali berturut-turut. Adegan terakhir sebaiknya close atau climb.`,
+    sample: { orientation: 'horizontal', duration: 5, style: 'neon', scenes: [{ start: 0, end: 5, text: 'Kota tidak pernah benar-benar tidur.', bg: 'plain', actors: [], neon: { shot: 'karaoke' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -249,7 +263,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -257,7 +271,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

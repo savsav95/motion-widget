@@ -76,6 +76,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'editorial') return enlivenEditorial(plan, r);
   if (style === 'pixel-rpg') return enlivenPixel(plan, r);
   if (style === 'watercolor') return enlivenWatercolor(plan, r);
+  if (LEMO_RULES[style]) return enlivenLemo(plan, r, style);
   if (style === 'whiteboard') enlivenWhiteboard(plan, r);
   const S = plan.scenes;
 
@@ -343,5 +344,28 @@ function enlivenWatercolor(plan: Plan, r: R) {
     prev = w.shot;
   });
   if (!plan.title) plan.title = (textOf(plan, S[0] ?? ({} as any)) || 'Sebuah Perjalanan').split(/\s+/).slice(0, 4).join(' ').replace(/[.,!?;:]+$/, '');
+  return plan;
+}
+
+// ---------- gaya Lemo lain: pilih shot dari kata kunci, urutan cadangan, tanpa shot kembar beruntun ----------
+const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order: string[]; first?: string; last?: string; title?: string }> = {
+  neon: { key: 'neon', first: 'wake', last: 'close', order: ['wake', 'sign', 'leap', 'karaoke', 'street', 'climb', 'close'], rules: [
+    [/\b(masalah|gagal|retak|hilang|kehilangan|rusak|salah|jatuh)/i, 'crack'], [/\b(ingin|mau|target|impian|godaan|tergiur)/i, 'sign'],
+    [/\b(lompat|cepat|nekat|aksi|tiba-tiba|hujan)/i, 'leap'], [/\b(ramai|musik|pesta|semangat|lagu|nyanyi)/i, 'karaoke'],
+    [/\b(selamat|berani|tangkap|menolong|menyelam)/i, 'dive'], [/\b(bangkit|berhasil|hidup lagi|harapan|sukses|naik)/i, 'climb'],
+    [/\b(terus|jalan|berjuang|lari|melaju|kota|malam)/i, 'street'], [/\b(akhirnya|tidur|tenang|selesai|pulang|istirahat)/i, 'close']] },
+};
+function enlivenLemo(plan: Plan, r: R, style: string) {
+  const L = LEMO_RULES[style], S = plan.scenes; let prev = '';
+  S.forEach((sc, i) => {
+    const o: any = (sc as any)[L.key] ?? ((sc as any)[L.key] = {}); const tx = textOf(plan, sc);
+    if (!o.shot || o.shot === prev) {
+      let want = i === 0 && L.first ? L.first : i === S.length - 1 && S.length > 2 && L.last ? L.last : (L.rules.find(([re]) => re.test(tx))?.[1] ?? L.order[Math.min(L.order.length - 1, Math.floor(i / Math.max(1, S.length) * L.order.length))]);
+      if (want === prev) want = L.order.filter(x => x !== prev)[Math.floor(r() * (L.order.length - 1))];
+      o.shot = want;
+    }
+    prev = o.shot;
+  });
+  if (!plan.title) plan.title = L.title ?? (textOf(plan, S[0] ?? ({} as any)) || '').split(/\s+/).slice(0, 3).join(' ').replace(/[.,!?;:]+$/, '');
   return plan;
 }
