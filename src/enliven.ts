@@ -372,6 +372,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(sendiri|rapuh|terlihat)/i, 'below'], [/\b(pemangsa|bahaya|ancaman|mengintai)/i, 'hunter'], [/\b(cahaya|menyala|lampu|cerdik|strategi)/i, 'lights'],
     [/\b(lolos|selamat|nyaris|gagal menangkap)/i, 'bite'], [/\b(permukaan|bulan|sampai|berhasil)/i, 'surface'], [/\b(ribuan|jutaan|bersama|samudra|seluruh)/i, 'school'],
     [/\b(fajar|pagi|siklus|akhirnya)/i, 'dawn']] },
+  'ascii-crt': { key: 'ascii', first: 'boot', last: 'smile', order: ['boot', 'wait', 'noise', 'message', 'search', 'reply', 'fall', 'earth', 'fractal', 'smile'], rules: [
+    [/\b(menyala|sistem|tahun|catatan)/i, 'boot'], [/\b(menunggu|sunyi|sepi|tanpa sinyal)/i, 'wait'], [/\b(gangguan|tiba-tiba|kacau|sinyal masuk)/i, 'noise'],
+    [/\b(pesan|bertanya|pertanyaan|memanggil)/i, 'message'], [/\b(gagal|tidak ditemukan|tak ada|kendala)/i, 'search'], [/\b(menjawab|jawaban|memutuskan|aku masih)/i, 'reply'],
+    [/\b(berubah|menjadi|huruf|kata-kata)/i, 'fall'], [/\b(bumi|harapan|indah|terbit)/i, 'earth'], [/\b(setiap|detail|bertahun|sabar)/i, 'fractal'],
+    [/\b(dibalas|terhubung|senyum|akhirnya)/i, 'smile']] },
   'spy-titles': { key: 'spy', first: 'keyhole', last: 'roof', order: ['keyhole', 'credits', 'velvet', 'chase', 'airport', 'plane', 'train', 'casino', 'pupil', 'roof'], rules: [
     [/\b(rahasia|misteri|kunci|tersembunyi)/i, 'keyhole'], [/\b(memperkenalkan|inilah|babak|judul)/i, 'credits'], [/\b(dicuri|mencuri|diambil|hilang)/i, 'velvet'],
     [/\b(mengejar|berlari|kejar)/i, 'chase'], [/\b(bersembunyi|mengintai|diam-diam|menyelinap)/i, 'airport'], [/\b(pesawat|terbang|berangkat|kabur)/i, 'plane'],

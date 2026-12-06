@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'gilded-illumination', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'gilded-illumination', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'ascii-crt'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -554,6 +554,20 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: horizon → spark → climb → below → hunter → lights → bite → surface → school → dawn. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'scratch-film', scenes: [{ start: 0, end: 6, text: 'Ia menyalakan cahayanya satu per satu.', bg: 'plain', actors: [], scratch: { shot: 'lights' } }] } as any, sampleT: 3,
   },
+  'ascii-crt': {
+    id: 'ascii-crt', name: 'Terminal ASCII', tagline: 'Layar CRT amber: gambar dari huruf, kamera dari ukuran huruf', ready: true, subtitles: false,
+    desc: 'Gaya terminal komputer lama di layar CRT amber: semua gambar tersusun dari huruf, ukuran huruf menjadi kamera, irama ketikan menjadi irama potongan, layar menyala dari satu titik dan padam kembali. Kisah mesin di Bulan yang 40 tahun mencatat TANPA SINYAL, lalu menjawab sebuah pesan dan huruf jawabannya berubah menjadi Bumi terbit. Teknologi, sunyi dan menyentuh. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '{s}px VT323, monospace', size: 52, color: '#ffb020', stroke: '#000000', strokeW: 6, y: .9 },
+    promptRules: `- Video ini TERMINAL ASCII di layar CRT amber: sebuah mesin di Bulan 40 tahun mencatat "tanpa sinyal", lalu pesan dari Bumi masuk, kameranya tidak ada, maka ia menjawab dengan kata-kata, dan huruf jawabannya menjadi gambar Bumi terbit. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis diketik di panel LOG bawah.
+- Gaya bahasa: singkat, datar tapi menyentuh, seperti catatan mesin atau log sistem. Topik apa pun dijadikan "pesan": menunggu lama, mencoba, gagal, lalu menjawab dengan cara sendiri dan terhubung kembali. Cocok untuk teknologi, data, komunikasi, kesetiaan.
+- Tingkat atas JSON: "title" = judul 1–3 kata (diketik sebagai nama berkas di pembuka, mis. "PESAN TERAKHIR"), "outro" = penutup 2–6 kata (diketik di kartu akhir).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "ascii": {"shot":"boot|wait|noise|message|search|reply|fall|earth|fractal|smile"}
+- Arti shot: boot = daftar cek sistem, jam berputar 40 tahun (sistem menyala, waktu lama berlalu); wait = kursor berkedip tanpa sinyal (menunggu, sunyi); noise = huruf acak membanjiri layar (gangguan, sinyal masuk);
+  message = pesan masuk diketik manusia (pertanyaan, kontak); search = KAMERA TAK DITEMUKAN ×3 (gagal, kendala); reply = jawaban diketik besar (keputusan, tekad);
+  fall = huruf berjatuhan menyusun gambar (transformasi, kata jadi nyata); earth = Bumi biru terbit (puncak, harapan); fractal = masuk ke satu huruf yang tersusun dari log bertahun-tahun (kesabaran, makna tersembunyi); smile = balasan :) dari Bumi (terhubung, dibalas).
+- Urutan alami: boot → wait → noise → message → search → reply → fall → earth → fractal → smile. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'ascii-crt', scenes: [{ start: 0, end: 6, text: 'Huruf-huruf itu berubah menjadi Bumi.', bg: 'plain', actors: [], ascii: { shot: 'earth' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -581,7 +595,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book', 'urban-sketch', 'one-line', 'silkscreen-poster'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map', 'pictogram-motion'] },
   { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red', 'impasto', 'gilded-illumination'] },
-  { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon', 'art-deco', 'cel-anime-80s', 'spy-titles', 'scratch-film'] },
+  { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon', 'art-deco', 'cel-anime-80s', 'spy-titles', 'scratch-film', 'ascii-crt'] },
 ];
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
   const used = new Set(STYLE_GROUPS.flatMap(g => g.ids));
