@@ -12,4 +12,3 @@ test/ui-*.png
 test/f*.png
 test/ui-hasil.mp4
 test/script.txt
-!test/thumbgen.js

@@ -2,8 +2,9 @@
  * Exporter — pratinjau, mixing audio (VO + SFX), dan ekspor MP4 di browser pengguna.
  * Butuh paket npm: mediabunny
  */
-import type { AudioBufferSource, BufferTarget } from 'mediabunny';
-import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize, ensureStyle } from './motionlib';
+import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } from 'mediabunny';
+import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
+import { SFX_DATA } from './sfx-data';
 import { ensureFonts } from './styles';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
@@ -18,7 +19,6 @@ export async function loadAudio(src: File | Blob | string, sampleRate = 48000): 
 /** Muat bank SFX. Default: SFX tertanam di kode. Bisa juga dari folder URL (mis. '/sfx/'). */
 export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
   const bank: SfxBank = {};
-  const SFX_DATA: Record<string, string> = baseUrl ? {} : (await import('./sfx-data')).SFX_DATA; // diunduh hanya saat perlu
   await Promise.all(SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(baseUrl ? `${baseUrl}${n}.mp3` : SFX_DATA[n]); } catch { /* lewati */ } }));
   return bank;
 }
@@ -39,7 +39,6 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
     if (last[e.name] != null && e.t - last[e.name] < 0.12) continue; // hindari tumpuk identik
     last[e.name] = e.t; play(b, e.t, base * (e.gain ?? 1));
   }
-  if (plan.style === 'editorial' && (plan as any).music !== 'none') addPad(ac, plan.duration, vo, plan.voOffset ?? 1);
   const out = await ac.startRendering();
   // normalisasi puncak ke −1 dBFS
   let peak = 0; for (let c = 0; c < out.numberOfChannels; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); }
@@ -49,34 +48,10 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
   return out;
 }
 
-/** musik latar sintetis lembut (akor pad + petikan pelan), mengecil saat narator bicara (ducking) */
-function addPad(ac: OfflineAudioContext, dur: number, vo: AudioBuffer | null, voOff: number) {
-  const bus = ac.createGain(); bus.gain.value = 0; bus.connect(ac.destination);
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(bus);
-  const BASE = .11, DUCK = .045; const g = bus.gain;
-  // ducking dari selubung suara narator (per 0,1 dtk)
-  g.setValueAtTime(0, 0); g.linearRampToValueAtTime(BASE, Math.min(1, dur));
-  if (vo) { const d = vo.getChannelData(0); const step = Math.floor(vo.sampleRate * .1); let prev = BASE;
-    for (let i = 0; i * step < d.length; i++) { let e = 0; for (let j = i * step; j < Math.min(d.length, (i + 1) * step); j += 8) e = Math.max(e, Math.abs(d[j])); const v = e > .04 ? DUCK : BASE; const at = voOff + i * .1; if (at > 1 && at < dur - 2.5 && v !== prev) { g.setTargetAtTime(v, at, v < prev ? .05 : .35); prev = v; } } }
-  g.setTargetAtTime(0, Math.max(0, dur - 2.5), .7);
-  const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
-  const CH = [[48, 55, 59, 64], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 55, 59]]; // Cmaj7, Am7, Fmaj7, G
-  const beat = 60 / 100, bar = beat * 4;
-  for (let t = 0, k = 0; t < dur; t += bar * 2, k++) {
-    const ch = CH[k % 4]; const end = Math.min(dur, t + bar * 2);
-    for (const m of ch) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m); o.detune.value = (m % 3 - 1) * 6; const a = ac.createGain();
-      a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.16, t + .8); a.gain.setValueAtTime(.16, end - .6); a.gain.linearRampToValueAtTime(0, end); o.connect(a).connect(lp); o.start(t); o.stop(end); }
-    for (let b = 0; b < 8; b++) { const bt = t + b * beat; if (bt >= dur) break; const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = hz(ch[(b * 3) % 4] + 24); const a = ac.createGain();
-      a.gain.setValueAtTime(0, bt); a.gain.linearRampToValueAtTime(.09, bt + .01); a.gain.exponentialRampToValueAtTime(.0005, bt + .5); o.connect(a).connect(lp); o.start(bt); o.stop(bt + .55); }
-  }
-}
-
 export interface ExportOptions { fps?: number; audio?: AudioBuffer | null; onProgress?: (p: number) => void; signal?: AbortSignal; bitrate?: number; }
 
 /** Ekspor Plan menjadi video. Hasil: { blob, mime, ext } */
 export async function exportVideo(plan: Plan, opts: ExportOptions = {}): Promise<{ blob: Blob; mime: string; ext: string }> {
-  await ensureStyle(plan.style);
-  const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } = await import('mediabunny'); // pustaka ekspor diunduh saat ekspor
   await ensureFonts();
   const fps = opts.fps ?? 30; const { width, height } = canvasSize(plan.orientation);
   const canvas: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });

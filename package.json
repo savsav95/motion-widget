@@ -4,7 +4,7 @@
   "private": true,
   "description": "Widget fitur Motion (motion graphic story adegan) untuk CineDigital Studio",
   "scripts": {
-    "build": "rm -rf chunks && esbuild widget/widget.tsx --bundle --format=esm --splitting --jsx=automatic --minify --legal-comments=none --define:process.env.NODE_ENV='\"production\"' --outdir=. --entry-names=motion-widget --chunk-names=chunks/[name]-[hash]",
+    "build": "esbuild widget/widget.tsx --bundle --format=esm --jsx=automatic --minify --legal-comments=none --define:process.env.NODE_ENV='\"production\"' --outfile=motion-widget.js",
     "typecheck": "tsc --noEmit --strict --target es2022 --lib es2022,dom --moduleResolution bundler --module esnext --jsx react-jsx --resolveJsonModule --skipLibCheck src/*.ts src/*.tsx widget/widget.tsx",
     "test:bundle": "esbuild test/entry.ts --bundle --format=iife --outfile=test/bundle.js && esbuild test/char-entry.ts --bundle --format=iife --outfile=test/char.js && esbuild test/bg-entry.ts --bundle --format=iife --outfile=test/bg.js && esbuild test/props-entry.ts --bundle --format=iife --outfile=test/props.js",
     "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
