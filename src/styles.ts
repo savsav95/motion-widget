@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -369,6 +369,23 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: village → rise → eye → decide → fold → cut → glow → flee → dawn → asleep. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'papercut-red', scenes: [{ start: 0, end: 6, text: 'Makhluk itu turun dari gunung.', bg: 'plain', actors: [], paperRed: { shot: 'rise' } }] } as any, sampleT: 4,
   },
+  'art-deco': {
+    id: 'art-deco', name: 'Art Deco 1930-an', tagline: 'Garis emas, simetri & lampu bohlam', ready: true, subtitles: false,
+    desc: 'Kemewahan 1930-an: garis emas di atas hitam pernis, simetri sumbu tengah, lengkung bertingkat dan sinar matahari, papan nama bohlam yang menyala huruf demi huruf, dansa kipas ala Busby Berkeley, tiap pergantian adegan lewat pintu yang terbelah. Kisah pengantar surat yang berlomba dengan tengah malam. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '600 {s}px "Josefin Sans", sans-serif', size: 44, color: '#f3e8cf', stroke: '#050403', strokeW: 10, y: .9 },
+    promptRules: `- Video ini bergaya ART DECO 1930-AN tentang pemuda pengantar surat di hotel mewah yang berlomba dengan tengah malam. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil di plakat emas.
+- Gaya bahasa: penyiar radio tahun 1930-an, bersemangat, elegan, ada hitungan waktu.
+- Tingkat atas JSON: "title" = judul 1–4 kata (di plakat emas pembuka), "outro" = penutup 2–8 kata (di kartu akhir emas).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "deco": {"shot":"street|envelope|lobby|face|stairs|kitchen|roof|catch|sign|ballroom|pull"}
+- Arti shot: street = kamera turun dari puncak menara ke pemuda di jalan (tujuan besar, kota, ambisi); envelope = amplop bersegel (pesan penting, tugas, undangan);
+  lobby = lobi megah, lift rusak (hambatan, rencana gagal); face = pemuda membetulkan topi (tekad, tidak menyerah);
+  stairs = naik tangga puluhan lantai makin cepat (usaha keras, perjuangan); kitchen = dapur sibuk, nampan beterbangan (rintangan, kesibukan, lincah);
+  roof = berlari di atap, jam menuju 12 (detik terakhir, berpacu dengan waktu); catch = surat jatuh lalu ditangkap (momen genting, terselamatkan);
+  sign = papan nama menyala huruf demi huruf (berhasil bertahap, hitungan); ballroom = penari kipas serempak (perayaan, harmoni, kerja sama);
+  pull = kamera mundur ke menara, kota & kembang api (gambaran besar, kemenangan).
+- Urutan alami: street → envelope → lobby → face → stairs → kitchen → roof → catch → sign → ballroom → pull. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'art-deco', scenes: [{ start: 0, end: 6, text: 'Lampu kota mulai menyala.', bg: 'plain', actors: [], deco: { shot: 'sign' } }] } as any, sampleT: 4,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -396,7 +413,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
   { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red'] },
-  { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon'] },
+  { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon', 'art-deco'] },
 ];
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
   const used = new Set(STYLE_GROUPS.flatMap(g => g.ids));
@@ -455,7 +472,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Fraunces:ital,wght@0,600;0,700;0,800;1,500&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Fraunces:ital,wght@0,600;0,700;0,800;1,500&family=Poiret+One&family=Josefin+Sans:wght@400;600;700&family=Italiana&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -463,7 +480,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', 'italic 40px "IM Fell English"', '40px "IM Fell English SC"', '600 40px "Cormorant SC"', '40px Shrikhand', '40px Limelight', '700 40px Gaegu', '400 40px "Patrick Hand"', '600 40px Fraunces', '800 40px Fraunces', '700 40px Fraunces', 'italic 500 40px Fraunces', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', 'italic 40px "IM Fell English"', '40px "IM Fell English SC"', '600 40px "Cormorant SC"', '40px Shrikhand', '40px Limelight', '700 40px Gaegu', '400 40px "Patrick Hand"', '600 40px Fraunces', '800 40px Fraunces', '700 40px Fraunces', 'italic 500 40px Fraunces', '40px "Poiret One"', '600 40px "Josefin Sans"', '400 40px "Josefin Sans"', '700 40px "Josefin Sans"', '40px Italiana', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

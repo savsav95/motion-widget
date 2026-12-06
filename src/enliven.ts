@@ -356,6 +356,13 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'art-deco': { key: 'deco', first: 'street', last: 'pull', order: ['street', 'envelope', 'lobby', 'face', 'stairs', 'kitchen', 'roof', 'catch', 'sign', 'ballroom', 'pull'], rules: [
+    [/\b(kota|menara|gedung|tujuan|impian|ambisi)/i, 'street'], [/\b(surat|pesan|undangan|amplop|tugas)/i, 'envelope'],
+    [/\b(rusak|gagal|macet|hambatan|tertutup|tidak bisa)/i, 'lobby'], [/\b(tekad|bertekad|menyerah|berani|siap)/i, 'face'],
+    [/\b(tangga|naik|mendaki|lantai|kerja keras|berjuang)/i, 'stairs'], [/\b(sibuk|dapur|rintangan|menghindar|lincah)/i, 'kitchen'],
+    [/\b(detik|waktu|jam|terlambat|berlari|tengah malam)/i, 'roof'], [/\b(jatuh|menangkap|nyaris|hampir|selamat)/i, 'catch'],
+    [/\b(menyala|lampu|satu per satu|berhasil|terang)/i, 'sign'], [/\b(pesta|menari|dansa|merayakan|bersama|harmoni)/i, 'ballroom'],
+    [/\b(akhirnya|kembang api|kemenangan|seluruh|gemerlap)/i, 'pull']] },
   'papercut-red': { key: 'paperRed', first: 'village', last: 'asleep', order: ['village', 'rise', 'eye', 'decide', 'fold', 'cut', 'glow', 'flee', 'dawn', 'asleep'], rules: [
     [/\b(menggunting|gunting|memotong|mulai membuat|kerajinan)/i, 'snip'], [/\b(pada suatu|dahulu|desa|kampung|malam itu|di sebuah)/i, 'village'],
     [/\b(makhluk|raksasa|monster|bangkit|turun dari|ancaman|padam|gelap)/i, 'rise'], [/\b(takut|cemas|sendirian|berpikir|kamar)/i, 'eye'],
