@@ -356,6 +356,12 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'pictogram-motion': { key: 'pictogram', first: 'rain', last: 'morning', order: ['rain', 'bus', 'allday', 'clock', 'depot', 'lost', 'shelf', 'days', 'storm', 'split', 'shutter', 'bloom', 'route', 'morning'], rules: [
+    [/\b(hujan|melindungi|perlindungan|siap)/i, 'rain'], [/\b(lupa|tertinggal|ketinggalan|naik bus)/i, 'bus'], [/\b(seharian|sepanjang hari|berlalu|perjalanan)/i, 'allday'],
+    [/\b(jam|pagi|siang|sore|rutin)/i, 'clock'], [/\b(malam|terakhir|selesai|tutup)/i, 'depot'], [/\b(hilang|kehilangan|disimpan|dicatat)/i, 'lost'],
+    [/\b(ratusan|ribuan|jumlah|menumpuk|angka)/i, 'shelf'], [/\b(menunggu|hari demi hari|tak pernah|sia-sia)/i, 'days'], [/\b(badai|krisis|masalah|tiba-tiba)/i, 'storm'],
+    [/\b(sementara|di sisi lain|padahal|ironis)/i, 'split'], [/\b(gratis|berbagi|membuka|ambil)/i, 'shutter'], [/\b(bersama|serentak|gotong royong|bersatu)/i, 'bloom'],
+    [/\b(menyebar|setiap|seluruh|semua tempat)/i, 'route'], [/\b(keesokan|besok|harapan|kembali)/i, 'morning']] },
   'spy-titles': { key: 'spy', first: 'keyhole', last: 'roof', order: ['keyhole', 'credits', 'velvet', 'chase', 'airport', 'plane', 'train', 'casino', 'pupil', 'roof'], rules: [
     [/\b(rahasia|misteri|kunci|tersembunyi)/i, 'keyhole'], [/\b(memperkenalkan|inilah|babak|judul)/i, 'credits'], [/\b(dicuri|mencuri|diambil|hilang)/i, 'velvet'],
     [/\b(mengejar|berlari|kejar)/i, 'chase'], [/\b(bersembunyi|mengintai|diam-diam|menyelinap)/i, 'airport'], [/\b(pesawat|terbang|berangkat|kabur)/i, 'plane'],

@@ -93,7 +93,7 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 const L = (arr: readonly string[]) => arr.join(', ');
 
 /** gaya Lemo: kunci objek per adegan */
-const LEMO_KEY: Record<string, string> = { 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
+const LEMO_KEY: Record<string, string> = { 'pictogram-motion': 'pictogram', 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -127,6 +127,7 @@ const FIT_USE: Record<StyleId, string> = {
   'gilded-illumination': "dongeng, fabel, kisah moral, sejarah kuno, agama dan spiritual, kebaikan dan berbagi, harapan, legenda, sastra klasik",
   'one-line': "perjalanan hidup, biografi, sejarah dari awal sampai kini, proses panjang, keluarga, warisan, refleksi, pesan untuk generasi berikutnya",
   'spy-titles': "misteri, rahasia, investigasi, peluncuran produk, teka-teki, pengumuman, trailer, cerita detektif, aksi dan petualangan",
+  'pictogram-motion': "layanan publik, berbagi, kepedulian sosial, kota dan transportasi, info praktis, kampanye kebaikan, cerita sederhana yang hangat",
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
