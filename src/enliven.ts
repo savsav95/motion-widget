@@ -356,6 +356,13 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'cel-anime-80s': { key: 'cel', first: 'crane', last: 'smile', order: ['crane', 'tape', 'eyes', 'side', 'rear', 'bust', 'wheel', 'highway', 'bridge', 'throttle', 'charge', 'jump', 'land', 'dawnride', 'handoff', 'deck', 'liftoff', 'smile'], rules: [
+    [/\b(kota|malam|hujan|dahulu)/i, 'crane'], [/\b(kaset|paket|barang|pesan|misi)/i, 'tape'], [/\b(mata|siap|fokus|bertekad)/i, 'eyes'],
+    [/\b(melaju|motor|berangkat|perjalanan|pergi)/i, 'side'], [/\b(maju|menembus|lorong|terus)/i, 'rear'], [/\b(wajah|berpikir|serius|diam)/i, 'bust'],
+    [/\b(cepat|kencang|genangan|roda)/i, 'wheel'], [/\b(jauh|di kejauhan|terlihat|tujuan)/i, 'highway'], [/\b(jembatan|hambatan|bahaya|awas|putar balik)/i, 'bridge'],
+    [/\b(gas|nekat|berani|tidak ada waktu)/i, 'throttle'], [/\b(sekuat|habis-habisan|menerjang|puncak)/i, 'charge'], [/\b(melompat|lompatan|terbang)/i, 'jump'],
+    [/\b(mendarat|selamat|berhasil melewati)/i, 'land'], [/\b(fajar|pagi|matahari|harapan)/i, 'dawnride'], [/\b(menyerahkan|diterima|tugas selesai|tepat waktu)/i, 'handoff'],
+    [/\b(diputar|dimulai|tombol|aktif|menyala)/i, 'deck'], [/\b(roket|meluncur|lepas landas|tinggi|impian)/i, 'liftoff'], [/\b(senyum|bahagia|puas|akhirnya)/i, 'smile']] },
   'art-deco': { key: 'deco', first: 'street', last: 'pull', order: ['street', 'envelope', 'lobby', 'face', 'stairs', 'kitchen', 'roof', 'catch', 'sign', 'ballroom', 'pull'], rules: [
     [/\b(kota|menara|gedung|tujuan|impian|ambisi)/i, 'street'], [/\b(surat|pesan|undangan|amplop|tugas)/i, 'envelope'],
     [/\b(rusak|gagal|macet|hambatan|tertutup|tidak bisa)/i, 'lobby'], [/\b(tekad|bertekad|menyerah|berani|siap)/i, 'face'],
