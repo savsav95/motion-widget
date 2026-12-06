@@ -12,42 +12,85 @@ import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
 import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
 import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial } from './editorial';
-import { NeonSpec, renderNeon, cleanNeon, neonCues } from './lemo/neon/index';
-import { BlueprintSpec, renderBlueprint, cleanBlueprint, blueprintCues } from './lemo/blueprint/index';
-import { DatavizSpec, renderDataviz, cleanDataviz, datavizCues } from './lemo/dataviz/index';
-import { SilentSpec, renderSilent, cleanSilent, silentCues } from './lemo/silent-film/index';
-import { UkiyoeSpec, renderUkiyoe, cleanUkiyoe, ukiyoeCues } from './lemo/ukiyoe/index';
-import { ShadowSpec, renderShadow, cleanShadow, shadowCues } from './lemo/shadow-puppet/index';
-import { GlassSpec, renderGlass, cleanGlass, glassCues } from './lemo/stained-glass/index';
-import { RisoSpec, renderRiso, cleanRiso, risoCues } from './lemo/risograph/index';
-import { InkSpec, renderInk, cleanInk, inkCues } from './lemo/ink-wash/index';
-import { WoodcutSpec, renderWoodcut, cleanWoodcut, woodcutCues } from './lemo/woodcut/index';
-import { RubberSpec, renderRubber, cleanRubber, rubberCues } from './lemo/rubber-hose/index';
-import { CrayonSpec, renderCrayon, cleanCrayon, crayonCues } from './lemo/crayon-book/index';
-import { PaperRedSpec, renderPaperRed, cleanPaperRed, paperRedCues } from './lemo/papercut-red/index';
-import { DecoSpec, renderDeco, cleanDeco, decoCues } from './lemo/art-deco/index';
-import { CelSpec, renderCel, cleanCel, celCues } from './lemo/cel-anime/index';
-import { SketchSpec, renderSketch, cleanSketch, sketchCues } from './lemo/urban-sketch/index';
-import { ScifiSpec, renderScifi, cleanScifi, scifiCues } from './lemo/scifi-toon/index';
-import { ImpastoSpec, renderImpasto, cleanImpasto, impastoCues } from './lemo/impasto/index';
-import { SilhouetteSpec, renderSilhouette, cleanSilhouette, silhouetteCues } from './lemo/silhouette/index';
-import { GildedSpec, renderGilded, cleanGilded, gildedCues } from './lemo/gilded/index';
-import { OneLineSpec, renderOneLine, cleanOneLine, oneLineCues } from './lemo/one-line/index';
-import { SpySpec, renderSpy, cleanSpy, spyCues } from './lemo/spy-titles/index';
-import { PictoSpec, renderPicto, cleanPicto, pictoCues } from './lemo/pictogram/index';
-import { SilkSpec, renderSilk, cleanSilk, silkCues } from './lemo/silkscreen/index';
-import { ScratchSpec, renderScratch, cleanScratch, scratchCues } from './lemo/scratch-film/index';
-import { AsciiSpec, renderAscii, cleanAscii, asciiCues } from './lemo/ascii-crt/index';
-import { StickExSpec, renderStickEx, cleanStickEx, stickExCues } from './lemo/stick-explainer/index';
-import { EngraveSpec, renderEngrave, cleanEngrave, engraveCues } from './lemo/engraving/index';
-import { PixelSpec, renderPixelRpg, cleanPixel, pixelCues } from './lemo/pixel-rpg/index';
-import { WatercolorSpec, renderWatercolor, cleanWatercolor, watercolorCues } from './lemo/watercolor/index';
+import type { NeonSpec } from './lemo/neon/index';
+import type { BlueprintSpec } from './lemo/blueprint/index';
+import type { DatavizSpec } from './lemo/dataviz/index';
+import type { SilentSpec } from './lemo/silent-film/index';
+import type { UkiyoeSpec } from './lemo/ukiyoe/index';
+import type { ShadowSpec } from './lemo/shadow-puppet/index';
+import type { GlassSpec } from './lemo/stained-glass/index';
+import type { RisoSpec } from './lemo/risograph/index';
+import type { InkSpec } from './lemo/ink-wash/index';
+import type { WoodcutSpec } from './lemo/woodcut/index';
+import type { RubberSpec } from './lemo/rubber-hose/index';
+import type { CrayonSpec } from './lemo/crayon-book/index';
+import type { PaperRedSpec } from './lemo/papercut-red/index';
+import type { DecoSpec } from './lemo/art-deco/index';
+import type { CelSpec } from './lemo/cel-anime/index';
+import type { SketchSpec } from './lemo/urban-sketch/index';
+import type { ScifiSpec } from './lemo/scifi-toon/index';
+import type { ImpastoSpec } from './lemo/impasto/index';
+import type { SilhouetteSpec } from './lemo/silhouette/index';
+import type { GildedSpec } from './lemo/gilded/index';
+import type { OneLineSpec } from './lemo/one-line/index';
+import type { SpySpec } from './lemo/spy-titles/index';
+import type { PictoSpec } from './lemo/pictogram/index';
+import type { SilkSpec } from './lemo/silkscreen/index';
+import type { ScratchSpec } from './lemo/scratch-film/index';
+import type { AsciiSpec } from './lemo/ascii-crt/index';
+import type { StickExSpec } from './lemo/stick-explainer/index';
+import type { EngraveSpec } from './lemo/engraving/index';
+import type { PixelSpec } from './lemo/pixel-rpg/index';
+import type { WatercolorSpec } from './lemo/watercolor/index';
 import { resolvePlace, scanAll, Resolved } from './places';
 import { drawWavingFlag, hasFlag, REGION_FLAG } from './flags';
 import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel, smoothPath, findCountry, hlColor, MAPC, countryAt, drawConvoyIcon } from './map';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
+
+// ---- gaya Lemo dimuat terpisah (chunk) saat dipilih: ensureStyle(id) sebelum render/validasi/SFX ----
+const LEMO: Record<string, any> = {};
+const LEMO_LOAD: Record<string, () => Promise<any>> = {
+  'neon': () => import('./lemo/neon/index'),
+  'blueprint': () => import('./lemo/blueprint/index'),
+  'dataviz': () => import('./lemo/dataviz/index'),
+  'silent-film': () => import('./lemo/silent-film/index'),
+  'ukiyoe': () => import('./lemo/ukiyoe/index'),
+  'shadow-puppet': () => import('./lemo/shadow-puppet/index'),
+  'stained-glass': () => import('./lemo/stained-glass/index'),
+  'risograph': () => import('./lemo/risograph/index'),
+  'ink-wash': () => import('./lemo/ink-wash/index'),
+  'woodcut': () => import('./lemo/woodcut/index'),
+  'rubber-hose': () => import('./lemo/rubber-hose/index'),
+  'crayon-book': () => import('./lemo/crayon-book/index'),
+  'papercut-red': () => import('./lemo/papercut-red/index'),
+  'art-deco': () => import('./lemo/art-deco/index'),
+  'cel-anime-80s': () => import('./lemo/cel-anime/index'),
+  'urban-sketch': () => import('./lemo/urban-sketch/index'),
+  'scifi-toon': () => import('./lemo/scifi-toon/index'),
+  'impasto': () => import('./lemo/impasto/index'),
+  'silhouette-rhythm': () => import('./lemo/silhouette/index'),
+  'gilded-illumination': () => import('./lemo/gilded/index'),
+  'one-line': () => import('./lemo/one-line/index'),
+  'spy-titles': () => import('./lemo/spy-titles/index'),
+  'pictogram-motion': () => import('./lemo/pictogram/index'),
+  'silkscreen-poster': () => import('./lemo/silkscreen/index'),
+  'scratch-film': () => import('./lemo/scratch-film/index'),
+  'ascii-crt': () => import('./lemo/ascii-crt/index'),
+  'stick-explainer': () => import('./lemo/stick-explainer/index'),
+  'engraving': () => import('./lemo/engraving/index'),
+  'pixel-rpg': () => import('./lemo/pixel-rpg/index'),
+  'watercolor': () => import('./lemo/watercolor/index'),
+};
+const LEMO_PENDING: Record<string, Promise<void>> = {};
+/** muat mesin gaya (bila gaya Lemo) — aman dipanggil berulang */
+export function ensureStyle(id?: string): Promise<void> {
+  if (!id || !LEMO_LOAD[id] || LEMO[id]) return Promise.resolve();
+  return LEMO_PENDING[id] ||= LEMO_LOAD[id]().then(m => { LEMO[id] = m; }, e => { delete LEMO_PENDING[id]; throw e; });
+}
+export const styleReady = (id?: string) => !id || !LEMO_LOAD[id] || !!LEMO[id];
+const lemoCl = (id: string, fn: string, v: any) => LEMO[id] ? LEMO[id][fn](v) : v;
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -512,6 +555,11 @@ function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
+  if (!styleReady(plan.style)) { // mesin gaya belum diunduh: tampilkan layar tunggu, unduh di latar
+    ensureStyle(plan.style).catch(() => { });
+    const F = frameOf(plan.orientation); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0A1631'; ctx.fillRect(0, 0, F.W, F.H);
+    ctx.fillStyle = '#93A6CC'; ctx.font = `600 ${Math.round(F.W * .035)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillText('Memuat gaya…', F.W / 2, F.H / 2); ctx.restore(); return;
+  }
   RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : plan.style === 'papercut' ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman';
   if (RS.mode === 'paper') { // stop-motion 12 fps: frame kembar tidak digambar ulang
     t = Math.floor(t * 12) / 12;
@@ -520,36 +568,36 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   } else lastPaper.ctx = null;
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
-  if (plan.style === 'watercolor') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderWatercolor(ctx, plan, t, F.W, F.H); const sty = STYLES.watercolor; if (plan.showSubtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'neon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderNeon(ctx, plan, t, F.W, F.H); const sty = STYLES['neon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'blueprint') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderBlueprint(ctx, plan, t, F.W, F.H); const sty = STYLES['blueprint']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'silent-film') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderSilent(ctx, plan, t, F.W, F.H); const sty = STYLES['silent-film']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'ukiyoe') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderUkiyoe(ctx, plan, t, F.W, F.H); const sty = STYLES['ukiyoe']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'shadow-puppet') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderShadow(ctx, plan, t, F.W, F.H); const sty = STYLES['shadow-puppet']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'stained-glass') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderGlass(ctx, plan, t, F.W, F.H); const sty = STYLES['stained-glass']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'risograph') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderRiso(ctx, plan, t, F.W, F.H); const sty = STYLES['risograph']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'ink-wash') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderInk(ctx, plan, t, F.W, F.H); const sty = STYLES['ink-wash']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'woodcut') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderWoodcut(ctx, plan, t, F.W, F.H); const sty = STYLES['woodcut']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'rubber-hose') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderRubber(ctx, plan, t, F.W, F.H); const sty = STYLES['rubber-hose']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'crayon-book') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderCrayon(ctx, plan, t, F.W, F.H); const sty = STYLES['crayon-book']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'papercut-red') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderPaperRed(ctx, plan, t, F.W, F.H); const sty = STYLES['papercut-red']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'art-deco') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDeco(ctx, plan, t, F.W, F.H); const sty = STYLES['art-deco']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'cel-anime-80s') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderCel(ctx, plan, t, F.W, F.H); const sty = STYLES['cel-anime-80s']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'urban-sketch') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderSketch(ctx, plan, t, F.W, F.H); const sty = STYLES['urban-sketch']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'scifi-toon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderScifi(ctx, plan, t, F.W, F.H); const sty = STYLES['scifi-toon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'impasto') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderImpasto(ctx, plan, t, F.W, F.H); const sty = STYLES['impasto']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'silhouette-rhythm') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderSilhouette(ctx, plan, t, F.W, F.H); const sty = STYLES['silhouette-rhythm']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'gilded-illumination') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderGilded(ctx, plan, t, F.W, F.H); const sty = STYLES['gilded-illumination']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'one-line') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderOneLine(ctx, plan, t, F.W, F.H); const sty = STYLES['one-line']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'spy-titles') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderSpy(ctx, plan, t, F.W, F.H); const sty = STYLES['spy-titles']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'pictogram-motion') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderPicto(ctx, plan, t, F.W, F.H); const sty = STYLES['pictogram-motion']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'silkscreen-poster') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderSilk(ctx, plan, t, F.W, F.H); const sty = STYLES['silkscreen-poster']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'scratch-film') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderScratch(ctx, plan, t, F.W, F.H); const sty = STYLES['scratch-film']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'ascii-crt') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderAscii(ctx, plan, t, F.W, F.H); const sty = STYLES['ascii-crt']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'stick-explainer') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderStickEx(ctx, plan, t, F.W, F.H); const sty = STYLES['stick-explainer']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'engraving') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderEngrave(ctx, plan, t, F.W, F.H); const sty = STYLES['engraving']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'pixel-rpg') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderPixelRpg(ctx, plan, t, F.W, F.H); }
+  if (plan.style === 'watercolor') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['watercolor'].renderWatercolor(ctx, plan, t, F.W, F.H); const sty = STYLES.watercolor; if (plan.showSubtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'neon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['neon'].renderNeon(ctx, plan, t, F.W, F.H); const sty = STYLES['neon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'blueprint') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['blueprint'].renderBlueprint(ctx, plan, t, F.W, F.H); const sty = STYLES['blueprint']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['dataviz'].renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'silent-film') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['silent-film'].renderSilent(ctx, plan, t, F.W, F.H); const sty = STYLES['silent-film']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'ukiyoe') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['ukiyoe'].renderUkiyoe(ctx, plan, t, F.W, F.H); const sty = STYLES['ukiyoe']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'shadow-puppet') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['shadow-puppet'].renderShadow(ctx, plan, t, F.W, F.H); const sty = STYLES['shadow-puppet']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'stained-glass') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['stained-glass'].renderGlass(ctx, plan, t, F.W, F.H); const sty = STYLES['stained-glass']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'risograph') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['risograph'].renderRiso(ctx, plan, t, F.W, F.H); const sty = STYLES['risograph']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'ink-wash') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['ink-wash'].renderInk(ctx, plan, t, F.W, F.H); const sty = STYLES['ink-wash']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'woodcut') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['woodcut'].renderWoodcut(ctx, plan, t, F.W, F.H); const sty = STYLES['woodcut']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'rubber-hose') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['rubber-hose'].renderRubber(ctx, plan, t, F.W, F.H); const sty = STYLES['rubber-hose']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'crayon-book') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['crayon-book'].renderCrayon(ctx, plan, t, F.W, F.H); const sty = STYLES['crayon-book']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'papercut-red') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['papercut-red'].renderPaperRed(ctx, plan, t, F.W, F.H); const sty = STYLES['papercut-red']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'art-deco') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['art-deco'].renderDeco(ctx, plan, t, F.W, F.H); const sty = STYLES['art-deco']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'cel-anime-80s') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['cel-anime-80s'].renderCel(ctx, plan, t, F.W, F.H); const sty = STYLES['cel-anime-80s']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'urban-sketch') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['urban-sketch'].renderSketch(ctx, plan, t, F.W, F.H); const sty = STYLES['urban-sketch']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'scifi-toon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['scifi-toon'].renderScifi(ctx, plan, t, F.W, F.H); const sty = STYLES['scifi-toon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'impasto') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['impasto'].renderImpasto(ctx, plan, t, F.W, F.H); const sty = STYLES['impasto']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'silhouette-rhythm') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['silhouette-rhythm'].renderSilhouette(ctx, plan, t, F.W, F.H); const sty = STYLES['silhouette-rhythm']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'gilded-illumination') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['gilded-illumination'].renderGilded(ctx, plan, t, F.W, F.H); const sty = STYLES['gilded-illumination']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'one-line') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['one-line'].renderOneLine(ctx, plan, t, F.W, F.H); const sty = STYLES['one-line']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'spy-titles') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['spy-titles'].renderSpy(ctx, plan, t, F.W, F.H); const sty = STYLES['spy-titles']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'pictogram-motion') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['pictogram-motion'].renderPicto(ctx, plan, t, F.W, F.H); const sty = STYLES['pictogram-motion']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'silkscreen-poster') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['silkscreen-poster'].renderSilk(ctx, plan, t, F.W, F.H); const sty = STYLES['silkscreen-poster']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'scratch-film') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['scratch-film'].renderScratch(ctx, plan, t, F.W, F.H); const sty = STYLES['scratch-film']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'ascii-crt') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['ascii-crt'].renderAscii(ctx, plan, t, F.W, F.H); const sty = STYLES['ascii-crt']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'stick-explainer') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['stick-explainer'].renderStickEx(ctx, plan, t, F.W, F.H); const sty = STYLES['stick-explainer']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'engraving') { RS.mode = 'flat'; const F = frameOf(plan.orientation); LEMO['engraving'].renderEngrave(ctx, plan, t, F.W, F.H); const sty = STYLES['engraving']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'pixel-rpg') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return LEMO['pixel-rpg'].renderPixelRpg(ctx, plan, t, F.W, F.H); }
   if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, { title: plan.title, outro: plan.outro, duration: plan.duration, introEnd: plan.title ? (plan.voOffset ?? 1) : 0, outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration }, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (RS.mode === 'whiteboard') { setBoard(plan.board); return renderWhiteboard(ctx, plan, t); }
@@ -594,7 +642,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), engrave: cleanEngrave(s.engrave), stickx: cleanStickEx(s.stickx), ascii: cleanAscii(s.ascii), scratch: cleanScratch(s.scratch), silk: cleanSilk(s.silk), pictogram: cleanPicto(s.pictogram), spy: cleanSpy(s.spy), oneline: cleanOneLine(s.oneline), gilded: cleanGilded(s.gilded), silhouette: cleanSilhouette(s.silhouette), impasto: cleanImpasto(s.impasto), scifi: cleanScifi(s.scifi), sketch: cleanSketch(s.sketch), cel: cleanCel(s.cel), deco: cleanDeco(s.deco), paperRed: cleanPaperRed(s.paperRed), crayon: cleanCrayon(s.crayon), rubber: cleanRubber(s.rubber), woodcut: cleanWoodcut(s.woodcut), ink: cleanInk(s.ink), riso: cleanRiso(s.riso), glass: cleanGlass(s.glass), shadow: cleanShadow(s.shadow), ukiyoe: cleanUkiyoe(s.ukiyoe), silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: cleanBlueprint(s.blueprint), neon: cleanNeon(s.neon), watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: lemoCl('pixel-rpg', 'cleanPixel', s.pixel), engrave: lemoCl('engraving', 'cleanEngrave', s.engrave), stickx: lemoCl('stick-explainer', 'cleanStickEx', s.stickx), ascii: lemoCl('ascii-crt', 'cleanAscii', s.ascii), scratch: lemoCl('scratch-film', 'cleanScratch', s.scratch), silk: lemoCl('silkscreen-poster', 'cleanSilk', s.silk), pictogram: lemoCl('pictogram-motion', 'cleanPicto', s.pictogram), spy: lemoCl('spy-titles', 'cleanSpy', s.spy), oneline: lemoCl('one-line', 'cleanOneLine', s.oneline), gilded: lemoCl('gilded-illumination', 'cleanGilded', s.gilded), silhouette: lemoCl('silhouette-rhythm', 'cleanSilhouette', s.silhouette), impasto: lemoCl('impasto', 'cleanImpasto', s.impasto), scifi: lemoCl('scifi-toon', 'cleanScifi', s.scifi), sketch: lemoCl('urban-sketch', 'cleanSketch', s.sketch), cel: lemoCl('cel-anime-80s', 'cleanCel', s.cel), deco: lemoCl('art-deco', 'cleanDeco', s.deco), paperRed: lemoCl('papercut-red', 'cleanPaperRed', s.paperRed), crayon: lemoCl('crayon-book', 'cleanCrayon', s.crayon), rubber: lemoCl('rubber-hose', 'cleanRubber', s.rubber), woodcut: lemoCl('woodcut', 'cleanWoodcut', s.woodcut), ink: lemoCl('ink-wash', 'cleanInk', s.ink), riso: lemoCl('risograph', 'cleanRiso', s.riso), glass: lemoCl('stained-glass', 'cleanGlass', s.glass), shadow: lemoCl('shadow-puppet', 'cleanShadow', s.shadow), ukiyoe: lemoCl('ukiyoe', 'cleanUkiyoe', s.ukiyoe), silent: lemoCl('silent-film', 'cleanSilent', s.silent), dataviz: lemoCl('dataviz', 'cleanDataviz', s.dataviz), blueprint: lemoCl('blueprint', 'cleanBlueprint', s.blueprint), neon: lemoCl('neon', 'cleanNeon', s.neon), watercolor: lemoCl('watercolor', 'cleanWatercolor', s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -627,37 +675,38 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
 
 /** SFX otomatis dari isi Plan */
 export function autoSfx(plan: Plan): SfxEvent[] {
+  if (!styleReady(plan.style)) return [];
   const out: SfxEvent[] = [];
-  if (plan.style === 'watercolor') return watercolorCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'paper' ? .7 : .6 } as SfxEvent));
-  if (plan.style === 'neon') return neonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'blueprint') return blueprintCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'dataviz') return datavizCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'silent-film') return silentCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'ukiyoe') return ukiyoeCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'shadow-puppet') return shadowCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'stained-glass') return glassCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'risograph') return risoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'ink-wash') return inkCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'woodcut') return woodcutCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'rubber-hose') return rubberCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'crayon-book') return crayonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'papercut-red') return paperRedCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'art-deco') return decoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'cel-anime-80s') return celCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'urban-sketch') return sketchCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'scifi-toon') return scifiCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'impasto') return impastoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'silhouette-rhythm') return silhouetteCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'gilded-illumination') return gildedCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'one-line') return oneLineCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'spy-titles') return spyCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'pictogram-motion') return pictoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'silkscreen-poster') return silkCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'scratch-film') return scratchCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'ascii-crt') return asciiCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'stick-explainer') return stickExCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'engraving') return engraveCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'pixel-rpg') return pixelCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'typing' ? .35 : c.kind === 'tick' ? .5 : .8 } as SfxEvent));
+  if (plan.style === 'watercolor') return LEMO['watercolor'].watercolorCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'paper' ? .7 : .6 } as SfxEvent));
+  if (plan.style === 'neon') return LEMO['neon'].neonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'blueprint') return LEMO['blueprint'].blueprintCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'dataviz') return LEMO['dataviz'].datavizCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'silent-film') return LEMO['silent-film'].silentCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'ukiyoe') return LEMO['ukiyoe'].ukiyoeCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'shadow-puppet') return LEMO['shadow-puppet'].shadowCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'stained-glass') return LEMO['stained-glass'].glassCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'risograph') return LEMO['risograph'].risoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'ink-wash') return LEMO['ink-wash'].inkCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'woodcut') return LEMO['woodcut'].woodcutCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'rubber-hose') return LEMO['rubber-hose'].rubberCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'crayon-book') return LEMO['crayon-book'].crayonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'papercut-red') return LEMO['papercut-red'].paperRedCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'art-deco') return LEMO['art-deco'].decoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'cel-anime-80s') return LEMO['cel-anime-80s'].celCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'urban-sketch') return LEMO['urban-sketch'].sketchCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'scifi-toon') return LEMO['scifi-toon'].scifiCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'impasto') return LEMO['impasto'].impastoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'silhouette-rhythm') return LEMO['silhouette-rhythm'].silhouetteCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'gilded-illumination') return LEMO['gilded-illumination'].gildedCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'one-line') return LEMO['one-line'].oneLineCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'spy-titles') return LEMO['spy-titles'].spyCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'pictogram-motion') return LEMO['pictogram-motion'].pictoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'silkscreen-poster') return LEMO['silkscreen-poster'].silkCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'scratch-film') return LEMO['scratch-film'].scratchCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'ascii-crt') return LEMO['ascii-crt'].asciiCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'stick-explainer') return LEMO['stick-explainer'].stickExCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'engraving') return LEMO['engraving'].engraveCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
+  if (plan.style === 'pixel-rpg') return LEMO['pixel-rpg'].pixelCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'typing' ? .35 : c.kind === 'tick' ? .5 : .8 } as SfxEvent));
   if (plan.style === 'editorial') return editorialCues(plan.scenes, plan).map(c => ({ t: c.t, name: c.kind === 'pop' ? 'pop' : 'whoosh-soft', gain: c.kind === 'pop' ? .5 : .8 } as SfxEvent));
   if (plan.style === 'kinetic') { plan.scenes.forEach((s, i) => { if (i < plan.scenes.length - 1 && s.kinetic?.transition !== 'cut') out.push({ t: s.end - .3, name: 'whoosh-soft' }); if (s.kinetic?.anim === 'stamp') out.push({ t: s.start + .1, name: 'hit', gain: .6 }); }); return out; }
   if (plan.style === 'whiteboard') { // goresan spidol tiap gambar & kata kunci, desis saat kamera bergeser

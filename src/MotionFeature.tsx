@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Plan, Orientation, validatePlan, renderFrame, canvasSize,
+  Plan, Orientation, validatePlan, renderFrame, canvasSize, ensureStyle,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   groupedStyles, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
@@ -35,7 +35,7 @@ export interface MotionFeatureProps {
 // Hanya kelompok yang dibuka yang dirender; hasilnya JPEG kecil disimpan di memori & localStorage agar berikutnya instan.
 const THUMB_VER = 'mw-thumb-t5b-';
 // gambar kartu siap pakai (JPEG kecil di folder thumbs/ repo, lewat jsDelivr); bila tidak ada → dirender di perangkat
-const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@6e5bb495e0dfe9cd2d286b35cad14b12a28e9435/thumbs/';
+const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@4b9799825a045a4009c7a3d21780da05913b69ca/thumbs/';
 const thumbMem = new Map<string, string>();
 let thumbCanvas: HTMLCanvasElement | null = null;
 let thumbQueue: Promise<void> = Promise.resolve();
@@ -43,7 +43,7 @@ function thumbGet(id: string) { if (thumbMem.has(id)) return thumbMem.get(id)!; 
 function makeThumb(def: StyleDef): Promise<string> {
   const run = thumbQueue.then(async () => {
     const hit = thumbGet(def.id); if (hit) return hit;
-    await ensureFonts();
+    await Promise.all([ensureFonts(), ensureStyle(def.id)]);
     await new Promise(r => setTimeout(r, 30)); // beri jeda agar layar tetap responsif
     const { plan } = validatePlan({ ...def.sample, style: def.id });
     if (!thumbCanvas) thumbCanvas = document.createElement('canvas');
@@ -76,6 +76,8 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const hostGen = !!props.generate;
   const [style, setStyle] = useState<StyleId | null>(null);
   const [openGroup, setOpenGroup] = useState('');
+  const [styleOk, setStyleOk] = useState(true);
+  useEffect(() => { if (!style) return; let alive = true; setStyleOk(false); ensureStyle(style).then(() => alive && setStyleOk(true), () => alive && setStyleOk(true)); return () => { alive = false; }; }, [style]);
   const [apiKey, setApiKey] = useState(props.apiKey ?? lsGet(KEY_STORE));
   const [model, setModel] = useState(lsGet(MODEL_STORE) || props.defaultModel || 'gemini-flash-latest');
   const [script, setScript] = useState('');
@@ -119,7 +121,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => {
     const c = canvasRef.current; if (!c || !shownPlan) return;
     const s = canvasSize(shownPlan.orientation); c.width = s.width; c.height = s.height;
-    const p = shownPlan; ensureFonts().then(() => renderFrame(c.getContext('2d')!, p, Math.min(2.2, p.duration / 2)));
+    const p = shownPlan; Promise.all([ensureFonts(), ensureStyle(p.style)]).then(() => renderFrame(c.getContext('2d')!, p, Math.min(2.2, p.duration / 2)));
   }, [shownPlan]);
 
   const busy = stage === 'aligning' || stage === 'planning' || stage === 'exporting' || writing !== '';
@@ -191,7 +193,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   async function onPreview() {
     if (!shownPlan || !canvasRef.current) return;
     if (playing) { stopPreview(); return; }
-    await ensureFonts();
+    await Promise.all([ensureFonts(), ensureStyle(shownPlan.style)]);
     let vo: AudioBuffer | null = null; try { vo = await decodeVo(); } catch { /* tanpa suara */ }
     const p = shownPlan; const c = canvasRef.current, ctx = c.getContext('2d')!; const s = canvasSize(p.orientation); c.width = s.width; c.height = s.height;
     const ac = new AudioContext(); const t0 = ac.currentTime + .05;
@@ -248,7 +250,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
         <button style={st.back} onClick={() => { stopPreview(); setStyle(null); setPlan(null); setFit(null); setStage('idle'); setResult(null); }}>← Ganti gaya</button>
         <h2 style={{ ...st.h2, margin: 0 }}>🎬 {sdef.name}</h2>
       </div>
-      <p style={{ ...st.lead, fontSize: 13, marginTop: -4 }}>{sdef.desc}</p>
+      <p style={{ ...st.lead, fontSize: 13, marginTop: -4 }}>{sdef.desc}{!styleOk && <span style={{ color: K.cyan }}> · ⏳ Memuat gaya…</span>}</p>
       <div style={st.grid}>
         <div style={st.card}>
           {!props.apiKey && !hostGen && (

@@ -5,7 +5,7 @@
  *  3. generatePlan(): memanggil Gemini → JSON rencana adegan → divalidasi & dirapikan.
  */
 import {
-  Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
+  Plan, Orientation, validatePlan, ensureStyle, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
   SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
 } from './motionlib';
 import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
@@ -315,6 +315,7 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 
 /** Video panjang (>65 dtk): adegan disusun per bagian ±1 menit, lalu disambung. */
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+  await ensureStyle(o.style);
   const S = o.sentences; if (!S.length || o.duration <= 65) return generatePlanOne(o);
   // kelompokkan kalimat per ±55 detik, potong di batas kalimat
   const groups: Sentence[][] = []; let cur: Sentence[] = [];

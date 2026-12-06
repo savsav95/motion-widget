@@ -7,7 +7,7 @@ Aplikasi memanggil `mount(el, { generate, tts })`. `generate` (teks) dan `tts` (
 
 ## Alur update (pengguna hanya prompting di AI Studio)
 1. Ubah kode di `src/` (aset, aturan, prompt) atau `widget/`.
-2. `npm install`, lalu `npm run typecheck`, lalu `npm run build` (menghasilkan `motion-widget.js` di akar repo).
+2. `npm install`, lalu `npm run typecheck`, lalu `npm run build` (menghasilkan `motion-widget.js` + folder `chunks/` di akar repo — keduanya WAJIB di-commit; chunk dimuat relatif terhadap URL widget).
 3. Cek visual: `npm run test:bundle`, `npm run serve`, lalu jalankan `test/*shot.js` dengan Playwright dan lihat gambar hasilnya. Untuk render penuh, pakai `test/run.js` (contoh rencana ada di `examples/`).
 4. Commit dan push ke `main`. Tag diblokir oleh proxy sesi, jadi pakai kode commit.
 5. Beri pengguna kalimat untuk ditempel ke chat AI Studio: "ganti WIDGET_URL menjadi https://cdn.jsdelivr.net/gh/savsav95/motion-widget@<COMMIT_BARU>/motion-widget.js".
@@ -24,6 +24,7 @@ Aplikasi memanggil `mount(el, { generate, tts })`. `generate` (teks) dan `tts` (
 - `src/writer.ts`: ide → naskah (prompt per gaya), suara Gemini TTS (VOICES, STYLE_VOICE); naskah panjang dipecah per ±140 kata (`splitForTts`) lalu disambung (`concatAudio`).
 - Video panjang (maks. 3 menit, `MAX_SEC` di MotionFeature): `generatePlan` memecah kalimat per ±55 dtk, memanggil Gemini per bagian, menggeser waktu (`shiftTimes`) lalu menyambung. Whiteboard hanya menggambar area papan yang terlihat. Bitrate sedang bila durasi > 70 dtk.
 - Menu gaya: kelompok buka-tutup (satu terbuka), kartu kecil 3 kolom. Gambar kartu = JPEG siap pakai di `thumbs/<id>.jpg` (dibuat `node test/thumbgen.js thumbs` saat server uji jalan; hanya membuat yang belum ada — hapus file lama bila gaya berubah), dimuat lewat `THUMB_BASE` (jsDelivr, dikunci ke commit yang berisi thumbs); bila gagal dimuat → dirender di perangkat. Setelah menambah gaya: buat thumb, commit, lalu perbarui hash di `THUMB_BASE`.
+- Pemecahan file (chunk): mesin tiap gaya Lemo dimuat lewat `LEMO_LOAD` di `motionlib.ts` (`import()` per gaya); panggil `await ensureStyle(id)` sebelum render/validasi (generatePlan, exportVideo, pratinjau, thumb sudah melakukannya; `renderFrame` menampilkan "Memuat gaya…" bila belum siap). Pemanggil fungsi gaya Lemo: `LEMO['<id>'].renderX(...)`, pembersih `lemoCl('<id>', 'cleanX', v)`. SFX (`sfx-data`) & mediabunny juga diunduh saat perlu. Gaya Lemo baru: tambahkan baris di `LEMO_LOAD`, jangan impor statis.
 - `src/MotionFeature.tsx`: UI React (tema gelap navy senada aplikasi; tab "Dari Ide" / "Naskah & Suara Sendiri"). `widget/widget.tsx`: pembungkus mount/unmount.
 - `src/styles.ts`: daftar 8 gaya visual (kartu menu, aturan prompt per gaya, tampilan subtitle, font Google), pembuat subtitle
 - Peta nyata: `src/places.ts` (kamus ±300 tempat + nama negara Indonesia) → `autoMap` di validatePlan: nama tempat di kalimat/`map.focus` → kamera terbang+zoom saat disebut (`flyAt`, `keys`), pin berdenyut, perbatasan negara bergerak, zoom pelan terus (DRIFT).

@@ -2,9 +2,8 @@
  * Exporter — pratinjau, mixing audio (VO + SFX), dan ekspor MP4 di browser pengguna.
  * Butuh paket npm: mediabunny
  */
-import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } from 'mediabunny';
-import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
-import { SFX_DATA } from './sfx-data';
+import type { AudioBufferSource, BufferTarget } from 'mediabunny';
+import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize, ensureStyle } from './motionlib';
 import { ensureFonts } from './styles';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
@@ -19,6 +18,7 @@ export async function loadAudio(src: File | Blob | string, sampleRate = 48000): 
 /** Muat bank SFX. Default: SFX tertanam di kode. Bisa juga dari folder URL (mis. '/sfx/'). */
 export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
   const bank: SfxBank = {};
+  const SFX_DATA: Record<string, string> = baseUrl ? {} : (await import('./sfx-data')).SFX_DATA; // diunduh hanya saat perlu
   await Promise.all(SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(baseUrl ? `${baseUrl}${n}.mp3` : SFX_DATA[n]); } catch { /* lewati */ } }));
   return bank;
 }
@@ -75,6 +75,8 @@ export interface ExportOptions { fps?: number; audio?: AudioBuffer | null; onPro
 
 /** Ekspor Plan menjadi video. Hasil: { blob, mime, ext } */
 export async function exportVideo(plan: Plan, opts: ExportOptions = {}): Promise<{ blob: Blob; mime: string; ext: string }> {
+  await ensureStyle(plan.style);
+  const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } = await import('mediabunny'); // pustaka ekspor diunduh saat ekspor
   await ensureFonts();
   const fps = opts.fps ?? 30; const { width, height } = canvasSize(plan.orientation);
   const canvas: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
