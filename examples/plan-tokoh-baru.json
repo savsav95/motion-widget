@@ -1,0 +1,229 @@
+{
+ "orientation": "vertical",
+ "duration": 30,
+ "style": "flat",
+ "showSubtitles": false,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3,
+   "bg": "livingroom",
+   "text": "Pasangan muda.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "left",
+     "pose": "wave",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "right",
+     "pose": "present",
+     "expr": "talk",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 3,
+   "end": 6,
+   "bg": "livingroom",
+   "text": "Menggendong bayi.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "left",
+     "carry": "baby",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "right",
+     "carry": "toddler",
+     "expr": "happy",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 6,
+   "end": 9,
+   "bg": "livingroom",
+   "text": "Bayi dan balita.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "baby",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "toddler",
+     "slot": "right",
+     "pose": "wave",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 9,
+   "end": 12,
+   "bg": "livingroom",
+   "text": "marah",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "left",
+     "emote": "bomb",
+     "expr": "angry"
+    },
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "right",
+     "emote": "cry",
+     "expr": "sad",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 15,
+   "bg": "livingroom",
+   "text": "asap",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "emote": "steam",
+     "expr": "angry"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "emote": "anger",
+     "expr": "angry",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 15,
+   "end": 18,
+   "bg": "livingroom",
+   "text": "x",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "left",
+     "emote": "sweat",
+     "expr": "worry"
+    },
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "right",
+     "emote": "love",
+     "expr": "happy",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 18,
+   "end": 21,
+   "bg": "livingroom",
+   "text": "x",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "left",
+     "emote": "question",
+     "expr": "think"
+    },
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "right",
+     "emote": "idea",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 21,
+   "end": 24,
+   "bg": "livingroom",
+   "text": "x",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "emote": "shock",
+     "expr": "shock"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "emote": "gloom",
+     "expr": "sad"
+    }
+   ]
+  },
+  {
+   "start": 24,
+   "end": 27,
+   "bg": "livingroom",
+   "text": "x",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "left",
+     "emote": "zzz",
+     "expr": "sleepy"
+    },
+    {
+     "kind": "person",
+     "character": "baby",
+     "slot": "right",
+     "emote": "dizzy"
+    }
+   ]
+  },
+  {
+   "start": 27,
+   "end": 30,
+   "bg": "park",
+   "text": "x",
+   "crowd": {
+    "mode": "stand",
+    "n": 5,
+    "emote": "sparkle"
+   },
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "emote": "sparkle",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

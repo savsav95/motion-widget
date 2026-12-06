@@ -96,6 +96,10 @@ export const TUBE: Record<CharacterName, TubeLook> = {
   ghost: { acc: 'none', shoes: '#FFFFFF', pale: true },
   businessman: { acc: 'tie', shoes: '#2A2A2A' },
   villager: { acc: 'peci', shoes: '#3E7FD9' },
+  youngman: { acc: 'tuft', shoes: '#FFFFFF' },
+  youngwoman: { acc: 'bun', shoes: '#FFFFFF' },
+  toddler: { acc: 'none', shoes: '#F2B530', scale: .55 },
+  baby: { acc: 'none', shoes: '#9ECFEA', scale: .5 },
 };
 function tubeSeg(ctx: Ctx, d: string, w: number, fill: string) {
   const p = new Path2D(d); ctx.lineCap = 'round'; ctx.lineJoin = 'round';

@@ -1,0 +1,50 @@
+{
+ "orientation": "vertical",
+ "duration": 12,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4,
+   "bg": "city-day",
+   "text": "Pagi hari Rina keluar dari rumah untuk berangkat kerja.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 4,
+   "end": 8,
+   "bg": "city-day",
+   "text": "Sore hari Rina pulang dan masuk ke rumah.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 8,
+   "end": 12,
+   "bg": "city-day",
+   "text": "Budi masuk ke Indomaret untuk belanja.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

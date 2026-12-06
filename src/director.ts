@@ -11,6 +11,7 @@ import {
 import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
 import { interactPromptList } from './interact';
+import { EMOTES } from './emote';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -160,6 +161,9 @@ ${styleRules}
   (C) REAKSI: shot "close" untuk puncak emosi (selalu slot "center").
   (D) FOKUS BENDA: benda yang dibahas besar di "center"/"mid" (size 1.1–1.4), tanpa tokoh.
   (E) DAFTAR: satu lokasi, "beats" ganti warna, benda muncul bergantian.
+- (Kartun Flat) Emosi tokoh ditunjukkan juga dengan "emote" di kepala: marah → bomb/steam/anger, menangis → cry, sedih → gloom, gugup → sweat, bingung → question, kaget → shock, jatuh cinta → love, ide → idea, ngantuk → zzz, pusing → dizzy, senang → sparkle. Tokoh pendukung (aktor kedua / crowd) boleh ikut ber-emote.
+- (Kartun Flat) Bayi digendong → "carry":"baby"; menggendong anak/balita → "carry":"toddler".
+- (Kartun Flat) Tokoh KELUAR rumah/toko → "stage" {"kind":"house", "mode":"exit"}: pintu dibuka dari dalam lalu tokoh keluar. Tokoh MASUK rumah/toko → "mode":"enter": tokoh berjalan ke pintu, membuka pintu, lalu masuk. Jangan tertukar.
 - Untuk sejarah, monumen, dan tempat: bangunan/monumen adalah BINTANG adegan (pola A atau D). Tokoh hanya pendamping di sisi berlawanan.
 - Jangan mengulang kombinasi bg + tokoh + pose yang sama di dua adegan berturut-turut.
 
@@ -176,10 +180,13 @@ ${interactRules}
 bg: ${L(BACKGROUNDS)}
 fg (lapisan depan, opsional): ${L(FOREGROUNDS)}
 character (tokoh): ${L(CHARACTERS)}
-  (man=pria muda, woman=wanita, elder=kakek, kid=anak, doctor=dokter, king=raja, warrior=prajurit, ghost=hantu wanita rambut panjang, businessman=pengusaha, villager=warga berhijab)
+  (man=pria dewasa, woman=wanita dewasa, youngman=pria muda ±20 th, youngwoman=wanita muda ±20 th, elder=kakek, kid=anak, toddler=balita, baby=bayi duduk, doctor=dokter, king=raja, warrior=prajurit, ghost=hantu wanita rambut panjang, businessman=pengusaha, villager=warga berhijab)
+  Cerita pasangan muda/keluarga muda/parenting/mahasiswa → pakai youngman & youngwoman (bukan man/woman). youngman/youngwoman/toddler/baby hanya untuk gaya Kartun Flat.
 pose: ${L(POSES)}
-  (type=duduk mengetik laptop, sit=duduk di sofa, jump=melompat senang, dance=joget, clap=tepuk tangan, lookfar=memandang jauh, knock=mengetuk pintu)
+  (type=duduk mengetik laptop, sit=duduk di sofa, jump=melompat senang, dance=joget, clap=tepuk tangan, lookfar=memandang jauh, knock=mengetuk pintu, carry=menggendong)
 expr: ${L(EXPRESSIONS)}
+emote (efek di kepala tokoh, Kartun Flat): ${L(EMOTES)}
+  (steam=asap keluar kepala/kesal, cry=menangis, bomb=bom marah, anger=urat marah, sweat=keringat gugup, love=hati, idea=bohlam ide, question=bingung, shock=kaget, zzz=ngantuk, gloom=awan mendung sedih, dizzy=pusing, sparkle=senang)
 gaze: ${L(LOOKS)}
 shot: ${L(SHOTS)}
 slot: ${L(SLOTS)}
@@ -210,13 +217,14 @@ Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
       "bg": "<bg>", "bgColor": "<#hex opsional>", "fg": "<fg opsional>",
       "camera": "<camera>", "focus": "<slot opsional>", "cameraAt": <detik opsional>,
       "transitionOut": "<transisi>", "keyword": "<kata penekanan opsional>",
-      "stage": { "kind": "house|store|ark|cave|hut", "text": "<papan nama toko>", "enterAt": <detik tokoh masuk> } (opsional),
+      "stage": { "kind": "house|store|ark|cave|hut", "text": "<papan nama toko>", "enterAt": <detik pintu mulai dibuka>, "mode": "enter|exit" } (opsional; mode "exit" bila tokoh KELUAR dari rumah/toko, "enter" bila masuk),
       "stage2": { "kind": "store", "text": "<toko asal>", "small": true, "side": "left|right" } (opsional, toko kedua),
-      "crowd": { "mode": "walk|stand", "n": <2-6> } (opsional, tokoh pendukung/orang ramai),
+      "crowd": { "mode": "walk|stand", "n": <2-6>, "emote": "<emote opsional>" } (opsional, tokoh pendukung/orang ramai),
 ${interactFmt}      "beats": [ { "t": <detik>, "color": "<#hex>" } ],
       "actors": [
         { "kind": "person", "character": "<tokoh>", "slot": "<slot>", "pose": "<pose>", "expr": "<expr>", "gaze": "<gaze>",
           "shot": "<shot>", "holds": "<benda opsional>", "anim": "<anim tokoh>", "enterAt": <detik opsional>, "size": <0.6-1.2>,
+          "emote": "<emote opsional>", "carry": "baby|toddler (opsional, menggendong)",
           "events": [ { "t": <detik>, "pose": "<pose>", "expr": "<expr>", "look": "<gaze>" } ] },
         { "kind": "prop", "name": "<benda>", "slot": "<slot>", "anim": "<anim benda>", "enterAt": <detik opsional>,
           "size": <0.4-1.5>, "alive": <true/false>, "inside": "<benda, untuk thought/speech>", "rotate": <derajat opsional>,

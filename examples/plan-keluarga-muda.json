@@ -1,0 +1,111 @@
+{
+ "orientation": "vertical",
+ "duration": 21,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.5,
+   "bg": "livingroom",
+   "text": "Andi dan Sinta baru saja menikah.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "expr": "happy",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 3.5,
+   "end": 7,
+   "bg": "livingroom",
+   "text": "Sinta menimang bayi pertama mereka.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 7,
+   "end": 10.5,
+   "bg": "bedroom",
+   "text": "Andi begadang sampai mengantuk.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 10.5,
+   "end": 14,
+   "bg": "livingroom",
+   "text": "Sinta marah karena rumah berantakan.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "left",
+     "expr": "neutral"
+    },
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "right",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 14,
+   "end": 17.5,
+   "bg": "livingroom",
+   "text": "Andi menggendong si kecil sambil tersenyum.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 17.5,
+   "end": 21,
+   "bg": "livingroom",
+   "text": "Mereka akhirnya bahagia bersama.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "flip": true
+    }
+   ]
+  }
+ ]
+}

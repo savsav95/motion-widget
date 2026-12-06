@@ -13,6 +13,8 @@ import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
 import { matchProp } from './props';
 import { interactSfx, autoInteract } from './interact';
+import { emoteFor, EMOTE_EXPR } from './emote';
+import type { ExprName, CharacterName } from './character';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -64,6 +66,9 @@ const STORES: [RegExp, Partial<StageSpec>][] = [
   [/(toko|warung|kios)\s+(?!sebelah|lain|itu|ini|yang|kecil|besar|baru|tersebut)([A-Za-z]+)/i, {}],
 ];
 
+const EXIT_RE = /(keluar (dari )?(rumah|kamar|toko|warung|kantor|minimarket|apotek|kafe)|keluar rumah|meninggalkan (rumah|toko)|berangkat (kerja|ke kantor|sekolah|kuliah|ke sekolah|ke kampus|pagi)|pergi (dari rumah|bekerja|ke kantor|ke sekolah)|melangkah keluar|keluar pintu|keluar dari pintu)/i;
+const ENTER_RE = /(masuk (ke )?(dalam )?(rumah|kamar|toko|warung|minimarket|apotek|kafe)|memasuki (rumah|toko)|pulang ke rumah|pulang kerja|pulang sekolah|\bpulang\b|tiba di rumah|sampai (di )?rumah|kembali ke rumah|masuk lewat pintu)/i;
+const HOUSE_COLS: [string, string][] = [['#F2D7A6', '#D9534F'], ['#BFE3F5', '#6A93E6'], ['#FFE3C2', '#8FBF6F'], ['#F7C1DE', '#9C86E0']];
 const CROWD_RE = /(berbondong|ramai-ramai|beramai|orang-orang|banyak orang|warga|kerumunan|\bantre|\bantri|penonton|pembeli|pelanggan|rombongan|masyarakat|semua orang|\bpara\b|orang ramai|pengunjung|massa\b|jutaan orang|ribuan orang|ratusan orang)/i;
 const MOVE_RE = /(berbondong|pindah|beralih|menuju|datang|berjalan|ke toko|ke warung|ke pasar|berduyun|berangkat|pergi|lari|berlari|meninggalkan|ke sebelah)/i;
 const PUBLIC_BG = new Set(['market', 'warung', 'city-day', 'city-night', 'gang', 'sekolah', 'classroom', 'office', 'bank', 'hospital', 'masjid', 'village', 'sawah', 'pangkalan-ojek', 'palace', 'battlefield', 'prehistoric', 'cave', 'street', 'park']);
@@ -87,13 +92,24 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
       } else {
         for (const [re, v] of STORES) { const m = tx.match(re); if (m) { st = { kind: 'store', ...v }; if (!v.text) st.text = m[2].toUpperCase(); break; } }
         if (!st && /(pulang|masuk rumah|ke rumah|rumahnya|di rumah|rumah)/i.test(tx) && style === 'stickman') st = { kind: 'house' };
+        // gaya flat: rumah berpintu hanya bila tokoh benar-benar masuk / keluar
+        if (!st && style === 'flat' && (EXIT_RE.test(tx) || ENTER_RE.test(tx))) st = { kind: 'house', colors: pickOf(r, HOUSE_COLS) };
       }
       if (!st) return;
       stages++; st.side = r() < .5 ? 'left' : 'right';
       const p = firstPerson(sc);
       // benda besar lain disingkirkan agar set terlihat
       sc.actors = sc.actors.filter(a => a.kind === 'person' || !BIG.has(a.name ?? '')).map(a => a.kind === 'prop' && a.slot.startsWith('ground') ? { ...a, slot: st!.side === 'left' ? 'top-right' : 'top-left', size: Math.min(a.size ?? 1, .7) } : a);
-      if (p) { p.slot = st.side === 'left' ? 'right' : 'left'; p.shot = 'full'; p.size = Math.min(p.size ?? 1, .9); if (/(masuk|naik|menaiki|pulang|belanja|ke dalam|memasuki|berlindung)/i.test(tx) && sc.end - sc.start > 2.6) st.enterAt = Math.max(sc.start + 1, sc.end - 1.9); }
+      if (p) { p.slot = st.side === 'left' ? 'right' : 'left'; p.shot = 'full'; p.size = Math.min(p.size ?? 1, .9);
+        if (style === 'flat' && (st.kind === 'house' || st.kind === 'store')) {
+          // pintu realistis: buka pintu dulu, lalu masuk / keluar sesuai kalimat
+          p.size = Math.min(p.size, .74); p.anim = 'none'; p.events = []; p.pose = 'idle';
+          const ex = tx.search(EXIT_RE), en = tx.search(ENTER_RE);
+          if (ex >= 0 && (en < 0 || ex <= en)) { st.mode = 'exit'; st.enterAt = sc.start + .2; }
+          else if ((en >= 0 || /(belanja|ke dalam)/i.test(tx)) && sc.end - sc.start > 2.4) st.enterAt = Math.max(sc.start + .2, sc.end - 3.1);
+          if (st.enterAt != null) { const e = st.enterAt; plan.sfx = (plan.sfx ?? []).filter(x => x.t < sc.start || x.t >= sc.end);
+            plan.sfx.push(...(st.mode === 'exit' ? [{ t: e, name: 'tick' as const }, { t: e + .2, name: 'whoosh-soft' as const }, { t: e + 2.2, name: 'hit' as const, gain: .35 }] : [{ t: e + .3, name: 'pop' as const, gain: .4 }, { t: e + 1.15, name: 'tick' as const }, { t: e + 1.35, name: 'whoosh-soft' as const }, { t: e + 3.2, name: 'hit' as const, gain: .35 }])); }
+        } else if (/(masuk|naik|menaiki|pulang|belanja|ke dalam|memasuki|berlindung)/i.test(tx) && sc.end - sc.start > 2.6) st.enterAt = Math.max(sc.start + 1, sc.end - 1.9); }
       sc.stage = st; if (sc.camera === 'push' || sc.camera === 'orbit') sc.camera = 'static';
     });
   }
@@ -206,6 +222,9 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     sc.camera = pick; last = pick;
   });
 
+  // ---------- 5b. (flat) tokoh muda untuk cerita keluarga muda, gendong bayi/balita, efek ekspresi ----------
+  if (style === 'flat') flatPeople(plan, r);
+
   // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
   S.forEach(sc => {
     if (sc.keyword) return; const m = textOf(plan, sc).match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)|tahun\s\d{3,4})/i);
@@ -267,4 +286,43 @@ function autoInteractPlan(plan: Plan) {
   const IS = S.filter(sc => sc.interact); if (!IS.length) return;
   plan.sfx = (plan.sfx ?? []).filter(e => !IS.some(sc => e.t >= sc.start && e.t < sc.end));
   for (const sc of IS) plan.sfx.push(...interactSfx(sc));
+}
+
+// ===================== tokoh (flat): usia, gendongan, efek ekspresi =====================
+const YOUNG_RE = /(suami|istri|pasangan|pengantin|menikah|pernikahan|rumah tangga|parenting|pola asuh|orang tua baru|ayah muda|ibu muda|mama muda|papa muda|bayi|balita|anak pertama|si kecil|pacar|pacaran|mahasiswa|kuliah|kampus|anak muda|remaja|gen ?z|milenial|fresh graduate|lulusan baru|kerja pertama|first jobber|anak kos)/i;
+const BABY_RE = /(bayi|newborn|menyusui|asi\b|menimang|bayinya|si bayi)/i;
+const CARRY_KID_RE = /(menggendong|gendong|digendong|memangku)\s+(anak|balita|si kecil|adik|putra|putri)/i;
+const TODDLER_RE = /(balita|si kecil|batita|anak kecil|anak usia \d|anaknya yang masih kecil)/i;
+const WITH_ALL_RE = /(mereka|keduanya|semua|bersama|pasangan|suami istri|orang tua)/i;
+function flatPeople(plan: Plan, r: R) {
+  const S = plan.scenes; const all = S.map(sc => textOf(plan, sc)).join(' ');
+  const young = YOUNG_RE.test(all) && !/(kakek|nenek|lansia|pensiun|orang tua kita yang sudah)/i.test(all);
+  const swap: Partial<Record<CharacterName, CharacterName>> = { man: 'youngman', woman: 'youngwoman' };
+  let emotes = 0; const maxEm = Math.max(2, Math.ceil(S.length * .6));
+  S.forEach(sc => {
+    if (sc.interact) return; const tx = textOf(plan, sc); const ps = sc.actors.filter(a => a.kind === 'person');
+    if (young) for (const p of ps) if (p.character && swap[p.character] && !p.look) p.character = swap[p.character];
+    const lead = ps[0];
+    // gendong bayi / balita
+    if (lead && (lead.shot ?? 'full') !== 'close' && !lead.carry && !['baby', 'toddler', 'kid', 'ghost'].includes(lead.character ?? '') && !sc.stage) {
+      if (CARRY_KID_RE.test(tx)) lead.carry = 'toddler';
+      else if (BABY_RE.test(tx) && !ps.some(a => a.character === 'baby')) lead.carry = 'baby';
+      if (lead.carry) { lead.holds = undefined; lead.events = (lead.events ?? []).filter(e => !e.pose); lead.pose = 'idle'; if (lead.expr === 'neutral' || !lead.expr) lead.expr = 'happy'; }
+      else if (TODDLER_RE.test(tx) && ps.length === 1 && !ps.some(a => a.character === 'toddler' || a.character === 'kid')) {
+        const side = lead.slot.includes('left') ? 'right' : lead.slot.includes('right') ? 'left' : (r() < .5 ? 'left' : 'right');
+        if (lead.slot === 'center') lead.slot = side === 'left' ? 'right' : 'left';
+        sc.actors.push({ kind: 'person', character: 'toddler', slot: side, pose: 'wave', expr: 'happy', flip: side === 'right', anim: 'pop', enterAt: sc.start + .5 });
+      }
+    }
+    // efek ekspresi di kepala
+    if (!lead || emotes >= maxEm) return; const em = emoteFor(tx, r); if (!em) return;
+    const at = +(Math.max(lead.enterAt ?? sc.start, sc.start) + .5).toFixed(2); if (at > sc.end - .8) return;
+    const EP: Partial<Record<string, PoseName>> = { cry: 'sad', gloom: 'sad', sweat: 'scared', question: 'think', idea: 'point', shock: 'shock', sparkle: 'cheer', dizzy: 'facepalm' };
+    const give = (p: Actor) => { if (p.emote || p.character === 'ghost') return; p.emote = em; p.emoteAt = at; p.expr = EMOTE_EXPR[em] as ExprName;
+      if (p.carry || (p.shot ?? 'full') === 'close') { p.events = (p.events ?? []).map(e => ({ ...e, expr: undefined })); return; }
+      const pz = EP[em]; p.pose = (p.events ?? []).length && !pz ? p.pose : 'idle'; p.events = pz ? [{ t: at, pose: pz }] : []; };
+    give(lead); emotes++;
+    if (WITH_ALL_RE.test(tx)) ps.slice(1).forEach(give);
+    if (sc.crowd && (WITH_ALL_RE.test(tx) || r() < .5)) sc.crowd.emote = em;
+  });
 }

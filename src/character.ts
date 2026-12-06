@@ -2,20 +2,22 @@
 import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, clamp } from './core';
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
-  'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock'] as const;
+  'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
-export const HAIRS = ['tousled', 'short', 'bun', 'long', 'ponytail', 'elder', 'bald', 'cap', 'hijab', 'ghost'] as const;
+export const HAIRS = ['tousled', 'short', 'bun', 'long', 'ponytail', 'elder', 'bald', 'cap', 'hijab', 'ghost', 'quiff', 'wavy', 'bob', 'tuft'] as const;
 export type HairStyle = typeof HAIRS[number];
-export const OUTFITS = ['sweater', 'shirt', 'suit', 'labcoat', 'dress', 'robe', 'armor', 'ghost-dress', 'traditional'] as const;
+export const OUTFITS = ['sweater', 'shirt', 'suit', 'labcoat', 'dress', 'robe', 'armor', 'ghost-dress', 'traditional', 'tshirt', 'hoodie', 'onesie'] as const;
 export type OutfitStyle = typeof OUTFITS[number];
-export const CHARACTERS = ['man', 'woman', 'elder', 'kid', 'doctor', 'king', 'warrior', 'ghost', 'businessman', 'villager'] as const;
+export const CHARACTERS = ['man', 'woman', 'elder', 'kid', 'doctor', 'king', 'warrior', 'ghost', 'businessman', 'villager', 'youngman', 'youngwoman', 'toddler', 'baby'] as const;
 export type CharacterName = typeof CHARACTERS[number];
 
 export interface Look {
   hair?: HairStyle; hairColor?: string; skin?: 'light' | 'tan' | 'dark' | 'pale'; outfit?: OutfitStyle;
   top?: string; bottom?: string; shoes?: string; glasses?: boolean; crown?: boolean; headset?: boolean; stethoscope?: boolean; beard?: boolean; scale?: number;
+  /** wajah muda (mata besar berkilau) */ young?: boolean; lashes?: boolean; /** skala kepala (balita: besar) */ head?: number;
+  /** sedang menggendong bayi/balita */ carry?: 'baby' | 'toddler'; /** bayi duduk (bukan tokoh berdiri) */ baby?: boolean;
 }
 /** Preset tokoh siap pakai */
 export const PRESETS: Record<CharacterName, Look> = {
@@ -29,6 +31,10 @@ export const PRESETS: Record<CharacterName, Look> = {
   ghost: { hair: 'ghost', hairColor: '#1C1A2E', skin: 'pale', outfit: 'ghost-dress', top: '#F4F4F8', bottom: '#F4F4F8' },
   businessman: { hair: 'short', hairColor: '#2B2238', skin: 'light', outfit: 'suit', top: '#4A4F8C', bottom: '#3C406F' },
   villager: { hair: 'hijab', hairColor: '#9FD8BA', skin: 'tan', outfit: 'traditional', top: '#F7A65B', bottom: '#A87B52' },
+  youngman: { hair: 'quiff', hairColor: '#3A2A26', skin: 'light', outfit: 'tshirt', top: '#5FB0B4', bottom: '#3F6C8C', shoes: '#F4F4F8', young: true, scale: .97 },
+  youngwoman: { hair: 'wavy', hairColor: '#6B3F2E', skin: 'tan', outfit: 'hoodie', top: '#F7C1DE', bottom: '#5E64A3', shoes: '#F4F4F8', young: true, lashes: true, scale: .94 },
+  toddler: { hair: 'tuft', hairColor: '#3B2E4A', skin: 'light', outfit: 'onesie', top: '#FFD97A', bottom: '#FFD97A', young: true, head: 1.45, scale: .5 },
+  baby: { hair: 'tuft', hairColor: '#5A3E5E', skin: 'light', outfit: 'onesie', top: '#BFE3F5', bottom: '#BFE3F5', young: true, baby: true, scale: .62 },
 };
 const SKIN: Record<string, [string, string]> = { light: [C.skin, C.skin2], tan: [C.skinTan, C.skinTan2], dark: [C.skinDark, C.skinDark2], pale: [C.pale, C.pale2] };
 
@@ -61,6 +67,7 @@ const POSE: Record<PoseName, PoseDef> = {
   clap: { l: A(-125, -120, -30, -175, 'palm'), r: A(125, -120, 30, -175, 'palm') },
   lookfar: { l: A(-118, -80, -116, 10), r: A(150, -210, 60, -345, 'palm'), tilt: -4 },
   knock: { l: A(-118, -80, -116, 10), r: A(175, -175, 250, -235, 'fist') },
+  carry: { l: A(-130, -60, -20, -70, 'hold'), r: A(150, -60, 105, -20, 'hold') },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
 function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
@@ -175,6 +182,18 @@ function drawTorso(ctx: Ctx, L: Look, skin: string) {
   } else if (o === 'robe') {
     sh(ctx, 'M-96,-206 Q0,-180 96,-206 Q110,-180 96,-160 Q0,-140 -96,-160 Q-110,-180 -96,-206Z', C.white);
     for (let i = 0; i < 7; i++) circ(ctx, -80 + i * 27, -168 + Math.abs(i - 3) * -2, 4, C.O, false);
+  } else if (o === 'tshirt') {
+    sh(ctx, 'M-40,-214 Q0,-176 40,-214 Q0,-196 -40,-214Z', skin); line(ctx, 'M-46,-214 Q0,-168 46,-214', 6, dark);
+    circ(ctx, -30, -120, 30, shade(top, .35), false); sh(ctx, 'M-48,-122 L-30,-140 L-12,-122 L-30,-104Z', C.white, false);
+  } else if (o === 'hoodie') {
+    sh(ctx, 'M-80,-200 Q-100,-250 -40,-262 Q0,-268 40,-262 Q100,-250 80,-200 Q40,-176 0,-178 Q-40,-176 -80,-200Z', dark);
+    sh(ctx, 'M-46,-210 Q0,-180 46,-210 Q0,-196 -46,-210Z', skin);
+    line(ctx, 'M-18,-196 L-22,-120 M18,-196 L22,-120', 4, C.white); circ(ctx, -22, -116, 5, C.white, false); circ(ctx, 22, -116, 5, C.white, false);
+    sh(ctx, 'M-66,-60 L66,-60 L76,0 L-76,0Z', shade(top, -.06), true, 4);
+  } else if (o === 'onesie') {
+    sh(ctx, 'M-40,-212 Q0,-186 40,-212 Q0,-200 -40,-212Z', skin);
+    for (let i = 0; i < 3; i++) circ(ctx, 0, -150 + i * 50, 6, C.white, true, 3);
+    sh(ctx, 'M-60,-120 Q-30,-150 0,-120 Q30,-150 60,-120', null, shade(top, -.25), 5);
   } else if (o === 'ghost-dress' || o === 'dress') {
     sh(ctx, 'M-40,-212 Q0,-180 40,-212 Q0,-196 -40,-212Z', skin);
   }
@@ -201,6 +220,7 @@ function drawHead(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string)
   else if (e === 'happy') eyes(x => line(ctx, `M${x - 12},${10} Q${x},${-4} ${x + 12},${10}`, 4.5));
   else if (e === 'wink') { circ(ctx, -26 + ex, 6 + ey, 8.5, C.O, false); line(ctx, 'M24,10 Q36,-4 48,10', 4.5); }
   else if (e === 'sleepy') eyes(x => line(ctx, `M${x - 12},${8} L${x + 12},${8}`, 4.5));
+  else if (L.young) eyes(x => { ell(ctx, x + ex, 5 + ey, 10.5, 12.5, C.O, false); circ(ctx, x + ex + 3.5, 0 + ey, 3.6, C.white, false); circ(ctx, x + ex - 3, 10 + ey, 1.8, C.white, false); if (L.lashes) line(ctx, `M${x + 9},${-4} L${x + 17},${-11} M${x + 11},${2} L${x + 19},${-2}`, 3.5); });
   else eyes(x => { circ(ctx, x + ex, 6 + ey, 8.5, C.O, false); circ(ctx, x + ex + 2.5, 2 + ey, 2.6, C.white, false); });
   // alis
   const brow = (d1: string, d2: string) => { line(ctx, d1, 4.5); line(ctx, d2, 4.5); };
@@ -253,6 +273,19 @@ function drawHead(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string)
     case 'hijab':
       sh(ctx, 'M-100,40 Q-110,-60 -60,-100 Q0,-136 60,-100 Q110,-60 100,40 Q96,-30 60,-58 Q0,-80 -60,-58 Q-96,-30 -100,40Z', hc);
       fl(ctx, 'M50,-96 Q100,-60 100,30 L90,40 Q90,-40 50,-96Z', hd); break;
+    case 'quiff':
+      sh(ctx, 'M-92,-4 Q-106,-60 -72,-94 Q-24,-128 36,-122 Q92,-112 98,-58 Q100,-24 88,-4 Q82,-40 66,-52 Q50,-46 34,-60 Q14,-44 -8,-58 Q-30,-44 -52,-56 Q-70,-36 -92,-4Z', hc);
+      sh(ctx, 'M-60,-96 Q-30,-140 30,-136 Q80,-128 96,-92 Q70,-108 40,-104 Q0,-112 -60,-96Z', hc, true, 5);
+      line(ctx, 'M-30,-110 Q10,-124 50,-114 M-50,-80 Q-30,-90 -10,-84', 5, hd); break;
+    case 'wavy':
+      sh(ctx, 'M-100,40 Q-116,-50 -70,-96 Q-10,-134 50,-114 Q104,-94 98,-20 Q100,10 92,40 Q80,-20 60,-48 Q30,-64 -4,-60 Q-30,-84 -60,-70 Q-84,-30 -86,30Z', hc);
+      line(ctx, 'M-60,-82 Q-20,-110 20,-100 M-80,-30 Q-90,0 -84,30', 5, hd); break;
+    case 'bob':
+      sh(ctx, 'M-104,70 Q-118,-50 -70,-96 Q-10,-134 50,-114 Q108,-94 104,-20 Q104,40 96,70 Q86,74 80,60 Q86,-30 50,-58 Q0,-56 -30,-74 Q-74,-50 -80,60 Q-90,76 -104,70Z', hc);
+      line(ctx, 'M-50,-90 Q-10,-104 30,-94', 5, hd); break;
+    case 'tuft':
+      sh(ctx, 'M-10,-92 Q-14,-130 14,-136 Q34,-130 26,-112 Q16,-118 10,-108 Q14,-96 -10,-92Z', hc, true, 5);
+      line(ctx, 'M-60,-74 Q-40,-86 -24,-80 M24,-82 Q44,-88 62,-74', 4, hd); break;
     case 'ghost':
       sh(ctx, 'M-104,120 Q-120,-40 -70,-96 Q0,-136 70,-96 Q118,-40 104,120 Q96,40 70,-20 Q40,-50 20,-40 Q-10,40 -30,110 Q-40,10 -60,-30 Q-90,20 -104,120Z', hc); break;
   }
@@ -262,6 +295,7 @@ function drawHead(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string)
 function drawBackHair(ctx: Ctx, L: Look) {
   const hc = L.hairColor ?? '#C9C3F6'; const hair = L.hair ?? 'tousled';
   if (hair === 'long' || hair === 'ghost') sh(ctx, hair === 'ghost' ? 'M-108,-60 Q-150,150 -130,330 Q-60,300 0,320 Q60,300 130,330 Q150,150 108,-60 Q0,-140 -108,-60Z' : 'M-100,-40 Q-128,90 -110,190 Q0,214 110,190 Q128,90 100,-40 Q0,-120 -100,-40Z', hc);
+  if (hair === 'wavy') sh(ctx, 'M-104,-40 Q-140,80 -118,200 Q-100,240 -60,220 Q0,240 60,220 Q100,240 118,200 Q140,80 104,-40 Q0,-130 -104,-40Z', hc);
   if (hair === 'ponytail') sh(ctx, 'M70,-60 Q150,-50 140,60 Q130,120 104,140 Q118,70 86,-10Z', hc);
 }
 function hl(ctx: Ctx, d: string, w: number) { ctx.save(); ctx.globalAlpha *= (.9); line(ctx, d, w, C.white); ctx.restore(); }
@@ -276,7 +310,8 @@ export function shade(hex: string, k: number): string {
 /** Gambar tokoh. Titik (0,0) = pinggul; tinggi total ±720 px (kepala sampai sepatu). */
 export function drawCharacter(ctx: Ctx, L: Look, st: CharState) {
   const [skin, skin2] = SKIN[L.skin ?? 'light'] ?? SKIN.light;
-  const { l, r, tilt, lean, knee } = armsNow(st);
+  if (L.baby) { drawBaby(ctx, L, st, skin, skin2); return; }
+  const an = armsNow(L.carry ? { ...st, pose: 'carry', prevPose: 'carry', poseK: 1 } : st); const { tilt, lean, knee } = an; let { l, r } = an;
   const breathe = Math.sin(st.t * 2.4) * 2.5;
   // bayangan lantai
   ctx.save(); ctx.globalAlpha *= (.22); ell(ctx, 0, 262, 150, 22, C.O, false); ctx.restore();
@@ -287,13 +322,61 @@ export function drawCharacter(ctx: Ctx, L: Look, st: CharState) {
     ctx.save(); if (ghost) ctx.globalAlpha *= .96;
     withT(ctx, 0, -330 + breathe * .4, tilt, 1, () => drawBackHair(ctx, L));
     drawTorso(ctx, L, skin);
-    withT(ctx, 0, -330 + breathe * .4, tilt, 1, () => drawHead(ctx, L, st, skin, skin2));
-    const armSwing = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 20 : 26) : 0;
+    const hs = L.head ?? 1;
+    withT(ctx, 0, -330 + breathe * .4 - (hs - 1) * 110, tilt, hs, () => drawHead(ctx, L, st, skin, skin2));
+    const armSwing = L.carry ? 0 : st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 20 : 26) : 0;
     const swing = (a: ArmDef, s: number): ArmDef => ({ e: [a.e[0] + s * .4, a.e[1]], h: [a.h[0] + s, a.h[1] - Math.abs(s) * .2], type: a.type });
-    drawArm(ctx, -92, -175 + breathe * .3, swing(l, armSwing), sleeve, skin, skin2, -1);
-    drawArm(ctx, 92, -175 + breathe * .3, swing(r, -armSwing), sleeve, skin, skin2, 1);
+    const sl = L.outfit === 'tshirt' ? .42 : 1;
+    drawArm(ctx, -92, -175 + breathe * .3, swing(l, armSwing), sleeve, skin, skin2, -1, sl);
+    drawArm(ctx, 92, -175 + breathe * .3, swing(r, -armSwing), sleeve, skin, skin2, 1, sl);
+    if (L.carry) drawCarried(ctx, L.carry, st);
     ctx.restore();
   });
+}
+
+/** wajah bayi kecil (dipakai bayi duduk & bayi digendong) */
+function babyFace(ctx: Ctx, r: number, skin: string, skin2: string, hc: string, st: CharState, cap?: string, pom = true) {
+  circ(ctx, 0, 0, r, skin); fl(ctx, `M${r * .5},${-r * .6} Q${r},${-r * .2} ${r * .9},${r * .3} Q${r * .7},${r * .9} ${r * .1},${r}  Q${r * .8},${r * .5} ${r * .5},${-r * .6}Z`, skin2, .8);
+  if (cap) { sh(ctx, `M${-r * 1.02},${-r * .05} Q${-r},${-r * 1.1} 0,${-r * 1.08} Q${r},${-r * 1.1} ${r * 1.02},${-r * .05} Q0,${-r * .45} ${-r * 1.02},${-r * .05}Z`, cap); if (pom) circ(ctx, 0, -r * 1.12, r * .2, cap); }
+  else sh(ctx, `M${-r * .1},${-r * .95} Q${-r * .15},${-r * 1.35} ${r * .2},${-r * 1.4} Q${r * .42},${-r * 1.3} ${r * .3},${-r * 1.12}`, null, hc, 5);
+  const sleep = st.expr === 'sleepy', cry = st.expr === 'sad';
+  for (const x of [-r * .36, r * .36]) { if (sleep || st.blink) line(ctx, `M${x - r * .14},${r * .05} Q${x},${r * .16} ${x + r * .14},${r * .05}`, 4); else { circ(ctx, x, r * .08, r * .12, C.O, false); circ(ctx, x + r * .04, r * .03, r * .04, C.white, false); } }
+  ctx.save(); ctx.globalAlpha *= .55; ell(ctx, -r * .58, r * .38, r * .16, r * .1, C.coral, false); ell(ctx, r * .58, r * .38, r * .16, r * .1, C.coral, false); ctx.restore();
+  if (cry) ell(ctx, 0, r * .52, r * .16, r * .2, C.O, true, 0, 4); else if (st.expr === 'happy' || st.expr === 'talk') sh(ctx, `M${-r * .18},${r * .44} Q0,${r * .7} ${r * .18},${r * .44}Z`, C.O, true, 3); else line(ctx, `M${-r * .1},${r * .5} Q0,${r * .58} ${r * .1},${r * .5}`, 4);
+}
+/** bayi duduk (tokoh 'baby'): titik (0,262) = lantai */
+function drawBaby(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string) {
+  const top = L.top ?? C.sky, t = st.t, wave = Math.sin(t * 4) * 12;
+  ctx.save(); ctx.globalAlpha *= .22; ell(ctx, 0, 262, 170, 24, C.O, false); ctx.restore();
+  // kaki
+  for (const s of [-1, 1]) { tube(ctx, `M${s * 50},180 Q${s * 120},220 ${s * 150},240`, top, 70); circ(ctx, s * 168, 238, 30, skin); }
+  sh(ctx, 'M-120,250 Q-140,120 -90,40 Q0,0 90,40 Q140,120 120,250 Q0,272 -120,250Z', top);
+  fl(ctx, 'M70,50 Q130,120 118,248 L90,252 Q110,140 70,50Z', shade(top, -.14));
+  sh(ctx, 'M-80,200 Q0,180 80,200 Q90,250 0,262 Q-90,250 -80,200Z', C.white);
+  // lengan melambai
+  for (const s of [-1, 1]) { const hy = 60 - (s > 0 ? wave : -wave); tube(ctx, `M${s * 90},70 Q${s * 150},90 ${s * 160},${hy}`, top, 50); circ(ctx, s * 166, hy - 10, 26, skin); }
+  withT(ctx, 0, -70, Math.sin(t * 2) * 4, 1, () => babyFace(ctx, 120, skin, skin2, L.hairColor ?? C.O, st));
+}
+/** bayi (bedong) atau balita dalam gendongan, di depan dada; lengan penggendong digambar sesudahnya */
+function drawCarried(ctx: Ctx, kind: 'baby' | 'toddler', st: CharState) {
+  const t = st.t; const kid: CharState = { ...st, expr: kind === 'baby' && Math.sin(t * .7) > .4 ? 'sleepy' : 'happy', blink: (t % 3.1) > 2.95 };
+  if (kind === 'baby') {
+    withT(ctx, 0, -120 + Math.sin(t * 2.5) * 3, -10, 1, () => {
+      sh(ctx, 'M-110,-20 Q-130,40 -60,64 L90,60 Q140,50 136,0 Q130,-50 80,-58 L-60,-56 Q-110,-50 -110,-20Z', C.cream);
+      fl(ctx, 'M-60,40 Q20,70 120,40 Q110,60 90,60 L-60,64Z', C.cream2);
+      line(ctx, 'M-20,-50 Q0,0 -20,60 M30,-56 Q50,0 30,60', 4, C.cream2);
+      withT(ctx, 92, -18, -8, 1, () => babyFace(ctx, 60, C.skin, C.skin2, C.O, kid, C.sky));
+    });
+  } else {
+    withT(ctx, 120, -110 + Math.sin(t * 2.5) * 3, 0, .5, () => {
+      tube(ctx, 'M-50,140 Q-120,200 -150,300', C.yellow2, 64); tube(ctx, 'M50,140 Q90,220 70,310', C.yellow2, 64);
+      sh(ctx, 'M-100,160 Q-110,-40 -80,-110 Q0,-140 80,-110 Q110,-40 100,160 Q0,190 -100,160Z', C.yellow);
+      tube(ctx, 'M-70,-70 Q-160,-120 -200,-200', C.yellow, 60); circ(ctx, -205, -210, 34, C.skinTan);
+      tube(ctx, 'M80,-60 Q140,0 120,60', C.yellow, 56); circ(ctx, 118, 70, 32, C.skinTan);
+      tube(ctx, 'M0,-120 L0,-180', C.skinTan, 70);
+      withT(ctx, 0, -250, 0, 1.3, () => babyFace(ctx, 110, C.skinTan, C.skinTan2, '#3B2E4A', kid, '#3B2E4A', false));
+    });
+  }
 }
 
 /** Posisi tangan (untuk menempelkan benda yang dipegang) */

@@ -4,7 +4,7 @@
  * latar, tokoh, pose, ekspresi, benda, posisi, kamera, transisi, dan SFX dari daftar di bawah.
  */
 import { stickLineBg } from './core';
-import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle } from './core';
+import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle, tube } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { drawDoodlePerson } from './doodle';
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
@@ -18,6 +18,7 @@ import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS,
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords } from './interact';
+import { EMOTES, EmoteName, EMOTE_EXPR, drawEmote } from './emote';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -44,7 +45,7 @@ export type LookDir = typeof LOOKS[number];
 export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
-export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; }
+export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; emote?: EmoteName | 'none'; }
 export interface Actor {
   kind: 'person' | 'prop';
   /** person: nama tokoh preset */ character?: CharacterName;
@@ -57,6 +58,8 @@ export interface Actor {
   /** person: benda yang dipegang */ holds?: string;
   /** cara keluar frame menjelang exitAt (atau akhir adegan bila exitAt kosong & exit diisi) */ exit?: ExitName;
   /** tulisan nama di bawah benda (mis. "MAJAPAHIT") */ label?: string;
+  /** person (flat): efek ekspresi di kepala (asap, menangis, bom marah, ...) */ emote?: EmoteName; emoteAt?: number;
+  /** person (flat): menggendong bayi/balita */ carry?: 'baby' | 'toddler';
 }
 /** latar luas: beberapa ruang bersambung; kamera bergeser dari ruang "from" ke "to" sambil tokoh berjalan */
 export interface WideSet { rooms: BgName[]; from: number; to: number; fromX?: number; outdoor?: boolean; }
@@ -74,8 +77,8 @@ export interface Scene {
   /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
   /** adegan interaktif (benda ↔ tubuh, fase sebelum/kejadian/sesudah) */ interact?: InteractSpec;
 }
-export interface CrowdSpec { mode: 'walk' | 'stand'; n?: number; from?: 'left' | 'right'; at?: number; }
-export interface StageSpec { small?: boolean; kind: 'house' | 'store' | 'ark' | 'cave' | 'hut'; text?: string; colors?: [string, string]; ink?: string; enterAt?: number; side?: 'left' | 'right'; }
+export interface CrowdSpec { mode: 'walk' | 'stand'; n?: number; from?: 'left' | 'right'; at?: number; /** efek ekspresi untuk sebagian orang */ emote?: EmoteName; }
+export interface StageSpec { small?: boolean; kind: 'house' | 'store' | 'ark' | 'cave' | 'hut'; text?: string; colors?: [string, string]; ink?: string; enterAt?: number; side?: 'left' | 'right'; /** tokoh masuk (default) atau keluar lewat pintu */ mode?: 'enter' | 'exit'; }
 export interface SfxEvent { t: number; name: SfxName; gain?: number; }
 export interface Plan {
   orientation: Orientation; duration: number; voOffset?: number; scenes: Scene[]; sfx?: SfxEvent[];
@@ -123,7 +126,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
 
 function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
-  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && RS.mode === 'flat' && !look.baby) look.carry = a.carry;
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
   const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.15 : 1);
@@ -142,12 +145,34 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   // latar luas: tokoh utama berjalan selama kamera bergeser ke ruang berikutnya
   const pan = sc.set && sc.set.from !== sc.set.to && a === sc.actors.find(q => q.kind === 'person') ? seg(t, sc.start, sc.start + SET_PAN) : -1;
   if (pan >= 0 && pan < 1) { st.pose = 'walk'; st.walking = true; st.poseK = 1; x = lerp(sc.set!.fromX ?? x, x, easeIO(pan)); flip = sc.set!.to > sc.set!.from ? 1 : -1; }
-  // stage: tokoh berjalan ke pintu lalu masuk
-  let enterK = 0; if (sc.stage && sc.stage.enterAt != null && a === sc.actors.find(q => q.kind === 'person')) {
-    const e0 = sc.stage.enterAt; const door = stageDoor(F, sc.stage); const k = seg(t, e0, e0 + 1.4);
-    if (k > 0) { x = lerp(x, door[0], easeIO(Math.min(1, k * 1.25))); if (k < .8) { st.pose = 'walk'; st.walking = true; st.poseK = 1; } flip = door[0] > slotPos(F, a.slot, 'person')[0] ? 1 : -1; enterK = seg(t, e0 + 1.0, e0 + 1.6); s *= 1 - .18 * enterK; y -= 40 * F.u * enterK; if (sc.stage.kind === 'ark') y -= 300 * F.u * (F.v ? .85 : 1) * easeIO(Math.min(1, k * 1.25)); }
+  // stage: tokoh berjalan ke pintu lalu masuk (atau keluar dari pintu)
+  let enterK = 0; let doorClip: [number, number, number, number] | null = null, dark = 0;
+  const lead = sc.stage && sc.stage.enterAt != null && a === sc.actors.find(q => q.kind === 'person');
+  if (lead && realDoor(sc.stage!)) {
+    // gaya flat: pintu dibuka dulu dengan tangan, baru masuk / keluar
+    const D = doorGeom(F, sc.stage!); const u = t - sc.stage!.enterAt!; const home = x;
+    if (sc.stage!.mode === 'exit') {
+      if (u < .45) return;
+      const em = seg(u, .45, 1.35), away = seg(u, 1.35, 2.5);
+      x = lerp(D.x, home, easeIO(away)); st.pose = 'walk'; st.walking = em < 1 || (away > 0 && away < 1); st.poseK = 1; if (!st.walking) { st.pose = personState(a, t, sc).pose; }
+      flip = away > 0 ? (home > D.x ? 1 : -1) : flip;
+      if (em < 1) { doorClip = [D.x - D.w / 2, D.y - D.h, D.w, D.h]; dark = 1 - easeOut(em); s *= lerp(.8, 1, easeOut(em)); y -= 28 * F.u * (1 - easeOut(em)); }
+    } else if (u > 0) {
+      const toDoor = D.x > home ? 1 : -1; const stand = D.hx - toDoor * 125 * s;
+      const walk = seg(u, 0, 1.0), inK = seg(u, 1.75, 2.6);
+      x = lerp(home, stand, easeIO(walk)); flip = toDoor;
+      if (walk < 1) { st.pose = 'walk'; st.walking = true; st.poseK = 1; }
+      else if (inK <= 0) { st.prevPose = 'idle'; st.pose = 'present'; st.walking = false; st.poseK = easeBack(seg(u, 1.0, 1.3)); }
+      if (inK > 0) { x = lerp(stand, D.x, easeIO(seg(inK, 0, .45))); st.pose = 'walk'; st.walking = true; st.poseK = 1; s *= lerp(1, .8, easeIO(inK)); y -= 28 * F.u * easeIO(inK);
+        if (inK > .4) { doorClip = [D.x - D.w / 2, D.y - D.h, D.w, D.h]; dark = seg(inK, .4, 1); } }
+      if (inK >= 1) return;
+    }
+  } else if (lead) {
+    const e0 = sc.stage!.enterAt!; const door = stageDoor(F, sc.stage!); const k = seg(t, e0, e0 + 1.4);
+    if (k > 0) { x = lerp(x, door[0], easeIO(Math.min(1, k * 1.25))); if (k < .8) { st.pose = 'walk'; st.walking = true; st.poseK = 1; } flip = door[0] > slotPos(F, a.slot, 'person')[0] ? 1 : -1; enterK = seg(t, e0 + 1.0, e0 + 1.6); s *= 1 - .18 * enterK; y -= 40 * F.u * enterK; if (sc.stage!.kind === 'ark') y -= 300 * F.u * (F.v ? .85 : 1) * easeIO(Math.min(1, k * 1.25)); }
     if (enterK >= 1) return;
   }
+  if (doorClip) { ctx.save(); ctx.beginPath(); ctx.rect(...doorClip); ctx.clip(); }
   const bodyPose = st.poseK > .5 ? st.pose : st.prevPose;
   if (bodyPose === 'jump') y -= Math.abs(Math.sin(t * 5.5)) * 110 * s;
   if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
@@ -159,6 +184,20 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (a.holds && PROPS_ALL[a.holds] && !seated) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
+  // efek ekspresi (tidak ikut dicerminkan supaya tanda ?/!/Z tetap terbaca)
+  const em = emoteAt(a, t, sc);
+  if (em && RS.mode === 'flat' && shot !== 'close' && !doorClip) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1]); ctx.restore(); }
+  if (doorClip) { if (dark > 0) { ctx.globalAlpha = dark * .92; ctx.fillStyle = '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
+}
+/** efek ekspresi yang aktif pada waktu t: [nama, waktu mulai] */
+function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefined {
+  let em: EmoteName | undefined = a.emote, t0 = a.emoteAt ?? (a.enterAt ?? sc.start) + .4;
+  for (const e of (a.events ?? []).slice().sort((p, q) => p.t - q.t)) { if (e.t > t) break; if (e.emote) { em = e.emote === 'none' ? undefined : e.emote; t0 = e.t; } }
+  return em && t >= t0 ? [em, t0] : undefined;
+}
+function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number) {
+  if (look.baby) { drawEmote(ctx, em, t, u, -260, -70); return; }
+  const hs = look.head ?? 1, hy = -330 - (hs - 1) * 110; drawEmote(ctx, em, t, u, hy - 140 * hs, hy);
 }
 const SET_PAN = 1.6;
 function drawBody(ctx: Ctx, look: Look, ch: CharacterName, st: CharState) {
@@ -182,9 +221,10 @@ function drawCrowd(ctx: Ctx, F: Frame, sc: Scene, t: number) {
       x = lerp(x0, x1, p); if (sc.stage2) alpha = Math.min(seg(p, 0, .1), 1 - seg(p, .9, 1)); if (p >= 1) continue;
     } else { const xs = [.14, .86, .32, .68, .05, .95, .5]; x = F.W * xs[k % xs.length]; dir = x < F.W / 2 ? 1 : -1; if (t < at + k * .3) continue; alpha = seg(t, at + k * .3, at + k * .3 + .4); }
     const pose: PoseName = walking ? 'walk' : (['wave', 'point', 'idle', 'think', 'present'] as PoseName[])[(k + Math.floor(t / 2.2)) % 5];
-    const st: CharState = { pose, prevPose: pose, poseK: 1, expr: k % 3 ? 'happy' : 'talk', look: [dir, 0], blink: blink(t, k * .9), mouth: walking ? 0 : Math.abs(Math.sin(t * 9 + k)) * (k % 2), walkPhase: t * 9 + k * 1.7, walking, running: false, t: t + k };
+    const st: CharState = { pose, prevPose: pose, poseK: 1, expr: cr.emote && k % 2 === 0 ? (EMOTE_EXPR[cr.emote] as ExprName) : k % 3 ? 'happy' : 'talk', look: [dir, 0], blink: blink(t, k * .9), mouth: walking ? 0 : Math.abs(Math.sin(t * 9 + k)) * (k % 2), walkPhase: t * 9 + k * 1.7, walking, running: false, t: t + k };
     const s = base * (1 - .05 * (k % 3));
     ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s + (walking ? Math.abs(Math.sin(st.walkPhase)) * -6 : 0)); ctx.scale(s * dir, s); drawBody(ctx, look, ch, st); ctx.restore();
+    if (cr.emote && RS.mode === 'flat' && k % 2 === 0) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s, s); emoteOn(ctx, look, cr.emote, t + k, t - at - k * .3); ctx.restore(); }
   }
 }
 /** kursi/sofa (duduk) atau meja + laptop (mengetik); 'back' digambar di belakang tokoh, 'front' di depan */
@@ -360,14 +400,42 @@ function seamDivider(ctx: Ctx, F: Frame, outdoor: boolean, t: number, k: number)
 function fl_(ctx: Ctx, x: number, y: number) { line(ctx, `M${x},${y} L${-x},${y}`, 6); }
 
 // ===================== Set besar interaktif =====================
+/** pintu realistis (gaya flat, rumah & toko): ukuran, posisi gagang, waktu buka/tutup */
+function realDoor(st: StageSpec) { return RS.mode === 'flat' && (st.kind === 'house' || st.kind === 'store'); }
+function doorGeom(F: Frame, st: StageSpec) { const [x, y] = stageDoor(F, st); const k = F.u * (st.small ? .8 : 1); const w = (st.kind === 'store' ? 290 : 260) * k, h = 560 * k; const hand = st.side === 'left' ? 1 : -1; return { x, y, w, h, hand, hx: x + hand * w * .32 }; }
+function doorState(st: StageSpec, t: number) {
+  if (st.enterAt == null) return { open: 0, handle: 0 }; const u = t - st.enterAt;
+  if (st.mode === 'exit') return { open: easeIO(seg(u, .15, .65)) - easeIO(seg(u, 1.75, 2.25)), handle: seg(u, 0, .15) - seg(u, .3, .4) };
+  return { open: easeIO(seg(u, 1.3, 1.8)) - easeIO(seg(u, 2.75, 3.25)), handle: seg(u, 1.12, 1.3) - seg(u, 1.5, 1.6) };
+}
+function drawRealDoor(ctx: Ctx, F: Frame, st: StageSpec, t: number, col: string) {
+  const D = doorGeom(F, st); const { open, handle } = doorState(st, t); const u = F.u; const L = D.x - D.w / 2, T = D.y - D.h;
+  rect(ctx, L - 16 * u, T - 16 * u, D.w + 32 * u, D.h + 16 * u, 8, shade(col, -.25)); // kusen
+  // ruang dalam: gelap dengan cahaya lampu hangat
+  ctx.save(); ctx.fillStyle = '#2A2238'; ctx.fillRect(L, T, D.w, D.h);
+  if (open > 0) { const g = ctx.createRadialGradient(D.x, D.y - D.h * .35, 10, D.x, D.y - D.h * .35, D.h * .7); g.addColorStop(0, `rgba(255,214,140,${.55 * open})`); g.addColorStop(1, 'rgba(255,214,140,0)'); ctx.fillStyle = g; ctx.fillRect(L, T, D.w, D.h);
+    ctx.fillStyle = `rgba(120,90,70,${.6 * open})`; ctx.fillRect(L, D.y - D.h * .12, D.w, D.h * .12); }
+  ctx.restore();
+  if (open > 0) { ctx.save(); ctx.globalAlpha = .28 * open; sh(ctx, `M${L},${D.y} L${L + D.w},${D.y} L${L + D.w + 90 * u},${D.y + 120 * u} L${L - 90 * u},${D.y + 120 * u}Z`, '#FFE7A8', false); ctx.restore(); }
+  // daun pintu berputar pada engsel (terbuka ke dalam: sisi bebas menjauh & mengecil)
+  const a = open * Math.PI * .47, hinge = D.x - D.hand * D.w / 2, free = hinge + D.hand * D.w * Math.cos(a), sq = D.h * .07 * Math.sin(a);
+  const P = (fx: number, fy: number) => [lerp(hinge, free, fx), lerp(T, T + sq, fx) + fy * (D.h - lerp(0, 2 * sq, fx))] as const;
+  const quad = (x0: number, y0: number, x1: number, y1: number) => { const q = [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)]; return `M${q.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}Z`; };
+  const face = open > .55 ? shade(col, -.22) : col;
+  sh(ctx, quad(0, 0, 1, 1), face);
+  for (const [y0, y1] of [[.08, .44], [.54, .92]]) sh(ctx, quad(.16, y0, .84, y1), shade(face, .08), true, 4);
+  if (open < .6) { // gagang tuas: turun saat ditekan
+    const [hx, hy] = P(.84, .52); withT(ctx, hx, hy, D.hand * 0 + 32 * handle * D.hand, u * (1 - open * .5), () => { circ(ctx, 0, 0, 14, '#F4C542', true, 4); tube(ctx, `M0,0 L${-D.hand * 46},0`, C.O, 22); tube(ctx, `M0,0 L${-D.hand * 46},0`, '#F4C542', 13); });
+  }
+}
 function stageDoor(F: Frame, st: StageSpec): [number, number] { const x = st.side === 'left' ? F.W * (st.small ? .25 : .32) : F.W * (st.small ? .75 : .68); return [x, F.floor]; }
 /** rumah berpintu, toko bertulisan, kapal (bahtera), gua, gubuk — tokoh bisa berjalan ke pintunya lalu masuk */
 function drawStage(ctx: Ctx, F: Frame, st: StageSpec, t: number) {
   const [dx, fy] = stageDoor(F, st); const u = F.u; const stick = RS.mode === 'whiteboard' || stickLineBg();
   const open = st.enterAt != null ? easeIO(seg(t, st.enterAt + .6, st.enterAt + 1.1)) : 0;
-  const W = Math.min((st.kind === 'ark' ? 980 : 760) * u, F.W * (st.kind === 'ark' ? .9 : st.small ? .45 : .6)), H = (st.kind === 'ark' ? 720 : 760) * u * (F.v ? .85 : 1) * (st.small ? .85 : 1); const x0 = dx - W / 2;
+  const rd = realDoor(st); const W = Math.min((st.kind === 'ark' ? 980 : rd ? 820 : 760) * u, F.W * (st.kind === 'ark' ? .9 : st.small ? .45 : rd ? .7 : .6)), H = rd ? (st.kind === 'house' ? 1150 : 980) * u * (st.small ? .8 : 1) : (st.kind === 'ark' ? 720 : 760) * u * (F.v ? .85 : 1) * (st.small ? .85 : 1); const x0 = dx - W / 2;
   const c1 = st.colors?.[0] ?? (stick ? '#FFFFFF' : '#F2D7A6'), c2 = st.colors?.[1] ?? (stick ? '#FFFFFF' : '#D9534F');
-  const door = (w: number, h: number, colr: string) => { rect(ctx, dx - w / 2, fy - h, w, h, 10, '#2A2238'); ctx.save(); ctx.translate(dx - w / 2, fy - h); ctx.scale(1 - .85 * open, 1); rect(ctx, 0, 0, w, h, 10, colr); circ(ctx, w * .82, h * .52, 9 * u, stick ? null : '#F4C542', C.O as any, 4); ctx.restore(); };
+  const door = (w: number, h: number, colr: string) => { if (rd) { drawRealDoor(ctx, F, st, t, colr); return; } rect(ctx, dx - w / 2, fy - h, w, h, 10, '#2A2238'); ctx.save(); ctx.translate(dx - w / 2, fy - h); ctx.scale(1 - .85 * open, 1); rect(ctx, 0, 0, w, h, 10, colr); circ(ctx, w * .82, h * .52, 9 * u, stick ? null : '#F4C542', C.O as any, 4); ctx.restore(); };
   switch (st.kind) {
     case 'house': case 'hut': {
       const hut = st.kind === 'hut';
@@ -502,7 +570,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -515,10 +583,13 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
         if (a.exit) act.exit = a.exit;
       }
       else {
-        act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character'); act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
+        act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character');
+        if (plan.style && plan.style !== 'flat') act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
+        act.emote = (EMOTES as readonly string[]).includes(a.emote) ? a.emote : undefined; if (a.emoteAt != null && isFinite(+a.emoteAt)) act.emoteAt = +a.emoteAt;
+        act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
         if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) { const h = matchProp(a.holds); act.holds = h && h !== 'question' ? h : undefined; }
-        act.events = (Array.isArray(a.events) ? a.events : []).map((e: any) => ({ t: +e.t, pose: e.pose ? pick(POSES, e.pose, 'idle', 'pose') : undefined, expr: e.expr ? pick(EXPRESSIONS, e.expr, 'neutral', 'expr') : undefined, look: e.look ? pick(LOOKS, e.look, 'center', 'look') : undefined }));
+        act.events = (Array.isArray(a.events) ? a.events : []).map((e: any) => ({ t: +e.t, pose: e.pose ? pick(POSES, e.pose, 'idle', 'pose') : undefined, expr: e.expr ? pick(EXPRESSIONS, e.expr, 'neutral', 'expr') : undefined, look: e.look ? pick(LOOKS, e.look, 'center', 'look') : undefined, emote: e.emote === 'none' || (EMOTES as readonly string[]).includes(e.emote) ? e.emote : undefined }));
       }
       if (typeof a.label === 'string' && a.label.trim()) act.label = a.label.trim().slice(0, 22);
       sc.actors.push(act);
@@ -921,7 +992,7 @@ function cleanStage(g: any): StageSpec | undefined {
   if (!g || typeof g !== 'object' || !['house', 'store', 'ark', 'cave', 'hut'].includes(g.kind)) return undefined;
   const hex = (c: any) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : undefined;
   const cols = Array.isArray(g.colors) ? g.colors.map(hex).filter(Boolean) : [];
-  return { small: !!g.small || undefined, kind: g.kind, text: typeof g.text === 'string' ? g.text.slice(0, 18) : undefined, colors: cols.length >= 2 ? [cols[0], cols[1]] : undefined, enterAt: g.enterAt != null && isFinite(+g.enterAt) ? +g.enterAt : undefined, side: g.side === 'left' ? 'left' : 'right' };
+  return { small: !!g.small || undefined, kind: g.kind, text: typeof g.text === 'string' ? g.text.slice(0, 18) : undefined, colors: cols.length >= 2 ? [cols[0], cols[1]] : undefined, enterAt: g.enterAt != null && isFinite(+g.enterAt) ? +g.enterAt : undefined, side: g.side === 'left' ? 'left' : 'right', mode: g.mode === 'exit' ? 'exit' : undefined };
 }
 function cleanKinetic(k: any): KineticSpec | undefined {
   if (!k || typeof k !== 'object') return undefined;
