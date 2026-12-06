@@ -3,7 +3,7 @@
 // 《夜宵》 Midnight Snack: the street, in metres. x along the facade, y up from the pavement, z out from the wall toward the camera.
 // Left to right: a closed shop, 药房 PHARMACY, 冰室 ICE CAFE (the cat's home: a goblet with water, 冰室, a neon clock),
 // 旅馆 HOTEL (hanging box + arrow), 歌厅 KARAOKE, a dark alley, 金鱼 GOLDFISH (a fishbowl with a goldfish).
-import { tubeFromStrokes, hanzi, latin, latinWidth } from './lib';
+import { tubeFromStrokes, latin, latinWidth } from './lib';
 
 // gas colours (linear emission). Clear glass: neon = red-orange, argon + mercury = blue. Everything else is a phosphor coating.
 export const GAS = {
@@ -27,7 +27,16 @@ export const BOARD_TOP = { ice: 4.485, kara: 4.465, gold: 4.365 };
 
 export function buildStreet(G, A) {
   const signs = [];
-  // ------------------------------------------------ 药房 PHARMACY + green cross
+  // papan utama: kata Latin besar (pengganti huruf Tiongkok demo), dipasang di kotak [x0, top-s .. x0+w, top]; parts = [[kata, tag], ...]
+  const big = (parts, x0, top, s, w, col, opt = {}) => {
+    const words = parts.map(p => p[0]);
+    const width = h => words.reduce((a, wd) => a + latinWidth(G, wd, h), 0) + (words.length - 1) * 0.85 * h;
+    let h = s * 0.78; while (width(h) > w && h > 0.05) h *= 0.97;
+    let x = x0 + (w - width(h)) / 2; const yt = top - (s - h) / 2, out = [];
+    for (const [wd, tg] of parts) { out.push(...tag(latin(G, wd, x, yt, h, { D: 0.012, ...opt }).tubes, col, tg)); x += latinWidth(G, wd, h) + 0.85 * h; }
+    return out;
+  };
+  // ------------------------------------------------ APOTEK + green cross
   {
     const c = [0.45, 3.56], a = 0.13, L = 0.4;
     const P = [[c[0] - a, c[1] + L], [c[0] + a, c[1] + L], [c[0] + a, c[1] + a], [c[0] + L, c[1] + a], [c[0] + L, c[1] - a], [c[0] + a, c[1] - a], [c[0] + a, c[1] - L],
@@ -37,9 +46,9 @@ export function buildStreet(G, A) {
       [c[0] - a2, c[1] - L2], [c[0] - a2, c[1] - a2], [c[0] - L2, c[1] - a2], [c[0] - L2, c[1] + a2], [c[0] - a2, c[1] + a2], [c[0] - a2, c[1] + L2 - 0.02]];
     const cross = [T([P], 'green', 'pharm.cross', { fil: 0.02 }), T([P2], 'green', 'pharm.cross2', { fil: 0.015 })];
     const s = 0.62, gap = 0.1, cx = 2.42, top = 4.06, w = 2 * s + gap;
-    const zh = [...tag(hanzi(G, '药', cx - w / 2, top, s), 'white', 'pharm.zh'), ...tag(hanzi(G, '房', cx - w / 2 + s + gap, top, s), 'white', 'pharm.zh')];
-    const eh = 0.12, ew = latinWidth(G, 'PHARMACY', eh);
-    const en = tag(latin(G, 'PHARMACY', cx - ew / 2, 3.3, eh, { D: 0.01 }).tubes, 'green', 'pharm.en');
+    const zh = big([['APOTEK', 'pharm.zh']], cx - w / 2, top, s, w, 'white');
+    const eh = 0.12, ew = latinWidth(G, 'OBAT', eh);
+    const en = tag(latin(G, 'OBAT', cx - ew / 2, 3.3, eh, { D: 0.01 }).tubes, 'green', 'pharm.en');
     signs.push({ id: 'pharm', z: 0, backer: { x0: 1.05, y0: 3.04, x1: 3.8, y1: 4.17, col: '#0c2219', trim: '#2c4a3c' }, backer2: { x0: -0.02, y0: 3.08, x1: 0.92, y1: 4.04, col: '#0d1a14', trim: '#2c4a3c' },
       tubes: [...cross, ...zh, ...en], xf: [3.95, 3.3] });
   }
@@ -51,21 +60,21 @@ export function buildStreet(G, A) {
     const cubes = g.cubes.map(c => artTube(c, 1, gx, gy, 'ice.cubes', { D: 0.014, fil: 0.015 }));
     const straw = [artTube(g.straw, 1, gx, gy, 'ice.straw', { D: 0.014, fil: 0.04 })];
     const s = 0.8, gap = 0.12, x0 = 6.3, top = 4.3;
-    const bing = tag(hanzi(G, '冰', x0, top, s), 'neon', 'ice.bing');
-    const shi = tag(hanzi(G, '室', x0 + s + gap, top, s), 'neon', 'ice.shi');
-    const eh = 0.13, ew = latinWidth(G, 'ICE CAFE', eh), ecx = x0 + s + gap / 2;
-    const en = tag(latin(G, 'ICE CAFE', ecx - ew / 2, 3.33, eh).tubes, 'argon', 'ice.en');
+    const es = big([['ES', 'ice.bing'], ['TEH', 'ice.shi']], x0 - 0.1, top, s, 2 * s + gap + 0.2, 'neon');
+    const bing = es.filter(t => t.circ === 'ice.bing'), shi = es.filter(t => t.circ === 'ice.shi');
+    const eh = 0.13, ew = latinWidth(G, 'KEDAI', eh), ecx = x0 + s + gap / 2;
+    const en = tag(latin(G, 'KEDAI', ecx - ew / 2, 3.33, eh).tubes, 'argon', 'ice.en');
     const ring = []; for (let a = 95; a <= 445; a += 5) ring.push([9.28 + 0.4 * Math.cos(a * Math.PI / 180), 3.66 + 0.4 * Math.sin(a * Math.PI / 180)]);
     const clock = T([ring], 'argon', 'clock.ring', { fil: 0.02 });
     signs.push({ id: 'ice', z: 0, backer: { x0: 4.95, y0: 2.99, x1: 8.6, y1: 4.45, col: '#2a0b0d', trim: '#5a2a24' },
       tubes: [...cup, ...water, ...cubes, ...straw, ...bing, ...shi, ...en, clock],
-      zh: { text: '冰室', bb: [x0, top - s, x0 + 2 * s + gap, top] }, en: { text: 'ICE CAFE', bb: [ecx - ew / 2, 3.33 - eh, ecx + ew / 2, 3.33] },
+      zh: { text: 'ES TEH', bb: [x0, top - s, x0 + 2 * s + gap, top] }, en: { text: 'KEDAI', bb: [ecx - ew / 2, 3.33 - eh, ecx + ew / 2, 3.33] },
       bingBB: [x0, top - s, x0 + s, top], xf: [8.75, 3.3], clock: [9.28, 3.66, 0.37] });
   }
   // ------------------------------------------------ 旅馆 HOTEL: hanging box in front of the facade + an arrow over the door with a head at each end
   {
     const z = 2.0, s = 0.6, cx = 11.85;
-    const zh = [...tag(hanzi(G, '旅', cx - s / 2, 4.9, s, { z: z + 0.05 }), 'yellow', 'hotel.zh'), ...tag(hanzi(G, '馆', cx - s / 2, 4.2, s, { z: z + 0.05 }), 'yellow', 'hotel.zh')];
+    const zh = [...big([['LOS', 'hotel.zh']], cx - s / 2 - 0.08, 4.9, s, s + 0.16, 'yellow', { z: z + 0.05 }), ...big([['MEN', 'hotel.zh']], cx - s / 2 - 0.08, 4.2, s, s + 0.16, 'yellow', { z: z + 0.05 })];
     const eh = 0.12, ew = latinWidth(G, 'HOTEL', eh);
     const en = tag(latin(G, 'HOTEL', cx - ew / 2, 3.42, eh, { z: z + 0.05, D: 0.01 }).tubes, 'pink', 'hotel.en');
     const ar = [];
@@ -84,7 +93,7 @@ export function buildStreet(G, A) {
     const micB = [T([mic(0.29, 0.06)], 'argon', 'kara.micB', { fil: 0.02 }),
       T([[[mx - 0.3, my - 0.18], [mx - 0.26, my - 0.38], [mx, my - 0.5], [mx + 0.26, my - 0.38], [mx + 0.3, my - 0.18]]], 'argon', 'kara.micB', { fil: 0.03 })];
     const s = 0.72, gap = 0.12, cx = 17.2, top = 4.3, w = 2 * s + gap;
-    const zh = [...tag(hanzi(G, '歌', cx - w / 2, top, s), 'purple', 'kara.ge'), ...tag(hanzi(G, '厅', cx - w / 2 + s + gap, top, s), 'purple', 'kara.ting')];
+    const zh = big([['LAGU', 'kara.ge'], ['MALAM', 'kara.ting']], cx - w / 2 - 0.3, top, s, w + 0.6, 'purple');
     const eh = 0.13, ew = latinWidth(G, 'KARAOKE', eh);
     const en = tag(latin(G, 'KARAOKE', cx - ew / 2, 3.42, eh).tubes, 'turq', 'kara.en');
     signs.push({ id: 'kara', z: 0, backer: { x0: 15.4, y0: 3.12, x1: 19.0, y1: 4.43, col: '#1a0a24', trim: '#4a2a5a' },
@@ -112,12 +121,12 @@ export function buildStreet(G, A) {
     for (const p of B.pebbles) tubes.push(artTube(p, 1, bx, by, 'gold.peb', { D: 0.011, ties: false }));
     tubes.push(artTube(B.weed, 1, bx, by, 'gold.weed', { D: 0.012 }));
     const s = 0.6, gap = 0.1, x0 = 23.42, top = 4.2;
-    const zh = [...tag(hanzi(G, '金', x0, top, s), 'yellow', 'gold.zh'), ...tag(hanzi(G, '鱼', x0 + s + gap, top, s), 'yellow', 'gold.zh')];
-    const eh = 0.13, ecx = x0 + s + gap / 2, ew = latinWidth(G, 'GOLDFISH', eh);
-    const en = tag(latin(G, 'GOLDFISH', ecx - ew / 2, 3.42, eh).tubes, 'argon', 'gold.en');
+    const zh = big([['IKAN', 'gold.zh']], x0, top, s, 2 * s + gap, 'yellow');
+    const eh = 0.13, ecx = x0 + s + gap / 2, ew = latinWidth(G, 'MAS KOKI', eh);
+    const en = tag(latin(G, 'MAS KOKI', ecx - ew / 2, 3.42, eh).tubes, 'argon', 'gold.en');
     tubes.push(...zh, ...en);
     signs.push({ id: 'gold', z: 0, backer: { x0: 22.0, y0: 3.12, x1: 24.95, y1: 4.33, col: '#0a1626', trim: '#2c4058' },
-      tubes, zh: { text: '金鱼', bb: [x0, top - s, x0 + 2 * s + gap, top] }, en: { text: 'GOLDFISH', bb: [ecx - ew / 2, 3.42 - eh, ecx + ew / 2, 3.42] }, xf: [25.2, 3.3] });
+      tubes, zh: { text: 'IKAN', bb: [x0, top - s, x0 + 2 * s + gap, top] }, en: { text: 'MAS KOKI', bb: [ecx - ew / 2, 3.42 - eh, ecx + ew / 2, 3.42] }, xf: [25.2, 3.3] });
   }
   for (const sg of signs) sg.tubes.forEach(t => { if (t.z === undefined || t.z === 0.05) t.z = sg.z + 0.05; });
   const all = signs.flatMap(s => s.tubes);
