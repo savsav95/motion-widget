@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -191,6 +191,20 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutkan sesuai alur cerita; jangan pakai shot yang sama dua kali berturut-turut. Adegan terakhir sebaiknya close atau climb.`,
     sample: { orientation: 'horizontal', duration: 5, style: 'neon', scenes: [{ start: 0, end: 5, text: 'Kota tidak pernah benar-benar tidur.', bg: 'plain', actors: [], neon: { shot: 'karaoke' } }] } as any, sampleT: 3,
   },
+  blueprint: {
+    id: 'blueprint', name: 'Blueprint', tagline: 'Gambar teknik biru: rancangan digambar garis demi garis', ready: true, subtitles: false,
+    desc: 'Lembar cetak biru: garis tinta putih digambar di kertas biru, mesin dirakit, gambar urai, roda gigi berputar, hujan membasahi gambar, stempel & tanda tangan. Kalimat tampil sebagai kotak NOTE tulisan tangan dan catatan di lembar. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '400 {s}px "Architects Daughter", cursive', size: 52, color: '#eaf1fa', stroke: '#122c5c', strokeW: 10, y: .88 },
+    promptRules: `- Video ini GAMBAR TEKNIK CETAK BIRU (blueprint) satu lembar: mesin rancangan digambar garis demi garis. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil di kotak NOTE.
+- Tingkat atas JSON: "title" = nama rancangan 2–4 kata HURUF BESAR (ditulis besar di lembar), "outro" = kesimpulan 2–6 kata.
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "blueprint": {"shot":"draft|machine|explode|run|nocloud|catch|rain|stamp"}
+- Arti shot: draft = kertas digelar & judul ditulis (pembuka, ide, rencana); machine = mesin digambar bagian demi bagian (merancang, membangun, langkah);
+  explode = gambar urai, bagian terpisah lalu menyatu (rincian, komponen, cara kerja); run = roda gigi berputar (dijalankan, sistem bekerja);
+  nocloud = menunggu & revisi (masalah, belum berhasil, perlu perbaikan); catch = awan tertangkap jaring (peluang, berhasil menangkap);
+  rain = hujan membasahi gambar, bunga mekar (hasil, dampak, tumbuh); stamp = stempel & tanda tangan (disetujui, selesai, kesimpulan).
+- Urutan alami: draft → machine → explode → run → (nocloud) → catch → rain → stamp. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 5, style: 'blueprint', title: 'RENCANA HEMAT', scenes: [{ start: 0, end: 5, text: 'Setiap rencana besar dimulai dari satu gambar sederhana.', bg: 'plain', actors: [], blueprint: { shot: 'machine' } }] } as any, sampleT: 4,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -263,7 +277,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -271,7 +285,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;
