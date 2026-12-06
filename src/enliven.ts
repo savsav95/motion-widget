@@ -356,6 +356,10 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'one-line': { key: 'oneline', first: 'touch', last: 'handoff', order: ['touch', 'kite', 'bike', 'love', 'house', 'stop', 'goes', 'old', 'reveal', 'handoff'], rules: [
+    [/\b(lahir|awal|memulai|menggenggam)/i, 'touch'], [/\b(kecil|bermain|mimpi|layang)/i, 'kite'], [/\b(belajar|sepeda|melepas|mandiri)/i, 'bike'],
+    [/\b(cinta|bertemu|berdua|pasangan)/i, 'love'], [/\b(rumah|keluarga|membangun)/i, 'house'], [/\b(berhenti|kehilangan|duka|pergi untuk selamanya)/i, 'stop'],
+    [/\b(lagi|melanjutkan|bangkit|anak)/i, 'goes'], [/\b(tua|menua|waktu|tahun)/i, 'old'], [/\b(ternyata|utuh|seluruh|makna)/i, 'reveal'], [/\b(giliran|mewariskan|meneruskan)/i, 'handoff']] },
   'gilded-illumination': { key: 'gilded', first: 'leaf', last: 'whole', order: ['leaf', 'night', 'sunout', 'lamp', 'girl', 'walk', 'behind', 'summit', 'touch', 'burn', 'spread', 'whole'], rules: [
     [/\b(dahulu|di dunia|emas|berkilau)/i, 'leaf'], [/\b(malam|bintang|gelap)/i, 'night'], [/\b(padam|hilang|redup|kehilangan)/i, 'sunout'],
     [/\b(lampu|pelita|cahaya kecil|harapan)/i, 'lamp'], [/\b(gadis|anak|memutuskan|berangkat)/i, 'girl'], [/\b(berjalan|di mana pun|menyala|kebaikan)/i, 'walk'],
