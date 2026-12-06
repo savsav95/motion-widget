@@ -356,6 +356,13 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'papercut-red': { key: 'paperRed', first: 'village', last: 'asleep', order: ['village', 'rise', 'eye', 'decide', 'fold', 'cut', 'glow', 'flee', 'dawn', 'asleep'], rules: [
+    [/\b(menggunting|gunting|memotong|mulai membuat|kerajinan)/i, 'snip'], [/\b(pada suatu|dahulu|desa|kampung|malam itu|di sebuah)/i, 'village'],
+    [/\b(makhluk|raksasa|monster|bangkit|turun dari|ancaman|padam|gelap)/i, 'rise'], [/\b(takut|cemas|sendirian|berpikir|kamar)/i, 'eye'],
+    [/\b(memutuskan|ide|mengambil|lilin|menyalakan|tiga hal)/i, 'decide'], [/\b(melipat|lipat|langkah|proses|sabar)/i, 'fold'],
+    [/\b(bunga|mekar|membuka|jadi|hasil)/i, 'cut'], [/\b(menempel|jendela|menyala|lampion|terang|cahaya)/i, 'glow'],
+    [/\b(petasan|kembang api|kabur|lari|menang|mengusir|pergi)/i, 'flee'], [/\b(pagi|fajar|matahari|esok|siang)/i, 'dawn'],
+    [/\b(tidur|tertidur|lega|damai|tenang)/i, 'asleep']] },
   'crayon-book': { key: 'crayon', first: 'draw', last: 'sleep', order: ['draw', 'awake', 'toss', 'sheep', 'girl', 'ladder', 'sing', 'stars', 'sleep'], rules: [
     [/\b(pada suatu|dahulu|malam itu|di sebuah)/i, 'draw'], [/\b(tak bisa tidur|terjaga|membuka mata|bangun)/i, 'awake'], [/\b(gelisah|berguling|bingung|resah)/i, 'toss'],
     [/\b(menghitung|domba|mencoba|berusaha)/i, 'sheep'], [/\b(anak|teman|melambai|jendela|peduli)/i, 'girl'], [/\b(memanjat|tangga|naik|berani)/i, 'ladder'],

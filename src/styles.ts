@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -352,6 +352,23 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: draw → awake → toss → sheep → girl → ladder → sing → stars → sleep. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'crayon-book', scenes: [{ start: 0, end: 6, text: 'Bulan itu tak bisa tidur.', bg: 'plain', actors: [], crayon: { shot: 'awake' } }] } as any, sampleT: 3,
   },
+  'papercut-red': {
+    id: 'papercut-red', name: 'Guntingan Kertas Merah', tagline: 'Seni gunting kertas merah, jendela menyala', ready: true, subtitles: false,
+    desc: 'Seni gunting kertas merah: tokoh, rumah dan makhluk dari kertas merah berukir di desa malam kertas nila, jendela kertas menyala dari belakang, bunga kertas dilipat-digunting-dibuka, gerak patah 12 fps. Kisah gadis kecil mengusir makhluk raksasa dengan kertas merah, cahaya dan bunyi. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '600 {s}px "Fraunces", serif', size: 48, color: '#fff1d6', stroke: '#7e1424', strokeW: 10, y: .9 },
+    promptRules: `- Video ini SENI GUNTING KERTAS MERAH tentang gadis kecil di desa yang mengusir makhluk raksasa dengan kertas merah, cahaya dan bunyi. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil di pita kertas merah.
+- Gaya bahasa: legenda / dongeng rakyat, hangat dan sedikit menegangkan.
+- Tingkat atas JSON: "title" = judul 1–4 kata (digunting dari kertas merah di kartu pembuka), "outro" = penutup 2–6 kata (tertulis di pita merah di atas jendela).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "paperRed": {"shot":"snip|village|rise|eye|decide|fold|cut|glow|flee|dawn|asleep"}
+- Arti shot: snip = gunting memotong kertas merah dari dekat (mulai berkarya, persiapan); village = desa malam, kamera menyusur rumah sampai gadis di jendela (latar, pada suatu malam);
+  rise = makhluk raksasa bangkit, lampu rumah padam (ancaman, bahaya, takut); eye = kamar gelap, mata gadis berkedip (cemas, berpikir);
+  decide = gadis mengambil kertas merah, menyalakan lilin, membunyikan kerincingan (ide, keputusan); fold = kertas dilipat (proses, langkah demi langkah);
+  cut = kertas digunting lalu dibuka jadi bunga besar (hasil karya, kejutan); glow = bunga ditempel di jendela, menyala, lampion berdatangan (harapan, terang, bersatu);
+  flee = petasan dan kembang api, makhluk kabur (kemenangan, masalah teratasi, perayaan); dawn = fajar, desa siang cerah (awal baru, damai);
+  asleep = gadis tertidur tenang (lega, akhir bahagia).
+- Urutan alami: village → rise → eye → decide → fold → cut → glow → flee → dawn → asleep. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'papercut-red', scenes: [{ start: 0, end: 6, text: 'Makhluk itu turun dari gunung.', bg: 'plain', actors: [], paperRed: { shot: 'rise' } }] } as any, sampleT: 4,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -378,7 +395,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut', 'rubber-hose'] },
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
-  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass'] },
+  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red'] },
   { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon'] },
 ];
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
@@ -438,7 +455,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Fraunces:ital,wght@0,600;0,700;0,800;1,500&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -446,7 +463,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', 'italic 40px "IM Fell English"', '40px "IM Fell English SC"', '600 40px "Cormorant SC"', '40px Shrikhand', '40px Limelight', '700 40px Gaegu', '400 40px "Patrick Hand"', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', 'italic 40px "IM Fell English"', '40px "IM Fell English SC"', '600 40px "Cormorant SC"', '40px Shrikhand', '40px Limelight', '700 40px Gaegu', '400 40px "Patrick Hand"', '600 40px Fraunces', '800 40px Fraunces', '700 40px Fraunces', 'italic 500 40px Fraunces', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;
