@@ -1,0 +1,91 @@
+{
+ "orientation": "h",
+ "duration": 12.92,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.25,
+   "text": "Budi membawa sebuah hadiah."
+  },
+  {
+   "start": 3.7,
+   "end": 6.07,
+   "text": "Ia memberikan hadiah itu kepada Sari."
+  },
+  {
+   "start": 6.52,
+   "end": 8.77,
+   "text": "Sari menerimanya dengan senang."
+  },
+  {
+   "start": 9.22,
+   "end": 11.47,
+   "text": "Berbagi membuat hati bahagia."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.5500000000000003,
+   "text": "Budi membawa sebuah hadiah.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 3.5500000000000003,
+   "end": 6.369999999999999,
+   "text": "Ia memberikan hadiah itu kepada Sari.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 6.369999999999999,
+   "end": 9.07,
+   "text": "Sari menerimanya dengan senang.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 9.07,
+   "end": 12.92,
+   "text": "Berbagi membuat hati bahagia.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

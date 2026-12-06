@@ -1,0 +1,91 @@
+{
+ "orientation": "h",
+ "duration": 13.16,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.25,
+   "text": "Ayah menyalakan korek api."
+  },
+  {
+   "start": 3.7,
+   "end": 6.07,
+   "text": "Api membakar kayu bakar dengan cepat."
+  },
+  {
+   "start": 6.52,
+   "end": 8.89,
+   "text": "Yang tersisa hanya arang dan abu."
+  },
+  {
+   "start": 9.34,
+   "end": 11.71,
+   "text": "Jangan bermain api di dalam rumah."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.5500000000000003,
+   "text": "Ayah menyalakan korek api.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 3.5500000000000003,
+   "end": 6.369999999999999,
+   "text": "Api membakar kayu bakar dengan cepat.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 6.369999999999999,
+   "end": 9.19,
+   "text": "Yang tersisa hanya arang dan abu.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 9.19,
+   "end": 13.16,
+   "text": "Jangan bermain api di dalam rumah.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

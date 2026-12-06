@@ -1,0 +1,111 @@
+{
+ "orientation": "vertical",
+ "duration": 15.14,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 2.71,
+   "text": "Lengannya terbentur keras saat"
+  },
+  {
+   "start": 2.71,
+   "end": 3.25,
+   "text": "bermain."
+  },
+  {
+   "start": 3.7,
+   "end": 5.57,
+   "text": "Pukulan itu membuat pembuluh"
+  },
+  {
+   "start": 5.57,
+   "end": 7.75,
+   "text": "darah kecil di bawah kulit pecah."
+  },
+  {
+   "start": 8.2,
+   "end": 9.92,
+   "text": "Besoknya muncul memar kebiruan"
+  },
+  {
+   "start": 9.92,
+   "end": 10.99,
+   "text": "yang terasa nyeri."
+  },
+  {
+   "start": 11.44,
+   "end": 12.66,
+   "text": "Kompres dingin membantu"
+  },
+  {
+   "start": 12.66,
+   "end": 13.69,
+   "text": "mengurangi bengkak."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.5500000000000003,
+   "text": "Lengannya terbentur keras saat bermain.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 3.5500000000000003,
+   "end": 8.049999999999999,
+   "text": "Pukulan itu membuat pembuluh darah kecil di bawah kulit pecah.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 8.049999999999999,
+   "end": 11.29,
+   "text": "Besoknya muncul memar kebiruan yang terasa nyeri.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 11.29,
+   "end": 15.14,
+   "text": "Kompres dingin membantu mengurangi bengkak.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+ "orientation": "h",
+ "duration": 16.1,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.33,
+   "text": "Sebuah gelas berisi air ada di"
+  },
+  {
+   "start": 3.33,
+   "end": 4.21,
+   "text": "tepi meja."
+  },
+  {
+   "start": 4.66,
+   "end": 6.66,
+   "text": "Tangannya tak sengaja menyenggol"
+  },
+  {
+   "start": 6.66,
+   "end": 8.71,
+   "text": "gelas itu hingga jatuh dan pecah."
+  },
+  {
+   "start": 9.16,
+   "end": 11.41,
+   "text": "Pecahan kaca berserakan di lantai."
+  },
+  {
+   "start": 11.86,
+   "end": 13.91,
+   "text": "Jangan injak pecahan kaca tanpa"
+  },
+  {
+   "start": 13.91,
+   "end": 14.65,
+   "text": "alas kaki."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4.51,
+   "text": "Sebuah gelas berisi air ada di tepi meja.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 4.51,
+   "end": 9.01,
+   "text": "Tangannya tak sengaja menyenggol gelas itu hingga jatuh dan pecah.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 9.01,
+   "end": 11.709999999999999,
+   "text": "Pecahan kaca berserakan di lantai.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 11.709999999999999,
+   "end": 16.1,
+   "text": "Jangan injak pecahan kaca tanpa alas kaki.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

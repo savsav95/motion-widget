@@ -1,0 +1,101 @@
+{
+ "orientation": "vertical",
+ "duration": 14,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.25,
+   "text": "Hati-hati saat memegang pisau dapur."
+  },
+  {
+   "start": 3.7,
+   "end": 5.6,
+   "text": "Pisau yang tajam bisa menyayat"
+  },
+  {
+   "start": 5.6,
+   "end": 6.91,
+   "text": "kulit dalam sekejap."
+  },
+  {
+   "start": 7.36,
+   "end": 9.14,
+   "text": "Luka terbuka dan darah mulai"
+  },
+  {
+   "start": 9.14,
+   "end": 9.73,
+   "text": "menetes."
+  },
+  {
+   "start": 10.18,
+   "end": 12.55,
+   "text": "Segera tekan lukanya dengan kain bersih."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.5500000000000003,
+   "text": "Hati-hati saat memegang pisau dapur.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 3.5500000000000003,
+   "end": 7.21,
+   "text": "Pisau yang tajam bisa menyayat kulit dalam sekejap.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 7.21,
+   "end": 10.03,
+   "text": "Luka terbuka dan darah mulai menetes.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 10.03,
+   "end": 14,
+   "text": "Segera tekan lukanya dengan kain bersih.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

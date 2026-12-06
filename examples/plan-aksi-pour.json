@@ -1,0 +1,96 @@
+{
+ "orientation": "h",
+ "duration": 13.46,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.25,
+   "text": "Rani mengambil botol air dingin."
+  },
+  {
+   "start": 3.7,
+   "end": 6.49,
+   "text": "Ia menuang air ke gelas terlalu banyak."
+  },
+  {
+   "start": 6.94,
+   "end": 9.19,
+   "text": "Air tumpah membasahi meja."
+  },
+  {
+   "start": 9.64,
+   "end": 11.31,
+   "text": "Untung tidak mengenai buku di"
+  },
+  {
+   "start": 11.31,
+   "end": 12.01,
+   "text": "sebelahnya."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.5500000000000003,
+   "text": "Rani mengambil botol air dingin.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 3.5500000000000003,
+   "end": 6.79,
+   "text": "Ia menuang air ke gelas terlalu banyak.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 6.79,
+   "end": 9.49,
+   "text": "Air tumpah membasahi meja.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 9.49,
+   "end": 13.46,
+   "text": "Untung tidak mengenai buku di sebelahnya.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

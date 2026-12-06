@@ -1,0 +1,101 @@
+{
+ "orientation": "vertical",
+ "duration": 14,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.37,
+   "text": "Ibu memberi satu kapsul obat flu."
+  },
+  {
+   "start": 3.82,
+   "end": 5.96,
+   "text": "Kapsul itu ditelan dan turun ke"
+  },
+  {
+   "start": 5.96,
+   "end": 6.61,
+   "text": "lambung."
+  },
+  {
+   "start": 7.06,
+   "end": 8.86,
+   "text": "Di lambung, obat larut lalu"
+  },
+  {
+   "start": 8.86,
+   "end": 9.85,
+   "text": "diserap tubuh."
+  },
+  {
+   "start": 10.3,
+   "end": 12.55,
+   "text": "Perlahan badannya terasa lebih baik."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.67,
+   "text": "Ibu memberi satu kapsul obat flu.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 3.67,
+   "end": 6.909999999999999,
+   "text": "Kapsul itu ditelan dan turun ke lambung.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 6.909999999999999,
+   "end": 10.15,
+   "text": "Di lambung, obat larut lalu diserap tubuh.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 10.15,
+   "end": 14,
+   "text": "Perlahan badannya terasa lebih baik.",
+   "bg": "livingroom",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "neutral"
+    }
+   ]
+  }
+ ]
+}

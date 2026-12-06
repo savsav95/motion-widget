@@ -10,6 +10,7 @@ import {
 } from './motionlib';
 import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
+import { interactPromptList } from './interact';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -114,14 +115,15 @@ export function cleanFit(f: any, style: StyleId): StyleFit {
 
 export function buildSystemPrompt(style: StyleId = 'flat'): string {
   const canInteract = style === 'flat' || style === 'papercut';
-  const interactFmt = canInteract ? `      "interact": { "action": "inject", "phase": "before|during|after|through|all", "callouts": [ { "word": "<kata persis di kalimat>", "at": "tool|target|inner|after" } ] } (opsional, adegan interaktif),\n` : '';
+  const interactFmt = canInteract ? `      "interact": { "action": "<aksi>", "phase": "before|during|after|through|all", "callouts": [ { "word": "<kata persis di kalimat>", "at": "tool|target|inner|after" } ], "object": "<benda, khusus give>", "spill": <true bila tumpah, khusus pour> } (opsional, adegan interaktif),\n` : '';
   const interactRules = canInteract ? `
 ## ADEGAN INTERAKTIF (sebelum → kejadian → sesudah)
-Bila naskah menceritakan KEJADIAN fisik yang tersedia di bawah, jangan sekadar menampilkan benda mengambang. Pakai "interact" di adegan-adegan berurutan yang menceritakan kejadian itu (actors boleh kosong, latar & tokoh digambar otomatis):
-- action "inject": jarum suntik masuk ke lengan (suntik, vaksin, imunisasi, infus, ambil darah). Lengan menjadi tembus pandang (kulit, lemak, pembuluh darah), cairan mengalir; setelah dicabut keluar setetes darah.
-- "phase": "before" = persiapan (jarum didekatkan), "during" = jarum masuk & obat didorong, "after" = jarum dicabut, darah/bekas tampak, "through" = during+after dalam satu kalimat, "all" = seluruh kejadian dalam satu kalimat. Urutan fase wajib maju (before → during → after).
-- "callouts": maks. 2 per adegan. Garis penunjuk dari titik benda ke KATA di subtitle. "word" harus kata yang persis ada di kalimat itu. "at": tool = ujung jarum, target = titik kulit yang ditusuk, inner = pembuluh darah/obat di dalam (hanya during/through/all), after = darah/bekas (hanya after/through/all).
+Bila naskah menceritakan KEJADIAN fisik yang tersedia di bawah, jangan sekadar menampilkan benda mengambang. Pakai "interact" di adegan-adegan berurutan yang menceritakan kejadian itu (actors boleh kosong, latar & tokoh digambar otomatis). Aksi yang tersedia:
+${interactPromptList()}
+- "phase": "before" = persiapan (benda didekatkan), "during" = kejadiannya, "after" = bekas/akibat kejadian, "through" = during+after dalam satu kalimat, "all" = seluruh kejadian dalam satu kalimat. Urutan fase wajib maju (before → during → after).
+- "callouts": maks. 2 per adegan. Garis penunjuk dari titik gambar ke KATA di subtitle. "word" harus kata yang persis ada di kalimat itu. "at": tool = alat/benda pelaku, target = bagian yang dikenai, inner = bagian dalam/inti kejadian (during/through/all), after = bekas/akibat (after/through/all).
 - Kalimat umum/pertanyaan (mis. "Pernahkah kamu takut disuntik?") TIDAK memakai interact; pakai tokoh yang berekspresi.
+- Maksimal 3 kejadian interaktif per video.
 ` : '';
   const styleRules = STYLES[style]?.promptRules ? `\n## ATURAN GAYA VISUAL: ${STYLES[style].name.toUpperCase()}\n${STYLES[style].promptRules}\n` : '';
   const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).filter(k => k !== 'question').join(', ')}`).join('\n');
