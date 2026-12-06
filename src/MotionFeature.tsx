@@ -10,7 +10,6 @@ import {
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
-  recordMissing, getMissing, clearMissing, missingText, MissingItem, MissingEntry,
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
@@ -30,8 +29,6 @@ export interface MotionFeatureProps {
   generate?: (args: { system: string; user: string; model: string }) => Promise<string>;
   /** Pemanggil Gemini TTS milik aplikasi (API key pengguna). Mengembalikan audio (base64 PCM/WAV, Blob, atau ArrayBuffer). */
   tts?: TtsFn;
-  /** Dipanggil setiap naskah menyebut benda yang belum punya gambar (untuk dikumpulkan aplikasi). */
-  onMissing?: (items: MissingItem[], info: { style: string }) => void;
 }
 
 // ------- gambar kartu gaya (dirender langsung dari mesin, jadi selalu sesuai hasil) -------
@@ -75,8 +72,6 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [missing, setMissing] = useState<MissingEntry[]>(() => getMissing());
-  const [copied, setCopied] = useState(false);
   const [sentences, setSentences] = useState<Sentence[]>([]);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planText, setPlanText] = useState('');
@@ -157,7 +152,6 @@ export default function MotionFeature(props: MotionFeatureProps) {
       abortRef.current = new AbortController();
       const r = await generatePlan({ apiKey: apiKey.trim(), generate: props.generate, model, sentences: sents, orientation, duration, voOffset, notes, style: useStyle, board, subtitles: subOn, signal: abortRef.current.signal, onPart: (i, n) => setPart(n > 1 ? ` (bagian ${i}/${n})` : '') });
       setPlan(r.plan); setPlanText(JSON.stringify(r.plan, null, 2)); setWarnings(r.warnings); setFit(r.fit.level === 'weak' ? r.fit : null);
-      if (r.missing.length) { recordMissing(r.missing, useStyle); setMissing(getMissing()); try { props.onMissing?.(r.missing, { style: useStyle }); } catch { /* abaikan */ } }
       setStage('ready'); setPart('');
     } catch (e: any) { setError(e?.message ?? String(e)); setStage(plan ? 'ready' : 'idle'); setPart(''); }
   }
@@ -310,12 +304,6 @@ export default function MotionFeature(props: MotionFeatureProps) {
           </button>
           {error && <div style={st.err}>{error}</div>}
           {warnings.length > 0 && <details style={st.small}><summary>{warnings.length} penyesuaian otomatis</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
-          {missing.length > 0 && <details style={st.small}><summary>📋 Catatan benda yang belum ada gambarnya ({missing.length})</summary>
-            <div style={{ margin: '6px 0' }}>Benda ini disebut naskah tapi belum punya gambar. Daftar ini membantu menentukan aset yang perlu dibuat.</div>
-            <ul>{missing.slice(0, 40).map(m => <li key={m.name}><b>{m.name}</b> · {m.n}× {m.sample ? <i>— “{m.sample}”</i> : null}</li>)}</ul>
-            <button style={{ ...st.chip, marginRight: 8 }} onClick={async () => { try { await navigator.clipboard.writeText(missingText()); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* abaikan */ } }}>{copied ? 'Tersalin ✓' : 'Salin daftar'}</button>
-            <button style={st.chip} onClick={() => { clearMissing(); setMissing([]); }}>Hapus catatan</button>
-          </details>}
         </div>
 
         <div style={st.card}>
@@ -396,7 +384,6 @@ const st: Record<string, React.CSSProperties> = {
   fitBox: { background: 'rgba(245,184,46,.1)', border: '1px solid #C9952B', color: '#FFE3A3', padding: 12, borderRadius: 12, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 },
   err: { background: 'rgba(239,68,68,.12)', border: '1px solid #B4383B', color: '#FFB4B4', padding: 10, borderRadius: 10, fontSize: 14 },
   small: { fontSize: 13, color: K.muted },
-  chip: { fontSize: 12, padding: '5px 10px', borderRadius: 8, border: `1px solid ${K.line}`, background: 'transparent', color: K.text, cursor: 'pointer' },
   preview: { width: '100%', margin: '0 auto', background: K.card2, border: `1px solid ${K.line}`, borderRadius: 14, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   canvas: { width: '100%', height: '100%', display: 'block' },
   empty: { padding: 20, textAlign: 'center', fontSize: 14, color: K.muted },

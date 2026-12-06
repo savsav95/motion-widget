@@ -292,7 +292,7 @@ export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGA
 export const PROP_NAMES = Object.keys(PROPS_ALL);
 
 /** padanan nama benda dari AI (bahasa Indonesia/Inggris) → nama benda yang ada */
-export const PROP_SYN: Record<string, string> = {
+const PROP_SYN: Record<string, string> = {
   uang: 'money', cash: 'money', duit: 'money', rupiah: 'money', dollar: 'money', koin: 'coin', emas: 'gold', dompet: 'wallet', celengan: 'piggy', kartu: 'card', 'credit-card': 'card',
   hp: 'phone', handphone: 'phone', smartphone: 'phone', ponsel: 'phone', computer: 'laptop', komputer: 'laptop', pc: 'laptop', jam: 'clock', watch: 'clock', kalender: 'calendar', buku: 'book',
   ide: 'bulb', idea: 'bulb', lampu: 'bulb', rumah: 'house', home: 'house', mobil: 'car', pesawat: 'plane', kapal: 'ship', boat: 'ship', roket: 'rocket', awan: 'cloud', hadiah: 'gift', kado: 'gift',
