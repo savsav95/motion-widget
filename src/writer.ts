@@ -40,6 +40,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   'ink-wash': { voice: "Orus", tone: "tenang, dalam dan bijak seperti guru tua", write: "Tulis naskah seperti perumpamaan Timur: kalimat pendek dan tenang, ada perjalanan, ujian, usaha melawan, lalu kebijaksanaan menerima." },
   'woodcut': { voice: "Charon", tone: "berat, pelan dan hangat seperti pendongeng tua", write: "Tulis naskah seperti dongeng rakyat: ada kekurangan, kerja bersama, kegagalan, pengorbanan, lalu keberhasilan yang mengharukan." },
   'rubber-hose': { voice: "Puck", tone: "ceria, cepat dan jenaka seperti pembawa acara radio zaman dulu", write: "Tulis naskah lucu bergaya pembawa acara tempo dulu: kalimat pendek berseru, ada kejar-kejaran, bahaya kecil, kebaikan, lalu pesta bahagia." },
+  'crayon-book': { voice: "Leda", tone: "lembut, hangat dan pelan seperti ibu membacakan dongeng", write: "Tulis naskah seperti dongeng sebelum tidur: kalimat pendek dan lembut, ada masalah kecil, teman yang peduli, keajaiban, lalu semua tertidur damai." },
   'pixel-rpg': { voice: 'Puck', tone: 'seperti narator game petualangan, hangat dan bersemangat', write: 'Bingkai isi seperti perjalanan RPG: awal perjalanan, rintangan/musuh (masalah), pilihan, naik level (hasil), dan pesan penutup. Kalimat pendek-pendek (±8–14 kata), mudah dibaca di kotak dialog.' },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };

@@ -356,6 +356,10 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'crayon-book': { key: 'crayon', first: 'draw', last: 'sleep', order: ['draw', 'awake', 'toss', 'sheep', 'girl', 'ladder', 'sing', 'stars', 'sleep'], rules: [
+    [/\b(pada suatu|dahulu|malam itu|di sebuah)/i, 'draw'], [/\b(tak bisa tidur|terjaga|membuka mata|bangun)/i, 'awake'], [/\b(gelisah|berguling|bingung|resah)/i, 'toss'],
+    [/\b(menghitung|domba|mencoba|berusaha)/i, 'sheep'], [/\b(anak|teman|melambai|jendela|peduli)/i, 'girl'], [/\b(memanjat|tangga|naik|berani)/i, 'ladder'],
+    [/\b(bernyanyi|lagu|menghibur|bersenandung)/i, 'sing'], [/\b(bintang|ajaib|keajaiban|berkilau|indah)/i, 'stars'], [/\b(tidur|tertidur|selimut|damai|tenang)/i, 'sleep']] },
   'rubber-hose': { key: 'rubber', first: 'wake', last: 'dance', order: ['wake', 'bitter', 'spot', 'chase', 'toaster', 'climb', 'sink', 'pat', 'leave', 'dance'], rules: [
     [/\b(pagi|bangun|weker|alarm)/i, 'wake'], [/\b(pahit|kaget|astaga|aduh|tidak enak)/i, 'bitter'], [/\b(melihat|lihat|itu dia|incar)/i, 'spot'],
     [/\b(kejar|lari|berlari|berlomba|cepat)/i, 'chase'], [/\b(meloncat|kejutan|tiba-tiba|ups)/i, 'toaster'], [/\b(memanjat|naik|jatuh|tergelincir)/i, 'climb'],

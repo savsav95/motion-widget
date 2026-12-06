@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -336,6 +336,22 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: wake → bitter → spot → chase → toaster → climb → sink → pat → leave → dance. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'rubber-hose', scenes: [{ start: 0, end: 6, text: 'Dan mereka pun berlari!', bg: 'plain', actors: [], rubber: { shot: 'chase' } }] } as any, sampleT: 3,
   },
+  'crayon-book': {
+    id: 'crayon-book', name: 'Buku Krayon', tagline: 'Buku cerita anak bergambar krayon & cat air', ready: true, subtitles: false,
+    desc: 'Buku cerita anak bergambar krayon: garis krayon bergetar, warna lilin menempel di serat kertas, cat air biru menyapu dan memunculkan bintang dari krayon putih, lalu kamera mundur ke buku di meja dan halaman dibalik. Kisah bulan yang tak bisa tidur. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '400 {s}px "Patrick Hand", sans-serif', size: 52, color: '#2d3263', stroke: '#f3ecdc', strokeW: 10, y: .9 },
+    promptRules: `- Video ini BUKU CERITA ANAK bergambar krayon tentang bulan yang tak bisa tidur dan seorang anak yang menghiburnya. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis ditulis krayon di bawah gambar.
+- Gaya bahasa: dongeng sebelum tidur, lembut dan sederhana.
+- Tingkat atas JSON: "title" = judul 2–5 kata (ditulis krayon di halaman), "outro" = kalimat penutup 3–10 kata (tercetak di halaman buku).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "crayon": {"shot":"draw|awake|toss|sheep|girl|ladder|sing|stars|sleep"}
+- Arti shot: draw = halaman kosong digambar (awal cerita, pada suatu malam); awake = bulan membuka mata, tak bisa tidur (masalah kecil, gelisah);
+  toss = bulan berguling ke kiri-kanan (gelisah, bingung); sheep = menghitung domba melompat (mencoba, gagal lucu);
+  girl = anak di jendela ikut terjaga lalu melambai (teman, ada yang peduli); ladder = tangga tergambar, anak memanjat ke atap (usaha, berani);
+  sing = anak bernyanyi di atap (menghibur, kasih sayang); stars = cat air memunculkan ratusan bintang (keajaiban, terungkap, indah);
+  sleep = bulan diselimuti, semua tertidur (tenang, damai, akhir bahagia).
+- Urutan alami: draw → awake → toss → sheep → girl → ladder → sing → stars → sleep. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'crayon-book', scenes: [{ start: 0, end: 6, text: 'Bulan itu tak bisa tidur.', bg: 'plain', actors: [], crayon: { shot: 'awake' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -360,7 +376,7 @@ export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
 /** kelompok di menu pilih gaya (gaya yang belum masuk kelompok tampil di "Lainnya") */
 export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut', 'rubber-hose'] },
-  { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph'] },
+  { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
   { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass'] },
   { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon'] },
@@ -422,7 +438,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -430,7 +446,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', 'italic 40px "IM Fell English"', '40px "IM Fell English SC"', '600 40px "Cormorant SC"', '40px Shrikhand', '40px Limelight', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', 'italic 40px "IM Fell English"', '40px "IM Fell English SC"', '600 40px "Cormorant SC"', '40px Shrikhand', '40px Limelight', '700 40px Gaegu', '400 40px "Patrick Hand"', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;
