@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'gilded-illumination', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'ascii-crt'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'gilded-illumination', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'ascii-crt', 'stick-explainer'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -568,6 +568,20 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: boot → wait → noise → message → search → reply → fall → earth → fractal → smile. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'ascii-crt', scenes: [{ start: 0, end: 6, text: 'Huruf-huruf itu berubah menjadi Bumi.', bg: 'plain', actors: [], ascii: { shot: 'earth' } }] } as any, sampleT: 3,
   },
+  'stick-explainer': {
+    id: 'stick-explainer', name: 'Penjelasan Orang Lidi', tagline: 'Tokoh lidi bergandengan: rantai, cincin, grafik, bola dunia', ready: true, subtitles: false,
+    desc: 'Gaya penjelasan dengan tokoh lidi di kertas polos: satu ketebalan garis, satu warna aksen merah, gerak pegas yang lentur (ancang-ancang, ayunan susulan). Orang-orang muncul dan saling menggenggam tangan membentuk rantai, rantai membawa surat, lalu menjadi cincin yang makin besar, grafik batang dari orang, dan akhirnya mengelilingi bola dunia. Jernih dan cerdas. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: '500 {s}px Jost, sans-serif', size: 44, color: '#24242C', stroke: '#F3F0EA', strokeW: 8, y: .9 },
+    promptRules: `- Video ini PENJELASAN ORANG LIDI di kertas polos: tokoh lidi bergandengan tangan membentuk rantai antara "kamu" dan "orang asing", rantai membawa pesan (sebagian putus), lingkaran orang yang makin besar, tiga rantai seperti grafik batang, lalu rantai mengelilingi bola dunia. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil di kiri bawah.
+- Gaya bahasa: jelas, ingin tahu, seperti video penjelasan sains populer. Topik apa pun dijelaskan lewat hubungan, jaringan, langkah demi langkah, dan pertumbuhan berlipat. Cocok untuk penjelasan konsep, sosial, ekonomi, edukasi.
+- Tingkat atas JSON: "title" = judul berupa pertanyaan atau pernyataan pendek 2–6 kata (huruf besar di pembuka & di bola dunia penutup), "outro" = penutup 2–6 kata (di bawah judul penutup).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "stickx": {"shot":"hook|lift|chains|breaks|rings|grow|dive|bars|globe"}
+- Arti shot: hook = kamu dan orang asing di dua ujung, orang muncul dan berpegangan (menghubungkan, langkah demi langkah); lift = aliran merah berjalan, semua angkat tangan (terhubung, berhasil); chains = empat rantai mengoper surat (banyak jalur, estafet);
+  breaks = tiga rantai putus, satu sampai (gagal sebagian, sedikit yang berhasil); rings = cincin orang di sekeliling kamu (lingkaran pertemanan, jaringan); grow = cincin makin besar terus (pertumbuhan berlipat, skala besar);
+  dive = menyelam ke kepala merah (fokus, masuk lebih dalam); bars = tiga rantai makin pendek seperti grafik (perbandingan, makin efisien); globe = rantai mengelilingi bola dunia (seluruh dunia, menyatu).
+- Urutan alami: hook → lift → chains → breaks → rings → grow → dive → bars → globe. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'stick-explainer', scenes: [{ start: 0, end: 6, text: 'Setiap orang terhubung lewat tangan yang lain.', bg: 'plain', actors: [], stickx: { shot: 'hook' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -593,7 +607,7 @@ export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
 export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut', 'rubber-hose', 'scifi-toon', 'silhouette-rhythm'] },
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book', 'urban-sketch', 'one-line', 'silkscreen-poster'] },
-  { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map', 'pictogram-motion'] },
+  { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map', 'pictogram-motion', 'stick-explainer'] },
   { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red', 'impasto', 'gilded-illumination'] },
   { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon', 'art-deco', 'cel-anime-80s', 'spy-titles', 'scratch-film', 'ascii-crt'] },
 ];
@@ -654,7 +668,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Fraunces:ital,wght@0,600;0,700;0,800;1,500&family=Poiret+One&family=Josefin+Sans:wght@400;600;700&family=Italiana&family=Kanit:ital,wght@1,600;1,800;1,900&family=Barlow+Semi+Condensed:wght@500;600;700&family=Dela+Gothic+One&family=Reenie+Beanie&family=Baloo+2:wght@700;800&family=Titan+One&family=Bungee&family=VT323&family=Uncial+Antiqua&family=Anton&family=Big+Shoulders+Display:wght@800;900&family=Outfit:wght@500;600;700&family=League+Gothic&family=League+Spartan:wght@400;600;700;800&family=Sacramento&family=Jost:wght@500;600;800&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800;900&family=DM+Mono:wght@500&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Cormorant+SC:wght@500;600&family=Shrikhand&family=Limelight&family=Gaegu:wght@400;700&family=Fraunces:ital,wght@0,600;0,700;0,800;1,500&family=Poiret+One&family=Josefin+Sans:wght@400;600;700&family=Italiana&family=Kanit:ital,wght@1,600;1,800;1,900&family=Barlow+Semi+Condensed:wght@500;600;700&family=Dela+Gothic+One&family=Reenie+Beanie&family=Baloo+2:wght@700;800&family=Titan+One&family=Bungee&family=VT323&family=Uncial+Antiqua&family=Anton&family=Big+Shoulders+Display:wght@800;900&family=Outfit:wght@500;600;700&family=League+Gothic&family=League+Spartan:wght@400;600;700;800&family=Sacramento&family=Jost:wght@400;500;600;800&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800;900&family=DM+Mono:wght@500&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
