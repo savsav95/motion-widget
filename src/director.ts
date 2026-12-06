@@ -10,6 +10,8 @@ import {
 } from './motionlib';
 import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
+import { matchProp } from './props';
+import { cleanMissing, MissingItem } from './missing';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -185,9 +187,13 @@ ${STYLE_FIT}
 - "suggest": 1–2 id gaya lain yang lebih cocok (hanya bila "weak"), dari: ${STYLE_IDS.filter(x => x !== style).join(', ')}.
 Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
 
+## BENDA YANG BELUM ADA (isi "missing")
+Bila naskah menyebut benda/hewan/kendaraan/simbol penting yang TIDAK ada di daftar benda di atas, tulis di "missing" (maks. 8), nama bahasa Inggris singkat (mis. "submarine", "elephant", "trophy") + kalimat naskahnya. Di adegan, pakai benda lain yang paling dekat atau tokoh yang berakting; JANGAN pakai nama benda yang tidak ada di daftar.
+
 ## FORMAT KELUARAN (JSON saja, tanpa penjelasan)
 {
   "fit": { "level": "ok" | "weak", "reason": "<alasan singkat>", "suggest": ["<id gaya>"] },
+  "missing": [{ "name": "<benda dalam bahasa Inggris>", "text": "<kalimat naskah>" }],
   "orientation": "vertical" | "horizontal",
   "duration": <detik total>,
   "voOffset": <detik voiceover mulai>,
@@ -281,14 +287,14 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 }
 
 /** Video panjang (>65 dtk): adegan disusun per bagian ±1 menit, lalu disambung. */
-export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit; missing: MissingItem[] }> {
   const S = o.sentences; if (!S.length || o.duration <= 65) return generatePlanOne(o);
   // kelompokkan kalimat per ±55 detik, potong di batas kalimat
   const groups: Sentence[][] = []; let cur: Sentence[] = [];
   for (const st of S) { if (cur.length && st.end - cur[0].start > 55) { groups.push(cur); cur = []; } cur.push(st); }
   if (cur.length) { if (groups.length && cur[cur.length - 1].end - cur[0].start < 15) groups[groups.length - 1].push(...cur); else groups.push(cur); }
   const bases = groups.map((g, i) => i === 0 ? 0 : +(g[0].start - .3).toFixed(2));
-  const scenes: Plan['scenes'] = []; const sfx: NonNullable<Plan['sfx']> = []; const warnings: string[] = []; let raws = ''; let fit: StyleFit | null = null; let first: Plan | null = null;
+  const scenes: Plan['scenes'] = []; const sfx: NonNullable<Plan['sfx']> = []; const warnings: string[] = []; let raws = ''; let fit: StyleFit | null = null; let first: Plan | null = null; const missing: MissingItem[] = [];
   let cast: string[] = [];
   for (let i = 0; i < groups.length; i++) {
     o.onPart?.(i + 1, groups.length);
@@ -298,12 +304,12 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
     const r = await generatePlanOne({ ...o, sentences: sents, duration: +(end - base).toFixed(2), voOffset: i === 0 ? o.voOffset : .3, notes: [o.notes, cont].filter(Boolean).join('\n') });
     if (!first) { first = r.plan; fit = r.fit; }
     shiftTimes(r.plan.scenes, base); shiftTimes(r.plan.sfx ?? [], base);
-    scenes.push(...r.plan.scenes); sfx.push(...(r.plan.sfx ?? [])); warnings.push(...r.warnings.map(w => `Bagian ${i + 1}: ${w}`)); raws += r.raw + '\n';
+    scenes.push(...r.plan.scenes); sfx.push(...(r.plan.sfx ?? [])); warnings.push(...r.warnings.map(w => `Bagian ${i + 1}: ${w}`)); raws += r.raw + '\n'; missing.push(...r.missing);
     cast = Array.from(new Set([...cast, ...r.plan.scenes.flatMap(sc => sc.actors.filter(a => a.kind === 'person').map(a => a.character ?? ''))].filter(Boolean)));
   }
   const plan: Plan = { ...first!, duration: o.duration, voOffset: o.voOffset ?? 1, scenes, sfx, subtitles: buildSubtitles(S) };
   const fixed = tidyPlan(plan, S);
-  return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw: raws, fit: fit! };
+  return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw: raws, fit: fit!, missing: cleanMissing(missing) };
 }
 const TIME_KEYS = new Set(['start', 'end', 't', 'enterAt', 'exitAt', 'cameraAt', 'keywordAt']);
 /** geser semua waktu (start, end, t, enterAt, …) sebanyak dt detik */
@@ -314,15 +320,24 @@ function shiftTimes(o: any, dt: number) {
   for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number' && (TIME_KEYS.has(k) || k === 'at')) o[k] = +(v + dt).toFixed(3); else if (v && typeof v === 'object') shiftTimes(v, dt); }
 }
 
+/** benda di rencana yang tidak punya gambar (akan dibuang validatePlan) */
+function unknownProps(json: any): MissingItem[] {
+  const out: MissingItem[] = [];
+  for (const sc of Array.isArray(json?.scenes) ? json.scenes : []) for (const a of Array.isArray(sc?.actors) ? sc.actors : [])
+    if (a?.kind !== 'person' && typeof a?.name === 'string' && !matchProp(a.name)) out.push({ name: a.name, text: typeof sc.text === 'string' ? sc.text : undefined });
+  return out;
+}
+
 /** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
-async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit; missing: MissingItem[] }> {
   const model = o.model ?? 'gemini-flash-latest'; const voOffset = o.voOffset ?? 1; const orientation = o.orientation ?? 'vertical';
   const style = o.style ?? 'flat'; const system = buildSystemPrompt(style); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
   let raw = '', lastErr: any = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     raw = o.generate ? await o.generate({ system, user, model }) : await callGemini(o.apiKey ?? '', model, system, user, o.signal);
     try {
-      const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
+      const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit;
+      const missing = cleanMissing([...(Array.isArray(json.missing) ? json.missing : []), ...unknownProps(json)]); delete json.missing; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
       if (style === 'whiteboard') { delete json.sfx; json.board = o.board === 'dark' || o.board === 'white' ? o.board : (Math.random() < .5 ? 'dark' : 'white'); } // SFX whiteboard dibuat otomatis (goresan spidol)
       if (style === 'kinetic') { // satu adegan per kalimat; teks dari naskah, gaya dari Gemini
@@ -332,7 +347,7 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
         delete json.sfx;
       }
       const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences); enliven(fixed.plan);
-      return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw, fit };
+      return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw, fit, missing };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }
   }
   throw new Error('Gemini tidak mengembalikan JSON valid: ' + lastErr);
