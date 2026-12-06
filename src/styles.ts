@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -289,6 +289,21 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Urutan alami: street → bakery → park → pigeons → passenger → sun → stop → share → pull. Jangan pakai shot yang sama dua kali berturut-turut.`,
     sample: { orientation: 'horizontal', duration: 6, style: 'risograph', scenes: [{ start: 0, end: 6, text: 'Pagi itu ia bersepeda ke toko roti.', bg: 'plain', actors: [], riso: { shot: 'bakery' } }] } as any, sampleT: 3.5,
   },
+  'ink-wash': {
+    id: 'ink-wash', name: 'Lukisan Tinta', tagline: 'Lukisan tinta Tiongkok di kertas xuan, pendekar & sungai', ready: true, subtitles: false,
+    desc: 'Lukisan tinta hitam ala Tiongkok di kertas xuan: tinta basah merembes, sapuan kuas kering, gulungan panjang yang digeser, pendekar melangkah di atas sungai, tebasan pedang dan cap merah. Kalimat ditulis sebagai prasasti di ruang kosong lukisan. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: 'italic 500 {s}px "Cormorant Garamond", serif', size: 50, color: '#151311', stroke: '#ece4d2', strokeW: 10, y: .9 },
+    promptRules: `- Video ini LUKISAN TINTA Tiongkok (hitam di kertas xuan) tentang seorang pendekar dan sebuah sungai. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis ditulis sebagai prasasti di ruang kosong lukisan.
+- Tingkat atas JSON: "title" = judul 2–5 kata (ditulis tegak di gulungan), "outro" = kata mutiara penutup 4–10 kata (ditulis tegak di akhir gulungan).
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "ink": {"shot":"drop|scroll|ready|cross|rise|draw|cut|flow|bow"}
+- Arti shot: drop = setetes tinta mekar di kertas kosong (awal, ide, keheningan); scroll = menyusuri gulungan: gunung, tebing, pendekar dilukis (pengenalan, lanskap, tokoh);
+  ready = pendekar bersiap lalu melompat (keputusan, keberanian); cross = melangkah ringan di atas air (perjalanan, proses, keahlian);
+  rise = sungai bangkit menghadang, langit gelap (masalah, ancaman, ujian); draw = hening, mencabut pedang (ketegangan, konfrontasi);
+  cut = tebasan memotong air, cipratan tinta (aksi besar, puncak, usaha keras); flow = air menutup lagi dan terus mengalir (tak bisa dilawan, menerima, kenyataan);
+  bow = pendekar membungkuk hormat pada sungai (rendah hati, pelajaran, hormat).
+- Urutan alami: drop → scroll → ready → cross → rise → draw → cut → flow → bow. Jangan pakai shot yang sama dua kali berturut-turut.`,
+    sample: { orientation: 'horizontal', duration: 6, style: 'ink-wash', scenes: [{ start: 0, end: 6, text: 'Ia melangkah ringan di atas air.', bg: 'plain', actors: [], ink: { shot: 'cross' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -315,7 +330,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut'] },
   { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph'] },
   { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map'] },
-  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'shadow-puppet', 'stained-glass'] },
+  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'shadow-puppet', 'stained-glass'] },
   { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon'] },
 ];
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
@@ -375,7 +390,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English&family=Cormorant+SC:wght@500;600&family=Jost:wght@500;600&family=Bricolage+Grotesque:wght@600;800&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Ma+Shan+Zheng&family=Caveat:wght@500;600&family=IBM+Plex+Mono&family=Barlow+Condensed:wght@700&family=Architects+Daughter&family=B612:wght@400;700&family=B612+Mono&family=Allura&family=Newsreader:wght@400;500&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:ital,wght@0,400;1,700&family=Shippori+Mincho+B1:wght@500;700&family=Yuji+Syuku&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -383,7 +398,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '400 40px Newsreader', '600 40px Cinzel', '40px "IM Fell English"', '600 40px "Cormorant SC"', '500 40px Jost', '600 40px Jost', '800 40px "Bricolage Grotesque"', '600 40px "Cormorant Garamond"', '700 40px "Cormorant Garamond"', '400 40px "Ma Shan Zheng"', '500 40px "Shippori Mincho B1"', '700 40px "Shippori Mincho B1"', '400 40px "Yuji Syuku"', '400 40px "Old Standard TT"', 'italic 400 40px "Old Standard TT"', '900 40px "Playfair Display SC"', '700 40px "Playfair Display SC"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"', '700 40px "Barlow Condensed"', '40px "Architects Daughter"', '700 40px B612', '400 40px B612', '40px "B612 Mono"', '40px Allura'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

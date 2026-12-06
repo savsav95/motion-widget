@@ -93,7 +93,7 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 const L = (arr: readonly string[]) => arr.join(', ');
 
 /** gaya Lemo: kunci objek per adegan */
-const LEMO_KEY: Record<string, string> = { 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
+const LEMO_KEY: Record<string, string> = { 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -113,6 +113,7 @@ const FIT_USE: Record<StyleId, string> = {
   'shadow-puppet': "dongeng, legenda, cerita rakyat, kisah moral, mitologi, sejarah, filosofi, cerita pahlawan",
   'stained-glass': "legenda, kisah moral, sejarah Eropa, abad pertengahan, religi, dongeng, salah paham, rekonsiliasi",
   'risograph': "kehidupan sehari-hari, kota, rutinitas, cerita ringan, gaya hidup, komunitas, usaha kecil, perubahan bertahap",
+  'ink-wash': "filosofi, kata mutiara, kebijaksanaan Timur, sejarah Tiongkok, bela diri, refleksi diri, menerima kenyataan, kisah pendekar",
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');

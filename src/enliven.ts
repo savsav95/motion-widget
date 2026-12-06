@@ -356,6 +356,12 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'ink-wash': { key: 'ink', first: 'drop', last: 'bow', order: ['drop', 'scroll', 'ready', 'cross', 'rise', 'draw', 'cut', 'flow', 'bow'], rules: [
+    [/\b(hening|sunyi|awal|setetes|kosong|ide)/i, 'drop'], [/\b(gunung|lembah|negeri|dahulu|hiduplah|tebing)/i, 'scroll'],
+    [/\b(bersiap|memutuskan|berani|melompat|tekad)/i, 'ready'], [/\b(melangkah|berjalan|menyeberang|perjalanan|proses|ringan)/i, 'cross'],
+    [/\b(menghadang|badai|ancaman|ujian|masalah|bangkit|gelap)/i, 'rise'], [/\b(pedang|mencabut|tegang|menghadapi)/i, 'draw'],
+    [/\b(menebas|memotong|melawan|sekuat|berusaha keras)/i, 'cut'], [/\b(mengalir|tetap|menerima|kenyataan|tak bisa)/i, 'flow'],
+    [/\b(membungkuk|hormat|rendah hati|pelajaran|belajar)/i, 'bow']] },
   'risograph': { key: 'riso', first: 'street', last: 'pull', order: ['street', 'bakery', 'park', 'pigeons', 'passenger', 'sun', 'stop', 'share', 'pull'], rules: [
     [/\b(bel|berdering|panggilan|alarm|bangun)/i, 'bell'], [/\b(pagi|kota|rutinitas|setiap hari|berangkat|bersepeda)/i, 'street'],
     [/\b(toko|roti|warung|membeli|menerima|usaha|jualan)/i, 'bakery'], [/\b(taman|lapang|luas|tempat baru)/i, 'park'],
