@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
@@ -162,6 +162,21 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
     sample: { orientation: 'horizontal', duration: 5, style: 'pixel-rpg', scenes: [{ start: 0, end: 5, text: 'Setiap petualangan dimulai dari satu langkah kecil.', bg: 'plain', actors: [], pixel: { shot: 'corridor', who: 'arlo', expr: 'determined' } }] } as any, sampleT: 3.4,
   },
+  watercolor: {
+    id: 'watercolor', name: 'Lukisan Cat Air', tagline: 'Lanskap kuas cat air yang mekar di kertas', ready: true, subtitles: true,
+    desc: 'Lukisan cat air di kertas bertekstur: bukit berlapis, tumbuhan disapukan kuas, hewan, hujan, api & kabut. Kamera bergulir menyusuri lanskap dari gurun sampai hutan hujan. Judul serif miring & catatan tulisan tangan. Diadaptasi dari Lemo-Opuscar (MIT).',
+    subtitle: { font: 'italic 500 {s}px "Cormorant Garamond", Georgia, serif', size: 58, color: '#2b2520', stroke: '#f1e9da', strokeW: 12, y: .9 },
+    promptRules: `- Video ini LUKISAN CAT AIR yang bergulir menyusuri satu lanskap (gurun → semak → hutan → hutan raksasa → hutan hujan). Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain").
+- Tingkat atas JSON: "title" = judul puitis 2–5 kata (tampil sebelum suara), "outro" = 2–6 kata penutup yang tenang.
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "watercolor":
+  {"shot":"reveal|desert|mulga|woodland|fire|regrow|tall|rainforest", "head":"judul bab 1–4 kata (opsional, ±1 dari 2 adegan)", "sub":"anak judul miring ≤6 kata (opsional)", "note":"catatan tulisan tangan 1–4 kata (opsional)"}
+- Arti shot: reveal = lukisan mekar dari kertas kosong (pembuka); desert = gurun merah kering, kanguru melompat (kekurangan, awal yang berat, sederhana); mulga = semak, awan & hujan meresap ke akar (usaha kecil, menabung tenaga, bertahan);
+  woodland = hutan kayu putih & koala (tumbuh, nyaman, stabil); fire = kebakaran semak (krisis, bencana, kehilangan); regrow = batang hangus bertunas lagi (bangkit, pulih, harapan);
+  tall = pohon raksasa, kamera menengadah (pencapaian besar, ambisi, kekaguman); rainforest = hutan hujan lebat berlapis (kelimpahan, puncak, hasil akhir).
+- Urutkan shot mengikuti alur cerita (umumnya dari kering ke hijau). Hindari shot sama dua kali berturut-turut. "reveal" hanya untuk adegan pertama.
+- JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
+    sample: { orientation: 'horizontal', duration: 5, style: 'watercolor', scenes: [{ start: 0, end: 5, text: 'Di tanah yang paling kering pun, kehidupan menemukan jalan.', bg: 'plain', actors: [], watercolor: { shot: 'desert', head: 'Tanah Merah', sub: 'awal yang sederhana' } }] } as any, sampleT: 3,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -234,7 +249,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
 // =====================================================================
 // Font (dimuat dari Google Fonts; bila gagal, pakai font cadangan sistem)
 // =====================================================================
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Patrick+Hand&family=Permanent+Marker&family=Fredoka:wght@700&family=Cinzel:wght@700&family=Anton&family=Bebas+Neue&family=Pacifico&family=Archivo+Black&family=Inter+Tight:wght@600;800&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Caveat:wght@500;600&family=IBM+Plex+Mono&display=swap';
 let fontPromise: Promise<void> | null = null;
 export function ensureFonts(): Promise<void> {
   if (fontPromise) return fontPromise;
@@ -242,7 +257,7 @@ export function ensureFonts(): Promise<void> {
     try {
       if (typeof document === 'undefined') return;
       if (!document.querySelector(`link[href="${FONT_CSS}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_CSS; document.head.appendChild(l); await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); }); }
-      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all(['800 40px Poppins', '40px "Patrick Hand"', '40px "Permanent Marker"', '700 40px Fredoka', '700 40px Cinzel', '40px Anton', '40px "Bebas Neue"', '40px Pacifico', '40px "Archivo Black"', '800 40px "Inter Tight"', '600 40px "Inter Tight"', '500 40px "Cormorant Garamond"', 'italic 500 40px "Cormorant Garamond"', '600 40px Caveat', '400 40px "IBM Plex Mono"'].map(f => (document as any).fonts.load(f))), new Promise(r => setTimeout(r, 4000))]);
     } catch { /* pakai font cadangan */ }
   })();
   return fontPromise;

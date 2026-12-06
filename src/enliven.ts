@@ -75,6 +75,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'kinetic') return enlivenKinetic(plan, r);
   if (style === 'editorial') return enlivenEditorial(plan, r);
   if (style === 'pixel-rpg') return enlivenPixel(plan, r);
+  if (style === 'watercolor') return enlivenWatercolor(plan, r);
   if (style === 'whiteboard') enlivenWhiteboard(plan, r);
   const S = plan.scenes;
 
@@ -316,5 +317,31 @@ function enlivenPixel(plan: Plan, r: R) {
   });
   if (!plan.title) plan.title = 'PETUALANGAN DIMULAI';
   if (!plan.outro) plan.outro = 'SAMPAI JUMPA';
+  return plan;
+}
+
+// ---------- watercolor: pilih shot dari isi kalimat, urut dari kering ke hijau bila kosong ----------
+const WC_RULES: [RegExp, string][] = [
+  [/\b(api|terbakar|kebakaran|krisis|bencana|hancur|kehilangan|runtuh|bangkrut|gagal)/i, 'fire'],
+  [/\b(bangkit|pulih|tumbuh lagi|tunas|harapan|lagi dari awal|mulai lagi|sembuh)/i, 'regrow'],
+  [/\b(hujan|air|tetes|sedikit demi sedikit|pelan|sabar|bertahan|akar)/i, 'mulga'],
+  [/\b(tinggi|puncak|besar|raksasa|mimpi|cita|ambisi|kagum)/i, 'tall'],
+  [/\b(subur|lebat|melimpah|kaya|hijau|hasil|panen|bahagia)/i, 'rainforest'],
+  [/\b(kering|sulit|miskin|gurun|panas|kosong|sendiri|sederhana)/i, 'desert'],
+  [/\b(nyaman|tenang|stabil|rumah|keluarga|hutan)/i, 'woodland'],
+];
+const WC_ORDER = ['desert', 'mulga', 'woodland', 'tall', 'rainforest'];
+function enlivenWatercolor(plan: Plan, r: R) {
+  const S = plan.scenes; let prev = '';
+  S.forEach((sc, i) => {
+    const tx = textOf(plan, sc); const w: any = sc.watercolor ?? (sc.watercolor = { shot: '' });
+    if (!w.shot || w.shot === prev || (w.shot === 'reveal' && i > 0)) {
+      let want = i === 0 ? 'reveal' : (WC_RULES.find(([re]) => re.test(tx))?.[1] ?? WC_ORDER[Math.min(WC_ORDER.length - 1, Math.floor(i / Math.max(1, S.length - 1) * WC_ORDER.length))]);
+      if (want === prev) want = WC_ORDER.filter(x => x !== prev)[Math.floor(r() * 4)];
+      w.shot = want;
+    }
+    prev = w.shot;
+  });
+  if (!plan.title) plan.title = (textOf(plan, S[0] ?? ({} as any)) || 'Sebuah Perjalanan').split(/\s+/).slice(0, 4).join(' ').replace(/[.,!?;:]+$/, '');
   return plan;
 }

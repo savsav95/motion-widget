@@ -102,6 +102,7 @@ const FIT_USE: Record<StyleId, string> = {
   map: 'sejarah, geografi, perang, penjelajahan, kerajaan, rute perdagangan, peristiwa di tempat nyata',
   kinetic: 'kutipan, motivasi, fakta singkat, pengumuman, puisi',
   editorial: 'explainer, fakta & data, bisnis, keuangan, teknologi, tips, berita, perbandingan',
+  watercolor: 'cerita alam, perjalanan hidup, refleksi, puisi, motivasi tenang, perubahan bertahap, lingkungan',
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
@@ -327,10 +328,11 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
       const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
       if (style === 'whiteboard') { delete json.sfx; json.board = o.board === 'dark' || o.board === 'white' ? o.board : (Math.random() < .5 ? 'dark' : 'white'); } // SFX whiteboard dibuat otomatis (goresan spidol)
-      if (style === 'pixel-rpg') { // satu adegan per kalimat; shot dari Gemini
+      if (style === 'pixel-rpg' || style === 'watercolor') { // satu adegan per kalimat; shot dari Gemini
+        const key = style === 'pixel-rpg' ? 'pixel' : 'watercolor';
         const g = Array.isArray(json.scenes) ? json.scenes : []; const n = o.sentences.length;
         json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
-          return { start: i === 0 ? Math.max(.4, st.start - .05) : st.start, end: i < n - 1 ? o.sentences[i + 1].start : Math.min(o.duration - .8, st.end + .5), text: st.text, bg: 'plain', actors: [], pixel: src.pixel }; });
+          return { start: i === 0 ? Math.max(.4, st.start - .05) : st.start, end: i < n - 1 ? o.sentences[i + 1].start : Math.min(o.duration - .8, st.end + .5), text: st.text, bg: 'plain', actors: [], [key]: src[key] }; });
         delete json.sfx;
       }
       if (style === 'editorial') { // satu adegan per kalimat; teks dari naskah, tata letak dari Gemini; kartu judul sebelum suara & kartu penutup setelahnya
