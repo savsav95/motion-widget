@@ -12,6 +12,7 @@ import type { Plan, Scene, Actor, CameraMove, PropAnim, ExitName, WideSet, Stage
 import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
 import { matchProp } from './props';
+import { interactSfx, InteractPhase, Callout } from './interact';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -210,6 +211,9 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     if (sc.keyword) return; const m = textOf(plan, sc).match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)|tahun\s\d{3,4})/i);
     if (m) sc.keyword = m[0].trim().slice(0, 24);
   });
+
+  // ---------- 7. adegan interaktif (jarum suntik ↔ lengan) ----------
+  if (style === 'flat' || style === 'papercut') autoInteract(plan);
   return plan;
 }
 const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
@@ -254,4 +258,44 @@ function enlivenKinetic(plan: Plan, r: R) {
     k.icons = icons;
   });
   return plan;
+}
+
+// ===================== adegan interaktif otomatis =====================
+const INJECT_RE = /(suntik|jarum|vaksin|injeksi|imunisasi|infus|ambil darah|diambil darahnya|disuntik)/i;
+const PIERCE_RE = /(menembus|menusuk|ditusuk|masuk ke|menyuntikkan|disuntikkan|menancap|ditancapkan|mengalir)/i;
+const AFTER_RE = /(darah keluar|berdarah|bekas|dicabut|memar|perih|nyeri|bengkak|plester)/i;
+const CALL: [RegExp, Callout['at'], InteractPhase[]][] = [
+  [/\b(jarum|suntikan|jarum suntik)\b/i, 'tool', ['before', 'during', 'all', 'through']],
+  [/\b(kulit|lengan|tangan)\b/i, 'target', ['during', 'all', 'through']],
+  [/\b(pembuluh darah|pembuluh|vena|nadi|obat|vaksin|cairan)\b/i, 'inner', ['during', 'all', 'through']],
+  [/\b(darah|bekas suntikan|bekasnya|bekas)\b/i, 'after', ['after', 'all', 'through']],
+];
+function autoInteract(plan: Plan) {
+  const S = plan.scenes;
+  if (S.some(sc => sc.interact)) { S.forEach(sc => { if (sc.interact && !sc.interact.callouts?.length) sc.interact.callouts = autoCallouts(textOf(plan, sc), sc.interact.phase); }); addInteractSfx(plan); return; }
+  const ok = (sc: Scene) => { const tx = textOf(plan, sc); return INJECT_RE.test(tx) && !/\?\s*$/.test(tx.trim()); };
+  for (let i = 0; i < S.length; i++) {
+    if (!ok(S[i])) continue;
+    let j = i; while (j + 1 < S.length && (ok(S[j + 1]) || /(darah keluar|berdarah|bekas suntik|dicabut|memar|plester)/i.test(textOf(plan, S[j + 1]))) && j - i < 3) j++;
+    const n = j - i + 1;
+    // golongkan tiap kalimat: persiapan / tusukan / bekas, lalu jaga urutannya
+    const ph: InteractPhase[] = []; let lvl = 0;
+    for (let k = 0; k < n; k++) { const tx = textOf(plan, S[i + k]); const pierce = PIERCE_RE.test(tx), aft = AFTER_RE.test(tx);
+      let p: InteractPhase = pierce && aft ? 'through' : aft ? 'after' : pierce ? 'during' : 'before';
+      const L = { before: 0, during: 1, through: 1, after: 2, all: 0 }[p]; if (L < lvl) p = lvl === 2 ? 'after' : 'during'; lvl = Math.max(lvl, L); ph.push(p); }
+    if (!ph.some(p => p === 'during' || p === 'through')) { const fa = ph.indexOf('after'); if (fa > 0) ph[fa - 1] = 'during'; else if (fa === 0) ph[0] = 'through'; else ph[n - 1] = n === 1 ? 'all' : 'through'; }
+    for (let k = 0; k < n; k++) { const sc = S[i + k]; sc.interact = { action: 'inject', phase: ph[k], callouts: autoCallouts(textOf(plan, sc), ph[k]) }; if (k < n - 1) sc.transitionOut = 'cut'; sc.keyword = undefined; }
+    break; // satu kejadian per video (cukup sebagai puncak)
+  }
+  addInteractSfx(plan);
+}
+function autoCallouts(tx: string, phase: InteractPhase): Callout[] {
+  const out: Callout[] = [];
+  for (const [re, at, phases] of CALL) { if (!phases.includes(phase)) continue; const m = tx.match(re); if (m && !out.some(o => o.word.toLowerCase() === m[1].toLowerCase())) out.push({ word: m[1], at }); if (out.length >= 2) break; }
+  return out;
+}
+function addInteractSfx(plan: Plan) {
+  const IS = plan.scenes.filter(sc => sc.interact); if (!IS.length) return;
+  plan.sfx = (plan.sfx ?? []).filter(e => !IS.some(sc => e.t >= sc.start && e.t < sc.end));
+  for (const sc of IS) plan.sfx.push(...interactSfx(sc));
 }

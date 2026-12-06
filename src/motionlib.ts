@@ -17,6 +17,7 @@ import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
+import { InteractSpec, cleanInteract, drawInteract, drawCalloutLines, drawCalloutWords } from './interact';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -71,6 +72,7 @@ export interface Scene {
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
   /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
   /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
+  /** adegan interaktif (benda ↔ tubuh, fase sebelum/kejadian/sesudah) */ interact?: InteractSpec;
 }
 export interface CrowdSpec { mode: 'walk' | 'stand'; n?: number; from?: 'left' | 'right'; at?: number; }
 export interface StageSpec { small?: boolean; kind: 'house' | 'store' | 'ark' | 'cave' | 'hut'; text?: string; colors?: [string, string]; ink?: string; enterAt?: number; side?: 'left' | 'right'; }
@@ -300,7 +302,9 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
   }));
 }
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
-  const F = frameOf(plan.orientation); const cam = cameraOf(F, sc, t);
+  const F = frameOf(plan.orientation);
+  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { drawInteract(ctx, F, sc, t); return; }
+  const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
   ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; } ctx.restore();
   ctx.save(); applyCam(ctx, F, cam, 1);
@@ -477,9 +481,12 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if (next && outT.startsWith('cover')) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
   if (prev && inT.startsWith('cover')) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
   if ((plan.style === 'stickman' || plan.style === 'caveman') && cur.keyword) drawCaption(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .15));
-  if ((plan.style === 'flat' || plan.style === 'papercut' || !plan.style) && cur.keyword) drawEmphasis(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .3), cur.end - t, plan.style === 'papercut');
+  if ((plan.style === 'flat' || plan.style === 'papercut' || !plan.style) && cur.keyword && !cur.interact) drawEmphasis(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .3), cur.end - t, plan.style === 'papercut');
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
-  if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8);
+  const subOn = plan.showSubtitles && sty.subtitles && plan.subtitles?.length; const subScale = F.v ? 1 : .8;
+  if (subOn && cur.interact) drawCalloutLines(ctx, F, cur, plan.subtitles!, t, sty.subtitle, subScale);
+  if (subOn) drawSubtitle(ctx, plan.subtitles!, t, F.W, F.H, sty.subtitle, subScale);
+  if (subOn && cur.interact) drawCalloutWords(ctx, F, cur, plan.subtitles!, t, sty.subtitle, subScale);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 
@@ -496,7 +503,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -520,6 +527,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     plan.scenes.push(sc);
   }
   for (let i = 0; i < plan.scenes.length - 1; i++) plan.scenes[i].end = plan.scenes[i + 1].start;
+  for (let i = 0; i < plan.scenes.length - 1; i++) if (plan.scenes[i].interact && plan.scenes[i + 1].interact) plan.scenes[i].transitionOut = 'cut'; // satu kejadian bersambung
   if (plan.scenes.length) { plan.scenes[0].start = 0; const last = plan.scenes[plan.scenes.length - 1]; plan.duration = Math.max(plan.duration, last.end); last.end = plan.duration; }
   plan.sfx = (Array.isArray(input?.sfx) ? input.sfx : []).filter((e: any) => (SFX_NAMES as readonly string[]).includes(e?.name)).map((e: any) => ({ t: +e.t, name: e.name, gain: e.gain }));
   if (plan.style === 'map' && !plan.mapWorld) autoMap(plan);

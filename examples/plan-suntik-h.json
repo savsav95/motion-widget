@@ -1,0 +1,137 @@
+{
+ "orientation": "horizontal",
+ "duration": 19.5,
+ "voOffset": 1,
+ "style": "flat",
+ "subtitles": [
+  {
+   "start": 1,
+   "end": 3.05,
+   "text": "Pernahkah kamu takut disuntik?"
+  },
+  {
+   "start": 3.5,
+   "end": 5.62,
+   "text": "Perawat menyiapkan jarum suntik"
+  },
+  {
+   "start": 5.62,
+   "end": 6.65,
+   "text": "berisi vaksin."
+  },
+  {
+   "start": 7.1,
+   "end": 9.16,
+   "text": "Jarum menembus kulit dan masuk"
+  },
+  {
+   "start": 9.16,
+   "end": 10.45,
+   "text": "ke pembuluh darah."
+  },
+  {
+   "start": 10.9,
+   "end": 12.85,
+   "text": "Setelah jarum dicabut, setetes"
+  },
+  {
+   "start": 12.85,
+   "end": 14.38,
+   "text": "darah keluar dari bekas"
+  },
+  {
+   "start": 14.38,
+   "end": 15.05,
+   "text": "suntikan."
+  },
+  {
+   "start": 15.5,
+   "end": 17.2,
+   "text": "Tenang, rasa perihnya hanya"
+  },
+  {
+   "start": 17.2,
+   "end": 17.85,
+   "text": "sebentar."
+  }
+ ],
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.35,
+   "text": "Pernahkah kamu takut disuntik?",
+   "bg": "hospital",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "center",
+     "pose": "scared",
+     "expr": "scared"
+    }
+   ]
+  },
+  {
+   "start": 3.35,
+   "end": 6.95,
+   "text": "Perawat menyiapkan jarum suntik berisi vaksin.",
+   "bg": "plain",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "syringe",
+     "slot": "center"
+    }
+   ]
+  },
+  {
+   "start": 6.95,
+   "end": 10.75,
+   "text": "Jarum menembus kulit dan masuk ke pembuluh darah.",
+   "bg": "plain",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "syringe",
+     "slot": "center"
+    }
+   ]
+  },
+  {
+   "start": 10.75,
+   "end": 15.35,
+   "text": "Setelah jarum dicabut, setetes darah keluar dari bekas suntikan.",
+   "bg": "plain",
+   "actors": [
+    {
+     "kind": "prop",
+     "name": "syringe",
+     "slot": "center"
+    }
+   ]
+  },
+  {
+   "start": 15.35,
+   "end": 19.5,
+   "text": "Tenang, rasa perihnya hanya sebentar.",
+   "bg": "hospital",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "center",
+     "pose": "idle",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "doctor",
+     "slot": "right",
+     "pose": "wave",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

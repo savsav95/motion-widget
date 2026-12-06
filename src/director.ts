@@ -113,6 +113,16 @@ export function cleanFit(f: any, style: StyleId): StyleFit {
 }
 
 export function buildSystemPrompt(style: StyleId = 'flat'): string {
+  const canInteract = style === 'flat' || style === 'papercut';
+  const interactFmt = canInteract ? `      "interact": { "action": "inject", "phase": "before|during|after|through|all", "callouts": [ { "word": "<kata persis di kalimat>", "at": "tool|target|inner|after" } ] } (opsional, adegan interaktif),\n` : '';
+  const interactRules = canInteract ? `
+## ADEGAN INTERAKTIF (sebelum → kejadian → sesudah)
+Bila naskah menceritakan KEJADIAN fisik yang tersedia di bawah, jangan sekadar menampilkan benda mengambang. Pakai "interact" di adegan-adegan berurutan yang menceritakan kejadian itu (actors boleh kosong, latar & tokoh digambar otomatis):
+- action "inject": jarum suntik masuk ke lengan (suntik, vaksin, imunisasi, infus, ambil darah). Lengan menjadi tembus pandang (kulit, lemak, pembuluh darah), cairan mengalir; setelah dicabut keluar setetes darah.
+- "phase": "before" = persiapan (jarum didekatkan), "during" = jarum masuk & obat didorong, "after" = jarum dicabut, darah/bekas tampak, "through" = during+after dalam satu kalimat, "all" = seluruh kejadian dalam satu kalimat. Urutan fase wajib maju (before → during → after).
+- "callouts": maks. 2 per adegan. Garis penunjuk dari titik benda ke KATA di subtitle. "word" harus kata yang persis ada di kalimat itu. "at": tool = ujung jarum, target = titik kulit yang ditusuk, inner = pembuluh darah/obat di dalam (hanya during/through/all), after = darah/bekas (hanya after/through/all).
+- Kalimat umum/pertanyaan (mis. "Pernahkah kamu takut disuntik?") TIDAK memakai interact; pakai tokoh yang berekspresi.
+` : '';
   const styleRules = STYLES[style]?.promptRules ? `\n## ATURAN GAYA VISUAL: ${STYLES[style].name.toUpperCase()}\n${STYLES[style].promptRules}\n` : '';
   const props = Object.entries(PROP_GROUPS).map(([g, o]) => `- ${g}: ${Object.keys(o).filter(k => k !== 'question').join(', ')}`).join('\n');
   return `Kamu adalah sutradara motion graphic bergaya "story adegan": ilustrasi vektor flat pastel, tokoh kartun dan benda yang dihidupkan MEMERANKAN isi naskah yang dibacakan, TANPA teks di dalam adegan (subtitle ditambahkan otomatis oleh sistem, bukan tugasmu).
@@ -151,6 +161,7 @@ ${styleRules}
 - Untuk sejarah, monumen, dan tempat: bangunan/monumen adalah BINTANG adegan (pola A atau D). Tokoh hanya pendamping di sisi berlawanan.
 - Jangan mengulang kombinasi bg + tokoh + pose yang sama di dua adegan berturut-turut.
 
+${interactRules}
 ## ATURAN POSISI (agar tidak bertumpuk)
 - Tokoh di slot: center, left, right. Shot "medium"/"close" SELALU di slot "center". Benda besar (bangunan, monumen, pohon, kendaraan) di slot ground/ground-left/ground-right/water.
 - Jika ada tokoh DAN benda besar: taruh di sisi berlawanan (tokoh "right" + benda "ground-left", atau sebaliknya), dan beri benda besar size 0.8–1.0.
@@ -200,7 +211,7 @@ Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
       "stage": { "kind": "house|store|ark|cave|hut", "text": "<papan nama toko>", "enterAt": <detik tokoh masuk> } (opsional),
       "stage2": { "kind": "store", "text": "<toko asal>", "small": true, "side": "left|right" } (opsional, toko kedua),
       "crowd": { "mode": "walk|stand", "n": <2-6> } (opsional, tokoh pendukung/orang ramai),
-      "beats": [ { "t": <detik>, "color": "<#hex>" } ],
+${interactFmt}      "beats": [ { "t": <detik>, "color": "<#hex>" } ],
       "actors": [
         { "kind": "person", "character": "<tokoh>", "slot": "<slot>", "pose": "<pose>", "expr": "<expr>", "gaze": "<gaze>",
           "shot": "<shot>", "holds": "<benda opsional>", "anim": "<anim tokoh>", "enterAt": <detik opsional>, "size": <0.6-1.2>,
