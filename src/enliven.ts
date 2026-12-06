@@ -367,6 +367,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(berangkat|pergi|kota baru|menyeberang)/i, 'istanbul'], [/\b(naik|tinggi|ambisi|menara)/i, 'paris'], [/\b(warna|beragam|ramai|jauh sekali)/i, 'boca'],
     [/\b(terjauh|ujung|hening|renung)/i, 'far'], [/\b(pulang|malam|laut|kembali ke)/i, 'sea'], [/\b(senja|hampir|sampai)/i, 'dusk'],
     [/\b(pas|utuh|mengerti|akhirnya)/i, 'snap'], [/\b(damai|tenang|selesai|terang)/i, 'night']] },
+  'scratch-film': { key: 'scratch', first: 'horizon', last: 'dawn', order: ['horizon', 'spark', 'climb', 'below', 'hunter', 'lights', 'bite', 'surface', 'school', 'dawn'], rules: [
+    [/\b(malam|gelap|dalam|tenggelam)/i, 'horizon'], [/\b(lahir|muncul|kecil|ide|titik)/i, 'spark'], [/\b(naik|berenang|berjuang|perjalanan)/i, 'climb'],
+    [/\b(sendiri|rapuh|terlihat)/i, 'below'], [/\b(pemangsa|bahaya|ancaman|mengintai)/i, 'hunter'], [/\b(cahaya|menyala|lampu|cerdik|strategi)/i, 'lights'],
+    [/\b(lolos|selamat|nyaris|gagal menangkap)/i, 'bite'], [/\b(permukaan|bulan|sampai|berhasil)/i, 'surface'], [/\b(ribuan|jutaan|bersama|samudra|seluruh)/i, 'school'],
+    [/\b(fajar|pagi|siklus|akhirnya)/i, 'dawn']] },
   'spy-titles': { key: 'spy', first: 'keyhole', last: 'roof', order: ['keyhole', 'credits', 'velvet', 'chase', 'airport', 'plane', 'train', 'casino', 'pupil', 'roof'], rules: [
     [/\b(rahasia|misteri|kunci|tersembunyi)/i, 'keyhole'], [/\b(memperkenalkan|inilah|babak|judul)/i, 'credits'], [/\b(dicuri|mencuri|diambil|hilang)/i, 'velvet'],
     [/\b(mengejar|berlari|kejar)/i, 'chase'], [/\b(bersembunyi|mengintai|diam-diam|menyelinap)/i, 'airport'], [/\b(pesawat|terbang|berangkat|kabur)/i, 'plane'],
