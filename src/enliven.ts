@@ -356,6 +356,11 @@ const LEMO_RULES: Record<string, { key: string; rules: [RegExp, string][]; order
     [/\b(pahlawan|datang|muncul|tekad|berani|gagah)/i, 'hero'], [/\b(fokus|bidik|sasaran|target|keputusan|memutuskan)/i, 'aim'],
     [/\b(satu per satu|cepat|beruntun|selesaikan|menyelesaikan|berhasil)/i, 'volley'], [/\b(cukup|secukupnya|menahan|bijak|sisakan|tidak semua)/i, 'spare'],
     [/\b(pulih|damai|harapan|tumbuh|kembali|sembuh)/i, 'heal'], [/\b(rahasia|di balik|pelajaran|renung|refleksi|ternyata)/i, 'backstage']] },
+  'stained-glass': { key: 'glass', first: 'window', last: 'night', order: ['window', 'knight', 'journey', 'duel', 'blow', 'ember', 'mend', 'night'], rules: [
+    [/\b(tugas|misi|tekad|bertekad|diutus|bersumpah)/i, 'knight'], [/\b(perjalanan|berjalan|melewati|waktu berlalu|proses)/i, 'journey'],
+    [/\b(bertarung|berperang|melawan|konflik|bertengkar|bersaing|debat)/i, 'duel'], [/\b(retak|pecah|kesalahan|salah langkah|tiba-tiba|kaget)/i, 'blow'],
+    [/\b(ternyata|sebenarnya|kebenaran|rahasia|menjaga|salah paham)/i, 'ember'], [/\b(memperbaiki|berdamai|maaf|berlutut|menyambung|rendah hati)/i, 'mend'],
+    [/\b(malam|akhirnya|sejak itu|selamanya|tenang)/i, 'night']] },
   ukiyoe: { key: 'ukiyoe', first: 'field', last: 'mountain', order: ['field', 'rain', 'tea', 'sea', 'wave', 'mountain', 'scroll'], rules: [
     [/\b(hujan|sedih|rintang|susah|sulit|berat|air mata)/i, 'rain'], [/\b(istirahat|teh|jeda|renung|duduk|tenang)/i, 'tea'],
     [/\b(badai|krisis|ombak|gelombang|bencana|kejutan|hantam|runtuh)/i, 'wave'], [/\b(angin|firasat|tegang|cemas|laut|pantai)/i, 'sea'],
