@@ -48,7 +48,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Tokoh whiteboard berdesain sketsa sendiri: pakai youngman/youngwoman untuk pasangan muda/parenting/mahasiswa, toddler/baby untuk anak kecil, "carry" untuk menggendong, dan "emote" (kapur) untuk emosi.
 - Boleh isi "wbSet" (latar sketsa sederhana): home, bedroom, kitchen, office, school, hospital, park, street, village — sesuai tempat di kalimat. Kosongkan bila tidak jelas.
 - Tokoh keluar/masuk rumah atau toko → "stage": {"kind":"house"|"store","mode":"exit"|"enter"} (rumah sketsa, pintu dibuka dulu).
-- Pekerjaan rumah → "chore" pada tokoh (sweep, mop, iron, cook, tv, sleep, hang, washer, dishes); kejadian fisik (suntik, iris, pukul, telan obat, gelas pecah, tuang, bakar, memberi) → "interact" (digambar sebagai sketsa kapur).`,
+- Kegiatan sehari-hari → "chore" pada tokoh (sweep, mop, iron, cook, tv, sleep, hang, washer, dishes, eat, brush, shower, study, pray, ride, checkout, call); kejadian fisik (suntik, iris, pukul, telan obat, gelas pecah, tuang, bakar, memberi) → "interact" (digambar sebagai sketsa kapur).`,
     sample: { orientation: 'vertical', duration: 6, style: 'whiteboard', scenes: [{ start: 0, end: 6, bg: 'plain', keyword: 'TABUNG DULU', actors: [
       { kind: 'person', character: 'woman', slot: 'right', pose: 'hold', holds: 'coin', expr: 'happy' },
       { kind: 'prop', name: 'piggy', slot: 'mid-left', size: .8 }] }] }, sampleT: 3.3,

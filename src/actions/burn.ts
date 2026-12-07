@@ -54,7 +54,7 @@ export const burn: ActionDef = {
     [/\b(api|kobaran|nyala)\b/i, 'inner', ['during', 'all', 'through']],
     [/\b(arang|abu|asap|sisa)\b/i, 'after', ['after', 'all', 'through']],
   ],
-  sfx: [[.6, 'whoosh-soft'], [3.9, 'swipe'], [4.0, 'tick'], [4.72, 'whoosh'], [4.8, 'riser', .6], [5.6, 'whoosh', .6], [6.8, 'whoosh-soft'], [8.2, 'whoosh-soft', .7], [9.2, 'shimmer', .4]],
+  sfx: [[.6, 'whoosh-soft'], [3.9, 'swipe'], [4.0, 'tick'], [4.72, 'whoosh'], [4.8, 'riser', .6], [5.2, 'sizzle', .3], [5.6, 'whoosh', .6], [6.8, 'whoosh-soft'], [8.2, 'whoosh-soft', .7], [9.2, 'shimmer', .4]],
   cam: { base: [560, 1000], baseH: [560, 980], focus: [540, 1080], peak: 1.45, z0: 1.05 },
   draw(ctx, T, t) {
     const inK = easeOut(seg(T, .3, 1.4)), strike = seg(T, 3.8, 4.05), lit = easeBack(seg(T, 4.0, 4.3)), toWood = easeIO(seg(T, 4.2, IMPACT)), away = easeIO(seg(T, 5.0, 5.8));

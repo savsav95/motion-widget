@@ -1,0 +1,154 @@
+{
+ "orientation": "vertical",
+ "duration": 44.2,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4.28,
+   "bg": "bedroom",
+   "text": "Pagi-pagi, Rina bangun lalu menyikat gigi.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 4.28,
+   "end": 9.12,
+   "bg": "kitchen",
+   "text": "Suaminya, Dimas, sudah memasak nasi goreng di dapur.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 9.12,
+   "end": 13.12,
+   "bg": "kitchen",
+   "text": "Mereka sarapan bersama sebelum bekerja.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 13.12,
+   "end": 17.12,
+   "bg": "gang",
+   "text": "Dimas berangkat kerja naik motor.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 17.12,
+   "end": 21.96,
+   "bg": "livingroom",
+   "text": "Di rumah, Rina menyapu lantai dan mencuci baju.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 21.96,
+   "end": 26.52,
+   "bg": "village",
+   "text": "Siang hari, ia menjemur pakaian di halaman.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 26.52,
+   "end": 31.36,
+   "bg": "market",
+   "text": "Sore harinya Rina belanja dan membayar di kasir.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 31.36,
+   "end": 35.36,
+   "bg": "office",
+   "text": "Tiba-tiba ponselnya berdering, Dimas menelepon.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 35.36,
+   "end": 39.64,
+   "bg": "livingroom",
+   "text": "Malamnya mereka menonton TV di sofa.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 39.64,
+   "end": 44.2,
+   "bg": "bedroom",
+   "text": "Setelah lelah seharian, mereka pun tidur nyenyak.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

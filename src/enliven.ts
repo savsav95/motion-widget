@@ -145,7 +145,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   }
 
   // ---------- 1c. pekerjaan rumah: tokoh memakai barang (menyapu, memasak, nonton TV, tidur, ...) ----------
-  if (style === 'flat' || style === 'whiteboard') autoChores(plan, r);
+  if (style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut') autoChores(plan, r);
 
   // ---------- 2. latar luas berjalan antar ruang ----------
   if (style !== 'whiteboard') {
@@ -266,17 +266,21 @@ const STOP = new Set('yang dan atau di ke dari untuk dengan pada ini itu juga ak
 const ROLE: [RegExp, string][] = [[/suami/i, 'Suami'], [/istri/i, 'Istri'], [/ayah/i, 'Ayah'], [/ibu/i, 'Ibu'], [/bayi/i, 'Bayi'], [/(balita|si kecil)/i, 'Si Kecil'], [/dokter/i, 'Dokter'], [/guru/i, 'Guru'], [/mahasiswa/i, 'Mahasiswa'], [/(bos|atasan)/i, 'Bos'], [/karyawan/i, 'Karyawan'], [/nenek/i, 'Nenek'], [/kakek/i, 'Kakek'], [/petani/i, 'Petani']];
 const ROLE_FIT: Record<string, string[]> = { Suami: ['man', 'youngman', 'businessman'], Ayah: ['man', 'youngman', 'businessman', 'elder'], Istri: ['woman', 'youngwoman', 'villager'], Ibu: ['woman', 'youngwoman', 'villager', 'elder'], Bayi: ['baby'], 'Si Kecil': ['toddler', 'kid'], Dokter: ['doctor'], Guru: ['man', 'woman', 'elder', 'youngwoman', 'youngman'], Mahasiswa: ['youngman', 'youngwoman'], Bos: ['businessman'], Karyawan: ['man', 'woman', 'youngman', 'youngwoman'], Nenek: ['elder'], Kakek: ['elder'], Petani: ['villager', 'man'] };
 /** kata kunci: angka/uang dulu, lalu kata benda (nama benda yang dikenal, bukan kata kerja ber-/me-/di-, bukan kata umum) */
-const WEAK = new Set('ruang ruangan tempat waktu kali orang hari benar bagian sesuatu semuanya sendiri banyak sekali hanya memang mulai cukup tetap terus pernah selalu mungkin biasanya akhirnya ternyata justru bahkan apalagi padahal sehingga ketika saat lain baru lama'.split(' '));
+const WEAK = new Set('ruang ruangan tempat waktu kali orang hari benar bagian sesuatu semuanya sendiri banyak sekali hanya memang mulai cukup tetap terus pernah selalu mungkin biasanya akhirnya ternyata justru bahkan apalagi padahal sehingga ketika saat lain baru lama nyenyak bersih enak besar kecil cepat pelan lambat bagus baik buruk indah senang sedih lelah capek setiap sampai sambil dulu nanti sekarang kemarin besok pagi siang sore malam halaman tiba-tiba segera langsung sedang sudah lagi juga kembali benar-benar sama-sama'.split(' '));
 const VERB = /^(me[mnr]?|meng|meny|ber|ter|di|per|ke)[a-z]{3,}(kan|i|an)?$|^[a-z]+(kan|nya)$/;
 function pickKeyword(tx: string): string | undefined {
   const num = tx.match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)?)/i);
   if (num && /\d/.test(num[0])) return num[0].trim();
   const ws = tx.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 3 && !STOP.has(w.toLowerCase()) && !WEAK.has(w.toLowerCase()));
-  let best: string | undefined, bs = -99;
-  ws.forEach((w, i) => { const lw = w.toLowerCase(); const m = matchProp(lw);
-    let sc = Math.min(w.length, 9) * .4 + (m && m !== 'question' ? 6 : 0) + (VERB.test(lw) && !(m && m !== 'question') ? -5 : 0) + (/^[A-Z]/.test(w) && i > 0 ? 2 : 0) + i * .05;
-    if (sc > bs) { bs = sc; best = w; } });
-  return best;
+  let best = -1, bs = -99; const verb = (lw: string) => VERB.test(lw);
+  ws.forEach((w, i) => { const lw = w.toLowerCase(); const m = matchProp(lw); const prop = !!(m && m !== 'question');
+    const sc = Math.min(w.length, 9) * .4 + (prop ? 6 : 0) + (verb(lw) || /^(belanja|bekerja|kerja|pergi|pulang|datang|makan|minum|tidur|mandi|main|jalan|lari|naik|turun|masuk|keluar)$/.test(lw) ? (prop ? -4 : -6) : 0) + (/^[A-Z]/.test(w) && i > 0 ? -1 : 0) + i * .05;
+    if (sc > bs) { bs = sc; best = i; } });
+  if (best < 0) return undefined;
+  // frasa inti dua kata (mis. "NASI GORENG", "MESIN CUCI") bila kata sesudahnya ikut di kalimat
+  const w = ws[best], nx = ws[best + 1]; const all = tx.replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ');
+  if (nx && /^[a-z]/.test(w) && /^[a-z]/.test(nx) && !verb(nx.toLowerCase()) && (w + ' ' + nx).length <= 14 && new RegExp(`\\b${w}\\s${nx}\\b`, 'i').test(all)) return w + ' ' + nx;
+  return w;
 }
 function enlivenWhiteboard(plan: Plan, r: R) {
   const S = plan.scenes; let fx = 0; let prev: WbSetName | undefined; const named = new Set<string>();
@@ -329,6 +333,11 @@ function enlivenKinetic(plan: Plan, r: R) {
 // ===================== pekerjaan rumah (tokoh memakai barang) =====================
 const BG_HAS: Partial<Record<string, string[]>> = { livingroom: ['sofa', 'window'], bedroom: ['bed', 'window'], kos: ['bed'], kitchen: ['window'], classroom: ['blackboard'], hospital: ['window'] };
 const CHORE_RULES: [RegExp, ChoreName][] = [
+  [/(sikat gigi|menyikat gigi|gosok gigi|menggosok gigi)/i, 'brush'],
+  [/(\bmandi\b|keramas|mandi pagi|mandi sore)/i, 'shower'],
+  [/(\bsalat\b|\bsholat\b|\bshalat\b|berdoa|berdo'a|beribadah|bersujud|mengaji)/i, 'pray'],
+  [/(naik motor|mengendarai motor|mengendarai sepeda motor|bermotor|membonceng|dibonceng|ngojek|ojek online|pakai motor)/i, 'ride'],
+  [/(\bkasir\b|bayar di kasir|membayar belanja|antre di kasir|antri di kasir|di meja kasir|struk belanja)/i, 'checkout'],
   [/(mencuci piring|cuci piring|nyuci piring|mencuci gelas|cuci gelas)/i, 'dishes'],
   [/(mencuci (baju|pakaian)|nyuci (baju|pakaian)|cuci baju|mesin cuci|cucian kotor)/i, 'washer'],
   [/(menjemur|jemuran|\bjemur\b|dijemur)/i, 'hang'],
@@ -337,9 +346,13 @@ const CHORE_RULES: [RegExp, ChoreName][] = [
   [/(menyapu|nyapu|\bsapu\b|disapu|bersih-bersih rumah|membersihkan rumah|membersihkan lantai)/i, 'sweep'],
   [/(memasak|\bmasak\b|menggoreng|menumis|dimasak|masakan|di dapur|menyiapkan makan)/i, 'cook'],
   [/(menonton (tv|televisi|sinetron|film|berita)|nonton (tv|televisi|sinetron|film|berita)|di depan (tv|televisi)|rebahan di sofa|santai di sofa|duduk di sofa)/i, 'tv'],
+  [/(\bmakan (siang|malam|pagi|bersama|nasi|di meja)|sedang makan|sarapan|menyantap|\bmakan\b)/i, 'eat'],
+  [/(belajar|mengerjakan (pr|tugas|soal)|membaca buku|menulis di buku|\bmencatat\b|les privat)/i, 'study'],
   [/(\btidur\b|tertidur|terlelap|rebahan di kasur|berbaring di kasur|istirahat malam)/i, 'sleep'],
 ];
+CHORE_RULES.push([/(menelepon|menelpon|\btelepon\b|ditelepon|nelpon|mengangkat telepon|panggilan telepon)/i, 'call']);
 const NO_SLEEP = /(tidak bisa tidur|tak bisa tidur|gak bisa tidur|susah tidur|sulit tidur|insomnia|begadang|kurang tidur|bangun tidur|terbangun|sebelum tidur|jam tidur|pola tidur|waktu tidur|kamar tidur|bangun)/i;
+const CHORE_SFX: Partial<Record<ChoreName, string>> = { sweep: 'sweep', mop: 'water', cook: 'sizzle', iron: 'steam', tv: 'tv', sleep: 'snore', hang: 'whoosh-soft', washer: 'washer', dishes: 'water', eat: 'crunch', brush: 'brush', shower: 'water', study: 'page', ride: 'motor', checkout: 'beep', call: 'ring' };
 function autoChores(plan: Plan, r: R) {
   let n = 0; const max = plan.scenes.length; let prev: ChoreName | undefined;
   plan.scenes.forEach(sc => {
@@ -356,9 +369,11 @@ function autoChores(plan: Plan, r: R) {
       sc.actors = sc.actors.filter(a => a === p || a.kind === 'person' || a.slot.startsWith('top') || side(a.slot) === 'L');
       for (const q of ps) if (q !== p) { q.slot = 'right'; q.size = Math.min(q.size ?? 1, .8); } }
     if ((ch === 'tv' && /livingroom|kos/.test(sc.bg)) || (ch === 'sleep' && /bedroom|kos/.test(sc.bg)) || ((ch === 'tv' && sc.wbSet === 'home') || (ch === 'sleep' && sc.wbSet === 'bedroom') || (/cook|dishes|washer|iron/.test(ch) && sc.wbSet === 'kitchen'))) sc.bare = true;
+    if (ch === 'shower') delete sc.wbSet; else if (ch === 'ride' && sc.wbSet) sc.wbSet = 'street'; // kamar mandi / jalan raya
     if (sc.camera === 'orbit' || sc.camera === 'zoom-fast') sc.camera = 'dolly-in';
     plan.sfx = plan.sfx ?? []; const t0 = sc.start + .4;
-    if (prev !== ch) { const SF: Partial<Record<ChoreName, string>> = { sweep: 'whoosh-soft', mop: 'whoosh-soft', cook: 'whoosh', iron: 'pop', tv: 'tick', hang: 'whoosh-soft', washer: 'pop', dishes: 'pop' }; const nm = SF[ch]; if (nm) plan.sfx.push({ t: t0, name: nm as any, gain: .4 }); }
+    // suara khas pekerjaan ini, diulang tiap ±2,4 dtk selama adegan
+    const nm = CHORE_SFX[ch]; if (nm) for (let tt = t0; tt < sc.end - .8; tt += ch === 'checkout' ? 1.1 : 2.4) { plan.sfx.push({ t: +tt.toFixed(2), name: nm as any, gain: tt === t0 ? .55 : .4 }); if (ch === 'call') break; }
     prev = ch; n++;
   });
 }
@@ -402,7 +417,7 @@ function flatPeople(plan: Plan, r: R) {
     if (!lead || emotes >= maxEm) return; const em = emoteFor(tx, r); if (!em) return;
     const at = +(Math.max(lead.enterAt ?? sc.start, sc.start) + .5).toFixed(2); if (at > sc.end - .8) return;
     const EP: Partial<Record<string, PoseName>> = { cry: 'sad', gloom: 'sad', sweat: 'scared', question: 'think', idea: 'point', shock: 'shock', sparkle: 'cheer', dizzy: 'facepalm' };
-    const give = (p: Actor) => { if (p.emote || p.character === 'ghost') return; p.emote = em; p.emoteAt = at; p.expr = EMOTE_EXPR[em] as ExprName;
+    const give = (p: Actor) => { if (p.emote || p.character === 'ghost' || p.chore) return; p.emote = em; p.emoteAt = at; p.expr = EMOTE_EXPR[em] as ExprName;
       if (p.carry || (p.shot ?? 'full') === 'close') { p.events = (p.events ?? []).map(e => ({ ...e, expr: undefined })); return; }
       const pz = EP[em]; p.pose = (p.events ?? []).length && !pz ? p.pose : 'idle'; p.events = pz ? [{ t: at, pose: pz }] : []; };
     give(lead); emotes++;

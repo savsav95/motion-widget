@@ -45,7 +45,7 @@ export const breakGlass: ActionDef = {
     [/\b(pecahan|serpihan|beling|kaca)\b/i, 'inner', ['during', 'all', 'through']],
     [/\b(pecahan|serpihan|beling|genangan|air|tajam)\b/i, 'after', ['after', 'all', 'through']],
   ],
-  sfx: [[.6, 'whoosh-soft'], [3.95, 'tick'], [4.1, 'whoosh'], [4.72, 'hit'], [4.74, 'splash', .7], [4.8, 'ping', .7], [5.1, 'ping', .5], [5.5, 'ping', .4], [8.4, 'shimmer', .5], [9.4, 'warning', .35]],
+  sfx: [[.6, 'whoosh-soft'], [3.95, 'tick'], [4.1, 'whoosh'], [4.72, 'hit'], [4.74, 'glass', .9], [4.76, 'splash', .4], [4.8, 'ping', .7], [5.1, 'ping', .5], [5.5, 'ping', .4], [8.4, 'shimmer', .5], [9.4, 'warning', .35]],
   cam: { base: [600, 1280], baseH: [640, 1350], focus: [760, 1580], peak: 1.85, z0: 1.05 },
   draw(ctx, T, t) {
     bg(ctx);

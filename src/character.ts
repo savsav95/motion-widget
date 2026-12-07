@@ -3,7 +3,7 @@ import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, 
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
   'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry',
-  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep'] as const;
+  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
@@ -77,6 +77,12 @@ const POSE: Record<PoseName, PoseDef> = {
   hang: { l: A(-125, -80, -110, 5, 'hold'), r: A(200, -230, 255, -385, 'hold'), tilt: -5 },
   scrub: { l: A(-20, -85, 110, -50, 'hold'), r: A(160, -85, 190, -40, 'fist'), lean: 4, tilt: 6 },
   sleep: { l: A(-80, -80, -30, -10), r: A(80, -80, 30, -10) },
+  eat: { l: A(-115, -60, -40, 18, 'palm'), r: A(160, -70, 125, 5, 'hold') },
+  write: { l: A(-110, -55, -30, 15, 'palm'), r: A(150, -60, 95, 8, 'fist'), lean: 4, tilt: 7 },
+  brushteeth: { l: A(-118, -80, -116, 10), r: A(160, -120, 85, -245, 'fist'), tilt: -3 },
+  shampoo: { l: A(-170, -250, -75, -440, 'open'), r: A(170, -250, 75, -440, 'open'), tilt: 3 },
+  raisehands: { l: A(-140, -90, -105, -165, 'palm'), r: A(140, -90, 105, -165, 'palm'), tilt: 4 },
+  ride: { l: A(40, -95, 215, -95, 'fist'), r: A(150, -95, 250, -85, 'fist'), lean: 8 },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
 function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
@@ -91,6 +97,12 @@ function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
     case 'remote': return side > 0 ? { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 1.3) * 5] } : a;
     case 'hang': return { ...a, h: [a.h[0] + Math.sin(t * 2 + side) * 8, a.h[1] + Math.sin(t * 2.4 + side) * 6] };
     case 'scrub': { const q = t * 9 + (side > 0 ? 0 : 1.5); return side > 0 ? { ...a, h: [a.h[0] + Math.cos(q) * 16, a.h[1] + Math.sin(q) * 12] } : { ...a, h: [a.h[0] + Math.sin(t * 2) * 4, a.h[1]] }; }
+    case 'eat': { if (side < 0) return a; const k = Math.max(0, Math.sin(t * 2.2)) ** .7; return { ...a, h: [lerp(a.h[0], 45, k), lerp(a.h[1], -255, k)], e: [lerp(a.e[0], 135, k), lerp(a.e[1], -120, k)] }; }
+    case 'write': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 9) * 10 + ((t * .8) % 1) * 30, a.h[1] + Math.sin(t * 17) * 4] } : a;
+    case 'brushteeth': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 16) * 14, a.h[1]] } : a;
+    case 'shampoo': return { ...a, h: [a.h[0] + Math.sin(t * 9 + side) * 16, a.h[1] + Math.cos(t * 9 + side) * 10] };
+    case 'raisehands': return { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 1.2) * 4] };
+    case 'ride': return { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 11) * 3] };
     case 'lookfar': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 1.5) * 6, a.h[1]] } : a;
     default: return a;
   }

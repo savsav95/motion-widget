@@ -12,19 +12,24 @@ import { Ctx, C, SW, sh, line, circ, ell, rect, withT, clamp } from './core';
 import { CharState, armsOf } from './character';
 import { pen, shape, acc, accI, blank } from './wbart';
 
-export const CHORES = ['sweep', 'mop', 'iron', 'cook', 'tv', 'sleep', 'hang', 'washer', 'dishes'] as const;
+export const CHORES = ['sweep', 'mop', 'iron', 'cook', 'tv', 'sleep', 'hang', 'washer', 'dishes', 'eat', 'brush', 'shower', 'study', 'pray', 'ride', 'checkout', 'call'] as const;
 export type ChoreName = typeof CHORES[number];
 /** pose tangan untuk tiap pekerjaan */
-export const CHORE_POSE: Record<ChoreName, string> = { sweep: 'sweep', mop: 'sweep', iron: 'iron', cook: 'cook', tv: 'remote', sleep: 'sleep', hang: 'hang', washer: 'present', dishes: 'scrub' };
+export const CHORE_POSE: Record<ChoreName, string> = { sweep: 'sweep', mop: 'sweep', iron: 'iron', cook: 'cook', tv: 'remote', sleep: 'sleep', hang: 'hang', washer: 'present', dishes: 'scrub',
+  eat: 'eat', brush: 'brushteeth', shower: 'shampoo', study: 'write', pray: 'raisehands', ride: 'ride', checkout: 'present', call: 'phone' };
 /** benda rumah yang sudah digambar oleh pekerjaan ini (tidak perlu benda terpisah) */
 export const CHORE_PROPS: Record<ChoreName, string[]> = {
   sweep: ['broom'], mop: ['mop', 'bucket'], iron: ['iron'], cook: ['stove', 'pan', 'cooking-pot', 'gas-tank'], tv: ['tv', 'sofa', 'remote'],
   sleep: ['bed', 'pillow'], hang: ['hanger', 'laundry-basket'], washer: ['washing-machine', 'laundry-basket'], dishes: ['sink', 'plate', 'glass'],
+  eat: ['plate', 'cutlery', 'table', 'rice', 'food', 'bowl', 'glass'], brush: ['toothbrush'], shower: ['shower', 'soap', 'towel', 'bucket'], study: ['book', 'books', 'pencil', 'desk', 'table', 'notebook'],
+  pray: ['prayer-mat'], ride: ['motor', 'helmet', 'motorbike'], checkout: ['cash-register', 'money', 'cart', 'basket', 'receipt'], call: ['phone', 'smartphone'],
 };
+/** pekerjaan yang dilakukan sambil duduk (kursi/sofa/jok motor) */
+export const CHORE_SEATED = new Set<ChoreName>(['tv', 'eat', 'study', 'ride']);
 /** pekerjaan dengan perabot di depan tokoh (tokoh sebaiknya di kiri, menghadap kanan) */
-export const CHORE_WIDE = new Set<ChoreName>(['iron', 'cook', 'tv', 'washer', 'dishes']);
+export const CHORE_WIDE = new Set<ChoreName>(['iron', 'cook', 'tv', 'washer', 'dishes', 'checkout']);
 
-export interface ChoreEnv { wb: boolean; t: number; floor: number; prop: (name: string, x: number, floorY: number, k: number) => void; }
+export interface ChoreEnv { wb: boolean; t: number; floor: number; prop: (name: string, x: number, floorY: number, k: number) => void; /** stickman: tangan lebih dekat ke badan */ stick?: boolean; }
 
 // ---------- alat gambar ganda (flat ↔ sketsa) ----------
 function S(E: ChoreEnv, ctx: Ctx, d: string, fill: string | null, w = SW) { if (E.wb) shape(ctx, d, fill ? acc(fill) : null, Math.max(4, w * .75)); else sh(ctx, d, fill, true, w); }
@@ -39,7 +44,8 @@ function puffs(E: ChoreEnv, ctx: Ctx, x: number, y: number, n: number, rise: num
     ctx.restore();
   }
 }
-const hands = (st: CharState) => { const A = armsOf(st); return { l: A.l.h, r: A.r.h }; };
+let STICK = false;
+const hands = (st: CharState) => { const A = armsOf(st); const f = (p: [number, number]): [number, number] => STICK ? [p[0] * .76, p[1] + 8] : p; return { l: f(A.l.h), r: f(A.r.h) }; };
 
 // ---------- sapu & alat pel ----------
 function stick(E: ChoreEnv, ctx: Ctx, st: CharState, mop: boolean) {
@@ -136,18 +142,107 @@ function tvGlow(E: ChoreEnv, ctx: Ctx, x: number, y: number) {
   ctx.fillStyle = E.wb ? accI(1)! : '#BFE3F5'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 520, y - 160); ctx.lineTo(x - 520, y + 200); ctx.closePath(); ctx.fill(); ctx.restore();
 }
 
+// ---------- kegiatan sehari-hari ----------
+/** meja di depan tokoh duduk (lantai duduk y=142 → permukaan meja y≈30) */
+function table(E: ChoreEnv, ctx: Ctx) {
+  S(E, ctx, `M-330,30 L330,30 L330,70 L-330,70Z`, '#D9A877', 6);
+  L(E, ctx, `M-290,70 L-290,${E.floor} M290,70 L290,${E.floor}`, 14);
+}
+function eatFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  table(E, ctx);
+  // piring nasi + lauk, gelas
+  if (E.wb) S(E, ctx, 'M-50,26 A110,22 0 1,0 170,26 A110,22 0 1,0 -50,26Z', '#FFFFFF', 6); else ell(ctx, 60, 26, 110, 22, C.white);
+  S(E, ctx, 'M0,22 Q20,-30 60,-34 Q100,-30 118,22Z', '#FFFFFF', 5); O(E, ctx, 110, 8, 18, '#F7A65B'); O(E, ctx, 20, 10, 14, '#8FD3A8');
+  S(E, ctx, 'M-240,30 L-232,-60 L-176,-60 L-168,30Z', '#9ECFEA', 5);
+  puffs(E, ctx, 60, -40, 3, 120, 12, '#FFFFFF', .5);
+  // sendok di tangan; ada nasi saat dekat mulut
+  const { r } = hands(st); const up = clamp((10 - r[1]) / 240, 0, 1);
+  withT(ctx, r[0], r[1] - 8, -40 - up * 30, 1, () => { L(E, ctx, 'M0,0 L-70,0', 8); S(E, ctx, 'M-70,-12 Q-104,-14 -104,0 Q-104,14 -70,12Z', '#C9D0E6', 4); if (up > .5) O(E, ctx, -88, -12, 8, '#FFFFFF'); });
+}
+function studyFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  table(E, ctx);
+  // buku terbuka + lampu meja
+  S(E, ctx, 'M-90,28 L0,20 L0,-6 L-86,2Z', '#FFFFFF', 5); S(E, ctx, 'M0,20 L120,28 L116,2 L0,-6Z', '#FFFFFF', 5);
+  for (let i = 0; i < 3; i++) { L(E, ctx, `M-74,${8 + i * 6} L-16,${3 + i * 6}`, 3); L(E, ctx, `M16,${3 + i * 6} L${60 + ((E.t * 30) % 40) * (i === 2 ? 1 : 0) + (i < 2 ? 40 : 0)},${7 + i * 6}`, 3); }
+  L(E, ctx, 'M-250,30 L-250,-120 L-180,-170', 8); S(E, ctx, 'M-200,-200 L-130,-150 L-170,-120 L-230,-170Z', '#FFD97A', 5);
+  ctx.save(); ctx.globalAlpha *= .18; if (!E.wb) { ctx.fillStyle = '#FFE9A8'; ctx.beginPath(); ctx.moveTo(-160, -140); ctx.lineTo(-40, 28); ctx.lineTo(-300, 28); ctx.closePath(); ctx.fill(); } ctx.restore();
+  const { r } = hands(st); withT(ctx, r[0], r[1] - 4, 30, 1, () => { L(E, ctx, 'M0,0 L-50,40', 9); S(E, ctx, 'M-50,40 L-60,52 L-46,46Z', '#F7A65B', 3); });
+}
+function brushFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { r } = hands(st);
+  withT(ctx, r[0], r[1], 0, 1, () => { S(E, ctx, 'M10,-8 L-70,-8 L-70,8 L10,8Z', '#7FA7E8', 4); S(E, ctx, 'M-70,-16 L-96,-16 L-96,2 L-70,2Z', '#FFFFFF', 3); });
+  for (let i = 0; i < 6; i++) { const k = (E.t * 1.1 + i / 6) % 1; ctx.save(); ctx.globalAlpha *= 1 - k; O(E, ctx, -10 + Math.sin(i * 2.1) * 40, -250 - k * 60 + i * 3, 7 + (i % 3) * 3, '#FFFFFF'); ctx.restore(); }
+}
+function showerBack(E: ChoreEnv, ctx: Ctx) {
+  // dinding keramik + pipa shower
+  ctx.save(); ctx.globalAlpha *= .35; for (let y = -760; y < E.floor; y += 90) L(E, ctx, `M-380,${y} L380,${y}`, 3, '#9ECFEA'); for (let x = -380; x <= 380; x += 95) L(E, ctx, `M${x},-760 L${x},${E.floor}`, 3, '#9ECFEA'); ctx.restore();
+  L(E, ctx, 'M330,-100 L330,-700 Q330,-740 290,-740 L70,-740', 14);
+  S(E, ctx, 'M20,-760 L120,-760 L140,-712 L0,-712Z', '#C9D0E6', 5);
+}
+function showerFront(E: ChoreEnv, ctx: Ctx) {
+  ctx.save(); ctx.globalAlpha *= .55;
+  for (let i = 0; i < 14; i++) { const x = 8 + i * 9 - 60 + (i % 2) * 4; const ph = (E.t * 2.4 + i * .37) % 1; const y0 = -700 + ph * 900; L(E, ctx, `M${x + (x - 70) * ph * 2.2},${y0} l${(x - 70) * .14},70`, 5, '#7FB8E8'); }
+  ctx.restore();
+  // busa sampo di kepala
+  for (let i = 0; i < 8; i++) O(E, ctx, -90 + i * 26, -450 - Math.abs(Math.sin(i * 1.7)) * 30 + Math.sin(E.t * 4 + i) * 4, 20 + (i % 3) * 6, '#FFFFFF');
+}
+function prayMat(E: ChoreEnv, ctx: Ctx) {
+  const y = E.floor; S(E, ctx, `M-230,${y - 22} L250,${y - 22} L290,${y + 22} L-270,${y + 22}Z`, '#4FA374', 5);
+  S(E, ctx, `M-160,${y - 14} L180,${y - 14} L200,${y + 12} L-180,${y + 12}Z`, '#FFD97A', 3);
+  L(E, ctx, `M10,${y - 12} Q10,${y - 2} 0,${y + 8} M-10,${y - 8} L30,${y - 8}`, 3);
+  // cahaya lembut
+  ctx.save(); ctx.globalAlpha *= .16 + .06 * Math.sin(E.t * 2); if (!E.wb) { ctx.fillStyle = '#FFF4C2'; ctx.beginPath(); ctx.arc(0, -330, 260, 0, 7); ctx.fill(); } ctx.restore();
+}
+function motorbike(E: ChoreEnv, ctx: Ctx) {
+  const F = E.floor, wy = F - 62;
+  // jalan bergerak & garis kecepatan
+  for (let i = 0; i < 6; i++) { const x = 600 - ((E.t * 900 + i * 260) % 1560); L(E, ctx, `M${x},${F + 4} L${x + 110},${F + 4}`, 8, '#8C9BB0'); }
+  ctx.save(); ctx.globalAlpha *= .5; for (let i = 0; i < 4; i++) { const x = -420 - ((E.t * 600 + i * 90) % 300); L(E, ctx, `M${x},${-120 + i * 70} L${x - 120},${-120 + i * 70}`, 5); } ctx.restore();
+  L(E, ctx, `M-210,${wy - 10} L-350,${wy - 24}`, 14); puffs(E, ctx, -380, wy - 34, 4, 60, 18, '#D9DCEF', 1.4);
+  for (const x of [-230, 265]) { O(E, ctx, x, wy, 62, '#3D424C'); O(E, ctx, x, wy, 28, '#C9D0E6'); withT(ctx, x, wy, E.t * 900, 1, () => L(E, ctx, 'M-24,0 L24,0 M0,-24 L0,24', 4)); }
+  // bodi skuter matik: bodi belakang menutup kaki, dek kaki, tameng depan
+  S(E, ctx, `M-330,${wy - 4} Q-340,-30 -230,-30 L60,-30 Q80,-28 80,0 L80,${F - 60} L-150,${F - 40} Q-200,${wy - 60} -270,${wy - 30}Z`, '#E8696B', 6);
+  S(E, ctx, `M60,${F - 66} L190,${F - 66} L190,${F - 40} L60,${F - 40}Z`, '#5B6270', 5);
+  S(E, ctx, `M160,${F - 50} Q190,-40 215,-130 L262,-124 Q300,-30 312,${wy - 40} Q300,${wy - 60} 265,${wy - 70} Q230,${wy - 50} 200,${F - 40}Z`, '#E8696B', 6);
+  S(E, ctx, 'M-220,-34 Q-90,-64 50,-34 L50,-14 L-220,-14Z', '#3D424C', 5);
+  L(E, ctx, 'M236,-126 L238,-92', 10); L(E, ctx, 'M195,-92 L270,-86', 12);
+  S(E, ctx, 'M262,-112 Q296,-118 300,-92 Q298,-72 270,-76Z', '#FFD97A', 4);
+}
+function checkoutFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const top = -10;
+  S(E, ctx, `M150,${top} L560,${top} L560,${E.floor} L150,${E.floor}Z`, '#7FA7E8', 6);
+  S(E, ctx, `M140,${top - 16} L570,${top - 16} L570,${top + 8} L140,${top + 8}Z`, '#E9EDF2', 5);
+  // mesin kasir + layar
+  S(E, ctx, `M420,${top - 16} L540,${top - 16} L540,${top - 90} L420,${top - 90}Z`, '#5B6270', 5);
+  S(E, ctx, `M440,${top - 100} L520,${top - 100} L530,${top - 170} L430,${top - 170}Z`, '#3D424C', 5);
+  if (!E.wb) { ctx.save(); ctx.fillStyle = '#8FE3A8'; for (let i = 0; i < 3; i++) ctx.fillRect(448 + i * 22, top - 150, 14, 30 + ((Math.floor(E.t * 3) + i) % 3) * 6); ctx.restore(); }
+  // barang belanja bergeser ke pemindai
+  for (let i = 0; i < 3; i++) { const x = 180 + ((E.t * 60 + i * 80) % 220); S(E, ctx, `M${x},${top - 16} L${x + 50},${top - 16} L${x + 50},${top - 70} L${x},${top - 70}Z`, ['#F7A65B', '#8FD3A8', '#FFD97A'][i], 4); }
+  const blink = (E.t * 1.5) % 1 < .15; if (blink) { ctx.save(); ctx.globalAlpha *= .8; L(E, ctx, `M400,${top - 20} L380,${top - 60}`, 6, '#E8696B'); ctx.restore(); }
+  // uang di tangan
+  const { r } = hands(st); withT(ctx, r[0], r[1] - 10, -12, 1, () => S(E, ctx, 'M-10,-24 L70,-24 L70,16 L-10,16Z', '#8FD3A8', 4));
+}
+function callFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { r } = hands(st); withT(ctx, r[0] - 6, r[1] - 18, 15, 1, () => S(E, ctx, 'M-18,-44 L18,-44 L18,44 L-18,44Z', '#3D424C', 4));
+  ctx.save(); for (let i = 0; i < 3; i++) { const k = (E.t * 1.2 + i / 3) % 1; ctx.globalAlpha = (1 - k) * .9; L(E, ctx, `M${r[0] + 40 + k * 60},${r[1] - 70 - k * 30} q${18 + k * 20},${30 + k * 10} 0,${60 + k * 30}`, 5); } ctx.restore();
+}
+
 /** lapisan belakang (sebelum tubuh) */
 export function choreBack(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) {
+  STICK = !!E.stick;
   switch (ch) {
     case 'mop': { ctx.save(); ctx.globalAlpha *= .45; if (E.wb) pen(ctx, `M40,${E.floor - 4} Q220,${E.floor - 18} 380,${E.floor - 4}`, 4); else ell(ctx, 220, E.floor - 6, 220, 18, '#9ECFEA', false); ctx.restore(); E.prop('bucket', -280, E.floor, .5); break; }
     case 'iron': ironBoard(E, ctx); break;
     case 'tv': E.prop('tv', 600, E.floor, .8); tvGlow(E, ctx, 520, -40); break;
     case 'hang': clothesLine(E, ctx); E.prop('laundry-basket', -250, E.floor, .5); break;
     case 'washer': E.prop('washing-machine', 380, E.floor, .85); E.prop('laundry-basket', -260, E.floor, .45); break;
+    case 'shower': showerBack(E, ctx); break;
+    case 'pray': prayMat(E, ctx); break;
   }
 }
 /** lapisan depan (sesudah tubuh) */
 export function choreFront(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) {
+  STICK = !!E.stick;
   switch (ch) {
     case 'sweep': { const [x] = stick(E, ctx, st, false); puffs(E, ctx, x + 40, E.floor - 10, 5, 90, 14, '#E3D3B5', 1.3); break; }
     case 'mop': stick(E, ctx, st, true); break;
@@ -157,6 +252,13 @@ export function choreFront(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) 
     case 'hang': hangShirt(E, ctx, st); break;
     case 'washer': washerClothes(E, ctx, st); break;
     case 'dishes': sinkCounter(E, ctx); dishesFront(E, ctx, st); break;
+    case 'eat': eatFront(E, ctx, st); break;
+    case 'study': studyFront(E, ctx, st); break;
+    case 'brush': brushFront(E, ctx, st); break;
+    case 'shower': showerFront(E, ctx); break;
+    case 'ride': motorbike(E, ctx); break;
+    case 'checkout': checkoutFront(E, ctx, st); break;
+    case 'call': callFront(E, ctx, st); break;
   }
 }
 

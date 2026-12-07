@@ -163,7 +163,7 @@ ${styleRules}
   (E) DAFTAR: satu lokasi, "beats" ganti warna, benda muncul bergantian.
 - (Kartun Flat, Whiteboard, Stickman, Paper Cut) Emosi tokoh ditunjukkan juga dengan "emote" di kepala: marah → bomb/steam/anger, menangis → cry, sedih → gloom, gugup → sweat, bingung → question, kaget → shock, jatuh cinta → love, ide → idea, ngantuk → zzz, pusing → dizzy, senang → sparkle. Tokoh pendukung (aktor kedua / crowd) boleh ikut ber-emote.
 - (Kartun Flat, Whiteboard, Stickman, Paper Cut) Bayi digendong → "carry":"baby"; menggendong anak/balita → "carry":"toddler".
-- (Kartun Flat & Whiteboard) PEKERJAAN RUMAH: bila tokoh sedang melakukan pekerjaan rumah, isi "chore" pada tokoh itu (alat & perabotnya digambar otomatis, JANGAN tambah benda sapu/kompor/TV/kasur terpisah): sweep=menyapu, mop=mengepel, iron=menyetrika, cook=memasak di kompor, tv=menonton TV di sofa, sleep=tidur di kasur, hang=menjemur pakaian, washer=memasukkan baju ke mesin cuci, dishes=mencuci piring. Satu tokoh, shot "full".
+- (Kartun Flat, Whiteboard, Stickman, Paper Cut) KEGIATAN SEHARI-HARI: bila tokoh sedang melakukan pekerjaan rumah, isi "chore" pada tokoh itu (alat & perabotnya digambar otomatis, JANGAN tambah benda sapu/kompor/TV/kasur terpisah): sweep=menyapu, mop=mengepel, iron=menyetrika, cook=memasak di kompor, tv=menonton TV di sofa, sleep=tidur di kasur, hang=menjemur pakaian, washer=memasukkan baju ke mesin cuci, dishes=mencuci piring, eat=makan di meja, brush=sikat gigi, shower=mandi/keramas, study=belajar/menulis di meja, pray=salat/berdoa di sajadah, ride=naik motor, checkout=membayar di kasir, call=menelepon. Satu tokoh, shot "full".
 - (Kartun Flat) Tokoh KELUAR rumah/toko → "stage" {"kind":"house", "mode":"exit"}: pintu dibuka dari dalam lalu tokoh keluar. Tokoh MASUK rumah/toko → "mode":"enter": tokoh berjalan ke pintu, membuka pintu, lalu masuk. Jangan tertukar.
 - Untuk sejarah, monumen, dan tempat: bangunan/monumen adalah BINTANG adegan (pola A atau D). Tokoh hanya pendamping di sisi berlawanan.
 - Jangan mengulang kombinasi bg + tokoh + pose yang sama di dua adegan berturut-turut.
@@ -225,7 +225,7 @@ ${interactFmt}      "beats": [ { "t": <detik>, "color": "<#hex>" } ],
       "actors": [
         { "kind": "person", "character": "<tokoh>", "slot": "<slot>", "pose": "<pose>", "expr": "<expr>", "gaze": "<gaze>",
           "shot": "<shot>", "holds": "<benda opsional>", "anim": "<anim tokoh>", "enterAt": <detik opsional>, "size": <0.6-1.2>,
-          "emote": "<emote opsional>", "carry": "baby|toddler (opsional, menggendong)", "chore": "sweep|mop|iron|cook|tv|sleep|hang|washer|dishes (opsional, pekerjaan rumah)",
+          "emote": "<emote opsional>", "carry": "baby|toddler (opsional, menggendong)", "chore": "sweep|mop|iron|cook|tv|sleep|hang|washer|dishes|eat|brush|shower|study|pray|ride|checkout|call (opsional, kegiatan sehari-hari)",
           "events": [ { "t": <detik>, "pose": "<pose>", "expr": "<expr>", "look": "<gaze>" } ] },
         { "kind": "prop", "name": "<benda>", "slot": "<slot>", "anim": "<anim benda>", "enterAt": <detik opsional>,
           "size": <0.4-1.5>, "alive": <true/false>, "inside": "<benda, untuk thought/speech>", "rotate": <derajat opsional>,

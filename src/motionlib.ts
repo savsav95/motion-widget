@@ -20,7 +20,7 @@ import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
 import { EMOTES, EmoteName, EMOTE_EXPR, drawEmote } from './emote';
-import { CHORES, ChoreName, CHORE_POSE, ChoreEnv, choreBack, choreFront, drawSleep } from './chores';
+import { CHORES, ChoreName, CHORE_POSE, CHORE_SEATED, ChoreEnv, choreBack, choreFront, drawSleep } from './chores';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -44,7 +44,8 @@ export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-
 export type TransitionName = typeof TRANSITIONS[number];
 export const LOOKS = ['center', 'left', 'right', 'up', 'down'] as const;
 export type LookDir = typeof LOOKS[number];
-export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble'] as const;
+export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble',
+  'sweep', 'water', 'sizzle', 'washer', 'snore', 'tv', 'glass', 'steam', 'brush', 'motor', 'beep', 'ring', 'crunch', 'page'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
 export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; emote?: EmoteName | 'none'; }
@@ -126,7 +127,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
   const an = (a.anim ?? 'none') as string; const t0 = a.enterAt ?? sc.start;
   const walking = pose === 'walk' || (an.startsWith('walk-in') && t < t0 + 1.2) || (an.startsWith('walk-out') && a.exitAt != null && t > a.exitAt - 1.2);
   return { pose: walking && pose === 'idle' ? 'walk' : pose, prevPose: prev, poseK: easeBack(seg(t, poseT, poseT + (RS.mode === 'stick' ? .18 : .4))), expr, look: LV[gaze] ?? [0, 0],
-    blink: blink(t, (a.slot.length % 3) * .7), mouth: Math.abs(Math.sin(t * 14)), walkPhase: t * 9, walking, running: pose === 'run', t };
+    blink: blink(t, (a.slot.length % 3) * .7), mouth: mouthAt(t), walkPhase: t * 9, walking, running: pose === 'run', t };
 }
 
 function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
@@ -179,9 +180,9 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   }
   // pekerjaan rumah: pose khusus + perabot/alat di sekitar tokoh
   const c0 = a.choreAt ?? t0 + (an.startsWith('walk-in') ? 1.2 : 0);
-  const chore = a.chore && (RS.mode === 'flat' || RS.mode === 'whiteboard') && shot === 'full' && !doorClip && enterK === 0 && !(pan >= 0 && pan < 1) && !look.carry && t >= c0 ? a.chore : undefined;
+  const chore = a.chore && !RS.cave && shot === 'full' && !doorClip && enterK === 0 && !(pan >= 0 && pan < 1) && !look.carry && t >= c0 ? a.chore : undefined;
   if (chore) { const pz = CHORE_POSE[chore] as PoseName; if (st.pose !== pz) { st.prevPose = st.pose === 'walk' ? 'idle' : st.pose; st.pose = pz; st.poseK = easeBack(seg(t, c0, c0 + .4)); st.walking = false; } if (chore === 'sleep') { st.expr = 'sleepy'; st.mouth = 0; } }
-  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); } });
+  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', stick: RS.mode === 'stick', t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); } });
   if (chore === 'sleep') {
     const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * flip * k, s * k);
     drawSleep(ctx, CE(0), () => withT(ctx, 40, -205, -90, 1, () => drawBody(ctx, look, a.character ?? 'man', st))); ctx.restore();
@@ -193,7 +194,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const bodyPose = st.poseK > .5 ? st.pose : st.prevPose;
   if (bodyPose === 'jump') y -= Math.abs(Math.sin(t * 5.5)) * 110 * s;
   if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
-  const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote';
+  const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote' || bodyPose === 'eat' || bodyPose === 'write' || bodyPose === 'ride';
   ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
@@ -252,6 +253,9 @@ function drawCrowd(ctx: Ctx, F: Frame, sc: Scene, t: number) {
 function drawSeat(ctx: Ctx, pose: string, layer: 'back' | 'front', t: number) {
   const paper = RS.mode === 'paper', stick = RS.mode === 'stick', wb = RS.mode === 'whiteboard';
   const wood = stickLineBg() ? '#FFFFFF' : paper ? '#C98B5A' : '#C88B5E', sofa = stickLineBg() ? '#FFFFFF' : paper ? '#6FA3C9' : '#7FA7E8';
+  if (pose === 'ride') return; // jok motor digambar oleh chores
+  if (pose === 'eat' || pose === 'write') { // kursi (meja digambar oleh chores)
+    if (layer === 'back') { rect(ctx, -170, -40, 340, 200, 30, wood); rect(ctx, -200, 150, 400, 40, 14, shade(wood, -.1)); } return; }
   if (pose === 'type') {
     if (layer === 'back') { rect(ctx, -190, 150, 380, 40, 14, shade(sofa, -.1)); return; }
     // meja
@@ -343,6 +347,15 @@ function applyCam(ctx: Ctx, F: Frame, c: { z: number; cx: number; cy: number; r?
   const z = 1 + (c.z - 1) * depth; ctx.translate(F.W / 2, F.H / 2); if (c.r) ctx.rotate(c.r * depth * Math.PI / 180); ctx.scale(z, z); ctx.translate(-lerp(F.W / 2, c.cx, depth), -lerp(F.H / 2, c.cy, depth));
 }
 /** kotak perkiraan aktor (untuk efek digambar) */
+/** titik di atas kepala tokoh (untuk panah whiteboard), memperhitungkan ukuran, duduk & tidur */
+function personHead(F: Frame, a: Actor): [number, number] {
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
+  let [x] = slotPos(F, a.slot, 'person'); const side = a.slot !== 'center';
+  const s = (F.v ? (side ? 1.1 : 1.25) : 1) * F.u * (a.size ?? 1) * (look.scale ?? 1); const flip = a.flip ? -1 : 1;
+  if (a.chore === 'sleep') { const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); return [x - flip * 290 * s * k, F.floor - 205 * s * k - 150 * s * k]; }
+  const hs = look.head ?? 1; const sit = a.chore === 'tv' ? 120 * s : 0;
+  return [x, F.floor - (262 + 330 + 150 * hs) * s + sit];
+}
 function actorBox(F: Frame, a: Actor): [number, number, number, number] {
   const [x, y] = slotPos(F, a.slot, a.kind);
   if (a.kind === 'person') {
@@ -585,7 +598,20 @@ let off: any = null;
 function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.height !== H) off = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off.getContext('2d'); }
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
+// ---------- gerak bibir: mulut hanya bergerak saat narasi berbicara (per suku kata dari subtitle) ----------
+let TALK: { start: number; end: number; n: number }[] | null = null; let TALK_SRC: unknown = null;
+function setTalk(cues?: SubtitleCue[]) {
+  if (cues === TALK_SRC) return; TALK_SRC = cues;
+  TALK = cues?.length ? cues.map(c => ({ start: c.start, end: c.end, n: Math.max(1, (c.text.toLowerCase().match(/[aiueo]+/g) ?? []).length) })) : null;
+}
+function mouthAt(t: number): number {
+  if (!TALK) return Math.abs(Math.sin(t * 14));
+  const c = TALK.find(q => t >= q.start && t < q.end); if (!c) return 0;
+  const ph = (t - c.start) / Math.max(.05, c.end - c.start) * c.n; const k = ph % 1;
+  return Math.pow(Math.sin(Math.PI * k), .8) * (.65 + .35 * Math.abs(Math.sin(Math.floor(ph) * 2.3)));
+}
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
+  setTalk(plan.subtitles);
   RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : plan.style === 'papercut' ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman';
   if (RS.mode === 'paper') { // stop-motion 12 fps: frame kembar tidak digambar ulang
     t = Math.floor(t * 12) / 12;
@@ -1107,7 +1133,7 @@ function wbAnnotate(ctx: Ctx, F: Frame, sc: Scene, k: number, j: number, t: numb
     for (let q = 0; q <= n; q++) { const a = -2.4 + tot * Math.PI * 2 * q / n; const r = 1 + .06 * Math.sin(q * .7 + j); const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; d += (q ? ' L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1); last = [x, y]; }
     pen(ctx, d, 8, col); return k < 1 ? last : null;
   }
-  const head = tgt.kind === 'person'; const p2: [number, number] = [cx + (cx < F.W / 2 ? 30 : -30) * F.u, head ? by + bh * .02 : by - 10 * F.u];
+  const head = tgt.kind === 'person'; const hp = head ? personHead(F, tgt) : null; const p2: [number, number] = hp ? [hp[0] + (hp[0] < F.W / 2 ? 30 : -30) * F.u, hp[1]] : [cx + (cx < F.W / 2 ? 30 : -30) * F.u, by - 10 * F.u];
   const p0: [number, number] = [F.W / 2 + (cx < F.W / 2 ? -1 : 1) * F.W * .12, ky]; if (p2[1] - p0[1] < 80 * F.u) return null;
   const p1 = [(p0[0] + p2[0]) / 2 + (cx < F.W / 2 ? -1 : 1) * 120 * F.u, (p0[1] + p2[1]) / 2 - 40 * F.u];
   let d = `M${p0[0]},${p0[1]}`; let tip = p0 as number[], pre = p0 as number[]; const n = 18;

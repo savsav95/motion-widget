@@ -35,7 +35,7 @@ export const pour: ActionDef = {
     [/\b(air|isi|cairan)\b/i, 'inner', ['during', 'all', 'through']],
     [/\b(meja|tumpahan|genangan|air|gelas)\b/i, 'after', ['after', 'all', 'through']],
   ],
-  sfx: [[.6, 'whoosh-soft'], [3.9, 'whoosh-soft', .6], [4.72, 'splash', .8], [5.6, 'drop', .5], [6.6, 'drop', .5], [7.3, 'splash', .5], [8.6, 'drop', .6], [9.6, 'drop', .5], [10.5, 'shimmer', .4]],
+  sfx: [[.6, 'whoosh-soft'], [3.9, 'whoosh-soft', .6], [4.72, 'splash', .6], [4.8, 'water', .7], [5.6, 'drop', .5], [6.6, 'drop', .5], [7.3, 'splash', .5], [8.6, 'drop', .6], [9.6, 'drop', .5], [10.5, 'shimmer', .4]],
   tune(spec, text) { if (/(tumpah|meluap|membasahi|kebanyakan|terlalu banyak|berlebihan)/i.test(text)) spec.spill = true; },
   cam: { base: [600, 960], baseH: [600, 900], focus: [560, 1040], peak: 1.45, z0: 1.05 },
   draw(ctx, T, t, spec) {

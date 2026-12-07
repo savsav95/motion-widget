@@ -1,0 +1,120 @@
+{
+ "orientation": "vertical",
+ "duration": 32,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4,
+   "bg": "kitchen",
+   "text": "Keluarga itu makan malam bersama.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 4,
+   "end": 8,
+   "bg": "bedroom",
+   "text": "Sebelum tidur, adik menyikat gigi.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 8,
+   "end": 12,
+   "bg": "plain",
+   "text": "Kakak mandi dan keramas setiap pagi.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 16,
+   "bg": "classroom",
+   "text": "Lalu ia belajar mengerjakan PR.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 16,
+   "end": 20,
+   "bg": "masjid",
+   "text": "Ayah salat lalu berdoa.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 20,
+   "end": 24,
+   "bg": "city-day",
+   "text": "Ibu naik motor ke pasar.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 24,
+   "end": 28,
+   "bg": "market",
+   "text": "Di kasir, ia membayar belanjaan.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 28,
+   "end": 32,
+   "bg": "office",
+   "text": "Tiba-tiba ayah menelepon ibu.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}
