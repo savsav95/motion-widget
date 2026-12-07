@@ -15,6 +15,7 @@ import { matchProp } from './props';
 import { interactSfx, autoInteract } from './interact';
 import { emoteFor, EMOTE_EXPR } from './emote';
 import type { ExprName, CharacterName } from './character';
+import type { WbSetName } from './wbart';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -83,8 +84,8 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   const S = plan.scenes;
 
   // ---------- 1. set interaktif (rumah, toko, bahtera, gua) ----------
-  if (style === 'stickman' || style === 'caveman' || style === 'flat') {
-    let stages = 0;
+  if (style === 'stickman' || style === 'caveman' || style === 'flat' || style === 'whiteboard') {
+    let stages = 0; const wbd = style === 'whiteboard';
     S.forEach(sc => {
       if (sc.stage || stages >= Math.max(1, Math.ceil(S.length / 2))) return; const tx = textOf(plan, sc); let st: StageSpec | undefined;
       if (style === 'caveman') {
@@ -93,7 +94,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
         for (const [re, v] of STORES) { const m = tx.match(re); if (m) { st = { kind: 'store', ...v }; if (!v.text) st.text = m[2].toUpperCase(); break; } }
         if (!st && /(pulang|masuk rumah|ke rumah|rumahnya|di rumah|rumah)/i.test(tx) && style === 'stickman') st = { kind: 'house' };
         // gaya flat: rumah berpintu hanya bila tokoh benar-benar masuk / keluar
-        if (!st && style === 'flat' && (EXIT_RE.test(tx) || ENTER_RE.test(tx))) st = { kind: 'house', colors: pickOf(r, HOUSE_COLS) };
+        if (!st && (style === 'flat' || wbd) && (EXIT_RE.test(tx) || ENTER_RE.test(tx))) st = { kind: 'house', colors: pickOf(r, HOUSE_COLS) };
       }
       if (!st) return;
       stages++; st.side = r() < .5 ? 'left' : 'right';
@@ -101,12 +102,12 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
       // benda besar lain disingkirkan agar set terlihat
       sc.actors = sc.actors.filter(a => a.kind === 'person' || !BIG.has(a.name ?? '')).map(a => a.kind === 'prop' && a.slot.startsWith('ground') ? { ...a, slot: st!.side === 'left' ? 'top-right' : 'top-left', size: Math.min(a.size ?? 1, .7) } : a);
       if (p) { p.slot = st.side === 'left' ? 'right' : 'left'; p.shot = 'full'; p.size = Math.min(p.size ?? 1, .9);
-        if (style === 'flat' && (st.kind === 'house' || st.kind === 'store')) {
+        if ((style === 'flat' || wbd) && (st.kind === 'house' || st.kind === 'store')) {
           // pintu realistis: buka pintu dulu, lalu masuk / keluar sesuai kalimat
           p.size = Math.min(p.size, .74); p.anim = 'none'; p.events = []; p.pose = 'idle';
           const ex = tx.search(EXIT_RE), en = tx.search(ENTER_RE);
-          if (ex >= 0 && (en < 0 || ex <= en)) { st.mode = 'exit'; st.enterAt = sc.start + .2; }
-          else if ((en >= 0 || /(belanja|ke dalam)/i.test(tx)) && sc.end - sc.start > 2.4) st.enterAt = Math.max(sc.start + .2, sc.end - 3.1);
+          if (ex >= 0 && (en < 0 || ex <= en)) { st.mode = 'exit'; st.enterAt = sc.start + (wbd ? 1.0 : .2); }
+          else if ((en >= 0 || /(belanja|ke dalam)/i.test(tx)) && sc.end - sc.start > (wbd ? 4.4 : 2.4)) st.enterAt = Math.max(sc.start + (wbd ? 1.9 : .2), sc.end - 3.1);
           if (st.enterAt != null) { const e = st.enterAt; plan.sfx = (plan.sfx ?? []).filter(x => x.t < sc.start || x.t >= sc.end);
             plan.sfx.push(...(st.mode === 'exit' ? [{ t: e, name: 'tick' as const }, { t: e + .2, name: 'whoosh-soft' as const }, { t: e + 2.2, name: 'hit' as const, gain: .35 }] : [{ t: e + .3, name: 'pop' as const, gain: .4 }, { t: e + 1.15, name: 'tick' as const }, { t: e + 1.35, name: 'whoosh-soft' as const }, { t: e + 3.2, name: 'hit' as const, gain: .35 }])); }
         } else if (/(masuk|naik|menaiki|pulang|belanja|ke dalam|memasuki|berlindung)/i.test(tx) && sc.end - sc.start > 2.6) st.enterAt = Math.max(sc.start + 1, sc.end - 1.9); }
@@ -223,7 +224,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   });
 
   // ---------- 5b. (flat) tokoh muda untuk cerita keluarga muda, gendong bayi/balita, efek ekspresi ----------
-  if (style === 'flat') flatPeople(plan, r);
+  if (style === 'flat' || style === 'whiteboard') flatPeople(plan, r);
 
   // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
   S.forEach(sc => {
@@ -238,11 +239,34 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
 const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
 
 // ---------- whiteboard: efek hapus & garis pindah di sebagian adegan, zoom-out akhir acak ----------
+const WB_SET_RULES: [RegExp, WbSetName][] = [
+  [/(rumah sakit|dokter|pasien|perawat|klinik|puskesmas|opname|dirawat)/i, 'hospital'],
+  [/(sekolah|kelas|guru|murid|siswa|ujian|pelajaran|kampus|kuliah|dosen|mahasiswa)/i, 'school'],
+  [/(dapur|memasak|masak|sarapan|makan malam|kulkas|resep)/i, 'kitchen'],
+  [/(tidur|kamar|begadang|insomnia|kasur|bangun pagi|terjaga)/i, 'bedroom'],
+  [/(kantor|bekerja|karyawan|atasan|bos|rapat|meeting|gaji|lembur|klien|laptop|pekerjaan)/i, 'office'],
+  [/(taman|jalan-jalan|olahraga|lari pagi|piknik|udara segar|bermain di luar)/i, 'park'],
+  [/(jalan raya|kota|macet|ojek|motor|mobil|jalanan|pasar|toko|perjalanan|belanja|indomaret|alfamart|minimarket|warung|kafe|apotek)/i, 'street'],
+  [/(desa|sawah|kampung|petani|panen|ladang|kebun)/i, 'village'],
+  [/(rumah|ruang tamu|keluarga|suami|istri|anak|orang tua|parenting|ayah|ibu|bayi|balita|menikah)/i, 'home'],
+];
+const BG_SET: Partial<Record<string, WbSetName>> = { livingroom: 'home', kos: 'home', bedroom: 'bedroom', kitchen: 'kitchen', office: 'office', bank: 'office', classroom: 'school', sekolah: 'school', hospital: 'hospital', forest: 'park', river: 'park', 'city-day': 'street', 'city-night': 'street', gang: 'street', market: 'street', warung: 'street', village: 'village', sawah: 'village' };
+const STOP = new Set('yang dan atau di ke dari untuk dengan pada ini itu juga akan sudah belum tidak bukan ada adalah karena jadi saat ketika lalu kemudian maka agar supaya bisa dapat harus sangat lebih paling kita kami kamu anda mereka dia ia saya aku semua banyak sedikit setiap para sebuah seorang satu dua tiga hanya masih lagi pun begitu seperti tapi tetapi namun jika kalau bila hal cara apa siapa mengapa kenapa bagaimana sering selalu kadang punya membuat menjadi buat oleh tentang sampai hingga antara sebelum sesudah setelah'.split(' '));
+const ROLE: [RegExp, string][] = [[/suami/i, 'Suami'], [/istri/i, 'Istri'], [/ayah/i, 'Ayah'], [/ibu/i, 'Ibu'], [/bayi/i, 'Bayi'], [/(balita|si kecil)/i, 'Si Kecil'], [/dokter/i, 'Dokter'], [/guru/i, 'Guru'], [/mahasiswa/i, 'Mahasiswa'], [/(bos|atasan)/i, 'Bos'], [/karyawan/i, 'Karyawan'], [/nenek/i, 'Nenek'], [/kakek/i, 'Kakek'], [/petani/i, 'Petani']];
+const ROLE_FIT: Record<string, string[]> = { Suami: ['man', 'youngman', 'businessman'], Ayah: ['man', 'youngman', 'businessman', 'elder'], Istri: ['woman', 'youngwoman', 'villager'], Ibu: ['woman', 'youngwoman', 'villager', 'elder'], Bayi: ['baby'], 'Si Kecil': ['toddler', 'kid'], Dokter: ['doctor'], Guru: ['man', 'woman', 'elder', 'youngwoman', 'youngman'], Mahasiswa: ['youngman', 'youngwoman'], Bos: ['businessman'], Karyawan: ['man', 'woman', 'youngman', 'youngwoman'], Nenek: ['elder'], Kakek: ['elder'], Petani: ['villager', 'man'] };
 function enlivenWhiteboard(plan: Plan, r: R) {
-  const S = plan.scenes; let fx = 0;
+  const S = plan.scenes; let fx = 0; let prev: WbSetName | undefined; const named = new Set<string>();
   S.forEach((sc, i) => {
-    if (i === 0) return;
-    if (r() < .28 && fx < Math.ceil(S.length / 3)) { sc.wbFx = r() < .5 ? 'erase' : 'line'; fx++; }
+    if (i > 0 && r() < .28 && fx < Math.ceil(S.length / 3)) { sc.wbFx = r() < .5 ? 'erase' : 'line'; fx++; }
+    const tx = textOf(plan, sc);
+    // latar sketsa sederhana sesuai tempat yang disebut (atau melanjutkan tempat sebelumnya)
+    if (!sc.wbSet) { let set: WbSetName | undefined = BG_SET[sc.bg]; if (!set) for (const [re, v] of WB_SET_RULES) if (re.test(tx)) { set = v; break; }
+      if (!set && prev && r() < .5) set = prev; const busy = sc.actors.filter(a => a.kind === 'prop').length >= 3; if (set && !busy) sc.wbSet = set; prev = set ?? prev; }
+    // kata kunci tulisan tangan di setiap kalimat (bila Gemini tidak mengisi)
+    if (!sc.keyword && tx) { const ws = tx.replace(/[^\p{L}\p{N}\s%-]/gu, ' ').split(/\s+/).filter(w => w.length > 3 && !STOP.has(w.toLowerCase()));
+      const w = ws.sort((a, b) => (/\d/.test(b) ? 9 : 0) + b.length - (/\d/.test(a) ? 9 : 0) - a.length)[0]; if (w) sc.keyword = (w.toUpperCase() + (/\?\s*$/.test(tx) ? '?' : /!\s*$/.test(tx) ? '!' : '')).slice(0, 18); }
+    // label peran di samping kepala tokoh (sekali per peran)
+    for (const [re, name] of ROLE) { if (named.has(name) || !re.test(tx)) continue; const p = sc.actors.find(a => a.kind === 'person' && !a.label && (ROLE_FIT[name] ?? []).includes(a.character ?? 'man')); if (p) { p.label = name; named.add(name); } }
   });
   plan.wbZoomOut = r() < .5;
 }

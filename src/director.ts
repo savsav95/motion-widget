@@ -161,8 +161,8 @@ ${styleRules}
   (C) REAKSI: shot "close" untuk puncak emosi (selalu slot "center").
   (D) FOKUS BENDA: benda yang dibahas besar di "center"/"mid" (size 1.1–1.4), tanpa tokoh.
   (E) DAFTAR: satu lokasi, "beats" ganti warna, benda muncul bergantian.
-- (Kartun Flat) Emosi tokoh ditunjukkan juga dengan "emote" di kepala: marah → bomb/steam/anger, menangis → cry, sedih → gloom, gugup → sweat, bingung → question, kaget → shock, jatuh cinta → love, ide → idea, ngantuk → zzz, pusing → dizzy, senang → sparkle. Tokoh pendukung (aktor kedua / crowd) boleh ikut ber-emote.
-- (Kartun Flat) Bayi digendong → "carry":"baby"; menggendong anak/balita → "carry":"toddler".
+- (Kartun Flat & Whiteboard) Emosi tokoh ditunjukkan juga dengan "emote" di kepala: marah → bomb/steam/anger, menangis → cry, sedih → gloom, gugup → sweat, bingung → question, kaget → shock, jatuh cinta → love, ide → idea, ngantuk → zzz, pusing → dizzy, senang → sparkle. Tokoh pendukung (aktor kedua / crowd) boleh ikut ber-emote.
+- (Kartun Flat & Whiteboard) Bayi digendong → "carry":"baby"; menggendong anak/balita → "carry":"toddler".
 - (Kartun Flat) Tokoh KELUAR rumah/toko → "stage" {"kind":"house", "mode":"exit"}: pintu dibuka dari dalam lalu tokoh keluar. Tokoh MASUK rumah/toko → "mode":"enter": tokoh berjalan ke pintu, membuka pintu, lalu masuk. Jangan tertukar.
 - Untuk sejarah, monumen, dan tempat: bangunan/monumen adalah BINTANG adegan (pola A atau D). Tokoh hanya pendamping di sisi berlawanan.
 - Jangan mengulang kombinasi bg + tokoh + pose yang sama di dua adegan berturut-turut.
@@ -181,11 +181,11 @@ bg: ${L(BACKGROUNDS)}
 fg (lapisan depan, opsional): ${L(FOREGROUNDS)}
 character (tokoh): ${L(CHARACTERS)}
   (man=pria dewasa, woman=wanita dewasa, youngman=pria muda ±20 th, youngwoman=wanita muda ±20 th, elder=kakek, kid=anak, toddler=balita, baby=bayi duduk, doctor=dokter, king=raja, warrior=prajurit, ghost=hantu wanita rambut panjang, businessman=pengusaha, villager=warga berhijab)
-  Cerita pasangan muda/keluarga muda/parenting/mahasiswa → pakai youngman & youngwoman (bukan man/woman). youngman/youngwoman/toddler/baby hanya untuk gaya Kartun Flat.
+  Cerita pasangan muda/keluarga muda/parenting/mahasiswa → pakai youngman & youngwoman (bukan man/woman). youngman/youngwoman/toddler/baby hanya untuk gaya Kartun Flat & Whiteboard.
 pose: ${L(POSES)}
   (type=duduk mengetik laptop, sit=duduk di sofa, jump=melompat senang, dance=joget, clap=tepuk tangan, lookfar=memandang jauh, knock=mengetuk pintu, carry=menggendong)
 expr: ${L(EXPRESSIONS)}
-emote (efek di kepala tokoh, Kartun Flat): ${L(EMOTES)}
+emote (efek di kepala tokoh, Kartun Flat & Whiteboard): ${L(EMOTES)}
   (steam=asap keluar kepala/kesal, cry=menangis, bomb=bom marah, anger=urat marah, sweat=keringat gugup, love=hati, idea=bohlam ide, question=bingung, shock=kaget, zzz=ngantuk, gloom=awan mendung sedih, dizzy=pusing, sparkle=senang)
 gaze: ${L(LOOKS)}
 shot: ${L(SHOTS)}

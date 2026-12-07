@@ -6,7 +6,7 @@
 import { stickLineBg } from './core';
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle, tube } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
-import { drawDoodlePerson } from './doodle';
+import { drawSketchPerson, drawChalkEmote, drawWbSet, WB_PROPS, WBT, WB_SETS, WbSetName, pen, pen as wbPen, shape, hatch, blank, hand, accI } from './wbart';
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
@@ -72,6 +72,7 @@ export interface Scene {
   /** gaya Kinetic Typography */ kinetic?: KineticSpec;
   /** latar luas bersambung */ set?: WideSet;
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
+  /** whiteboard: latar sketsa sederhana (rumah, kantor, taman, …) */ wbSet?: WbSetName;
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
   /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
   /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
@@ -126,7 +127,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
 
 function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
-  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && RS.mode === 'flat' && !look.baby) look.carry = a.carry;
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && (RS.mode === 'flat' || RS.mode === 'whiteboard') && !look.baby) look.carry = a.carry;
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
   const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.15 : 1);
@@ -181,13 +182,13 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
   drawBody(ctx, look, a.character ?? 'man', st);
-  if (a.holds && PROPS_ALL[a.holds] && !seated) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => PROPS_ALL[a.holds!](ctx, t, { progress: clamp(lt / 2) })); }
+  if (a.holds && PROPS_ALL[a.holds] && !seated) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => propFn(a.holds!)(ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
   // efek ekspresi (tidak ikut dicerminkan supaya tanda ?/!/Z tetap terbaca)
   const em = emoteAt(a, t, sc);
-  if (em && RS.mode === 'flat' && shot !== 'close' && !doorClip) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1]); ctx.restore(); }
-  if (doorClip) { if (dark > 0) { ctx.globalAlpha = dark * .92; ctx.fillStyle = '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
+  if (em && (RS.mode === 'flat' || RS.mode === 'whiteboard') && shot !== 'close' && !doorClip) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
+  if (doorClip) { if (dark > 0) { ctx.globalAlpha = dark * .92; ctx.fillStyle = RS.mode === 'whiteboard' ? (WBP.white ? '#3A3F4B' : '#0E1512') : '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
 }
 /** efek ekspresi yang aktif pada waktu t: [nama, waktu mulai] */
 function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefined {
@@ -195,13 +196,14 @@ function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefine
   for (const e of (a.events ?? []).slice().sort((p, q) => p.t - q.t)) { if (e.t > t) break; if (e.emote) { em = e.emote === 'none' ? undefined : e.emote; t0 = e.t; } }
   return em && t >= t0 ? [em, t0] : undefined;
 }
-function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number) {
+function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number, dir = 1) {
+  if (RS.mode === 'whiteboard') { if (look.baby) { drawChalkEmote(ctx, em, t, u, -100, 30, dir); return; } const hs = look.head ?? 1, hy = -330 - (hs - 1) * 92; drawChalkEmote(ctx, em, t, u, hy - 90 * hs, hy, dir); return; }
   if (look.baby) { drawEmote(ctx, em, t, u, -260, -70); return; }
   const hs = look.head ?? 1, hy = -330 - (hs - 1) * 110; drawEmote(ctx, em, t, u, hy - 140 * hs, hy);
 }
 const SET_PAN = 1.6;
 function drawBody(ctx: Ctx, look: Look, ch: CharacterName, st: CharState) {
-  if (RS.mode === 'whiteboard') drawDoodlePerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
 }
 const CROWD_CH: CharacterName[] = ['woman', 'man', 'kid', 'villager', 'elder', 'businessman', 'woman', 'man'];
 const CROWD_TOP = ['#F59C8E', '#7EA8F3', '#9FD8BA', '#FFD97A', '#C9C3F6', '#F3B37A', '#8FD3E8', '#E8A0C8'];
@@ -224,7 +226,7 @@ function drawCrowd(ctx: Ctx, F: Frame, sc: Scene, t: number) {
     const st: CharState = { pose, prevPose: pose, poseK: 1, expr: cr.emote && k % 2 === 0 ? (EMOTE_EXPR[cr.emote] as ExprName) : k % 3 ? 'happy' : 'talk', look: [dir, 0], blink: blink(t, k * .9), mouth: walking ? 0 : Math.abs(Math.sin(t * 9 + k)) * (k % 2), walkPhase: t * 9 + k * 1.7, walking, running: false, t: t + k };
     const s = base * (1 - .05 * (k % 3));
     ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s + (walking ? Math.abs(Math.sin(st.walkPhase)) * -6 : 0)); ctx.scale(s * dir, s); drawBody(ctx, look, ch, st); ctx.restore();
-    if (cr.emote && RS.mode === 'flat' && k % 2 === 0) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s, s); emoteOn(ctx, look, cr.emote, t + k, t - at - k * .3); ctx.restore(); }
+    if (cr.emote && (RS.mode === 'flat' || RS.mode === 'whiteboard') && k % 2 === 0) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s, s); emoteOn(ctx, look, cr.emote, t + k, t - at - k * .3, dir); ctx.restore(); }
   }
 }
 /** kursi/sofa (duduk) atau meja + laptop (mengetik); 'back' digambar di belakang tokoh, 'front' di depan */
@@ -254,7 +256,7 @@ function drawFace(ctx: Ctx, t: number, ph: number) {
 }
 function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const dur = sc.end - t0; const progress = clamp(lt / Math.max(.5, dur));
-  const anim = (a.anim ?? 'none') as string; const fn = PROPS_ALL[a.name ?? '']; if (!fn) return;
+  const anim = (a.anim ?? 'none') as string; const fn = PROPS_ALL[a.name ?? ''] ? propFn(a.name!) : undefined; if (!fn) return;
   let [x, y] = slotPos(F, a.slot, 'prop');
   let s = (a.size ?? 1) * F.u * (PROP_SIZE[a.name ?? ''] ?? .9), rot = a.rotate ?? 0, sx = a.flip ? -1 : 1, sy = 1, alpha = 1;
   switch (anim) {
@@ -362,7 +364,8 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
       // whiteboard: benda/tokoh "digambar" kiri→kanan oleh tangan berspidol
       const rs = a.enterAt ?? (sc.start + .1 + (auto++) * .85); const k = seg(t, rs, rs + .9);
       if (k <= 0) continue;
-      if (k < 1) {
+      const doorLead = sc.stage?.enterAt != null && a === sc.actors.find(q => q.kind === 'person');
+      if (k < 1 && !doorLead) {
         const [bx, by, bw, bh] = actorBox(F, a);
         ctx.save(); ctx.beginPath(); ctx.rect(bx - 20, by - 20, (bw + 40) * k, bh + 40); ctx.clip();
         if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc);
@@ -401,7 +404,9 @@ function fl_(ctx: Ctx, x: number, y: number) { line(ctx, `M${x},${y} L${-x},${y}
 
 // ===================== Set besar interaktif =====================
 /** pintu realistis (gaya flat, rumah & toko): ukuran, posisi gagang, waktu buka/tutup */
-function realDoor(st: StageSpec) { return RS.mode === 'flat' && (st.kind === 'house' || st.kind === 'store'); }
+function realDoor(st: StageSpec) { return (RS.mode === 'flat' || RS.mode === 'whiteboard') && (st.kind === 'house' || st.kind === 'store'); }
+/** benda: versi ikon sketchnote di gaya whiteboard bila ada */
+function propFn(name: string) { return (RS.mode === 'whiteboard' && WB_PROPS[name]) || PROPS_ALL[name]; }
 function doorGeom(F: Frame, st: StageSpec) { const [x, y] = stageDoor(F, st); const k = F.u * (st.small ? .8 : 1); const w = (st.kind === 'store' ? 290 : 260) * k, h = 560 * k; const hand = st.side === 'left' ? 1 : -1; return { x, y, w, h, hand, hx: x + hand * w * .32 }; }
 function doorState(st: StageSpec, t: number) {
   if (st.enterAt == null) return { open: 0, handle: 0 }; const u = t - st.enterAt;
@@ -431,6 +436,7 @@ function drawRealDoor(ctx: Ctx, F: Frame, st: StageSpec, t: number, col: string)
 function stageDoor(F: Frame, st: StageSpec): [number, number] { const x = st.side === 'left' ? F.W * (st.small ? .25 : .32) : F.W * (st.small ? .75 : .68); return [x, F.floor]; }
 /** rumah berpintu, toko bertulisan, kapal (bahtera), gua, gubuk — tokoh bisa berjalan ke pintunya lalu masuk */
 function drawStage(ctx: Ctx, F: Frame, st: StageSpec, t: number) {
+  if (RS.mode === 'whiteboard' && realDoor(st)) { drawSketchStage(ctx, F, st, t); return; }
   const [dx, fy] = stageDoor(F, st); const u = F.u; const stick = RS.mode === 'whiteboard' || stickLineBg();
   const open = st.enterAt != null ? easeIO(seg(t, st.enterAt + .6, st.enterAt + 1.1)) : 0;
   const rd = realDoor(st); const W = Math.min((st.kind === 'ark' ? 980 : rd ? 820 : 760) * u, F.W * (st.kind === 'ark' ? .9 : st.small ? .45 : rd ? .7 : .6)), H = rd ? (st.kind === 'house' ? 1150 : 980) * u * (st.small ? .8 : 1) : (st.kind === 'ark' ? 720 : 760) * u * (F.v ? .85 : 1) * (st.small ? .85 : 1); const x0 = dx - W / 2;
@@ -477,6 +483,50 @@ function drawStage(ctx: Ctx, F: Frame, st: StageSpec, t: number) {
     }
   }
 }
+
+/** whiteboard: rumah / toko sketsa — dinding berarsir bata, atap berarsir, cerobong berasap, pintu berengsel terbuka */
+function drawSketchStage(ctx: Ctx, F: Frame, st: StageSpec, t: number) {
+  const D = doorGeom(F, st); const { open, handle } = doorState(st, t); const u = F.u; const house = st.kind === 'house';
+  const W = Math.min(720 * u, F.W * .6), H = (house ? 1000 : 900) * u * (st.small ? .8 : 1); const x0 = D.x - W / 2, fy = D.y;
+  const c1 = accI(house ? 0 : 1), c2 = accI(house ? 6 : 3);
+  withT(ctx, 0, 0, 0, 1, () => {
+    if (house) {
+      const wt = fy - H * .62;
+      shape(ctx, `M${x0},${fy} L${x0 + W},${fy} L${x0 + W},${wt} L${x0},${wt}Z`, null, 7);
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 4; c++) { const bx = x0 + 30 * u + c * W / 4 + (r % 2) * 50 * u, by = wt + 60 * u + r * 70 * u; if (Math.abs(bx + 40 * u - D.x) > D.w * .8 && bx + 80 * u < x0 + W) pen(ctx, `M${bx},${by} l${70 * u},0 l0,${30 * u}`, 3); }
+      pen(ctx, `M${x0 + W * .7},${fy - H * .82} L${x0 + W * .7},${fy - H * 1.02} L${x0 + W * .82},${fy - H * 1.02} L${x0 + W * .82},${fy - H * .74}`, 7);
+      for (let i = 0; i < 3; i++) { const k = (t * .35 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= 1 - k; pen(ctx, `M${x0 + W * .76 + Math.sin(k * 6 + i) * 30 * u},${fy - H * 1.06 - k * 260 * u} m-${40 * u},0 a${40 * u * (1 + k)},${30 * u * (1 + k)} 0 1,0 ${80 * u},0 a${40 * u * (1 + k)},${30 * u * (1 + k)} 0 1,0 -${80 * u},0`, 4); ctx.restore(); }
+      shape(ctx, `M${x0 - 60 * u},${wt + 10 * u} L${D.x - (D.x - (x0 + W / 2))},${fy - H} L${x0 + W + 60 * u},${wt + 10 * u}Z`, c1, 7, 14, 30);
+      const wx = D.hand > 0 ? x0 + W * .62 : x0 + W * .1; const wy = wt + 110 * u, ww = W * .28, wh = 230 * u;
+      shape(ctx, `M${wx},${wy} l${ww},0 l0,${wh} l${-ww},0Z`, null, 6); hatch(ctx, `M${wx},${wy} l${ww},0 l0,${wh} l${-ww},0Z`, accI(1), 26 * u, -40, 3);
+      pen(ctx, `M${wx + ww / 2},${wy} l0,${wh} M${wx},${wy + wh / 2} l${ww},0`, 5); shape(ctx, `M${wx - 14 * u},${wy + wh} l${ww + 28 * u},0 l${-12 * u},${46 * u} l${-ww - 4 * u},0Z`, c2, 5, 10);
+      for (let i = 0; i < 4; i++) pen(ctx, `M${wx + 20 * u + i * ww / 4},${wy + wh} q${-10 * u},${-40 * u} ${10 * u},${-56 * u} m0,0 a${10 * u},${10 * u} 0 1,1 0.1,0`, 4, accI(i % 2 ? 5 : 0));
+    } else {
+      const top = fy - H * .72, bh = 160 * u;
+      shape(ctx, `M${x0},${fy} L${x0 + W},${fy} L${x0 + W},${top} L${x0},${top}Z`, null, 7);
+      shape(ctx, `M${x0 - 20 * u},${top - bh} L${x0 + W + 20 * u},${top - bh} L${x0 + W + 20 * u},${top} L${x0 - 20 * u},${top}Z`, null, 7);
+      let d = `M${x0 - 30 * u},${top + 10 * u}`; const n = 8; for (let i = 0; i < n; i++) d += ` q${(W + 60 * u) / n / 2},${70 * u} ${(W + 60 * u) / n},0`; d += ` L${x0 + W + 30 * u},${top - 20 * u} L${x0 - 30 * u},${top - 20 * u}Z`; shape(ctx, d, c1, 6, 14, 90);
+      ctx.save(); ctx.font = `400 ${bh * .62}px "Permanent Marker", "Patrick Hand", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const txt = (st.text ?? 'TOKO').toUpperCase().slice(0, 16); const sc2 = Math.min(1, (W - 40 * u) / Math.max(1, ctx.measureText(txt).width)); ctx.translate(D.x, top - bh * .5); ctx.scale(sc2, sc2); ctx.rotate(-.02); ctx.fillStyle = accI(0); ctx.fillText(txt, 0, 0); ctx.restore();
+      const wx = D.hand > 0 ? x0 + 40 * u : D.x + D.w * .75, ww = W * .5 - D.w * .5 - 80 * u;
+      shape(ctx, `M${wx},${top + 140 * u} l${ww},0 l0,${H * .38} l${-ww},0Z`, null, 6); for (let r = 1; r < 3; r++) pen(ctx, `M${wx},${top + 140 * u + r * H * .127} l${ww},0`, 4);
+      for (let i = 0; i < 3; i++) shape(ctx, `M${wx + 30 * u + i * ww / 3},${top + 140 * u + H * .127} l${50 * u},0 l0,${-70 * u} l${-50 * u},0Z`, accI(i + 1), 4, 9);
+    }
+    // pintu: lubang gelap berarsir rapat + daun pintu berputar di engsel
+    const L0 = D.x - D.w / 2, T = D.y - D.h;
+    pen(ctx, `M${L0 - 16 * u},${fy} L${L0 - 16 * u},${T - 16 * u} L${L0 + D.w + 16 * u},${T - 16 * u} L${L0 + D.w + 16 * u},${fy}`, 8);
+    const hole = `M${L0},${fy} L${L0},${T} L${L0 + D.w},${T} L${L0 + D.w},${fy}Z`;
+    blank(ctx, hole); if (open > 0) { ctx.save(); ctx.globalAlpha *= open; hatch(ctx, hole, WBP.ink, 9, 60, 3); ctx.restore(); }
+    const a = open * Math.PI * .47, hinge = D.x - D.hand * D.w / 2, free = hinge + D.hand * D.w * Math.cos(a), sq = D.h * .07 * Math.sin(a);
+    const Pp = (fx: number, fy2: number) => [lerp(hinge, free, fx), lerp(T, T + sq, fx) + fy2 * (D.h - lerp(0, 2 * sq, fx))];
+    const quad = (x0q: number, y0: number, x1: number, y1: number) => { const q = [Pp(x0q, y0), Pp(x1, y0), Pp(x1, y1), Pp(x0q, y1)]; return `M${q.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}Z`; };
+    shape(ctx, quad(0, 0, 1, 1), c2, 7, 18, 70);
+    pen(ctx, quad(.16, .08, .84, .44), 4); pen(ctx, quad(.16, .54, .84, .92), 4);
+    if (open < .6) { const [hx, hy] = Pp(.84, .52); withT(ctx, hx, hy, 32 * handle * D.hand, u * (1 - open * .5), () => { shape(ctx, 'M14,0 A14,14 0 1,1 13.9,0Z', null, 4); pen(ctx, `M0,0 L${-D.hand * 46},0`, 10); }); }
+    if (open > .3) { ctx.save(); ctx.globalAlpha *= open; pen(ctx, `M${D.x - D.w * .4},${fy + 30 * u} l${-50 * u},${30 * u} M${D.x},${fy + 34 * u} l0,${40 * u} M${D.x + D.w * .4},${fy + 30 * u} l${50 * u},${30 * u}`, 4, accI(3)); ctx.restore(); }
+  });
+}
+/** kotak (layar) bangunan stage untuk animasi gambar tangan */
+function stageBox(F: Frame, st: StageSpec): [number, number, number, number] { const D = doorGeom(F, st); const W = Math.min(720 * F.u, F.W * .6), H = (st.kind === 'house' ? 1000 : 900) * F.u * (st.small ? .8 : 1) * (st.kind === 'house' ? 1.12 : 1.2); return [D.x - W / 2 - 70 * F.u, D.y - H, W + 140 * F.u, H + 40 * F.u]; }
 
 // ===================== Frame lengkap + transisi =====================
 /** Judul besar (hook) di atas: "BARIS KECIL|BARIS BESAR" — huruf tebal membulat, garis gelap, bayangan, muncul memantul. */
@@ -570,7 +620,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -584,7 +634,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
       }
       else {
         act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character');
-        if (plan.style && plan.style !== 'flat') act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
+        if (plan.style && plan.style !== 'flat' && plan.style !== 'whiteboard') act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
         act.emote = (EMOTES as readonly string[]).includes(a.emote) ? a.emote : undefined; if (a.emoteAt != null && isFinite(+a.emoteAt)) act.emoteAt = +a.emoteAt;
         act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
@@ -645,11 +695,11 @@ function boardLayout(F: Frame, n: number) {
   return Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols); let col = i % cols; if (row % 2) col = cols - 1 - col; return { x: col * (F.W + gx), y: row * (F.H * .82 + gy), row, col }; });
 }
 function wbTimeline(sc: Scene) {
-  const t0 = sc.start + .6; let auto = 0; const times = new Map<Actor, number>();
+  const t0 = sc.start + (sc.wbSet || sc.stage ? 1.05 : .6); let auto = 0; const times = new Map<Actor, number>();
   const order = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => (p.a.kind === 'person' ? 0 : 1) - (q.a.kind === 'person' ? 0 : 1) || p.i - q.i);
   for (const { a } of order) times.set(a, a.enterAt != null ? Math.max(a.enterAt, t0) : t0 + (auto++) * .95);
   const last = Math.max(t0, ...Array.from(times.values())) + .95;
-  const kw = sc.keyword ? Math.min(Math.max(sc.keywordAt ?? last, t0), sc.end - 1.2) : 0;
+  const kw = sc.keyword ? Math.max(t0, Math.min(Math.max(sc.keywordAt ?? last, t0), sc.end - 2.1)) : 0;
   return { times, kw };
 }
 function bez(p0: number[], p1: number[], p2: number[], k: number) { return [(1 - k) * (1 - k) * p0[0] + 2 * (1 - k) * k * p1[0] + k * k * p2[0], (1 - k) * (1 - k) * p0[1] + 2 * (1 - k) * k * p1[1] + k * k * p2[1]]; }
@@ -669,7 +719,7 @@ function drawKeyword(ctx: Ctx, F: Frame, text: string, k: number, colorIdx: numb
   return [x0 + tw * k, y + Math.sin(k * 40) * size * .25];
 }
 function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
-  const F = frameOf(plan.orientation); const S = plan.scenes; const L = boardLayout(F, S.length);
+  const F = frameOf(plan.orientation); const S = plan.scenes; const L = boardLayout(F, S.length); WBT.t = t;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
   const cur = S[i];
   // kamera: geser dari area sebelumnya ke area sekarang (pelan–cepat–pelan)
@@ -687,7 +737,7 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   ctx.save(); ctx.fillStyle = WBP.board; ctx.fillRect(0, 0, F.W, F.H);
   ctx.translate(F.W / 2, F.H / 2); ctx.scale(z, z); ctx.translate(-cx, -cy);
   boardSmudges(ctx, L, F);
-  let pen: [number, number] | null = null; let eraser: [number, number] | null = null;
+  let pen: [number, number] | null = null; let eraser: [number, number] | null = null; let pen_: [number, number] | null = null;
   const toScreen = (x: number, y: number): [number, number] => [(x - cx) * z + F.W / 2, (y - cy) * z + F.H / 2];
   // hanya area papan yang terlihat kamera yang digambar (video panjang tetap cepat)
   const vw = F.W / 2 / z, vh = F.H / 2 / z;
@@ -713,17 +763,28 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
     // penghapus menyapu area ini menjelang adegan berikutnya
     const nx = S[j + 1]; let ek = -1;
     if (nx?.wbFx === 'erase') { ek = seg(t, nx.start - .8, nx.start - .1); if (ek > 0) { ctx.beginPath(); ctx.rect(F.W * ek * 1.1 - 60, -F.H, F.W * 3, F.H * 3); ctx.clip(); } }
+    // latar sketsa / rumah-toko digambar dulu, baru tokoh & benda
+    const bk = seg(t, sc.start + .1, sc.start + .95);
+    if (sc.stage && bk > 0) { const [bx, by, bw, bh] = stageBox(F, sc.stage); ctx.save(); if (bk < 1) { ctx.beginPath(); ctx.rect(bx, by, bw * bk, bh); ctx.clip(); } drawStage(ctx, F, sc.stage, t); ctx.restore();
+      wbPen(ctx, `M${F.W * .02},${F.floor + 6} Q${F.W * .5},${F.floor + 14} ${F.W * .98},${F.floor + 4}`, 6);
+      if (bk < 1) { const zig = Math.abs(((bk * 6) % 2) - 1); pen_ = toScreen(ox + bx + bw * bk, oy + by + bh * (.1 + .8 * zig)); } }
+    else if (sc.wbSet && bk > 0) { const p = drawWbSet(ctx, F, sc.wbSet, bk, t); if (p) pen_ = toScreen(ox + p[0], oy + p[1]); }
+    if (sc.crowd && t > sc.start + 1) drawCrowd(ctx, F, sc, t);
     for (const a of sc.actors) {
       const rs = times.get(a)!; const k = seg(t, rs, rs + .9); if (k <= 0) continue;
       if (a.exitAt != null && t > a.exitAt && a.anim !== 'vanish') continue;
-      if (k < 1) {
+      const doorLead = sc.stage?.enterAt != null && a === sc.actors.find(q => q.kind === 'person');
+      if (k < 1 && !doorLead) {
         const [bx, by, bw, bh] = actorBox(F, a);
         ctx.save(); ctx.beginPath(); ctx.rect(bx - 20, by - 20, (bw + 40) * k, bh + 40); ctx.clip();
         if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc); ctx.restore();
         const zig = Math.abs(((k * 7) % 2) - 1); pen = toScreen(ox + bx + bw * k, oy + by + bh * (.15 + .7 * zig));
       } else { if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc); }
     }
-    if (sc.keyword && t >= kw) { const k = seg(t, kw, kw + 1.0); const tip = drawKeyword(ctx, F, sc.keyword, k, j, t); if (k < 1) pen = toScreen(ox + tip[0], oy + tip[1]); }
+    if (sc.keyword && t >= kw) { const k = seg(t, kw, kw + 1.0); const tip = drawKeyword(ctx, F, sc.keyword, k, j, t); if (k < 1) pen = toScreen(ox + tip[0], oy + tip[1]);
+      const ak = seg(t, kw + .85, kw + 1.35); if (ak > 0) { const tp = wbAnnotate(ctx, F, sc, ak, j, t); if (tp) pen = toScreen(ox + tp[0], oy + tp[1]); } }
+    for (const a of sc.actors) if (a.kind === 'person' && a.label) { const lk = seg(t, times.get(a)! + 1.0, times.get(a)! + 1.5); if (lk > 0 && !(a.exitAt != null && t > a.exitAt)) { const tp = wbPersonLabel(ctx, F, a, lk, j); if (tp) pen = toScreen(ox + tp[0], oy + tp[1]); } }
+    if (pen_) { pen = pen_; pen_ = null; }
     const dk = seg(t, sc.start + .9, sc.start + 2.2); if (dk > 0) chalkDoodles(ctx, F, j, dk, t);
     ctx.restore();
     if (ek > 0 && ek < 1) { // jejak hapusan + penghapus
@@ -1007,6 +1068,38 @@ function boardSmudges(ctx: Ctx, L: { x: number; y: number }[], F: Frame) {
   ctx.save(); for (let j = 0; j < L.length; j++) for (let i = 0; i < 3; i++) { const r = (n: number) => { const x = Math.sin((j * 7 + i) * 91.3 + n) * 43758.5; return x - Math.floor(x); };
     ctx.globalAlpha = (.05 + r(1) * .05) * (WBP.white ? .5 : 1); ctx.fillStyle = WBP.white ? '#B7BEC8' : '#9FB3A8'; ctx.beginPath(); ctx.ellipse(L[j].x + r(2) * F.W, L[j].y + r(3) * F.H, 160 + r(4) * 260, 60 + r(5) * 90, r(6) * 3, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
+}
+/** whiteboard: setelah kata kunci ditulis — lingkari benda atau tarik panah melengkung dari kata kunci ke tokoh/benda */
+function wbAnnotate(ctx: Ctx, F: Frame, sc: Scene, k: number, j: number, t: number): [number, number] | null {
+  const prop = sc.actors.find(a => a.kind === 'prop' && PROPS_ALL[a.name ?? '']), per = sc.actors.find(a => a.kind === 'person');
+  const col = accI(j + 2); const size = (F.v ? 118 : 96) * F.u; const ky = F.H * (F.v ? .2 : .14) + size * .8;
+  const useCircle = prop && (j % 2 === 0 || !per); const tgt = useCircle ? prop! : (per ?? prop); if (!tgt) return null;
+  const [bx, by, bw, bh] = actorBox(F, tgt); const cx = bx + bw / 2;
+  if (useCircle) { // lingkaran coretan (1¼ putaran) di sekeliling benda
+    const rx = bw * .58, ry = bh * .56, cy = by + bh / 2; const n = 40, tot = 1.2 * k; let d = ''; let last: [number, number] = [cx, cy];
+    for (let q = 0; q <= n; q++) { const a = -2.4 + tot * Math.PI * 2 * q / n; const r = 1 + .06 * Math.sin(q * .7 + j); const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; d += (q ? ' L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1); last = [x, y]; }
+    pen(ctx, d, 8, col); return k < 1 ? last : null;
+  }
+  const head = tgt.kind === 'person'; const p2: [number, number] = [cx + (cx < F.W / 2 ? 30 : -30) * F.u, head ? by + bh * .02 : by - 10 * F.u];
+  const p0: [number, number] = [F.W / 2 + (cx < F.W / 2 ? -1 : 1) * F.W * .12, ky]; if (p2[1] - p0[1] < 80 * F.u) return null;
+  const p1 = [(p0[0] + p2[0]) / 2 + (cx < F.W / 2 ? -1 : 1) * 120 * F.u, (p0[1] + p2[1]) / 2 - 40 * F.u];
+  let d = `M${p0[0]},${p0[1]}`; let tip = p0 as number[], pre = p0 as number[]; const n = 18;
+  for (let q = 1; q <= n; q++) { pre = tip; tip = bez(p0, p1, p2, k * q / n); d += ` L${tip[0].toFixed(1)},${tip[1].toFixed(1)}`; }
+  pen(ctx, d, 8, col);
+  if (k >= 1) { const ang = Math.atan2(tip[1] - pre[1], tip[0] - pre[0]), L2 = 44 * F.u; pen(ctx, `M${tip[0] - Math.cos(ang - .5) * L2},${tip[1] - Math.sin(ang - .5) * L2} L${tip[0]},${tip[1]} L${tip[0] - Math.cos(ang + .5) * L2},${tip[1] - Math.sin(ang + .5) * L2}`, 8, col); return null; }
+  return [tip[0], tip[1]];
+}
+/** whiteboard: label tulisan tangan (mis. "SUAMI", "BAYI") di samping kepala tokoh + panah kecil */
+function wbPersonLabel(ctx: Ctx, F: Frame, a: Actor, k: number, j: number): [number, number] | null {
+  const [bx, by, bw, bh] = actorBox(F, a); const cx = bx + bw / 2; const side = cx < F.W / 2 ? -1 : 1; const sz = (F.v ? 70 : 58) * F.u;
+  const lx = clamp(cx + side * bw * .42, sz * 2.2, F.W - sz * 2.2), ly = by + bh * .06; const txt = a.label!.toUpperCase();
+  ctx.save(); ctx.font = `400 ${sz}px "Patrick Hand", "Comic Sans MS", sans-serif`; const tw = ctx.measureText(txt).width; ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(lx - tw / 2 - 20, ly - sz, (tw + 40) * Math.min(1, k * 1.6), sz * 2); ctx.clip(); hand(ctx, txt, sz, lx, ly, accI(j + 4), -.04 * side); pen(ctx, `M${lx - tw / 2},${ly + sz * .5} Q${lx},${ly + sz * .62} ${lx + tw / 2},${ly + sz * .46}`, 5, accI(j + 4)); ctx.restore();
+  const ak = seg(k, .55, 1); if (ak <= 0) return [lx - tw / 2 + (tw + 40) * Math.min(1, k * 1.6), ly];
+  const p0 = [lx - side * tw * .2, ly + sz * .7], p2 = [cx + side * 70 * F.u, by + bh * .14], p1 = [(p0[0] + p2[0]) / 2, p0[1] + 10 * F.u];
+  let d = `M${p0[0]},${p0[1]}`; let tip = p0; for (let q = 1; q <= 10; q++) { tip = bez(p0, p1, p2, ak * q / 10); d += ` L${tip[0].toFixed(1)},${tip[1].toFixed(1)}`; } pen(ctx, d, 5, accI(j + 4));
+  if (ak >= 1) { pen(ctx, `M${p2[0] + side * 26 * F.u},${p2[1] - 8 * F.u} L${p2[0]},${p2[1]} L${p2[0] + side * 12 * F.u},${p2[1] - 28 * F.u}`, 5, accI(j + 4)); return null; }
+  return [tip[0], tip[1]];
 }
 let dust: any = null;
 function chalkDust(ctx: Ctx, F: Frame) {

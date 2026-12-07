@@ -44,7 +44,10 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - WAJIB: isi "keyword" pada minimal separuh adegan: 1–3 kata INTI dari kalimat itu, HURUF BESAR, boleh tanda seru/tanya (mis. "GAJI HABIS?!", "BOCOR", "TABUNG DULU"). Kata kunci ditulis tangan besar berwarna 3D.
 - Isi "connect": true bila adegan ini lanjutan/akibat dari adegan sebelumnya (minimal 40% adegan), maka ditarik panah dari area sebelumnya.
 - Pakai benda penjelas: arrow-up, arrow-down, check, cross, bulb, chart-up, chart-down, magnifier, clock, calendar.
-- Shot "close" dan "medium" jangan dipakai.`,
+- Shot "close" dan "medium" jangan dipakai.
+- Tokoh whiteboard berdesain sketsa sendiri: pakai youngman/youngwoman untuk pasangan muda/parenting/mahasiswa, toddler/baby untuk anak kecil, "carry" untuk menggendong, dan "emote" (kapur) untuk emosi.
+- Boleh isi "wbSet" (latar sketsa sederhana): home, bedroom, kitchen, office, school, hospital, park, street, village — sesuai tempat di kalimat. Kosongkan bila tidak jelas.
+- Tokoh keluar/masuk rumah atau toko → "stage": {"kind":"house"|"store","mode":"exit"|"enter"} (rumah sketsa, pintu dibuka dulu).`,
     sample: { orientation: 'vertical', duration: 6, style: 'whiteboard', scenes: [{ start: 0, end: 6, bg: 'plain', keyword: 'TABUNG DULU', actors: [
       { kind: 'person', character: 'woman', slot: 'right', pose: 'hold', holds: 'coin', expr: 'happy' },
       { kind: 'prop', name: 'piggy', slot: 'mid-left', size: .8 }] }] }, sampleT: 3.3,
