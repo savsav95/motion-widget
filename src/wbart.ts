@@ -103,8 +103,8 @@ function face(ctx: Ctx, st: CharState, L: Look) {
   if (L.glasses) pen(ctx, 'M23,-6 A15,15 0 1,1 23,-5.9 M55,-6 A13,13 0 1,1 55,-5.9 M23,-8 L29,-8 M-7,-10 L-60,-14', 4.5);
   if (L.beard) { const d = 'M-60,22 Q-44,92 16,92 Q62,86 70,26 Q44,50 14,48 Q-28,50 -60,22Z'; blank(ctx, d); hatch(ctx, d, hairCol(L.hairColor) ?? WBP.ink, 8, 70, 3); pen(ctx, d, 5); }
 }
-function dot(ctx: Ctx, x: number, y: number, r: number, col?: string) { ctx.save(); ctx.fillStyle = col ?? WBP.ink; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore(); }
-function spiral(x: number, y: number, r: number, turns = 2.2) { let d = `M${x},${y}`; const n = Math.round(turns * 16); for (let i = 1; i <= n; i++) { const a = i / 16 * Math.PI * 2, rr = r * i / n; d += ` L${(x + Math.cos(a) * rr).toFixed(1)},${(y + Math.sin(a) * rr).toFixed(1)}`; } return d; }
+export function dot(ctx: Ctx, x: number, y: number, r: number, col?: string) { ctx.save(); ctx.fillStyle = col ?? WBP.ink; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore(); }
+export function spiral(x: number, y: number, r: number, turns = 2.2) { let d = `M${x},${y}`; const n = Math.round(turns * 16); for (let i = 1; i <= n; i++) { const a = i / 16 * Math.PI * 2, rr = r * i / n; d += ` L${(x + Math.cos(a) * rr).toFixed(1)},${(y + Math.sin(a) * rr).toFixed(1)}`; } return d; }
 
 /** rambut di belakang kepala (panjang, bergelombang, kuncir, hantu) */
 function hairBack(ctx: Ctx, L: Look) {

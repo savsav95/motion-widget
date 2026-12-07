@@ -1,6 +1,7 @@
 /** Benda-benda per topik. Semua digambar berpusat di (0,0), lebar dasar ±400 px. */
 import { Ctx, C, sh, fl, rect, circ, ell, line, hl, withT, tube, rr, glyph, sparkle, blobPath, clamp, easeOut, seg } from './core';
 import { shade } from './character';
+import { RUMAH, RUMAH_SYN } from './props-home';
 
 export interface PropArgs { color?: string; progress: number; inside?: string; }
 type PropFn = (ctx: Ctx, t: number, a: PropArgs) => void;
@@ -287,8 +288,8 @@ const INDO: Record<string, PropFn> = {
 };
 
 /** Semua benda, dikelompokkan per topik (untuk prompt & galeri) */
-export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, indonesia: INDO, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
-export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, INDO, MITOS, HOROR, KESEHATAN, ALAM);
+export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, indonesia: INDO, rumah: RUMAH, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
+export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, INDO, RUMAH, MITOS, HOROR, KESEHATAN, ALAM);
 export const PROP_NAMES = Object.keys(PROPS_ALL);
 
 /** padanan nama benda dari AI (bahasa Indonesia/Inggris) → nama benda yang ada */
@@ -308,6 +309,7 @@ const PROP_SYN: Record<string, string> = {
   bintang: 'sparkle', star: 'sparkle', stars: 'sparkle', kaca: 'magnifier', search: 'magnifier', cari: 'magnifier', kaya: 'money-stack', rich: 'money-stack', hutang: 'receipt', debt: 'receipt', bill: 'receipt', tagihan: 'receipt',
   pil: 'pill', vitamin: 'pills', olahraga: 'dumbbell', gym: 'dumbbell', timbangan: 'scale', masker: 'mask', baju: 'jemuran', laundry: 'jemuran', galon: 'galon', gallon: 'galon', bola: 'globe', kristal: 'crystal-ball',
 };
+for (const [k, v] of Object.entries(RUMAH_SYN)) if (!(k in PROP_SYN)) PROP_SYN[k] = v;
 /** nama benda dari AI → nama yang ada, atau undefined (benda tidak dikenal TIDAK digambar sebagai "?") */
 export function matchProp(name: any): string | undefined {
   if (typeof name !== 'string') return; const n = name.toLowerCase().trim().replace(/[\s_]+/g, '-'); if (!n) return;

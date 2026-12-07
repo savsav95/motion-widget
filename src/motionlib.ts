@@ -6,6 +6,7 @@
 import { stickLineBg } from './core';
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle, tube } from './core';
 import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
+import { WB_HOME } from './wb-home';
 import { drawSketchPerson, drawChalkEmote, drawWbSet, WB_PROPS, WBT, WB_SETS, WbSetName, pen, pen as wbPen, shape, hatch, blank, hand, accI } from './wbart';
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
@@ -110,7 +111,7 @@ function slotPos(F: Frame, s: SlotName, kind: 'person' | 'prop'): [number, numbe
   if ((RS as any).map && (s === 'mid-left' || s === 'mid-right')) return [W * (s === 'mid-left' ? (v ? .2 : .13) : (v ? .8 : .87)), H * (v ? .29 : .4)];
   const p = T[s] ?? T.center; return [W * p[0], H * p[1]];
 }
-const PROP_SIZE: Record<string, number> = { motor: 1, gerobak: 1, mammoth: 1.1, dino: 1.1, fern: 1, 'candi-stupa': 1.3, 'candi-prambanan': 1.3, 'great-wall': 1.4, pyramid: 1.3, sphinx: 1.3, monas: 1.3, stonehenge: 1.3, colosseum: 1.3, pagoda: 1.2, moai: 1.1, 'gapura-bali': 1.3, 'taj-mahal': 1.3, eiffel: 1.3, castle: 1.3, plane: .75, ship: .9, 'sail-ship': .9, dragon: 1, house: 1, thought: .85, speech: .75, question: .8, exclaim: .8, sparkle: .9, 'big-tree': 1.2, tree: 1.1, mountain: 1.1, volcano: 1.1, 'magic-circle': 1.1, 'eyes-dark': 1.1, coffin: .9, statue: 1, tombstone: .9 };
+const PROP_SIZE: Record<string, number> = { sofa: 1.1, bed: 1.1, wardrobe: 1.05, fridge: 1.05, bookshelf: 1.05, door: 1.05, crib: 1.05, motor: 1, gerobak: 1, mammoth: 1.1, dino: 1.1, fern: 1, 'candi-stupa': 1.3, 'candi-prambanan': 1.3, 'great-wall': 1.4, pyramid: 1.3, sphinx: 1.3, monas: 1.3, stonehenge: 1.3, colosseum: 1.3, pagoda: 1.2, moai: 1.1, 'gapura-bali': 1.3, 'taj-mahal': 1.3, eiffel: 1.3, castle: 1.3, plane: .75, ship: .9, 'sail-ship': .9, dragon: 1, house: 1, thought: .85, speech: .75, question: .8, exclaim: .8, sparkle: .9, 'big-tree': 1.2, tree: 1.1, mountain: 1.1, volcano: 1.1, 'magic-circle': 1.1, 'eyes-dark': 1.1, coffin: .9, statue: 1, tombstone: .9 };
 const PROP_FOOT: Record<string, number> = { motor: 125, gerobak: 220, kipas: 232, galon: 200, mangkok: 140, mammoth: 190, dino: 180, fern: 200, 'cave-painting': 200, 'stone-wheel': 200, club: 230, spear: 260, 'stone-axe': 230, 'candi-stupa': 200, 'candi-prambanan': 200, 'great-wall': 200, pyramid: 200, sphinx: 200, monas: 200, stonehenge: 205, colosseum: 200, pagoda: 200, moai: 200, 'gapura-bali': 220, 'taj-mahal': 200, eiffel: 200, castle: 200, house: 180, car: 90, tree: 220, 'big-tree': 240, ship: 90, 'sail-ship': 130, mountain: 180, volcano: 180, tombstone: 230, coffin: 250, statue: 220, cannon: 170, flag: 240, tablet: 220, vase: 210, safe: 210, piggy: 180, 'money-stack': 130, coins: 82, gold: 100, bag: 200, candle: 210, skull: 150, doll: 240, 'medicine-bottle': 250, water: 220, scale: 200, dumbbell: 110, apple: 200, broccoli: 220, flower: 220, fire: 180, rock: 120, torch: 220, hourglass: 230, 'crystal-ball': 170, potion: 190, lamp: 90, raven: 230, 'ghost-sheet': 200, pocong: 250, laptop: 44, cup: 140, gift: 160, book: 150, calendar: 200, clock: 175, phone: 210, globe: 200 };
 
 // ===================== Tokoh =====================
@@ -406,7 +407,7 @@ function fl_(ctx: Ctx, x: number, y: number) { line(ctx, `M${x},${y} L${-x},${y}
 /** pintu realistis (gaya flat, rumah & toko): ukuran, posisi gagang, waktu buka/tutup */
 function realDoor(st: StageSpec) { return (RS.mode === 'flat' || RS.mode === 'whiteboard') && (st.kind === 'house' || st.kind === 'store'); }
 /** benda: versi ikon sketchnote di gaya whiteboard bila ada */
-function propFn(name: string) { return (RS.mode === 'whiteboard' && WB_PROPS[name]) || PROPS_ALL[name]; }
+function propFn(name: string) { return (RS.mode === 'whiteboard' && (WB_PROPS[name] || WB_HOME[name])) || PROPS_ALL[name]; }
 function doorGeom(F: Frame, st: StageSpec) { const [x, y] = stageDoor(F, st); const k = F.u * (st.small ? .8 : 1); const w = (st.kind === 'store' ? 290 : 260) * k, h = 560 * k; const hand = st.side === 'left' ? 1 : -1; return { x, y, w, h, hand, hx: x + hand * w * .32 }; }
 function doorState(st: StageSpec, t: number) {
   if (st.enterAt == null) return { open: 0, handle: 0 }; const u = t - st.enterAt;

@@ -1,0 +1,106 @@
+{
+ "orientation": "vertical",
+ "duration": 16,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4,
+   "bg": "livingroom",
+   "text": "Di ruang tamu ada TV dan sofa empuk.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "right",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "tv",
+     "slot": "mid-left",
+     "size": 0.8
+    },
+    {
+     "kind": "prop",
+     "name": "sofa",
+     "slot": "ground-right",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 4,
+   "end": 8,
+   "bg": "livingroom",
+   "text": "Ibu mencuci baju dengan mesin cuci.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "washing-machine",
+     "slot": "mid-right",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 8,
+   "end": 12,
+   "bg": "livingroom",
+   "text": "Ayah memasak di kompor dengan wajan.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "right",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "stove",
+     "slot": "mid-left",
+     "size": 0.8
+    },
+    {
+     "kind": "prop",
+     "name": "pan",
+     "slot": "mid-right",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 16,
+   "bg": "livingroom",
+   "text": "Adik menyapu lantai lalu mengepel.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "right",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "broom",
+     "slot": "mid-left",
+     "size": 0.8
+    },
+    {
+     "kind": "prop",
+     "name": "mop",
+     "slot": "mid-right",
+     "size": 0.8
+    }
+   ]
+  }
+ ]
+}
