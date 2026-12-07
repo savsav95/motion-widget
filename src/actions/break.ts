@@ -1,6 +1,6 @@
 // Aksi "break": gelas tersenggol tangan → jatuh dari meja → pecah di lantai (gerak lambat) → pecahan & genangan air.
 import { C, sh, fl, line, circ, ell, hl, withT, tube, clamp, lerp, easeIO, easeOut, easeBack, seg, rnd } from '../core';
-import { ActionDef, burst, sparkleAt, drop, IMPACT } from './kit';
+import { ActionDef, burst, sparkleAt, drop, IMPACT, wbFill } from './kit';
 
 const TABLE = 1180, EDGE = 760, FLOOR = 1720, GX = 640;
 const GLASS = 'M-62,-190 L62,-190 L50,0 L-50,0 Z';
@@ -8,7 +8,7 @@ const GLASS = 'M-62,-190 L62,-190 L50,0 L-50,0 Z';
 function bg(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = C.lav; ctx.fillRect(-3000, -3000, 7000, 7000);
   ctx.globalAlpha = .5; circ(ctx, 170, 400, 260, C.white, false); circ(ctx, 950, 700, 180, C.white, false); ctx.globalAlpha = 1;
-  sh(ctx, `M-3000,${FLOOR - 20} L4000,${FLOOR - 20} L4000,4000 L-3000,4000 Z`, C.cream2);
+  sh(ctx, `M-3000,${FLOOR - 20} L4000,${FLOOR - 20} L4000,4000 L-3000,4000 Z`, wbFill(C.cream2));
   fl(ctx, `M-3000,${FLOOR - 20} L4000,${FLOOR - 20} L4000,${FLOOR + 10} L-3000,${FLOOR + 10} Z`, C.sand2);
   sh(ctx, `M${EDGE - 90},${TABLE + 40} L${EDGE - 40},${TABLE + 40} L${EDGE - 50},${FLOOR - 10} L${EDGE - 80},${FLOOR - 10} Z`, C.brown2); // kaki meja
   sh(ctx, `M-3000,${TABLE} L${EDGE},${TABLE} Q${EDGE + 14},${TABLE} ${EDGE + 14},${TABLE + 14} L${EDGE + 14},${TABLE + 40} Q${EDGE + 14},${TABLE + 54} ${EDGE},${TABLE + 54} L-3000,${TABLE + 54} Z`, C.wood);

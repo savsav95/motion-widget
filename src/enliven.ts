@@ -15,7 +15,8 @@ import { matchProp } from './props';
 import { interactSfx, autoInteract } from './interact';
 import { emoteFor, EMOTE_EXPR } from './emote';
 import type { ExprName, CharacterName } from './character';
-import type { WbSetName } from './wbart';
+import { WB_SET_HAS, type WbSetName } from './wbart';
+import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -87,7 +88,10 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'stickman' || style === 'caveman' || style === 'flat' || style === 'whiteboard') {
     let stages = 0; const wbd = style === 'whiteboard';
     S.forEach(sc => {
-      if (sc.stage || stages >= Math.max(1, Math.ceil(S.length / 2))) return; const tx = textOf(plan, sc); let st: StageSpec | undefined;
+      if (sc.stage) return; const tx = textOf(plan, sc); let st: StageSpec | undefined;
+      // batas: setengah adegan — kecuali kalimat jelas menyebut masuk/keluar atau nama toko
+      const explicit = EXIT_RE.test(tx) || ENTER_RE.test(tx) || STORES.some(([re]) => re.test(tx));
+      if (stages >= Math.max(1, Math.ceil(S.length / 2)) && !(explicit && stages < Math.ceil(S.length * .75))) return;
       if (style === 'caveman') {
         if (/(bahtera|kapal|perahu)/i.test(tx)) st = { kind: 'ark' }; else if (/\bgua\b|\bgoa\b/i.test(tx)) st = { kind: 'cave' }; else if (/(gubuk|pondok|tempat tinggal|rumah)/i.test(tx)) st = { kind: 'hut' };
       } else {
@@ -140,11 +144,14 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     });
   }
 
+  // ---------- 1c. pekerjaan rumah: tokoh memakai barang (menyapu, memasak, nonton TV, tidur, ...) ----------
+  if (style === 'flat' || style === 'whiteboard') autoChores(plan, r);
+
   // ---------- 2. latar luas berjalan antar ruang ----------
   if (style !== 'whiteboard') {
     for (let i = 0; i < S.length - 1; i++) {
       const sc = S[i]; const lead = firstPerson(sc);
-      if (sc.set || sc.stage || sc.crowd || !lead || lead.shot === 'close' || r() > .5) continue;
+      if (sc.set || sc.stage || sc.crowd || !lead || lead.chore || lead.shot === 'close' || r() > .5) continue;
       const set = SETS.find(x => x.rooms.includes(sc.bg)); if (!set || set.rooms.length < 2) continue;
       if (style === 'caveman' && !set.rooms.includes('cave') && !set.rooms.includes('forest')) continue;
       let room = set.rooms.indexOf(sc.bg); const n = r() < .55 ? 2 : 3;
@@ -152,7 +159,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
       if (!sc.camera || sc.camera === 'static') { sc.camera = 'dolly-in'; sc.focus = lead.slot; } // kamera mendekat dulu ke tokoh
       let prev = sc, prevLead = lead; let used = 1;
       for (let j = 1; j < n && i + j < S.length; j++) {
-        const nx = S[i + j]; if (nx.set || nx.stage || nx.crowd || nx.actors.some(a => a.kind === 'person' && a.shot === 'close')) break;
+        const nx = S[i + j]; if (nx.set || nx.stage || nx.crowd || nx.actors.some(a => a.chore) || nx.actors.some(a => a.kind === 'person' && a.shot === 'close')) break;
         let to = set.rooms.indexOf(nx.bg);
         if (to < 0) { if (nx.bg !== 'plain') break; to = room + 1 < set.rooms.length ? room + 1 : room - 1; } // latar lain → set selesai
         nx.set = { rooms: set.rooms, from: room, to, outdoor: set.outdoor }; nx.bg = set.rooms[to];
@@ -176,7 +183,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   // ---------- 3. tokoh lebih banyak bergerak ----------
   S.forEach(sc => {
     const tx = textOf(plan, sc); const len = sc.end - sc.start;
-    for (const p of sc.actors.filter(a => a.kind === 'person')) {
+    for (const p of sc.actors.filter(a => a.kind === 'person' && !a.chore)) {
       const full = (p.shot ?? 'full') === 'full';
       const t0 = Math.max(p.enterAt ?? sc.start, sc.set && sc.set.from !== sc.set.to ? sc.start + 1.7 : sc.start);
       const want = POSE_WORDS.filter(([re, pz]) => re.test(tx) && (full || (pz !== 'sit' && pz !== 'type')) && !(style === 'caveman' && pz === 'type')).map(([, pz]) => pz);
@@ -223,8 +230,12 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     sc.camera = pick; last = pick;
   });
 
+  // ---------- 3c. benda yang sudah digambar latar (sofa di ruang tamu, kasur di kamar) tidak digambar dua kali ----------
+  S.forEach(sc => { const has = [...(BG_HAS[sc.bg] ?? []), ...(style === 'whiteboard' && sc.wbSet && !sc.bare ? WB_SET_HAS[sc.wbSet] ?? [] : [])];
+    if (has.length) sc.actors = sc.actors.filter(a => a.kind !== 'prop' || !has.includes(a.name ?? '') || sc.actors.filter(q => q.kind === 'prop').length === 1 && !sc.actors.some(q => q.kind === 'person')); });
+
   // ---------- 5b. (flat) tokoh muda untuk cerita keluarga muda, gendong bayi/balita, efek ekspresi ----------
-  if (style === 'flat' || style === 'whiteboard') flatPeople(plan, r);
+  if (style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut') flatPeople(plan, r);
 
   // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
   S.forEach(sc => {
@@ -233,7 +244,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   });
 
   // ---------- 7. adegan interaktif (jarum suntik ↔ lengan) ----------
-  if (style === 'flat' || style === 'papercut') autoInteractPlan(plan);
+  if (style === 'flat' || style === 'papercut' || style === 'whiteboard') autoInteractPlan(plan);
   return plan;
 }
 const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
@@ -254,6 +265,19 @@ const BG_SET: Partial<Record<string, WbSetName>> = { livingroom: 'home', kos: 'h
 const STOP = new Set('yang dan atau di ke dari untuk dengan pada ini itu juga akan sudah belum tidak bukan ada adalah karena jadi saat ketika lalu kemudian maka agar supaya bisa dapat harus sangat lebih paling kita kami kamu anda mereka dia ia saya aku semua banyak sedikit setiap para sebuah seorang satu dua tiga hanya masih lagi pun begitu seperti tapi tetapi namun jika kalau bila hal cara apa siapa mengapa kenapa bagaimana sering selalu kadang punya membuat menjadi buat oleh tentang sampai hingga antara sebelum sesudah setelah'.split(' '));
 const ROLE: [RegExp, string][] = [[/suami/i, 'Suami'], [/istri/i, 'Istri'], [/ayah/i, 'Ayah'], [/ibu/i, 'Ibu'], [/bayi/i, 'Bayi'], [/(balita|si kecil)/i, 'Si Kecil'], [/dokter/i, 'Dokter'], [/guru/i, 'Guru'], [/mahasiswa/i, 'Mahasiswa'], [/(bos|atasan)/i, 'Bos'], [/karyawan/i, 'Karyawan'], [/nenek/i, 'Nenek'], [/kakek/i, 'Kakek'], [/petani/i, 'Petani']];
 const ROLE_FIT: Record<string, string[]> = { Suami: ['man', 'youngman', 'businessman'], Ayah: ['man', 'youngman', 'businessman', 'elder'], Istri: ['woman', 'youngwoman', 'villager'], Ibu: ['woman', 'youngwoman', 'villager', 'elder'], Bayi: ['baby'], 'Si Kecil': ['toddler', 'kid'], Dokter: ['doctor'], Guru: ['man', 'woman', 'elder', 'youngwoman', 'youngman'], Mahasiswa: ['youngman', 'youngwoman'], Bos: ['businessman'], Karyawan: ['man', 'woman', 'youngman', 'youngwoman'], Nenek: ['elder'], Kakek: ['elder'], Petani: ['villager', 'man'] };
+/** kata kunci: angka/uang dulu, lalu kata benda (nama benda yang dikenal, bukan kata kerja ber-/me-/di-, bukan kata umum) */
+const WEAK = new Set('ruang ruangan tempat waktu kali orang hari benar bagian sesuatu semuanya sendiri banyak sekali hanya memang mulai cukup tetap terus pernah selalu mungkin biasanya akhirnya ternyata justru bahkan apalagi padahal sehingga ketika saat lain baru lama'.split(' '));
+const VERB = /^(me[mnr]?|meng|meny|ber|ter|di|per|ke)[a-z]{3,}(kan|i|an)?$|^[a-z]+(kan|nya)$/;
+function pickKeyword(tx: string): string | undefined {
+  const num = tx.match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)?)/i);
+  if (num && /\d/.test(num[0])) return num[0].trim();
+  const ws = tx.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => w.length > 3 && !STOP.has(w.toLowerCase()) && !WEAK.has(w.toLowerCase()));
+  let best: string | undefined, bs = -99;
+  ws.forEach((w, i) => { const lw = w.toLowerCase(); const m = matchProp(lw);
+    let sc = Math.min(w.length, 9) * .4 + (m && m !== 'question' ? 6 : 0) + (VERB.test(lw) && !(m && m !== 'question') ? -5 : 0) + (/^[A-Z]/.test(w) && i > 0 ? 2 : 0) + i * .05;
+    if (sc > bs) { bs = sc; best = w; } });
+  return best;
+}
 function enlivenWhiteboard(plan: Plan, r: R) {
   const S = plan.scenes; let fx = 0; let prev: WbSetName | undefined; const named = new Set<string>();
   S.forEach((sc, i) => {
@@ -263,8 +287,7 @@ function enlivenWhiteboard(plan: Plan, r: R) {
     if (!sc.wbSet) { let set: WbSetName | undefined = BG_SET[sc.bg]; if (!set) for (const [re, v] of WB_SET_RULES) if (re.test(tx)) { set = v; break; }
       if (!set && prev && r() < .5) set = prev; const busy = sc.actors.filter(a => a.kind === 'prop').length >= 3; if (set && !busy) sc.wbSet = set; prev = set ?? prev; }
     // kata kunci tulisan tangan di setiap kalimat (bila Gemini tidak mengisi)
-    if (!sc.keyword && tx) { const ws = tx.replace(/[^\p{L}\p{N}\s%-]/gu, ' ').split(/\s+/).filter(w => w.length > 3 && !STOP.has(w.toLowerCase()));
-      const w = ws.sort((a, b) => (/\d/.test(b) ? 9 : 0) + b.length - (/\d/.test(a) ? 9 : 0) - a.length)[0]; if (w) sc.keyword = (w.toUpperCase() + (/\?\s*$/.test(tx) ? '?' : /!\s*$/.test(tx) ? '!' : '')).slice(0, 18); }
+    if (!sc.keyword && tx) { const w = pickKeyword(tx); if (w) sc.keyword = (w.toUpperCase() + (/\?\s*$/.test(tx) ? '?' : /!\s*$/.test(tx) ? '!' : '')).slice(0, 18); }
     // label peran di samping kepala tokoh (sekali per peran)
     for (const [re, name] of ROLE) { if (named.has(name) || !re.test(tx)) continue; const p = sc.actors.find(a => a.kind === 'person' && !a.label && (ROLE_FIT[name] ?? []).includes(a.character ?? 'man')); if (p) { p.label = name; named.add(name); } }
   });
@@ -303,6 +326,43 @@ function enlivenKinetic(plan: Plan, r: R) {
   return plan;
 }
 
+// ===================== pekerjaan rumah (tokoh memakai barang) =====================
+const BG_HAS: Partial<Record<string, string[]>> = { livingroom: ['sofa', 'window'], bedroom: ['bed', 'window'], kos: ['bed'], kitchen: ['window'], classroom: ['blackboard'], hospital: ['window'] };
+const CHORE_RULES: [RegExp, ChoreName][] = [
+  [/(mencuci piring|cuci piring|nyuci piring|mencuci gelas|cuci gelas)/i, 'dishes'],
+  [/(mencuci (baju|pakaian)|nyuci (baju|pakaian)|cuci baju|mesin cuci|cucian kotor)/i, 'washer'],
+  [/(menjemur|jemuran|\bjemur\b|dijemur)/i, 'hang'],
+  [/(menyetrika|nyetrika|setrika|disetrika)/i, 'iron'],
+  [/(mengepel|ngepel|\bdipel\b|pel lantai)/i, 'mop'],
+  [/(menyapu|nyapu|\bsapu\b|disapu|bersih-bersih rumah|membersihkan rumah|membersihkan lantai)/i, 'sweep'],
+  [/(memasak|\bmasak\b|menggoreng|menumis|dimasak|masakan|di dapur|menyiapkan makan)/i, 'cook'],
+  [/(menonton (tv|televisi|sinetron|film|berita)|nonton (tv|televisi|sinetron|film|berita)|di depan (tv|televisi)|rebahan di sofa|santai di sofa|duduk di sofa)/i, 'tv'],
+  [/(\btidur\b|tertidur|terlelap|rebahan di kasur|berbaring di kasur|istirahat malam)/i, 'sleep'],
+];
+const NO_SLEEP = /(tidak bisa tidur|tak bisa tidur|gak bisa tidur|susah tidur|sulit tidur|insomnia|begadang|kurang tidur|bangun tidur|terbangun|sebelum tidur|jam tidur|pola tidur|waktu tidur|kamar tidur|bangun)/i;
+function autoChores(plan: Plan, r: R) {
+  let n = 0; const max = plan.scenes.length; let prev: ChoreName | undefined;
+  plan.scenes.forEach(sc => {
+    if (n >= max || sc.stage || sc.interact || (sc.set && sc.set.from !== sc.set.to)) return; const tx = textOf(plan, sc); if (sc.end - sc.start < 1.8) return;
+    let ch: ChoreName | undefined; for (const [re, c] of CHORE_RULES) if (re.test(tx)) { if (c === 'sleep' && NO_SLEEP.test(tx)) continue; ch = c; break; }
+    if (!ch) return;
+    const ps = sc.actors.filter(a => a.kind === 'person'); const p = ps.find(a => !a.carry && !['baby', 'toddler', 'ghost'].includes(a.character ?? '') && (a.shot ?? 'full') !== 'close'); if (!p || p.chore) return;
+    p.chore = ch; p.shot = 'full'; p.holds = undefined; p.pose = 'idle'; p.events = (p.events ?? []).filter(e => !e.pose); p.emote = ch === 'sleep' ? undefined : p.emote; if (ch === 'sleep') p.expr = 'sleepy';
+    if (p.anim && p.anim !== 'none' && p.anim !== 'pop' && !String(p.anim).startsWith('walk-in')) p.anim = 'none';
+    // perabot pekerjaan ini sudah digambar → buang benda kembarannya; tokoh di kiri bila perabot di depannya
+    const dup = CHORE_PROPS[ch]; sc.actors = sc.actors.filter(a => a.kind !== 'prop' || !dup.includes(a.name ?? ''));
+    if (ch === 'sleep') { p.slot = 'center'; p.flip = r() < .5; p.size = Math.min(p.size ?? 1, .9); for (const q of ps) if (q !== p) q.slot = q.slot === 'left' ? 'left' : 'right'; }
+    else if (CHORE_WIDE.has(ch)) { p.slot = 'left'; p.flip = false; p.size = Math.min(p.size ?? 1, .85);
+      sc.actors = sc.actors.filter(a => a === p || a.kind === 'person' || a.slot.startsWith('top') || side(a.slot) === 'L');
+      for (const q of ps) if (q !== p) { q.slot = 'right'; q.size = Math.min(q.size ?? 1, .8); } }
+    if ((ch === 'tv' && /livingroom|kos/.test(sc.bg)) || (ch === 'sleep' && /bedroom|kos/.test(sc.bg)) || ((ch === 'tv' && sc.wbSet === 'home') || (ch === 'sleep' && sc.wbSet === 'bedroom') || (/cook|dishes|washer|iron/.test(ch) && sc.wbSet === 'kitchen'))) sc.bare = true;
+    if (sc.camera === 'orbit' || sc.camera === 'zoom-fast') sc.camera = 'dolly-in';
+    plan.sfx = plan.sfx ?? []; const t0 = sc.start + .4;
+    if (prev !== ch) { const SF: Partial<Record<ChoreName, string>> = { sweep: 'whoosh-soft', mop: 'whoosh-soft', cook: 'whoosh', iron: 'pop', tv: 'tick', hang: 'whoosh-soft', washer: 'pop', dishes: 'pop' }; const nm = SF[ch]; if (nm) plan.sfx.push({ t: t0, name: nm as any, gain: .4 }); }
+    prev = ch; n++;
+  });
+}
+
 // ===================== adegan interaktif otomatis =====================
 function autoInteractPlan(plan: Plan) {
   const S = plan.scenes;
@@ -314,7 +374,7 @@ function autoInteractPlan(plan: Plan) {
 
 // ===================== tokoh (flat): usia, gendongan, efek ekspresi =====================
 const YOUNG_RE = /(suami|istri|pasangan|pengantin|menikah|pernikahan|rumah tangga|parenting|pola asuh|orang tua baru|ayah muda|ibu muda|mama muda|papa muda|bayi|balita|anak pertama|si kecil|pacar|pacaran|mahasiswa|kuliah|kampus|anak muda|remaja|gen ?z|milenial|fresh graduate|lulusan baru|kerja pertama|first jobber|anak kos)/i;
-const BABY_RE = /(bayi|newborn|menyusui|asi\b|menimang|bayinya|si bayi)/i;
+const BABY_RE = /(bayi|newborn|menyusui|\basi\b|menimang|bayinya|si bayi)/i;
 const CARRY_KID_RE = /(menggendong|gendong|digendong|memangku)\s+(anak|balita|si kecil|adik|putra|putri)/i;
 const TODDLER_RE = /(balita|si kecil|batita|anak kecil|anak usia \d|anaknya yang masih kecil)/i;
 const WITH_ALL_RE = /(mereka|keduanya|semua|bersama|pasangan|suami istri|orang tua)/i;

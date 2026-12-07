@@ -5,7 +5,7 @@
  */
 import { stickLineBg } from './core';
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle, tube } from './core';
-import { BG, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
+import { BG, BGX, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { WB_HOME } from './wb-home';
 import { drawSketchPerson, drawChalkEmote, drawWbSet, WB_PROPS, WBT, WB_SETS, WbSetName, pen, pen as wbPen, shape, hatch, blank, hand, accI } from './wbart';
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
@@ -18,8 +18,9 @@ import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, mapLabel
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle } from './styles';
-import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords } from './interact';
+import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
 import { EMOTES, EmoteName, EMOTE_EXPR, drawEmote } from './emote';
+import { CHORES, ChoreName, CHORE_POSE, ChoreEnv, choreBack, choreFront, drawSleep } from './chores';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -61,6 +62,7 @@ export interface Actor {
   /** tulisan nama di bawah benda (mis. "MAJAPAHIT") */ label?: string;
   /** person (flat): efek ekspresi di kepala (asap, menangis, bom marah, ...) */ emote?: EmoteName; emoteAt?: number;
   /** person (flat): menggendong bayi/balita */ carry?: 'baby' | 'toddler';
+  /** person (flat/whiteboard): pekerjaan rumah memakai barang (menyapu, mengepel, menyetrika, memasak, nonton TV, tidur, menjemur, mencuci) */ chore?: ChoreName; choreAt?: number;
 }
 /** latar luas: beberapa ruang bersambung; kamera bergeser dari ruang "from" ke "to" sambil tokoh berjalan */
 export interface WideSet { rooms: BgName[]; from: number; to: number; fromX?: number; outdoor?: boolean; }
@@ -74,6 +76,7 @@ export interface Scene {
   /** latar luas bersambung */ set?: WideSet;
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
   /** whiteboard: latar sketsa sederhana (rumah, kantor, taman, …) */ wbSet?: WbSetName;
+  /** perabot besar latar (sofa/kasur) disembunyikan — tokoh memakai perabotnya sendiri */ bare?: boolean;
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
   /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
   /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
@@ -128,7 +131,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
 
 function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
-  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && (RS.mode === 'flat' || RS.mode === 'whiteboard') && !look.baby) look.carry = a.carry;
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && (RS.mode === 'flat' || RS.mode === 'whiteboard' || RS.mode === 'paper' || (RS.mode === 'stick' && !RS.cave)) && !look.baby) look.carry = a.carry;
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
   const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.15 : 1);
@@ -174,21 +177,35 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
     if (k > 0) { x = lerp(x, door[0], easeIO(Math.min(1, k * 1.25))); if (k < .8) { st.pose = 'walk'; st.walking = true; st.poseK = 1; } flip = door[0] > slotPos(F, a.slot, 'person')[0] ? 1 : -1; enterK = seg(t, e0 + 1.0, e0 + 1.6); s *= 1 - .18 * enterK; y -= 40 * F.u * enterK; if (sc.stage!.kind === 'ark') y -= 300 * F.u * (F.v ? .85 : 1) * easeIO(Math.min(1, k * 1.25)); }
     if (enterK >= 1) return;
   }
+  // pekerjaan rumah: pose khusus + perabot/alat di sekitar tokoh
+  const c0 = a.choreAt ?? t0 + (an.startsWith('walk-in') ? 1.2 : 0);
+  const chore = a.chore && (RS.mode === 'flat' || RS.mode === 'whiteboard') && shot === 'full' && !doorClip && enterK === 0 && !(pan >= 0 && pan < 1) && !look.carry && t >= c0 ? a.chore : undefined;
+  if (chore) { const pz = CHORE_POSE[chore] as PoseName; if (st.pose !== pz) { st.prevPose = st.pose === 'walk' ? 'idle' : st.pose; st.pose = pz; st.poseK = easeBack(seg(t, c0, c0 + .4)); st.walking = false; } if (chore === 'sleep') { st.expr = 'sleepy'; st.mouth = 0; } }
+  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); } });
+  if (chore === 'sleep') {
+    const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * flip * k, s * k);
+    drawSleep(ctx, CE(0), () => withT(ctx, 40, -205, -90, 1, () => drawBody(ctx, look, a.character ?? 'man', st))); ctx.restore();
+    // "Z z z" di dekat kepala yang berbaring
+    const s2 = s * .8; ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x - flip * 290 * s * k, y - 205 * s * k + 330 * s2); ctx.scale(s2, s2); emoteOn(ctx, look, 'zzz', t, t - c0, flip); ctx.restore();
+    return;
+  }
   if (doorClip) { ctx.save(); ctx.beginPath(); ctx.rect(...doorClip); ctx.clip(); }
   const bodyPose = st.poseK > .5 ? st.pose : st.prevPose;
   if (bodyPose === 'jump') y -= Math.abs(Math.sin(t * 5.5)) * 110 * s;
   if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
-  const seated = bodyPose === 'sit' || bodyPose === 'type';
+  const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote';
   ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
+  if (chore) choreBack(ctx, chore, st, CE(seated ? 142 : 262));
   drawBody(ctx, look, a.character ?? 'man', st);
-  if (a.holds && PROPS_ALL[a.holds] && !seated) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => propFn(a.holds!)(ctx, t, { progress: clamp(lt / 2) })); }
+  if (chore) choreFront(ctx, chore, st, CE(seated ? 142 : 262));
+  if (a.holds && PROPS_ALL[a.holds] && !seated && !chore) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => propFn(a.holds!)(ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
   // efek ekspresi (tidak ikut dicerminkan supaya tanda ?/!/Z tetap terbaca)
   const em = emoteAt(a, t, sc);
-  if (em && (RS.mode === 'flat' || RS.mode === 'whiteboard') && shot !== 'close' && !doorClip) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
+  if (em && !RS.cave && shot !== 'close' && !doorClip) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
   if (doorClip) { if (dark > 0) { ctx.globalAlpha = dark * .92; ctx.fillStyle = RS.mode === 'whiteboard' ? (WBP.white ? '#3A3F4B' : '#0E1512') : '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
 }
 /** efek ekspresi yang aktif pada waktu t: [nama, waktu mulai] */
@@ -199,12 +216,13 @@ function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefine
 }
 function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number, dir = 1) {
   if (RS.mode === 'whiteboard') { if (look.baby) { drawChalkEmote(ctx, em, t, u, -100, 30, dir); return; } const hs = look.head ?? 1, hy = -330 - (hs - 1) * 92; drawChalkEmote(ctx, em, t, u, hy - 90 * hs, hy, dir); return; }
+  if (RS.mode === 'stick') { if (look.baby) { drawEmote(ctx, em, t, u, -190, -50); return; } const hs = look.head ? 1.35 : 1, hy = -300 - (hs - 1) * 60; drawEmote(ctx, em, t, u, hy - 110 * hs, hy); return; }
   if (look.baby) { drawEmote(ctx, em, t, u, -260, -70); return; }
   const hs = look.head ?? 1, hy = -330 - (hs - 1) * 110; drawEmote(ctx, em, t, u, hy - 140 * hs, hy);
 }
 const SET_PAN = 1.6;
 function drawBody(ctx: Ctx, look: Look, ch: CharacterName, st: CharState) {
-  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st, look.carry); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
 }
 const CROWD_CH: CharacterName[] = ['woman', 'man', 'kid', 'villager', 'elder', 'businessman', 'woman', 'man'];
 const CROWD_TOP = ['#F59C8E', '#7EA8F3', '#9FD8BA', '#FFD97A', '#C9C3F6', '#F3B37A', '#8FD3E8', '#E8A0C8'];
@@ -227,7 +245,7 @@ function drawCrowd(ctx: Ctx, F: Frame, sc: Scene, t: number) {
     const st: CharState = { pose, prevPose: pose, poseK: 1, expr: cr.emote && k % 2 === 0 ? (EMOTE_EXPR[cr.emote] as ExprName) : k % 3 ? 'happy' : 'talk', look: [dir, 0], blink: blink(t, k * .9), mouth: walking ? 0 : Math.abs(Math.sin(t * 9 + k)) * (k % 2), walkPhase: t * 9 + k * 1.7, walking, running: false, t: t + k };
     const s = base * (1 - .05 * (k % 3));
     ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s + (walking ? Math.abs(Math.sin(st.walkPhase)) * -6 : 0)); ctx.scale(s * dir, s); drawBody(ctx, look, ch, st); ctx.restore();
-    if (cr.emote && (RS.mode === 'flat' || RS.mode === 'whiteboard') && k % 2 === 0) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s, s); emoteOn(ctx, look, cr.emote, t + k, t - at - k * .3, dir); ctx.restore(); }
+    if (cr.emote && !RS.cave && k % 2 === 0) { ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y - 262 * s); ctx.scale(s, s); emoteOn(ctx, look, cr.emote, t + k, t - at - k * .3, dir); ctx.restore(); }
   }
 }
 /** kursi/sofa (duduk) atau meja + laptop (mengetik); 'back' digambar di belakang tokoh, 'front' di depan */
@@ -349,7 +367,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; } ctx.restore();
+  ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore();
   ctx.save(); applyCam(ctx, F, cam, 1);
   if (sc.stage2) drawStage(ctx, F, sc.stage2, t);
   if (sc.stage) drawStage(ctx, F, sc.stage, t);
@@ -621,7 +639,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -635,9 +653,9 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
       }
       else {
         act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character');
-        if (plan.style && plan.style !== 'flat' && plan.style !== 'whiteboard') act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
+        if (plan.style && !['flat', 'whiteboard', 'stickman', 'papercut'].includes(plan.style)) act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
         act.emote = (EMOTES as readonly string[]).includes(a.emote) ? a.emote : undefined; if (a.emoteAt != null && isFinite(+a.emoteAt)) act.emoteAt = +a.emoteAt;
-        act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
+        act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.chore = (CHORES as readonly string[]).includes(a.chore) ? a.chore : undefined; if (act.chore && a.choreAt != null && isFinite(+a.choreAt)) act.choreAt = +a.choreAt; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
         if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) { const h = matchProp(a.holds); act.holds = h && h !== 'question' ? h : undefined; }
         act.events = (Array.isArray(a.events) ? a.events : []).map((e: any) => ({ t: +e.t, pose: e.pose ? pick(POSES, e.pose, 'idle', 'pose') : undefined, expr: e.expr ? pick(EXPRESSIONS, e.expr, 'neutral', 'expr') : undefined, look: e.look ? pick(LOOKS, e.look, 'center', 'look') : undefined, emote: e.emote === 'none' || (EMOTES as readonly string[]).includes(e.emote) ? e.emote : undefined }));
@@ -766,12 +784,18 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
     if (nx?.wbFx === 'erase') { ek = seg(t, nx.start - .8, nx.start - .1); if (ek > 0) { ctx.beginPath(); ctx.rect(F.W * ek * 1.1 - 60, -F.H, F.W * 3, F.H * 3); ctx.clip(); } }
     // latar sketsa / rumah-toko digambar dulu, baru tokoh & benda
     const bk = seg(t, sc.start + .1, sc.start + .95);
-    if (sc.stage && bk > 0) { const [bx, by, bw, bh] = stageBox(F, sc.stage); ctx.save(); if (bk < 1) { ctx.beginPath(); ctx.rect(bx, by, bw * bk, bh); ctx.clip(); } drawStage(ctx, F, sc.stage, t); ctx.restore();
+    if (sc.interact) { // adegan interaktif digambar sebagai sketsa di dalam bingkai area ini
+      if (bk > 0) { ctx.save(); ctx.beginPath(); ctx.rect(F.W * .04, F.H * .04, F.W * .92 * bk, F.H * .92); ctx.clip(); drawInteract(ctx, F, sc, t); ctx.restore();
+        wbPen(ctx, `M${F.W * .04},${F.H * .04} L${F.W * .96 * Math.max(.05, bk)},${F.H * .04} M${F.W * .04},${F.H * .96} L${F.W * .96 * Math.max(.05, bk)},${F.H * .96} M${F.W * .04},${F.H * .04} L${F.W * .04},${F.H * .96}${bk >= 1 ? ` M${F.W * .96},${F.H * .04} L${F.W * .96},${F.H * .96}` : ''}`, 7);
+        if (j === i) mapAnchors((x, y) => toScreen(ox + x, oy + y));
+        if (bk < 1) pen_ = toScreen(ox + F.W * .96 * bk, oy + F.H * (.2 + .6 * Math.abs(((bk * 5) % 2) - 1))); }
+    }
+    else if (sc.stage && bk > 0) { const [bx, by, bw, bh] = stageBox(F, sc.stage); ctx.save(); if (bk < 1) { ctx.beginPath(); ctx.rect(bx, by, bw * bk, bh); ctx.clip(); } drawStage(ctx, F, sc.stage, t); ctx.restore();
       wbPen(ctx, `M${F.W * .02},${F.floor + 6} Q${F.W * .5},${F.floor + 14} ${F.W * .98},${F.floor + 4}`, 6);
       if (bk < 1) { const zig = Math.abs(((bk * 6) % 2) - 1); pen_ = toScreen(ox + bx + bw * bk, oy + by + bh * (.1 + .8 * zig)); } }
-    else if (sc.wbSet && bk > 0) { const p = drawWbSet(ctx, F, sc.wbSet, bk, t); if (p) pen_ = toScreen(ox + p[0], oy + p[1]); }
-    if (sc.crowd && t > sc.start + 1) drawCrowd(ctx, F, sc, t);
-    for (const a of sc.actors) {
+    else if (sc.wbSet && bk > 0) { const p = drawWbSet(ctx, F, sc.wbSet, bk, t, sc.bare ? ['sofa', 'bed', 'counter'] : undefined); if (p) pen_ = toScreen(ox + p[0], oy + p[1]); }
+    if (sc.crowd && t > sc.start + 1 && !sc.interact) drawCrowd(ctx, F, sc, t);
+    for (const a of sc.interact ? [] : sc.actors) {
       const rs = times.get(a)!; const k = seg(t, rs, rs + .9); if (k <= 0) continue;
       if (a.exitAt != null && t > a.exitAt && a.anim !== 'vanish') continue;
       const doorLead = sc.stage?.enterAt != null && a === sc.actors.find(q => q.kind === 'person');
@@ -782,7 +806,7 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
         const zig = Math.abs(((k * 7) % 2) - 1); pen = toScreen(ox + bx + bw * k, oy + by + bh * (.15 + .7 * zig));
       } else { if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc); }
     }
-    if (sc.keyword && t >= kw) { const k = seg(t, kw, kw + 1.0); const tip = drawKeyword(ctx, F, sc.keyword, k, j, t); if (k < 1) pen = toScreen(ox + tip[0], oy + tip[1]);
+    if (sc.keyword && t >= kw && !sc.interact) { const k = seg(t, kw, kw + 1.0); const tip = drawKeyword(ctx, F, sc.keyword, k, j, t); if (k < 1) pen = toScreen(ox + tip[0], oy + tip[1]);
       const ak = seg(t, kw + .85, kw + 1.35); if (ak > 0) { const tp = wbAnnotate(ctx, F, sc, ak, j, t); if (tp) pen = toScreen(ox + tp[0], oy + tp[1]); } }
     for (const a of sc.actors) if (a.kind === 'person' && a.label) { const lk = seg(t, times.get(a)! + 1.0, times.get(a)! + 1.5); if (lk > 0 && !(a.exitAt != null && t > a.exitAt)) { const tp = wbPersonLabel(ctx, F, a, lk, j); if (tp) pen = toScreen(ox + tp[0], oy + tp[1]); } }
     if (pen_) { pen = pen_; pen_ = null; }
@@ -801,7 +825,9 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   if (!WBP.white) chalkDust(ctx, F);
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
-  if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, WBP.white ? { ...sty.subtitle, color: '#262A36', stroke: '#F7F6F1' } : sty.subtitle, F.v ? 1 : .8);
+  const wsub = WBP.white ? { ...sty.subtitle, color: '#262A36', stroke: '#F7F6F1' } : sty.subtitle; const wOn = plan.showSubtitles && sty.subtitles && plan.subtitles?.length;
+  if (wOn) drawSubtitle(ctx, plan.subtitles!, t, F.W, F.H, wsub, F.v ? 1 : .8);
+  if (cur.interact && t > cur.start + .6) drawCalloutWords(ctx, F, cur, wOn ? plan.subtitles : undefined, t, wsub, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = WBP.white ? '#FFFFFF' : '#0E1512'; ctx.fillRect(0, 0, F.W, F.H); ctx.restore(); }
 }
 

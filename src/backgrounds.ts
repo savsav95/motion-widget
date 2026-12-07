@@ -97,6 +97,8 @@ function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) 
   withT(ctx, W * .9, fl_ - 30 * u, 0, u * .75, () => drawMotor(ctx, night ? '#8A8F9C' : '#E8E4DA', t));
 }
 
+/** true = perabot besar latar (sofa/kasur) tidak digambar, karena tokoh sedang memakai perabotnya sendiri */
+export const BGX = { bare: false };
 export const BG: Record<BgName, BgFn> = {
   plain: (ctx, F, t, col) => { fillAll(ctx, F, col ?? C.pink); band(ctx, F, F.floor, C.counter); },
 
@@ -114,7 +116,7 @@ export const BG: Record<BgName, BgFn> = {
     sh(ctx, `M${-W},${fl_ - 600 * u} L${W * .55},${-F.H} L${W * 2},${-F.H} L${W * 2},${fl_ - 900 * u}Z`, C.cream, false);
     windowArch(ctx, W * .66, fl_ - 1150 * u, 280 * u, 420 * u, C.sky);
     // sofa
-    withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -420, -330, 840, 210, 70, C.pink2); rect(ctx, -460, -200, 920, 200, 60, C.pink2); fl(ctx, rr(-440, -60, 880, 50, 25), shade(C.pink2, -.12)); rect(ctx, -500, -240, 130, 240, 60, C.pink2); rect(ctx, 370, -240, 130, 240, 60, C.pink2); });
+    if (!BGX.bare) withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -420, -330, 840, 210, 70, C.pink2); rect(ctx, -460, -200, 920, 200, 60, C.pink2); fl(ctx, rr(-440, -60, 880, 50, 25), shade(C.pink2, -.12)); rect(ctx, -500, -240, 130, 240, 60, C.pink2); rect(ctx, 370, -240, 130, 240, 60, C.pink2); });
     band(ctx, F, fl_, C.cream2, true);
     plantPot(ctx, W * .08, fl_, u * 1.2);
   },
@@ -122,7 +124,7 @@ export const BG: Record<BgName, BgFn> = {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.lav);
     windowArch(ctx, W * .12, fl_ - 1150 * u, 280 * u, 400 * u, C.night2, true);
     rect(ctx, W * .58, fl_ - 1080 * u, 220 * u, 160 * u, 10, C.cream); circ(ctx, W * .58 + 110 * u, fl_ - 1000 * u, 40 * u, C.mint);
-    withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -460, -420, 60, 420, 20, C.wood); rect(ctx, -440, -220, 880, 140, 30, C.white); rect(ctx, -440, -260, 300, 90, 40, C.white); rect(ctx, -140, -250, 580, 170, 40, C.blue); fl(ctx, rr(-140, -110, 580, 30, 14), C.blue2); rect(ctx, -440, -80, 880, 80, 10, C.wood); });
+    if (!BGX.bare) withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -460, -420, 60, 420, 20, C.wood); rect(ctx, -440, -220, 880, 140, 30, C.white); rect(ctx, -440, -260, 300, 90, 40, C.white); rect(ctx, -140, -250, 580, 170, 40, C.blue); fl(ctx, rr(-140, -110, 580, 30, 14), C.blue2); rect(ctx, -440, -80, 880, 80, 10, C.wood); });
     band(ctx, F, fl_, C.lav3, true); lamp(ctx, W * .85, fl_ - 700 * u, u * .7, t);
   },
   office: (ctx, F, t, col) => {
@@ -327,8 +329,10 @@ export const BG: Record<BgName, BgFn> = {
     rect(ctx, W * .55, fl_ - 1120 * u, 260 * u, 260 * u, 6, C.sky); line(ctx, `M${W * .55 + 130 * u},${fl_ - 1120 * u} L${W * .55 + 130 * u},${fl_ - 860 * u}`, 5); sh(ctx, `M${W * .53},${fl_ - 1140 * u} L${W * .55 + 60 * u},${fl_ - 1140 * u} Q${W * .55 + 30 * u},${fl_ - 980 * u} ${W * .55 + 50 * u},${fl_ - 840 * u} L${W * .53},${fl_ - 840 * u}Z`, C.coral);
     rect(ctx, W * .1, fl_ - 1080 * u, 180 * u, 240 * u, 4, C.cream); circ(ctx, W * .1 + 90 * u, fl_ - 990 * u, 40 * u, C.purple);
     for (const [x, c] of [[.32, C.blue], [.42, C.yellow]] as const) { line(ctx, `M${W * x},${fl_ - 900 * u} L${W * x},${fl_ - 870 * u}`, 5); sh(ctx, `M${W * x - 50 * u},${fl_ - 860 * u} L${W * x + 50 * u},${fl_ - 860 * u} L${W * x + 60 * u},${fl_ - 700 * u} L${W * x - 60 * u},${fl_ - 700 * u}Z`, c); }
+    if (!BGX.bare) {
     rect(ctx, W * .05, fl_ - 140 * u, W * .6, 140 * u, 24, C.white); rect(ctx, W * .07, fl_ - 200 * u, 200 * u, 80 * u, 30, C.white); fl(ctx, rr(W * .05, fl_ - 40 * u, W * .6, 40 * u, 10), C.steel2);
     rect(ctx, W * .25, fl_ - 140 * u, W * .38, 130 * u, 20, '#E8483B'); for (let i = 0; i < 5; i++) line(ctx, `M${W * .27 + i * 70 * u},${fl_ - 140 * u} L${W * .27 + i * 70 * u},${fl_ - 14 * u}`, 3, '#C8323A');
+    }
   },
   sawah: (ctx, F, t, col) => {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .25, F.H * .1, u); sun(ctx, W * .8, F.H * .1, .45 * u, t);

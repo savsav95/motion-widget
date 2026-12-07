@@ -1,6 +1,6 @@
 // Alat bersama untuk aksi interaktif. Dunia dirancang di kanvas 1080×1920 (meja di y=1180).
 // Garis waktu cerita T: 0–3.8 sebelum · 3.8–4.72 mendekat · 4.72 KEJADIAN · 4.72–8 berlangsung · 8–13 sesudah.
-import { C, sh, fl, line, circ, hl, tube, clamp, easeOut, seg } from '../core';
+import { C, sh, fl, line, circ, hl, tube, clamp, easeOut, seg, isWB } from '../core';
 import type { SfxName } from '../motionlib';
 
 export type Ctx = CanvasRenderingContext2D;
@@ -24,9 +24,12 @@ export interface ActionDef {
 }
 export const IMPACT = 4.72;
 
+/** bidang lantai/tanah luas: di papan tulis tanpa arsiran (cukup garis tepi) */
+export const wbFill = (c: string) => (isWB() ? null : c);
 export function roomBg(ctx: Ctx, wall = C.mint, tableY = 1180, table = C.lav, edge = C.lav2) {
   ctx.fillStyle = wall; ctx.fillRect(-3000, -3000, 7000, 7000);
   ctx.globalAlpha = .5; circ(ctx, 170, 300, 260, C.white, false); circ(ctx, 950, 620, 180, C.white, false); ctx.globalAlpha = 1;
+  if (isWB()) { line(ctx, `M-3000,${tableY} L4000,${tableY}`, 8); line(ctx, `M-3000,${tableY + 40} L4000,${tableY + 40}`, 4); return; } // papan tulis: meja cukup garis
   sh(ctx, `M-3000,${tableY} L4000,${tableY} L4000,4000 L-3000,4000 Z`, table);
   fl(ctx, `M-3000,${tableY} L4000,${tableY} L4000,${tableY + 35} L-3000,${tableY + 35} Z`, edge);
 }

@@ -4,7 +4,7 @@
 // + garis penunjuk dari titik benda ke kata di subtitle.
 // Tiap aksi ada di src/actions/*.ts (gambar, titik penting, kamera, SFX, kata pemicu).
 // =====================================================================
-import { C, circ, clamp, lerp, easeIO, easeOut, easeBack, seg } from './core';
+import { C, circ, clamp, lerp, easeIO, easeOut, easeBack, seg, isWB, WBP } from './core';
 import type { SubtitleCue, SubtitleLook } from './styles';
 import type { ActionDef, ActSpec, AnchorName, Anchors, Phase } from './actions/kit';
 import { inject } from './actions/inject';
@@ -77,12 +77,16 @@ function camera(A: ActionDef, T: number, F: Frame) {
 
 /** titik-titik penting (koordinat layar) di frame terakhir, untuk garis penunjuk */
 let ANCH: Anchors = {};
+/** whiteboard: pindahkan titik garis penunjuk dari koordinat area papan ke layar */
+export function mapAnchors(fn: (x: number, y: number) => [number, number]) { for (const k of Object.keys(ANCH) as AnchorName[]) { const p = ANCH[k]; if (p) ANCH[k] = fn(p[0], p[1]); } }
 
 export function drawInteract(ctx: Ctx, F: Frame, sc: { start: number; end: number; bgColor?: string; interact?: InteractSpec }, t: number) {
   const I = sc.interact!; const A = BY_ID[I.action]; if (!A) return;
   const T = storyTime(I.phase, t - sc.start, sc.end - sc.start, I.cont); const cam = camera(A, T, F);
   ctx.save(); ctx.translate(cam.sx, cam.sy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.cx, -cam.cy);
-  const an = A.draw(ctx, T, t, I);
+  // whiteboard: bidang latar polos (dinding, lensa tembus pandang) memakai warna papan
+  const wbm = isWB(); if (wbm) { const fr = CanvasRenderingContext2D.prototype.fillRect; (ctx as any).fillRect = function (x: number, y: number, w: number, h: number) { const fs = ctx.fillStyle; if (typeof fs === 'string') ctx.fillStyle = WBP.board; fr.call(ctx, x, y, w, h); ctx.fillStyle = fs; }; }
+  let an: Anchors; try { an = A.draw(ctx, T, t, I); } finally { if (wbm) delete (ctx as any).fillRect; }
   ctx.restore();
   ANCH = {}; for (const k of Object.keys(an) as AnchorName[]) { const p = an[k]; if (p) ANCH[k] = [(p[0] - cam.cx) * cam.z + cam.sx, (p[1] - cam.cy) * cam.z + cam.sy]; }
 }

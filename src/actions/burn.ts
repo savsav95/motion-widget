@@ -1,6 +1,6 @@
 // Aksi "burn": korek api dinyalakan → api menyambar kayu → kobaran besar → padam, tinggal arang, abu, dan asap.
 import { C, sh, fl, line, circ, ell, hl, withT, tube, clamp, lerp, easeIO, easeOut, easeBack, seg, rnd } from '../core';
-import { ActionDef, burst, smoke, sparkleAt, IMPACT } from './kit';
+import { ActionDef, burst, smoke, sparkleAt, IMPACT, wbFill } from './kit';
 
 const GROUND = 1240, FX = 540;
 const LOGS: [number, number, number][] = [[-120, -40, -18], [110, -40, 18], [0, -80, 0], [-60, -120, -30], [70, -120, 28]];
@@ -9,7 +9,7 @@ function bg(ctx: CanvasRenderingContext2D, glow: number) {
   ctx.fillStyle = C.night2; ctx.fillRect(-3000, -3000, 7000, 7000);
   ctx.globalAlpha = .6; circ(ctx, 180, 300, 8, C.yellow, false); circ(ctx, 880, 220, 6, C.yellow, false); circ(ctx, 760, 480, 5, C.white, false); circ(ctx, 300, 620, 5, C.white, false); ctx.globalAlpha = 1;
   if (glow > 0) { const g = ctx.createRadialGradient(FX, GROUND - 180, 40, FX, GROUND - 180, 620); g.addColorStop(0, 'rgba(255,200,110,.75)'); g.addColorStop(.5, 'rgba(247,166,91,.3)'); g.addColorStop(1, 'rgba(247,166,91,0)'); ctx.save(); ctx.globalAlpha = glow; ctx.fillStyle = g; ctx.fillRect(FX - 700, GROUND - 900, 1400, 900); ctx.restore(); }
-  sh(ctx, `M-3000,${GROUND} L4000,${GROUND} L4000,4000 L-3000,4000 Z`, C.green3);
+  sh(ctx, `M-3000,${GROUND} L4000,${GROUND} L4000,4000 L-3000,4000 Z`, wbFill(C.green3));
   fl(ctx, `M-3000,${GROUND} L4000,${GROUND} L4000,${GROUND + 30} L-3000,${GROUND + 30} Z`, C.green2);
   for (const [x, r] of [[FX - 210, 50], [FX - 150, 44], [FX + 150, 46], [FX + 214, 52], [FX - 270, 40], [FX + 276, 42]]) ell(ctx, x, GROUND + 6, r, r * .6, C.rock, true, 0, 5);
 }

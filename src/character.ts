@@ -2,7 +2,8 @@
 import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, clamp } from './core';
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
-  'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry'] as const;
+  'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry',
+  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
@@ -68,6 +69,14 @@ const POSE: Record<PoseName, PoseDef> = {
   lookfar: { l: A(-118, -80, -116, 10), r: A(150, -210, 60, -345, 'palm'), tilt: -4 },
   knock: { l: A(-118, -80, -116, 10), r: A(175, -175, 250, -235, 'fist') },
   carry: { l: A(-130, -60, -20, -70, 'hold'), r: A(150, -60, 105, -20, 'hold') },
+  // pekerjaan rumah (dipakai Actor.chore)
+  sweep: { l: A(0, -105, 78, -120, 'hold'), r: A(150, -95, 138, -18, 'hold'), lean: 6, tilt: 5 },
+  iron: { l: A(-40, -95, 95, -45, 'palm'), r: A(160, -95, 235, -48, 'fist'), lean: 4, tilt: 6 },
+  cook: { l: A(-60, -95, 70, -70, 'hold'), r: A(160, -100, 215, -72, 'hold'), tilt: 5 },
+  remote: { l: A(-115, -60, -70, 30), r: A(150, -70, 200, -120, 'hold'), tilt: -3 },
+  hang: { l: A(-125, -80, -110, 5, 'hold'), r: A(200, -230, 255, -385, 'hold'), tilt: -5 },
+  scrub: { l: A(-20, -85, 110, -50, 'hold'), r: A(160, -85, 190, -40, 'fist'), lean: 4, tilt: 6 },
+  sleep: { l: A(-80, -80, -30, -10), r: A(80, -80, 30, -10) },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
 function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
@@ -76,6 +85,12 @@ function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
     case 'clap': { const o = (Math.sin(t * 13) + 1) * 22; return { ...a, h: [a.h[0] + side * o, a.h[1]], e: [a.e[0] + side * o * .3, a.e[1]] }; }
     case 'dance': { const w = Math.sin(t * 5 + (side > 0 ? Math.PI : 0)); return { ...a, h: [a.h[0], a.h[1] - w * 150], e: [a.e[0], a.e[1] - w * 60] }; }
     case 'knock': return side > 0 ? { ...a, h: [a.h[0] - Math.max(0, Math.sin(t * 12)) * 40, a.h[1]] } : a;
+    case 'sweep': { const w = Math.sin(t * 5.5) * 30; return { ...a, h: [a.h[0] + w, a.h[1] + Math.abs(w) * .2], e: [a.e[0] + w * .4, a.e[1]] }; }
+    case 'iron': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 3.2) * 55, a.h[1]], e: [a.e[0] + Math.sin(t * 3.2) * 25, a.e[1]] } : a;
+    case 'cook': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 7) * 6, a.h[1] - Math.max(0, Math.sin(t * 7)) * 26] } : a;
+    case 'remote': return side > 0 ? { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 1.3) * 5] } : a;
+    case 'hang': return { ...a, h: [a.h[0] + Math.sin(t * 2 + side) * 8, a.h[1] + Math.sin(t * 2.4 + side) * 6] };
+    case 'scrub': { const q = t * 9 + (side > 0 ? 0 : 1.5); return side > 0 ? { ...a, h: [a.h[0] + Math.cos(q) * 16, a.h[1] + Math.sin(q) * 12] } : { ...a, h: [a.h[0] + Math.sin(t * 2) * 4, a.h[1]] }; }
     case 'lookfar': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 1.5) * 6, a.h[1]] } : a;
     default: return a;
   }

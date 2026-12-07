@@ -84,7 +84,7 @@ export function drawStickPerson(ctx: Ctx, L: Look, st: CharState, cave = false) 
 // lucu, badan & anggota tubuh berupa tabung tipis terang bergaris, sepatu berwarna.
 // =====================================================================
 const OUT = '#1F2A44', LIMB = '#E6EDF7', LIMB2 = '#C9D5E6';
-interface TubeLook { acc: 'none' | 'peci' | 'bun' | 'glasses' | 'crown' | 'helmet' | 'tie' | 'cap' | 'tuft' | 'hijab'; shoes: string; scale?: number; accCol?: string; pale?: boolean; }
+interface TubeLook { acc: 'none' | 'peci' | 'bun' | 'glasses' | 'crown' | 'helmet' | 'tie' | 'cap' | 'tuft' | 'hijab' | 'pony'; shoes: string; scale?: number; accCol?: string; pale?: boolean; young?: boolean; }
 export const TUBE: Record<CharacterName, TubeLook> = {
   man: { acc: 'tuft', shoes: '#D9433B' },
   woman: { acc: 'bun', shoes: '#E86AA0' },
@@ -96,22 +96,23 @@ export const TUBE: Record<CharacterName, TubeLook> = {
   ghost: { acc: 'none', shoes: '#FFFFFF', pale: true },
   businessman: { acc: 'tie', shoes: '#2A2A2A' },
   villager: { acc: 'peci', shoes: '#3E7FD9' },
-  youngman: { acc: 'tuft', shoes: '#FFFFFF' },
-  youngwoman: { acc: 'bun', shoes: '#FFFFFF' },
-  toddler: { acc: 'none', shoes: '#F2B530', scale: .55 },
-  baby: { acc: 'none', shoes: '#9ECFEA', scale: .5 },
+  youngman: { acc: 'tuft', shoes: '#FFFFFF', young: true },
+  youngwoman: { acc: 'pony', shoes: '#FFFFFF', young: true },
+  toddler: { acc: 'none', shoes: '#F2B530', scale: .55, young: true },
+  baby: { acc: 'none', shoes: '#9ECFEA', scale: .5, young: true },
 };
 function tubeSeg(ctx: Ctx, d: string, w: number, fill: string) {
   const p = new Path2D(d); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.strokeStyle = OUT; ctx.lineWidth = w + 9; ctx.stroke(p); ctx.strokeStyle = fill; ctx.lineWidth = w; ctx.stroke(p);
 }
-function tubeFace(ctx: Ctx, st: CharState) {
+function tubeFace(ctx: Ctx, st: CharState, young = false) {
   const [lx, ly] = st.look; const ex = lx * 7, ey = ly * 5; const e = st.expr;
   const big = e === 'shock' || e === 'scared';
   for (const x of [-22, 22]) {
     if (st.blink && !big) { line(ctx, `M${x - 9},6 L${x + 9},6`, 5, OUT); continue; }
     if (e === 'happy' || (e === 'wink' && x > 0)) { line(ctx, `M${x - 10},8 Q${x},-4 ${x + 10},8`, 5, OUT); continue; }
     if (big) { circ(ctx, x, 2, 14, '#FFFFFF', OUT, 4); circ(ctx, x + ex, 3 + ey, 5, OUT, false); continue; }
+    if (young && (e === 'neutral' || e === 'talk' || e === 'think' || e === 'worry' || e === 'sad')) { ell(ctx, x + ex, 5 + ey, 9, 11, OUT, false); circ(ctx, x + ex + 3, ey, 3.2, '#FFFFFF', false); continue; }
     ell(ctx, x + ex, 5 + ey, 6.5, 8.5, OUT, false);
     if (e === 'neutral' || e === 'sleepy' || e === 'smirk' || e === 'think') line(ctx, `M${x - 11},${e === 'sleepy' ? 6 : 0} L${x + 11},${e === 'sleepy' ? 6 : 0}`, 5, OUT); // kelopak setengah: wajah datar
   }
@@ -141,14 +142,18 @@ function tubeAcc(ctx: Ctx, T: TubeLook) {
     case 'crown': sh(ctx, 'M-42,-56 L-50,-106 L-24,-82 L0,-114 L24,-82 L50,-106 L42,-56 Q0,-66 -42,-56Z', '#F2C230', OUT, 5); break;
     case 'helmet': sh(ctx, 'M-72,-4 Q-76,-82 0,-88 Q76,-82 72,-4 L56,-4 L52,-30 L-52,-30 L-56,-4Z', '#9AA0A8', OUT, 5); break;
     case 'cap': sh(ctx, 'M-66,-20 Q-64,-78 0,-80 Q64,-78 66,-20Z', T.accCol ?? '#3E7FD9', OUT, 5); sh(ctx, 'M20,-26 L96,-20 Q90,-8 26,-12Z', T.accCol ?? '#3E7FD9', OUT, 5); break;
+    case 'pony': sh(ctx, 'M-66,-6 Q-70,-70 0,-74 Q70,-70 66,-6 Q46,-44 0,-46 Q-46,-44 -66,-6Z', '#22222A', OUT, 4); sh(ctx, 'M52,-50 Q110,-40 100,30 Q94,60 76,64 Q88,10 50,-20Z', '#22222A', OUT, 4); break;
     case 'tuft': line(ctx, 'M-6,-70 Q-2,-92 12,-98 M6,-70 Q14,-88 28,-90', 5, OUT); break;
     default: break;
   }
 }
 
 /** Stickman tabung. (0,0) = pinggul; tinggi ±640 px. */
-export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState) {
-  const T = TUBE[who] ?? TUBE.man; const A = armsOf(st); const breathe = Math.sin(st.t * 2.6) * 2;
+export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState, carry?: 'baby' | 'toddler') {
+  const T = TUBE[who] ?? TUBE.man;
+  if (who === 'baby') { tubeBaby(ctx, T, st); return; }
+  if (carry) st = { ...st, pose: 'carry', prevPose: 'carry', poseK: 1 };
+  const A = armsOf(st); const hs = who === 'toddler' ? 1.35 : 1; const breathe = Math.sin(st.t * 2.6) * 2;
   const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 40 : 26) : 0;
   const fill = T.pale ? '#F4F6FA' : LIMB;
   ctx.save(); if (T.pale) ctx.globalAlpha *= .9;
@@ -168,18 +173,41 @@ export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState) {
       tubeSeg(ctx, `M0,${shY} Q${lerp(0, ex, .6)},${lerp(shY, ey, .4)} ${ex},${ey} L${hx},${hy}`, 13, fill);
       circ(ctx, hx, hy, 10, fill, OUT, 4);
     }
-    withT(ctx, 0, -300 + breathe * .4, A.tilt, 1, () => {
+    withT(ctx, 0, -300 + breathe * .4 - (hs - 1) * 60, A.tilt, hs, () => {
       tubeHead(ctx, T, st);
     });
+    if (carry) tubeCarried(ctx, carry, st);
   });
   ctx.restore();
+}
+/** bayi tabung duduk: (0,262) = lantai */
+function tubeBaby(ctx: Ctx, T: TubeLook, st: CharState) {
+  const w = Math.sin(st.t * 4) * 14;
+  ctx.save(); ctx.globalAlpha *= .2; ell(ctx, 0, 262, 120, 14, OUT, false); ctx.restore();
+  for (const sd of [-1, 1]) { tubeSeg(ctx, `M${sd * 10},150 Q${sd * 60},250 ${sd * 120},240`, 15, LIMB); sh(ctx, `M${sd * 110},226 Q${sd * 150},222 ${sd * 152},242 Q${sd * 146},256 ${sd * 110},254Z`, T.shoes, OUT, 5); }
+  tubeSeg(ctx, 'M0,150 L0,30', 17, LIMB);
+  for (const sd of [-1, 1]) { tubeSeg(ctx, `M0,50 Q${sd * 60},60 ${sd * 110},${10 - (sd > 0 ? w : -w)}`, 13, LIMB); circ(ctx, sd * 112, 8 - (sd > 0 ? w : -w), 10, LIMB, OUT, 4); }
+  withT(ctx, 0, -50, Math.sin(st.t * 2) * 4, 1.15, () => { tubeHead(ctx, T, st); line(ctx, 'M-4,-70 Q-10,-96 10,-100 Q24,-94 14,-82', 5, OUT); });
+}
+/** bayi (bedong) / balita digendong di depan dada */
+function tubeCarried(ctx: Ctx, kind: 'baby' | 'toddler', st: CharState) {
+  const t = st.t; const kid: CharState = { ...st, expr: kind === 'baby' && Math.sin(t * .7) > .4 ? 'sleepy' : 'happy', blink: (t % 3.1) > 2.95, look: [0, 0] };
+  if (kind === 'baby') withT(ctx, 10, -112 + Math.sin(t * 2.5) * 3, -10, 1, () => {
+    sh(ctx, 'M-90,-14 Q-104,36 -50,52 L70,48 Q110,40 108,0 Q104,-40 64,-46 L-50,-44 Q-90,-40 -90,-14Z', '#FFFFFF', OUT, 5);
+    withT(ctx, 74, -12, -8, .55, () => { circ(ctx, 0, 0, 70, '#FFFFFF', OUT, 6); tubeFace(ctx, kid, true); sh(ctx, 'M-66,-10 Q-64,-74 0,-76 Q64,-74 66,-10 Q30,-40 0,-38 Q-30,-40 -66,-10Z', '#9ECFEA', OUT, 4); });
+  });
+  else withT(ctx, 96, -100 + Math.sin(t * 2.5) * 3, 0, .55, () => {
+    tubeSeg(ctx, 'M0,40 L0,-140', 17, LIMB); tubeSeg(ctx, 'M0,40 Q-60,120 -100,200', 15, LIMB); tubeSeg(ctx, 'M0,40 Q50,120 40,210', 15, LIMB);
+    tubeSeg(ctx, 'M0,-120 Q-80,-160 -120,-230', 13, LIMB); circ(ctx, -122, -234, 10, LIMB, OUT, 4);
+    withT(ctx, 0, -230, 0, 1.3, () => { circ(ctx, 0, 0, 70, '#FFFFFF', OUT, 6); tubeFace(ctx, kid, true); line(ctx, 'M-4,-70 Q-10,-96 10,-100 Q24,-94 14,-82', 5, OUT); });
+  });
 }
 
 function tubeHead(ctx: Ctx, T: TubeLook, st: CharState) {
   if (T.acc === 'hijab') sh(ctx, 'M-84,90 Q-92,-80 0,-90 Q92,-80 84,90Z', T.accCol ?? '#2F9E73', OUT, 5);
   circ(ctx, 0, 0, 70, T.pale ? '#F4F6FA' : '#FFFFFF', OUT, 6);
   ctx.save(); ctx.globalAlpha *= .5; sh(ctx, 'M40,-50 Q78,0 40,52 Q60,0 40,-50Z', LIMB2, false); ctx.restore();
-  tubeFace(ctx, st); tubeAcc(ctx, T);
+  tubeFace(ctx, st, !!T.young); tubeAcc(ctx, T);
 }
 /** Kepala putih + leher & bahu tabung (untuk medali peta). (0,0) = pusat kepala. */
 export function drawTubeBust(ctx: Ctx, who: CharacterName, st: CharState) {

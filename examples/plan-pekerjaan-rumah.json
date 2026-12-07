@@ -1,0 +1,146 @@
+{
+ "orientation": "vertical",
+ "duration": 36,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4,
+   "bg": "livingroom",
+   "text": "Pagi hari, ibu menyapu lantai ruang tamu.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "sofa",
+     "slot": "mid-right",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 4,
+   "end": 8,
+   "bg": "kitchen",
+   "text": "Lalu ia mengepel lantai dapur sampai bersih.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 8,
+   "end": 12,
+   "bg": "kitchen",
+   "text": "Ayah memasak nasi goreng di dapur.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 16,
+   "bg": "bedroom",
+   "text": "Sore hari ibu menyetrika baju kerja.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 16,
+   "end": 20,
+   "bg": "livingroom",
+   "text": "Malamnya ayah menonton TV di sofa.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    },
+    {
+     "kind": "prop",
+     "name": "sofa",
+     "slot": "mid-right",
+     "size": 0.8
+    }
+   ]
+  },
+  {
+   "start": 20,
+   "end": 24,
+   "bg": "bedroom",
+   "text": "Setelah itu mereka tidur nyenyak.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 24,
+   "end": 28,
+   "bg": "village",
+   "text": "Ibu menjemur pakaian di halaman.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 28,
+   "end": 32,
+   "bg": "kitchen",
+   "text": "Kakak mencuci baju dengan mesin cuci.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 32,
+   "end": 36,
+   "bg": "kitchen",
+   "text": "Adik membantu mencuci piring.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

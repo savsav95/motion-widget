@@ -276,6 +276,8 @@ const IT: Record<string, Item> = {
   hut: ctx => { shape(ctx, 'M-150,0 L150,0 L150,-200 L-150,-200Z', null, 6); shape(ctx, 'M-200,-190 L0,-360 L200,-190Z', accI(6), 6, 10, 60); shape(ctx, 'M-40,0 L40,0 L40,-130 L-40,-130Z', null, 5); },
 };
 type Place = [string, 'floor' | 'wall' | 'sky', number, number];
+/** perabot yang sudah ada di latar sketsa (nama benda props) */
+export const WB_SET_HAS: Partial<Record<WbSetName, string[]>> = { home: ['sofa', 'window'], bedroom: ['bed', 'window', 'clock', 'alarm-clock'], kitchen: ['clock'], office: ['desk', 'clock'], school: ['blackboard'], hospital: ['hospital-bed'], park: ['tree', 'bench'] };
 const SETS: Record<WbSetName, Place[]> = {
   home: [['window', 'wall', .5, 1], ['sofa', 'floor', .5, 1], ['lamp', 'floor', .07, .9], ['plant', 'floor', .93, 1]],
   bedroom: [['moonwin', 'wall', .5, 1], ['bed', 'floor', .5, 1], ['clock', 'wall', .1, .8]],
@@ -288,14 +290,14 @@ const SETS: Record<WbSetName, Place[]> = {
   village: [['hills', 'floor', .5, 1], ['sun', 'sky', .2, .9], ['hut', 'floor', .86, 1], ['birds', 'sky', .6, 1]],
 };
 /** latar sketsa (k 0→1 = tergambar dari kiri ke kanan). Kembalikan posisi ujung spidol. */
-export function drawWbSet(ctx: Ctx, F: { W: number; H: number; u: number; v: boolean; floor: number }, set: WbSetName, k: number, t: number): [number, number] | null {
+export function drawWbSet(ctx: Ctx, F: { W: number; H: number; u: number; v: boolean; floor: number }, set: WbSetName, k: number, t: number, omit?: string[]): [number, number] | null {
   const S = SETS[set]; if (!S || k <= 0) return null; const u = F.u * (F.v ? 1 : .78);
   const wallY = F.v ? F.floor - 900 * F.u : F.floor - 640 * F.u, skyY = F.v ? F.H * .3 : F.H * .3;
   ctx.save(); if (k < 1) { ctx.beginPath(); ctx.rect(-50, -F.H, (F.W + 100) * k, F.H * 3); ctx.clip(); }
   ctx.globalAlpha *= WBP.white ? .55 : .5;
   // garis lantai
   pen(ctx, `M${F.W * .01},${F.floor + 6} Q${F.W * .3},${F.floor + 14} ${F.W * .5},${F.floor + 4} Q${F.W * .75},${F.floor - 6} ${F.W * .99},${F.floor + 8}`, 6);
-  for (const [name, at, fx, sc] of S) { const y = at === 'floor' ? F.floor : at === 'wall' ? wallY : skyY; withT(ctx, F.W * fx, y, 0, u * sc, () => IT[name](ctx, t)); }
+  for (const [name, at, fx, sc] of S) { if (omit?.includes(name)) continue; const y = at === 'floor' ? F.floor : at === 'wall' ? wallY : skyY; withT(ctx, F.W * fx, y, 0, u * sc, () => IT[name](ctx, t)); }
   ctx.restore();
   return k < 1 ? [F.W * k, F.floor - (wallY < F.floor ? (F.floor - wallY) * (.3 + .6 * Math.abs(((k * 6) % 2) - 1)) : 0)] : null;
 }
