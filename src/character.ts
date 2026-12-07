@@ -3,7 +3,7 @@ import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, 
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
   'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry',
-  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride'] as const;
+  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride', 'scroll', 'water', 'steer', 'feed'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
@@ -83,6 +83,10 @@ const POSE: Record<PoseName, PoseDef> = {
   shampoo: { l: A(-170, -250, -75, -440, 'open'), r: A(170, -250, 75, -440, 'open'), tilt: 3 },
   raisehands: { l: A(-140, -90, -105, -165, 'palm'), r: A(140, -90, 105, -165, 'palm'), tilt: 4 },
   ride: { l: A(40, -95, 215, -95, 'fist'), r: A(150, -95, 250, -85, 'fist'), lean: 8 },
+  scroll: { l: A(-70, -70, 55, -150, 'hold'), r: A(120, -70, 95, -160, 'hold'), tilt: 10 },
+  water: { l: A(-118, -80, -116, 10), r: A(175, -100, 230, -55, 'hold'), tilt: 6 },
+  steer: { l: A(60, -100, 185, -150, 'fist'), r: A(150, -100, 230, -120, 'fist'), lean: 4 },
+  feed: { l: A(-118, -80, -116, 10), r: A(170, -140, 245, -190, 'hold'), tilt: 4 },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
 function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
@@ -103,6 +107,11 @@ function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
     case 'shampoo': return { ...a, h: [a.h[0] + Math.sin(t * 9 + side) * 16, a.h[1] + Math.cos(t * 9 + side) * 10] };
     case 'raisehands': return { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 1.2) * 4] };
     case 'ride': return { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 11) * 3] };
+    case 'run': { const w = Math.sin(t * 12) * side; return { ...a, h: [a.h[0] + w * 55, a.h[1] - w * 70], e: [a.e[0] + w * 20, a.e[1]] }; }
+    case 'scroll': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 3) * 3, a.h[1] - Math.abs(Math.sin(t * 2.6)) * 8] } : a;
+    case 'water': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * .9) * 30, a.h[1]] } : a;
+    case 'steer': { const w = Math.sin(t * .8) * 12; return { ...a, h: [a.h[0], a.h[1] + side * w] }; }
+    case 'feed': { if (side < 0) return a; const k = Math.max(0, Math.sin(t * 1.8)) ** .8; return { ...a, h: [a.h[0] + k * 40, a.h[1] + k * 10], e: [a.e[0] + k * 20, a.e[1]] }; }
     case 'lookfar': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 1.5) * 6, a.h[1]] } : a;
     default: return a;
   }
@@ -159,7 +168,7 @@ function drawArm(ctx: Ctx, sx: number, sy: number, arm: ArmDef, sleeve: string, 
 
 function drawLegs(ctx: Ctx, L: Look, st: CharState, knee: number) {
   const pants = L.bottom ?? C.night, shoe = L.shoes ?? C.O;
-  const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 32 : 20) : 0;
+  const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 58 : 20) : 0;
   const leg = (x: number, swing: number, side: number) => {
     const kx = x + swing * .6 + side * knee * .3, ky = 120 - Math.abs(swing) * .2 - knee;
     const fx = x + swing * 1.2, fy = 245 - Math.max(0, -swing) * .4;

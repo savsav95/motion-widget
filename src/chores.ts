@@ -12,24 +12,28 @@ import { Ctx, C, SW, sh, line, circ, ell, rect, withT, clamp } from './core';
 import { CharState, armsOf } from './character';
 import { pen, shape, acc, accI, blank } from './wbart';
 
-export const CHORES = ['sweep', 'mop', 'iron', 'cook', 'tv', 'sleep', 'hang', 'washer', 'dishes', 'eat', 'brush', 'shower', 'study', 'pray', 'ride', 'checkout', 'call'] as const;
+export const CHORES = ['sweep', 'mop', 'iron', 'cook', 'tv', 'sleep', 'hang', 'washer', 'dishes', 'eat', 'brush', 'shower', 'study', 'pray', 'ride', 'checkout', 'call', 'jog', 'phone', 'laptop', 'drive', 'garden', 'washbike', 'cry', 'feed'] as const;
 export type ChoreName = typeof CHORES[number];
 /** pose tangan untuk tiap pekerjaan */
 export const CHORE_POSE: Record<ChoreName, string> = { sweep: 'sweep', mop: 'sweep', iron: 'iron', cook: 'cook', tv: 'remote', sleep: 'sleep', hang: 'hang', washer: 'present', dishes: 'scrub',
-  eat: 'eat', brush: 'brushteeth', shower: 'shampoo', study: 'write', pray: 'raisehands', ride: 'ride', checkout: 'present', call: 'phone' };
+  eat: 'eat', brush: 'brushteeth', shower: 'shampoo', study: 'write', pray: 'raisehands', ride: 'ride', checkout: 'present', call: 'phone',
+  jog: 'run', phone: 'scroll', laptop: 'type', drive: 'steer', garden: 'water', washbike: 'scrub', cry: 'sleep', feed: 'feed' };
 /** benda rumah yang sudah digambar oleh pekerjaan ini (tidak perlu benda terpisah) */
 export const CHORE_PROPS: Record<ChoreName, string[]> = {
   sweep: ['broom'], mop: ['mop', 'bucket'], iron: ['iron'], cook: ['stove', 'pan', 'cooking-pot', 'gas-tank'], tv: ['tv', 'sofa', 'remote'],
   sleep: ['bed', 'pillow'], hang: ['hanger', 'laundry-basket'], washer: ['washing-machine', 'laundry-basket'], dishes: ['sink', 'plate', 'glass'],
   eat: ['plate', 'cutlery', 'table', 'rice', 'food', 'bowl', 'glass'], brush: ['toothbrush'], shower: ['shower', 'soap', 'towel', 'bucket'], study: ['book', 'books', 'pencil', 'desk', 'table', 'notebook'],
   pray: ['prayer-mat'], ride: ['motor', 'helmet', 'motorbike'], checkout: ['cash-register', 'money', 'cart', 'basket', 'receipt'], call: ['phone', 'smartphone'],
+  jog: ['shoes', 'sneakers'], phone: ['phone', 'smartphone'], laptop: ['laptop', 'computer', 'desk', 'table'], drive: ['car', 'steering-wheel'], garden: ['plant', 'flower', 'watering-can', 'pot-plant', 'tree'],
+  washbike: ['motor', 'motorbike', 'bucket', 'sponge'], cry: ['bed', 'pillow', 'tissue'], feed: ['bowl', 'spoon', 'baby-food', 'high-chair'],
 };
 /** pekerjaan yang dilakukan sambil duduk (kursi/sofa/jok motor) */
-export const CHORE_SEATED = new Set<ChoreName>(['tv', 'eat', 'study', 'ride']);
+export const CHORE_SEATED = new Set<ChoreName>(['tv', 'eat', 'study', 'ride', 'laptop', 'drive']);
 /** pekerjaan dengan perabot di depan tokoh (tokoh sebaiknya di kiri, menghadap kanan) */
-export const CHORE_WIDE = new Set<ChoreName>(['iron', 'cook', 'tv', 'washer', 'dishes', 'checkout']);
+export const CHORE_WIDE = new Set<ChoreName>(['iron', 'cook', 'tv', 'washer', 'dishes', 'checkout', 'laptop', 'garden', 'washbike', 'feed']);
 
-export interface ChoreEnv { wb: boolean; t: number; floor: number; prop: (name: string, x: number, floorY: number, k: number) => void; /** stickman: tangan lebih dekat ke badan */ stick?: boolean; }
+export interface ChoreEnv { wb: boolean; t: number; floor: number; prop: (name: string, x: number, floorY: number, k: number) => void; /** stickman: tangan lebih dekat ke badan */ stick?: boolean;
+  /** gambar balita duduk (menyuapi): pinggul di (x,y), skala k, mulut 0..1 */ kid?: (x: number, y: number, k: number, mouth: number) => void; }
 
 // ---------- alat gambar ganda (flat ↔ sketsa) ----------
 function S(E: ChoreEnv, ctx: Ctx, d: string, fill: string | null, w = SW) { if (E.wb) shape(ctx, d, fill ? acc(fill) : null, Math.max(4, w * .75)); else sh(ctx, d, fill, true, w); }
@@ -144,9 +148,9 @@ function tvGlow(E: ChoreEnv, ctx: Ctx, x: number, y: number) {
 
 // ---------- kegiatan sehari-hari ----------
 /** meja di depan tokoh duduk (lantai duduk y=142 → permukaan meja y≈30) */
-function table(E: ChoreEnv, ctx: Ctx) {
-  S(E, ctx, `M-330,30 L330,30 L330,70 L-330,70Z`, '#D9A877', 6);
-  L(E, ctx, `M-290,70 L-290,${E.floor} M290,70 L290,${E.floor}`, 14);
+function table(E: ChoreEnv, ctx: Ctx, y = 30, x0 = -330, x1 = 330) {
+  S(E, ctx, `M${x0},${y} L${x1},${y} L${x1},${y + 40} L${x0},${y + 40}Z`, '#D9A877', 6);
+  L(E, ctx, `M${x0 + 40},${y + 40} L${x0 + 40},${E.floor} M${x1 - 40},${y + 40} L${x1 - 40},${E.floor}`, 14);
 }
 function eatFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
   table(E, ctx);
@@ -193,13 +197,13 @@ function prayMat(E: ChoreEnv, ctx: Ctx) {
   // cahaya lembut
   ctx.save(); ctx.globalAlpha *= .16 + .06 * Math.sin(E.t * 2); if (!E.wb) { ctx.fillStyle = '#FFF4C2'; ctx.beginPath(); ctx.arc(0, -330, 260, 0, 7); ctx.fill(); } ctx.restore();
 }
-function motorbike(E: ChoreEnv, ctx: Ctx) {
+function motorbike(E: ChoreEnv, ctx: Ctx, still = false) {
   const F = E.floor, wy = F - 62;
   // jalan bergerak & garis kecepatan
-  for (let i = 0; i < 6; i++) { const x = 600 - ((E.t * 900 + i * 260) % 1560); L(E, ctx, `M${x},${F + 4} L${x + 110},${F + 4}`, 8, '#8C9BB0'); }
-  ctx.save(); ctx.globalAlpha *= .5; for (let i = 0; i < 4; i++) { const x = -420 - ((E.t * 600 + i * 90) % 300); L(E, ctx, `M${x},${-120 + i * 70} L${x - 120},${-120 + i * 70}`, 5); } ctx.restore();
-  L(E, ctx, `M-210,${wy - 10} L-350,${wy - 24}`, 14); puffs(E, ctx, -380, wy - 34, 4, 60, 18, '#D9DCEF', 1.4);
-  for (const x of [-230, 265]) { O(E, ctx, x, wy, 62, '#3D424C'); O(E, ctx, x, wy, 28, '#C9D0E6'); withT(ctx, x, wy, E.t * 900, 1, () => L(E, ctx, 'M-24,0 L24,0 M0,-24 L0,24', 4)); }
+  if (!still) for (let i = 0; i < 6; i++) { const x = 600 - ((E.t * 900 + i * 260) % 1560); L(E, ctx, `M${x},${F + 4} L${x + 110},${F + 4}`, 8, '#8C9BB0'); }
+  if (!still) { ctx.save(); ctx.globalAlpha *= .5; for (let i = 0; i < 4; i++) { const x = -420 - ((E.t * 600 + i * 90) % 300); L(E, ctx, `M${x},${-120 + i * 70} L${x - 120},${-120 + i * 70}`, 5); } ctx.restore(); }
+  L(E, ctx, `M-210,${wy - 10} L-350,${wy - 24}`, 14); if (!still) puffs(E, ctx, -380, wy - 34, 4, 60, 18, '#D9DCEF', 1.4);
+  for (const x of [-230, 265]) { O(E, ctx, x, wy, 62, '#3D424C'); O(E, ctx, x, wy, 28, '#C9D0E6'); withT(ctx, x, wy, still ? 0 : E.t * 900, 1, () => L(E, ctx, 'M-24,0 L24,0 M0,-24 L0,24', 4)); }
   // bodi skuter matik: bodi belakang menutup kaki, dek kaki, tameng depan
   S(E, ctx, `M-330,${wy - 4} Q-340,-30 -230,-30 L60,-30 Q80,-28 80,0 L80,${F - 60} L-150,${F - 40} Q-200,${wy - 60} -270,${wy - 30}Z`, '#E8696B', 6);
   S(E, ctx, `M60,${F - 66} L190,${F - 66} L190,${F - 40} L60,${F - 40}Z`, '#5B6270', 5);
@@ -227,6 +231,76 @@ function callFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
   ctx.save(); for (let i = 0; i < 3; i++) { const k = (E.t * 1.2 + i / 3) % 1; ctx.globalAlpha = (1 - k) * .9; L(E, ctx, `M${r[0] + 40 + k * 60},${r[1] - 70 - k * 30} q${18 + k * 20},${30 + k * 10} 0,${60 + k * 30}`, 5); } ctx.restore();
 }
 
+// ---------- kegiatan tambahan ----------
+/** jalan/tanah bergerak ke kiri (lari, menyetir) */
+function road(E: ChoreEnv, ctx: Ctx, speed: number, gap = 260) { for (let i = 0; i < 7; i++) { const x = 700 - ((E.t * speed + i * gap) % (gap * 7)); L(E, ctx, `M${x},${E.floor + 4} L${x + 110},${E.floor + 4}`, 8, '#8C9BB0'); } }
+function speedLines(E: ChoreEnv, ctx: Ctx, x0: number, y0: number, n = 4) { ctx.save(); ctx.globalAlpha *= .5; for (let i = 0; i < n; i++) { const x = x0 - ((E.t * 600 + i * 90) % 300); L(E, ctx, `M${x},${y0 + i * 70} L${x - 120},${y0 + i * 70}`, 5); } ctx.restore(); }
+function sweat(E: ChoreEnv, ctx: Ctx) { for (let i = 0; i < 3; i++) { const k = (E.t * 1.4 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= 1 - k; withT(ctx, -150 - k * 40 - i * 20, -420 + k * 80 + i * 30, 0, 1, () => S(E, ctx, 'M0,-16 Q12,4 0,10 Q-12,4 0,-16Z', '#9ECFEA', 3)); ctx.restore(); } }
+function phoneFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { l, r } = hands(st); const x = (l[0] + r[0]) / 2 + 4, y = (l[1] + r[1]) / 2 - 20;
+  // cahaya layar ke wajah
+  ctx.save(); ctx.globalAlpha *= .2; if (!E.wb) { ctx.fillStyle = '#BFE3F5'; ctx.beginPath(); ctx.moveTo(x, y - 30); ctx.lineTo(x - 60, -330); ctx.lineTo(x + 70, -300); ctx.closePath(); ctx.fill(); } ctx.restore();
+  withT(ctx, x, y, -25, 1, () => { S(E, ctx, 'M-26,-46 L26,-46 L26,46 L-26,46Z', '#3D424C', 4); if (!E.wb) { ctx.save(); ctx.fillStyle = '#BFE3F5'; ctx.fillRect(-18, -38, 36, 70); ctx.fillStyle = '#FFFFFF'; const o = (E.t * 40) % 24; for (let i = 0; i < 4; i++) ctx.fillRect(-14, -34 + i * 24 - o + 24, 28, 12); ctx.restore(); } });
+  // ikon notifikasi (suka, pesan) muncul dari ponsel
+  for (let i = 0; i < 3; i++) { const k = (E.t * .7 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= (1 - k) * .95; const px = x + 40 + i * 30, py = y - 70 - k * 170;
+    if (i === 1) S(E, ctx, `M${px},${py + 10} C${px - 26},${py - 8} ${px - 12},${py - 28} ${px},${py - 14} C${px + 12},${py - 28} ${px + 26},${py - 8} ${px},${py + 10}Z`, '#E8696B', 3); else O(E, ctx, px, py, 13, i ? '#8FD3A8' : '#7FA7E8'); ctx.restore(); }
+}
+function laptopFront(E: ChoreEnv, ctx: Ctx) { // meja + laptop digambar oleh kursi pose 'type'; di sini kopi + kilau layar
+  S(E, ctx, 'M190,30 L240,30 L236,-36 L194,-36Z', '#F7A65B', 4); L(E, ctx, 'M236,-20 q24,4 0,30', 6); puffs(E, ctx, 215, -46, 3, 90, 10, '#FFFFFF', .5);
+  if (!E.wb) { ctx.save(); ctx.globalAlpha *= .12 + .05 * Math.sin(E.t * 4); ctx.fillStyle = '#BFE3F5'; ctx.beginPath(); ctx.arc(0, -330, 190, 0, 7); ctx.fill(); ctx.restore(); }
+}
+const CAR = '#7FA7E8';
+function carBack(E: ChoreEnv, ctx: Ctx) {
+  road(E, ctx, 1100); speedLines(E, ctx, -520, -300);
+  ctx.save(); ctx.globalAlpha *= .22; S(E, ctx, 'M-450,-40 L-300,-500 L300,-490 L430,-40Z', '#BFE3F5', 0); ctx.restore();
+  S(E, ctx, 'M-150,-40 L-170,-380 Q-160,-420 -110,-410 L-80,-40Z', '#5B6270', 5); // sandaran jok
+}
+function carFront(E: ChoreEnv, ctx: Ctx) {
+  const F = E.floor, wy = F - 62;
+  S(E, ctx, `M-480,${wy + 10} L-480,-10 Q-470,-40 -420,-40 L520,-40 Q565,-30 572,20 L572,${wy + 10} Q572,${wy + 24} 556,${wy + 24} L-464,${wy + 24} Q-480,${wy + 24} -480,${wy + 10}Z`, CAR, 6);
+  L(E, ctx, `M90,-30 L90,${wy - 10}`, 4); L(E, ctx, `M30,10 L80,10`, 6); // garis pintu + gagang
+  for (const [d, w] of [[24, 0], [14, 1]] as const) { const p = 'M430,-40 L300,-490 L-300,-500 L-460,-40'; if (E.wb) { if (!w) pen(ctx, p, 8); } else line(ctx, p, d, w ? CAR : C.O); }
+  S(E, ctx, 'M300,-40 L430,-40 L410,-96 L320,-86Z', '#3D424C', 4); // dasbor
+  withT(ctx, 222, -128, -18, 1, () => { if (E.wb) S(E, ctx, 'M-14,-62 A14,62 0 1,0 -14,62 A14,62 0 1,0 -14,-62Z', null, 6); else { ell(ctx, 0, 0, 16, 62, null); } });
+  L(E, ctx, 'M228,-128 L330,-80', 10);
+  S(E, ctx, 'M548,-20 L574,-14 L574,14 L548,10Z', '#FFD97A', 3);
+  for (const x of [-300, 370]) { O(E, ctx, x, wy, 62, '#3D424C'); O(E, ctx, x, wy, 28, '#C9D0E6'); withT(ctx, x, wy, E.t * 900, 1, () => L(E, ctx, 'M-24,0 L24,0 M0,-24 L0,24', 4)); }
+}
+function gardenBack(E: ChoreEnv, ctx: Ctx) { S(E, ctx, `M150,${E.floor - 26} Q330,${E.floor - 46} 520,${E.floor - 26} L540,${E.floor + 6} L130,${E.floor + 6}Z`, '#A87B52', 5); }
+function gardenFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const F = E.floor;
+  for (const [x, h, col] of [[230, 120, '#E8696B'], [330, 170, '#FFD97A'], [430, 110, '#B79CF2']] as const) {
+    const g = h * (.9 + .1 * Math.sin(E.t * 1.5 + x)), sw = Math.sin(E.t * 2 + x) * 6;
+    L(E, ctx, `M${x},${F - 30} Q${x + sw},${F - 30 - g / 2} ${x + sw * 1.5},${F - 30 - g}`, 7, '#4FA374');
+    for (const sd of [-1, 1]) S(E, ctx, `M${x},${F - 40 - g * .4} q${sd * 40},-20 ${sd * 56},6 q${-sd * 30},10 ${-sd * 56},-6Z`, '#8FD3A8', 4);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; O(E, ctx, x + sw * 1.5 + Math.cos(a) * 18, F - 30 - g + Math.sin(a) * 18, 12, col); } O(E, ctx, x + sw * 1.5, F - 30 - g, 10, '#FFFFFF');
+  }
+  // gembor di tangan + air
+  const { r } = hands(st);
+  withT(ctx, r[0], r[1], 18, 1, () => { S(E, ctx, 'M-10,0 L90,0 L84,80 L-4,80Z', '#4FB06D', 5); L(E, ctx, 'M80,20 L170,-20', 12); S(E, ctx, 'M160,-34 L190,-30 L184,-6 L158,-14Z', '#4FB06D', 4); L(E, ctx, 'M10,0 Q40,-50 74,0', 8); });
+  ctx.save(); ctx.globalAlpha *= .8; for (let i = 0; i < 10; i++) { const k = (E.t * 1.6 + i / 10) % 1; const sx = r[0] + 165 + (i % 3) * 10, sy = r[1] + 20; O(E, ctx, sx + k * 40, sy + k * (F - 60 - sy), 5, '#7FB8E8'); } ctx.restore();
+}
+function washbikeFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  withT(ctx, 330, E.floor * .34, 0, .66, () => motorbike(E, ctx, true));
+  for (let i = 0; i < 9; i++) { const k = (E.t * .5 + i / 9) % 1; ctx.save(); ctx.globalAlpha *= .9 - k * .6; O(E, ctx, 220 + (i * 47) % 260, -10 + (i * 31) % 120 - k * 40, 10 + (i % 3) * 6, '#FFFFFF'); ctx.restore(); }
+  const { r } = hands(st); withT(ctx, r[0] + 6, r[1], 0, 1, () => S(E, ctx, 'M-26,-18 L26,-18 L26,18 L-26,18Z', '#FFD97A', 5));
+  for (let i = 0; i < 6; i++) { const k = (E.t * 2 + i / 6) % 1; O(E, ctx, 240 + (i * 61) % 240, 60 + k * (E.floor - 60), 4, '#7FB8E8'); }
+}
+function highChair(E: ChoreEnv, ctx: Ctx, part: 'back' | 'front', x: number) {
+  if (part === 'back') { L(E, ctx, `M${x - 70},${E.floor} L${x - 40},-40 M${x + 70},${E.floor} L${x + 40},-40`, 12, '#D9A877'); S(E, ctx, `M${x - 70},-40 L${x + 70},-40 L${x + 70},-10 L${x - 70},-10Z`, '#F3B37A', 5); S(E, ctx, `M${x + 30},-40 L${x + 60},-260 L${x + 90},-255 L${x + 66},-40Z`, '#F3B37A', 5); return; }
+  S(E, ctx, `M${x - 120},-120 L${x + 40},-120 L${x + 40},-100 L${x - 120},-100Z`, '#FFFFFF', 5); // meja makan bayi
+  S(E, ctx, `M${x - 90},-100 L${x + 20},-100 L${x + 20},-20 L${x - 90},-20Z`, '#F3B37A', 5);
+  S(E, ctx, `M${x - 100},-132 Q${x - 70},-104 ${x - 40},-132Z`, '#FFFFFF', 4); O(E, ctx, x - 70, -132, 10, '#F7A65B'); // mangkuk bubur
+}
+function feedFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const X = 430; highChair(E, ctx, 'back', X);
+  const { r } = hands(st); const reach = clamp((r[0] - 245) / 40, 0, 1);
+  E.kid?.(X, -60, .62, reach);
+  highChair(E, ctx, 'front', X);
+  // sendok dari tangan ke mulut si kecil
+  withT(ctx, r[0], r[1] - 6, 10 + reach * 6, 1, () => { L(E, ctx, 'M0,0 L80,0', 7); S(E, ctx, 'M80,-11 Q112,-12 112,0 Q112,12 80,11Z', '#C9D0E6', 4); if (reach < .6) O(E, ctx, 98, -8, 8, '#F7A65B'); });
+}
+
 /** lapisan belakang (sebelum tubuh) */
 export function choreBack(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) {
   STICK = !!E.stick;
@@ -238,6 +312,10 @@ export function choreBack(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) {
     case 'washer': E.prop('washing-machine', 380, E.floor, .85); E.prop('laundry-basket', -260, E.floor, .45); break;
     case 'shower': showerBack(E, ctx); break;
     case 'pray': prayMat(E, ctx); break;
+    case 'jog': road(E, ctx, 700, 300); speedLines(E, ctx, -300, -360, 3); break;
+    case 'drive': carBack(E, ctx); break;
+    case 'garden': gardenBack(E, ctx); break;
+    case 'washbike': E.prop('bucket', -260, E.floor, .5); break;
   }
 }
 /** lapisan depan (sesudah tubuh) */
@@ -259,11 +337,18 @@ export function choreFront(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) 
     case 'ride': motorbike(E, ctx); break;
     case 'checkout': checkoutFront(E, ctx, st); break;
     case 'call': callFront(E, ctx, st); break;
+    case 'jog': sweat(E, ctx); break;
+    case 'phone': phoneFront(E, ctx, st); break;
+    case 'laptop': laptopFront(E, ctx); break;
+    case 'drive': carFront(E, ctx); break;
+    case 'garden': gardenFront(E, ctx, st); break;
+    case 'washbike': washbikeFront(E, ctx, st); break;
+    case 'feed': feedFront(E, ctx, st); break;
   }
 }
 
 /** tidur di kasur: kasur + tokoh berbaring (digambar lewat drawBody) + selimut bernapas. (0,0) = titik tengah kasur di lantai. */
-export function drawSleep(ctx: Ctx, E: ChoreEnv, body: () => void) { // tubuh: pinggul di (40,-200)
+export function drawSleep(ctx: Ctx, E: ChoreEnv, body: () => void, cry = false) { // tubuh: pinggul di (40,-200)
   const F = 0; // lantai
   const top = -150, br = Math.sin(E.t * 1.6) * 5;
   // kepala ranjang & kaki ranjang
@@ -279,4 +364,8 @@ export function drawSleep(ctx: Ctx, E: ChoreEnv, body: () => void) { // tubuh: p
   S(E, ctx, `M-150,${top - 150 + br} Q100,${top - 190 + br} 430,${top - 130 + br * .5} Q460,${top - 30} 440,${top + 56} L-170,${top + 56} Q-196,${top - 30} -150,${top - 120 + br}Z`, '#7FA7E8', 6);
   if (!E.wb) { ctx.save(); ctx.globalAlpha *= .6; line(ctx, `M-140,${top - 100 + br} Q100,${top - 130 + br} 420,${top - 90}`, 6, '#FFFFFF'); ctx.restore(); }
   else { pen(ctx, `M-140,${top - 70 + br} Q100,${top - 96 + br} 420,${top - 60}`, 4); }
+  if (cry) { // air mata menetes ke bantal yang basah
+    ctx.save(); ctx.globalAlpha *= .5; if (E.wb) pen(ctx, `M-300,${top - 10} q40,-12 80,0`, 4); else ell(ctx, -260, top - 8, 60, 10, '#9ECFEA', false); ctx.restore();
+    for (let i = 0; i < 4; i++) { const k = (E.t * 1.3 + i / 4) % 1; ctx.save(); ctx.globalAlpha *= 1 - k * .7; withT(ctx, -250 + (i % 2) * 50, -270 + k * 110, 0, 1.8, () => S(E, ctx, 'M0,-14 Q11,4 0,9 Q-11,4 0,-14Z', '#7FB8E8', 3)); ctx.restore(); }
+  }
 }

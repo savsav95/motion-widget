@@ -1,0 +1,70 @@
+/**
+ * Musik latar: pilih suasana dari teks naskah, putar berulang, mengecil (ducking) saat narasi bicara.
+ * Juga: amplop suara VO (untuk gerak bibir sesuai audio).
+ */
+import { MUSIC_DATA } from './music-data';
+
+export const MOODS = ['happy', 'calm', 'sad', 'tense', 'horror', 'epic'] as const;
+export type Mood = typeof MOODS[number];
+export const MOOD_LABEL: Record<Mood, string> = { happy: 'Ceria', calm: 'Tenang', sad: 'Sedih', tense: 'Tegang', horror: 'Seram', epic: 'Megah / sejarah' };
+
+const RULES: [Mood, RegExp][] = [
+  ['horror', /\b(hantu|setan|seram|angker|kuntilanak|pocong|genderuwo|tuyul|mistis|gaib|kerasukan|kuburan|makam|horor|teror|mayat|arwah|jin|santet|ghost|haunted|creepy)\b/g],
+  ['tense', /\b(bahaya|tegang|panik|kejar|dikejar|kabur|ledak|meledak|perang|serang|menyerang|krisis|ancam|ancaman|darurat|tewas|bunuh|kriminal|penipuan|tipu|bangkrut|utang|rampok|curi|mencuri|polisi|waspada|awas|gempa|banjir|kebakaran|virus|penyakit)\b/g],
+  ['sad', /\b(sedih|menangis|tangis|air mata|duka|meninggal|wafat|kehilangan|rindu|kesepian|sendirian|patah hati|cerai|ditinggal|sakit|miskin|derita|menderita|kecewa|gagal|menyesal|yatim|pilu)\b/g],
+  ['epic', /\b(sejarah|kerajaan|raja|sultan|kaisar|pahlawan|kemerdekaan|proklamasi|penjajah|penjajahan|kolonial|belanda|majapahit|sriwijaya|mataram|romawi|mesir|firaun|piramida|candi|abad|dinasti|legenda|mitos|peradaban|pertempuran|revolusi|tahun \d{3,4})\b/g],
+  ['happy', /\b(senang|bahagia|gembira|lucu|tertawa|seru|asyik|pesta|liburan|main|bermain|ulang tahun|hadiah|menang|sukses|untung|hemat|tips|cara|mudah|ceria|anak-anak|keluarga)\b/g],
+  ['calm', /\b(tenang|santai|damai|alam|hutan|laut|pantai|gunung|pagi|tidur|istirahat|sehat|kesehatan|olahraga|meditasi|doa|bersyukur|sabar|tumbuhan|kebun)\b/g],
+];
+
+/** tebak suasana dari teks (judul + kalimat) */
+export function guessMood(text: string): Mood {
+  const s = ' ' + text.toLowerCase() + ' '; let best: Mood = 'calm', score = 0;
+  for (const [m, re] of RULES) { const n = (s.match(re) ?? []).length * (m === 'horror' ? 2.2 : m === 'tense' || m === 'sad' ? 1.4 : m === 'epic' ? 1.3 : 1); if (n > score) { score = n; best = m; } }
+  return score > 0 ? best : 'calm';
+}
+
+/** suasana musik yang dipakai untuk plan (null = tanpa musik) */
+export function musicFor(plan: { music?: string; title?: string; scenes: { text?: string }[]; subtitles?: { text: string }[] }): Mood | null {
+  const m = plan.music; if (m === 'none') return null;
+  if (m && (MOODS as readonly string[]).includes(m)) return m as Mood;
+  const txt = [plan.title ?? '', ...plan.scenes.map(s => s.text ?? ''), ...(plan.subtitles ?? []).map(c => c.text)].join(' ');
+  return guessMood(txt);
+}
+
+export async function loadMusic(m: Mood, ac: BaseAudioContext): Promise<AudioBuffer> {
+  const r = await fetch(MUSIC_DATA[m]); return await ac.decodeAudioData(await r.arrayBuffer());
+}
+
+/** amplop keras-pelan VO, 50 nilai per detik (0..1), sudah digeser voOffset */
+export const ENV_RATE = 50;
+export function voiceEnvelope(vo: AudioBuffer, offset: number, duration: number): number[] {
+  const n = Math.ceil(duration * ENV_RATE), out = new Array(n).fill(0), d = vo.getChannelData(0), hop = Math.floor(vo.sampleRate / ENV_RATE);
+  let peak = 1e-6; const raw: number[] = [];
+  for (let i = 0; i * hop < d.length; i++) { let s = 0; const a = i * hop, b = Math.min(d.length, a + hop); for (let j = a; j < b; j++) s += d[j] * d[j]; const r = Math.sqrt(s / Math.max(1, b - a)); raw.push(r); peak = Math.max(peak, r); }
+  const sorted = [...raw].sort((a, b) => a - b); const ref = Math.max(sorted[Math.floor(sorted.length * .95)] ?? peak, 1e-6); // acuan: persentil 95
+  const sh = Math.round(offset * ENV_RATE);
+  for (let i = 0; i < raw.length; i++) { const k = i + sh; if (k >= 0 && k < n) out[k] = Math.round(Math.min(1, raw[i] / ref) * 100) / 100; }
+  return out;
+}
+
+/** kurva gain musik: pelan saat VO bicara, naik saat jeda. Nilai per 1/ENV_RATE dtk. */
+export function duckCurve(env: number[] | null, duration: number, base: number, ducked: number): Float32Array {
+  const n = Math.max(2, Math.ceil(duration * ENV_RATE)), g = new Float32Array(n);
+  let cur = base; const att = 1 - Math.exp(-1 / (ENV_RATE * .12)), rel = 1 - Math.exp(-1 / (ENV_RATE * .6));
+  // lihat 0,15 dtk ke depan supaya musik sudah turun saat kata pertama
+  const look = Math.round(.15 * ENV_RATE);
+  for (let i = 0; i < n; i++) {
+    let talk = 0; if (env) for (let j = i; j <= i + look && j < env.length; j++) talk = Math.max(talk, env[j]);
+    const target = talk > .12 ? ducked : base; cur += (target - cur) * (target < cur ? att : rel);
+    const fin = Math.min(1, i / (ENV_RATE * 1.2)), fout = Math.min(1, (n - i) / (ENV_RATE * 2)); g[i] = cur * fin * fout;
+  }
+  return g;
+}
+
+/** sambungkan musik (loop + ducking) ke tujuan audio, mulai di waktu `at` */
+export function playMusic(ac: BaseAudioContext, buf: AudioBuffer, dest: AudioNode, at: number, duration: number, env: number[] | null, vol = 1) {
+  const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; const g = ac.createGain(); g.gain.value = 0;
+  g.gain.setValueCurveAtTime(duckCurve(env, duration, .24 * vol, .07 * vol), at, duration);
+  s.connect(g).connect(dest); s.start(at); s.stop(at + duration); return s;
+}

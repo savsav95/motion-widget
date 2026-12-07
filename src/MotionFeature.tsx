@@ -10,6 +10,7 @@ import {
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
+  MOODS, MOOD_LABEL, Mood, musicFor, voiceEnvelope, sceneReport,
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
@@ -68,6 +69,8 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [voUrl, setVoUrl] = useState('');
   const [part, setPart] = useState('');
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
+  const [music, setMusic] = useState<'auto' | 'none' | Mood>('auto');
+  const [voEnv, setVoEnv] = useState<number[] | null>(null);
   const [notes, setNotes] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState('');
@@ -91,7 +94,15 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}) } : null, [plan, subOn, sdef, board]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}) } : null, [plan, subOn, sdef, board, music, voEnv]);
+  const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
+  const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
+  // gerak bibir mengikuti keras-pelan suara VO
+  useEffect(() => {
+    if (!plan || !voFile) { setVoEnv(null); return; } let live = true;
+    decodeVo().then(b => { if (live) setVoEnv(voiceEnvelope(b, plan.voOffset ?? 1, plan.duration)); }).catch(() => live && setVoEnv(null));
+    return () => { live = false; };
+  }, [plan?.duration, plan?.voOffset, voFile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // gambar frame diam saat rencana berubah
   useEffect(() => {
@@ -172,8 +183,10 @@ export default function MotionFeature(props: MotionFeatureProps) {
     await ensureFonts();
     let vo: AudioBuffer | null = null; try { vo = await decodeVo(); } catch { /* tanpa suara */ }
     const p = shownPlan; const c = canvasRef.current, ctx = c.getContext('2d')!; const s = canvasSize(p.orientation); c.width = s.width; c.height = s.height;
+    let mix: AudioBuffer | null = null; try { mix = await mixAudio(p, vo, await loadSfxBank()); } catch { /* pakai VO saja */ }
     const ac = new AudioContext(); const t0 = ac.currentTime + .05;
-    if (vo) { const src = ac.createBufferSource(); src.buffer = vo; src.connect(ac.destination); src.start(t0 + (p.voOffset ?? 1)); }
+    if (mix) { const src = ac.createBufferSource(); src.buffer = mix; src.connect(ac.destination); src.start(t0); }
+    else if (vo) { const src = ac.createBufferSource(); src.buffer = vo; src.connect(ac.destination); src.start(t0 + (p.voOffset ?? 1)); }
     let raf = 0; const loop = () => { const t = ac.currentTime - t0; if (t > p.duration) { stopPreview(); return; } renderFrame(ctx, p, Math.max(0, t)); raf = requestAnimationFrame(loop); };
     loop(); setPlaying(true);
     stopRef.current = () => { cancelAnimationFrame(raf); ac.close(); };
@@ -290,6 +303,13 @@ export default function MotionFeature(props: MotionFeatureProps) {
               </select>
             </label>
           )}
+          <label style={st.label}>Musik latar (otomatis mengecil saat narasi bicara)
+            <select style={st.input} value={music} onChange={e => { stopPreview(); setMusic(e.target.value as any); }}>
+              <option value="auto">Otomatis sesuai cerita{autoMood ? ` (${MOOD_LABEL[autoMood]})` : ''}</option>
+              {MOODS.map(m => <option key={m} value={m}>{MOOD_LABEL[m]}</option>)}
+              <option value="none">Tanpa musik</option>
+            </select>
+          </label>
           <label style={st.label}>Catatan untuk sutradara AI (opsional)
             <input style={st.input} value={notes} onChange={e => setNotes(e.target.value)} placeholder="mis. tokoh utama wanita berhijab, nuansa lucu" />
           </label>
@@ -303,6 +323,11 @@ export default function MotionFeature(props: MotionFeatureProps) {
             {stage === 'aligning' ? 'Mencocokkan suara…' : stage === 'planning' ? `AI menyusun adegan${part}…` : '✨ Buat Adegan'}
           </button>
           {error && <div style={st.err}>{error}</div>}
+          {report.length > 0 && <details style={{ ...st.small, border: '1px solid #8a6d1f', background: 'rgba(240,190,60,.08)', borderRadius: 10, padding: '6px 10px' }} open={report.some(r => r.level === 'warn')}>
+            <summary>🔎 Laporan adegan: {report.filter(r => r.level === 'warn').length} perlu dicek, {report.filter(r => r.level === 'info').length} saran</summary>
+            <ul>{report.map((r, k) => <li key={k}>{r.level === 'warn' ? '⚠️' : '💡'} <b>Adegan {r.i + 1}</b> ({r.start.toFixed(1)} dtk): {r.msg}</li>)}</ul>
+            <div>Bisa diperbaiki dengan menekan "✨ Buat Adegan" lagi atau mengedit JSON di bawah.</div>
+          </details>}
           {warnings.length > 0 && <details style={st.small}><summary>{warnings.length} penyesuaian otomatis</summary><ul>{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></details>}
         </div>
 

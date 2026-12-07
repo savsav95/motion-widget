@@ -38,7 +38,7 @@ export const PERSON_ANIMS = ['none', 'pop', 'walk-in-left', 'walk-in-right', 'wa
 export type PersonAnim = typeof PERSON_ANIMS[number];
 export const SHOTS = ['full', 'medium', 'close'] as const;
 export type Shot = typeof SHOTS[number];
-export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push', 'pan-left', 'pan-right', 'orbit', 'zoom-fast', 'tilt-up'] as const;
+export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push', 'pan-left', 'pan-right', 'orbit', 'zoom-fast', 'tilt-up', 'action'] as const;
 export type CameraMove = typeof CAMERAS[number];
 export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-dark', 'zoom-through'] as const;
 export type TransitionName = typeof TRANSITIONS[number];
@@ -94,6 +94,9 @@ export interface Plan {
   /** whiteboard: 'dark' (papan kapur hijau gelap) atau 'white' (papan putih) */ board?: 'dark' | 'white';
   /** whiteboard: kamera menjauh di akhir (default ya) */ wbZoomOut?: boolean;
   /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
+  /** musik latar: suasana (happy/calm/sad/tense/horror/epic), 'none', atau kosong = otomatis dari naskah */ music?: string;
+  /** keras-pelan suara VO, 50 nilai/dtk (diisi otomatis dari audio) → gerak bibir */ voiceEnv?: number[];
+  title?: string;
 }
 
 // ===================== Frame & slot =====================
@@ -181,11 +184,14 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   // pekerjaan rumah: pose khusus + perabot/alat di sekitar tokoh
   const c0 = a.choreAt ?? t0 + (an.startsWith('walk-in') ? 1.2 : 0);
   const chore = a.chore && !RS.cave && shot === 'full' && !doorClip && enterK === 0 && !(pan >= 0 && pan < 1) && !look.carry && t >= c0 ? a.chore : undefined;
-  if (chore) { const pz = CHORE_POSE[chore] as PoseName; if (st.pose !== pz) { st.prevPose = st.pose === 'walk' ? 'idle' : st.pose; st.pose = pz; st.poseK = easeBack(seg(t, c0, c0 + .4)); st.walking = false; } if (chore === 'sleep') { st.expr = 'sleepy'; st.mouth = 0; } }
-  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', stick: RS.mode === 'stick', t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); } });
-  if (chore === 'sleep') {
+  if (chore) { const pz = CHORE_POSE[chore] as PoseName; if (st.pose !== pz) { st.prevPose = st.pose === 'walk' ? 'idle' : st.pose; st.pose = pz; st.poseK = easeBack(seg(t, c0, c0 + .4)); st.walking = false; } if (chore === 'sleep') { st.expr = 'sleepy'; st.mouth = 0; } if (chore === 'cry') { st.expr = 'sad'; st.mouth = .3 + .3 * Math.abs(Math.sin(t * 6)); } if (chore === 'jog') { st.walking = true; st.running = true; st.walkPhase = t * 12; } }
+  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', stick: RS.mode === 'stick', t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); },
+    kid: (kx, ky, k, m) => withT(ctx, kx, ky, 0, k, () => { ctx.scale(-1, 1); drawBody(ctx, { ...PRESETS.toddler, scale: 1 }, 'toddler', { pose: 'idle', prevPose: 'idle', poseK: 1, expr: m > .5 ? 'happy' : 'talk', look: [1, 0], blink: (t % 3.1) < .12, mouth: m, walkPhase: 0, walking: false, running: false, t }); }) });
+  if (chore === 'sleep' || chore === 'cry') {
     const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * flip * k, s * k);
-    drawSleep(ctx, CE(0), () => withT(ctx, 40, -205, -90, 1, () => drawBody(ctx, look, a.character ?? 'man', st))); ctx.restore();
+    const sob = chore === 'cry' ? Math.abs(Math.sin(t * 7)) * 6 : 0;
+    drawSleep(ctx, CE(0), () => withT(ctx, 40, -205 - sob, -90, 1, () => drawBody(ctx, look, a.character ?? 'man', st)), chore === 'cry'); ctx.restore();
+    if (chore === 'cry') return;
     // "Z z z" di dekat kepala yang berbaring
     const s2 = s * .8; ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x - flip * 290 * s * k, y - 205 * s * k + 330 * s2); ctx.scale(s2, s2); emoteOn(ctx, look, 'zzz', t, t - c0, flip); ctx.restore();
     return;
@@ -193,8 +199,9 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (doorClip) { ctx.save(); ctx.beginPath(); ctx.rect(...doorClip); ctx.clip(); }
   const bodyPose = st.poseK > .5 ? st.pose : st.prevPose;
   if (bodyPose === 'jump') y -= Math.abs(Math.sin(t * 5.5)) * 110 * s;
+  if (chore === 'jog') y -= Math.abs(Math.cos(t * 12)) * 16 * s;
   if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
-  const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote' || bodyPose === 'eat' || bodyPose === 'write' || bodyPose === 'ride';
+  const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote' || bodyPose === 'eat' || bodyPose === 'write' || bodyPose === 'ride' || bodyPose === 'steer';
   ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
   if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
@@ -253,7 +260,7 @@ function drawCrowd(ctx: Ctx, F: Frame, sc: Scene, t: number) {
 function drawSeat(ctx: Ctx, pose: string, layer: 'back' | 'front', t: number) {
   const paper = RS.mode === 'paper', stick = RS.mode === 'stick', wb = RS.mode === 'whiteboard';
   const wood = stickLineBg() ? '#FFFFFF' : paper ? '#C98B5A' : '#C88B5E', sofa = stickLineBg() ? '#FFFFFF' : paper ? '#6FA3C9' : '#7FA7E8';
-  if (pose === 'ride') return; // jok motor digambar oleh chores
+  if (pose === 'ride' || pose === 'steer') return; // jok motor / mobil digambar oleh chores
   if (pose === 'eat' || pose === 'write') { // kursi (meja digambar oleh chores)
     if (layer === 'back') { rect(ctx, -170, -40, 340, 200, 30, wood); rect(ctx, -200, 150, 400, 40, 14, shade(wood, -.1)); } return; }
   if (pose === 'type') {
@@ -331,6 +338,12 @@ function cameraOf(F: Frame, sc: Scene, t: number) {
   let focus: [number, number] = sc.focus ? slotPos(F, sc.focus, fa?.kind ?? 'prop') : [F.W / 2, F.H / 2];
   if (fa?.kind === 'person') focus = [focus[0], F.floor - 520 * F.u];
   const k = easeIO(seg(t, at, at + 1.6)); const mx = F.W / 2, my = F.H / 2;
+  if (mv === 'action') { // kamera ikut aksi: mendekat pelan ke titik kegiatan (wajan, wajah saat menelepon, ...)
+    const p = sc.actors.find(a => a.kind === 'person' && a.chore);
+    if (p) { const [px, py, z1] = actionPoint(F, p); const q = easeIO(seg(t, sc.start + .9, sc.start + 2.9)); const z = lerp(1, z1, q);
+      const hw = F.W / 2 / z, hh = F.H / 2 / z; return { z, cx: clamp(lerp(mx, px, q), hw, F.W - hw), cy: clamp(lerp(my, py, q), hh, F.H - hh) }; }
+    return { z: lerp(1, 1.15, k), cx: lerp(mx, focus[0], k * .5), cy: lerp(my, focus[1], k * .5) };
+  }
   switch (mv) {
     case 'dolly-in': return { z: lerp(1, 1.15, k), cx: lerp(mx, focus[0], k * .5), cy: lerp(my, focus[1], k * .5) };
     case 'dolly-out': return { z: lerp(1.2, 1, k), cx: lerp(focus[0], mx, k), cy: lerp(focus[1], my, k) };
@@ -343,6 +356,20 @@ function cameraOf(F: Frame, sc: Scene, t: number) {
     default: return { z: 1, cx: mx, cy: my };
   }
 }
+const FACE_CHORES = new Set(['call', 'brush', 'eat', 'shower', 'phone']); const BODY_CHORES = new Set(['ride', 'tv', 'sleep', 'pray', 'study', 'jog', 'drive', 'laptop']);
+/** titik aksi tokoh yang sedang berkegiatan (layar) + besar zoom */
+function actionPoint(F: Frame, a: Actor): [number, number, number] {
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
+  const [x] = slotPos(F, a.slot, 'person'); const side = a.slot !== 'center';
+  const s = (F.v ? (side ? 1.1 : 1.25) : 1) * F.u * (a.size ?? 1) * (look.scale ?? 1); const fl = a.flip ? -1 : 1; const hip = F.floor - 262 * s;
+  const c = a.chore!;
+  if (c === 'feed') return [x + fl * 260 * s, hip - 160 * s, 1.3];
+  if (c === 'sleep' || c === 'cry') { const [hx, hy] = personHead(F, a); return [hx + fl * 120 * s, hy + 60 * s, 1.3]; }
+  if (FACE_CHORES.has(c)) { const [hx, hy] = personHead(F, a); return [hx + fl * 40 * s, hy + 90 * s, 1.45]; }
+  if (c === 'ride' || c === 'drive') return [x + fl * 40 * s, hip - 80 * s, 1.12];
+  if (BODY_CHORES.has(c)) return [x + fl * 90 * s, hip - 120 * s + (CHORE_SEATED.has(c) ? 120 * s : 0), 1.22];
+  return [x + fl * 170 * s, hip - 90 * s, 1.35];
+}
 function applyCam(ctx: Ctx, F: Frame, c: { z: number; cx: number; cy: number; r?: number }, depth: number) {
   const z = 1 + (c.z - 1) * depth; ctx.translate(F.W / 2, F.H / 2); if (c.r) ctx.rotate(c.r * depth * Math.PI / 180); ctx.scale(z, z); ctx.translate(-lerp(F.W / 2, c.cx, depth), -lerp(F.H / 2, c.cy, depth));
 }
@@ -352,8 +379,8 @@ function personHead(F: Frame, a: Actor): [number, number] {
   const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };
   let [x] = slotPos(F, a.slot, 'person'); const side = a.slot !== 'center';
   const s = (F.v ? (side ? 1.1 : 1.25) : 1) * F.u * (a.size ?? 1) * (look.scale ?? 1); const flip = a.flip ? -1 : 1;
-  if (a.chore === 'sleep') { const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); return [x - flip * 290 * s * k, F.floor - 205 * s * k - 150 * s * k]; }
-  const hs = look.head ?? 1; const sit = a.chore === 'tv' ? 120 * s : 0;
+  if (a.chore === 'sleep' || a.chore === 'cry') { const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); return [x - flip * 290 * s * k, F.floor - 205 * s * k - 150 * s * k]; }
+  const hs = look.head ?? 1; const sit = a.chore && CHORE_SEATED.has(a.chore) ? 120 * s : 0;
   return [x, F.floor - (262 + 330 + 150 * hs) * s + sit];
 }
 function actorBox(F: Frame, a: Actor): [number, number, number, number] {
@@ -599,19 +626,24 @@ function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
 // ---------- gerak bibir: mulut hanya bergerak saat narasi berbicara (per suku kata dari subtitle) ----------
-let TALK: { start: number; end: number; n: number }[] | null = null; let TALK_SRC: unknown = null;
-function setTalk(cues?: SubtitleCue[]) {
+let TALK: { start: number; end: number; n: number }[] | null = null; let TALK_SRC: unknown = null; let VENV: number[] | null = null;
+function setTalk(cues?: SubtitleCue[], env?: number[]) {
+  VENV = env?.length ? env : null;
   if (cues === TALK_SRC) return; TALK_SRC = cues;
   TALK = cues?.length ? cues.map(c => ({ start: c.start, end: c.end, n: Math.max(1, (c.text.toLowerCase().match(/[aiueo]+/g) ?? []).length) })) : null;
 }
 function mouthAt(t: number): number {
+  if (VENV) { // dari audio VO: buka mulut sesuai keras suara, sedikit bergetar per suku kata
+    const f = t * 50, i = Math.floor(f), a = VENV[i] ?? 0, b = VENV[i + 1] ?? 0, v = a + (b - a) * (f - i);
+    return v < .08 ? 0 : Math.min(1, Math.pow(v, .7) * 1.15) * (.75 + .25 * Math.abs(Math.sin(t * 17)));
+  }
   if (!TALK) return Math.abs(Math.sin(t * 14));
   const c = TALK.find(q => t >= q.start && t < q.end); if (!c) return 0;
   const ph = (t - c.start) / Math.max(.05, c.end - c.start) * c.n; const k = ph % 1;
   return Math.pow(Math.sin(Math.PI * k), .8) * (.65 + .35 * Math.abs(Math.sin(Math.floor(ph) * 2.3)));
 }
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
-  setTalk(plan.subtitles);
+  setTalk(plan.subtitles, plan.voiceEnv);
   RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : plan.style === 'papercut' ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman';
   if (RS.mode === 'paper') { // stop-motion 12 fps: frame kembar tidak digambar ulang
     t = Math.floor(t * 12) / 12;
@@ -659,7 +691,8 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined };
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined,
+    music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined, title: typeof input?.title === 'string' ? input.title : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,

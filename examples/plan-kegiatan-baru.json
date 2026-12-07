@@ -1,0 +1,120 @@
+{
+ "orientation": "vertical",
+ "duration": 32,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4,
+   "bg": "plain",
+   "text": "Setiap pagi Andi jogging keliling kompleks.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 4,
+   "end": 8,
+   "bg": "plain",
+   "text": "Siangnya ia sibuk main HP sambil rebahan.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 8,
+   "end": 12,
+   "bg": "plain",
+   "text": "Lalu ia mengetik laporan di laptop.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 16,
+   "bg": "plain",
+   "text": "Sore hari Andi menyetir mobil ke rumah ibunya.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 16,
+   "end": 20,
+   "bg": "plain",
+   "text": "Ibunya sedang menyiram tanaman di halaman.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 20,
+   "end": 24,
+   "bg": "plain",
+   "text": "Ayah mencuci motor di depan rumah.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 24,
+   "end": 28,
+   "bg": "plain",
+   "text": "Kakak menyuapi si kecil dengan bubur.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 28,
+   "end": 32,
+   "bg": "plain",
+   "text": "Malam itu Sinta menangis di kamar sendirian.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

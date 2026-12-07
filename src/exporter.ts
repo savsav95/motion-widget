@@ -6,6 +6,7 @@ import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, 
 import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
 import { SFX_DATA } from './sfx-data';
 import { ensureFonts } from './styles';
+import { musicFor, loadMusic, playMusic, voiceEnvelope } from './music';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
 
@@ -17,14 +18,19 @@ export async function loadAudio(src: File | Blob | string, sampleRate = 48000): 
 }
 
 /** Muat bank SFX. Default: SFX tertanam di kode. Bisa juga dari folder URL (mis. '/sfx/'). */
+let BANK: Promise<SfxBank> | null = null;
 export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
+  if (!baseUrl) return BANK ??= loadSfxBankRaw();
+  return loadSfxBankRaw(baseUrl);
+}
+async function loadSfxBankRaw(baseUrl?: string): Promise<SfxBank> {
   const bank: SfxBank = {};
   await Promise.all(SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(baseUrl ? `${baseUrl}${n}.mp3` : SFX_DATA[n]); } catch { /* lewati */ } }));
   return bank;
 }
 
-/** Gabungkan VO + SFX menjadi satu AudioBuffer stereo 48 kHz */
-export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank, opts: { sfxGain?: number } = {}): Promise<AudioBuffer> {
+/** Gabungkan VO + SFX + musik latar (mengecil saat narasi) menjadi satu AudioBuffer stereo 48 kHz */
+export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank, opts: { sfxGain?: number; music?: boolean; musicVol?: number } = {}): Promise<AudioBuffer> {
   const SR = 48000; const len = Math.ceil(plan.duration * SR);
   const ac = new OfflineAudioContext(2, len, SR);
   const play = (b: AudioBuffer, at: number, gain: number) => {
@@ -32,6 +38,8 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
     s.connect(g).connect(ac.destination); s.start(Math.max(0, at));
   };
   if (vo) play(vo, plan.voOffset ?? 1, 1);
+  const mood = opts.music === false ? null : musicFor(plan);
+  if (mood) { try { const mb = await loadMusic(mood, ac); const env = plan.voiceEnv ?? (vo ? voiceEnvelope(vo, plan.voOffset ?? 1, plan.duration) : null); playMusic(ac, mb, ac.destination, 0, plan.duration, env, opts.musicVol ?? 1); } catch { /* tanpa musik */ } }
   const base = opts.sfxGain ?? 0.35; // SFX ±−9 dB di bawah VO
   let last: Record<string, number> = {};
   for (const e of plan.sfx ?? []) {

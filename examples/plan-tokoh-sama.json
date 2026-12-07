@@ -1,0 +1,97 @@
+{
+ "orientation": "vertical",
+ "duration": 27,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 6,
+   "bg": "livingroom",
+   "text": "Pagi itu Rina menyapu lantai, lalu memasak nasi goreng di dapur.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy",
+     "look": {
+      "top": "#F28C8C"
+     }
+    }
+   ]
+  },
+  {
+   "start": 6,
+   "end": 12,
+   "bg": "bedroom",
+   "text": "Setelah itu Rina mandi dan berangkat kerja naik motor.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 17,
+   "bg": "office",
+   "text": "Di kantor, Rina menelepon Budi, suaminya.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "left",
+     "expr": "happy",
+     "look": {
+      "top": "#7CC6A4",
+      "hair": "bun"
+     }
+    },
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 17,
+   "end": 23,
+   "bg": "kitchen",
+   "text": "Malamnya Budi mencuci piring, dan Rina menonton TV.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "businessman",
+     "slot": "center",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 23,
+   "end": 27,
+   "bg": "bedroom",
+   "text": "Rina akhirnya tidur nyenyak.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "youngwoman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}
