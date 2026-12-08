@@ -521,7 +521,7 @@ const NAME_STOP = new Set(('Dia Ia Mereka Kita Kami Saya Aku Anda Kamu Lalu Kemu
   'Mari Ayo Coba Bayangkan Lihat Ternyata Rupanya Memang Hanya Cuma Masih Sudah Belum Pernah Mungkin Tentu Pasti Sebenarnya Misalnya Contohnya Sedangkan Selain Tanpa Bila Apabila Kau Engkau Beliau').split(' '));
 const NAME_RE = /\b(?:(?:Pak|Bu|Mas|Mbak|Kak|Bang|Om|Tante|Mbah|Bu\.|Pak\.)\s+)?[A-Z][a-z]{2,}\b/g;
 const ROLE_KEY: [RegExp, string][] = [[/\bsuami(nya)?\b/i, '@suami'], [/\bistri(nya)?\b/i, '@istri'], [/\b(ayah|bapak)(nya)?\b/i, '@ayah'], [/\b(ibu|mama|bunda)(nya)?\b(?!\s+[A-Z])/i, '@ibu'], [/\b(nenek)\b/i, '@nenek'], [/\b(kakek)\b/i, '@kakek'], [/\b(bos|atasan)\b/i, '@bos'], [/\b(raja|prabu|sang prabu|baginda)\b/i, '@raja'], [/\b(ratu|permaisuri|putri)\b/i, '@ratu']];
-const GROUP: Partial<Record<CharacterName, string>> = { man: 'm', youngman: 'm', businessman: 'm', king: 'm', warrior: 'm', woman: 'f', youngwoman: 'f', kid: 'c', toddler: 'c' };
+const GROUP: Partial<Record<CharacterName, string>> = { man: 'm', youngman: 'm', businessman: 'm', king: 'k', warrior: 'w', woman: 'f', youngwoman: 'f', kid: 'c', toddler: 'c' };
 const ROLE_CHAR: Record<string, CharacterName> = { '@raja': 'king' };
 const ROLE_GROUP: Record<string, string> = { '@raja': 'm', '@ratu': 'f', '@suami': 'm', '@ayah': 'm', '@kakek': 'm', '@istri': 'f', '@ibu': 'f', '@nenek': 'f' };
 const ALT_TOPS = ['#F28C8C', '#7CC6A4', '#F5B85C', '#B79CF2', '#6FB7E8', '#E89AC7'];
@@ -905,6 +905,11 @@ const PK_RE = /\b(Semar|Gareng|Petruk|Bagong)\b/gi;
 const PUTRI_RE = /\b(putri|ratu|permaisuri|dewi|sinta|srikandi|subadra|drupadi|banowati|sembadra|bidadari)/i;
 const FEM = new Set(['woman', 'youngwoman']);
 const PANAH_RE = /\b(memanah|dipanah|panah|melepaskan anak panah|membidik|melesatkan)/i;
+const SPEAK_RE = /\b(berkata|bertanya|menjawab|menasihati|berseru|berteriak|bersabda|berbicara|bicara|mengadu|menyapa|memerintah|bercerita|berpesan|berucap|mengajak|menantang|membujuk|merayu|bilang|menghibur|bercanda|memohon|meminta)\b|["“:]/i;
+const SHADOW_RE = /\b(mimpi|bermimpi|teringat|kenangan|masa lalu|kilas balik|gugur|wafat|meninggal|kematian|arwah|roh|alam gaib|bayang-bayang|bayangan|sukma|moksa)\b/i;
+const KAYON_RE: ['fire' | 'wind' | 'water', RegExp][] = [['fire', /\b(kebakaran|terbakar|api berkobar|kobaran api|membakar|lautan api|lahar|meletus)\b/i], ['wind', /\b(angin|badai|topan|puting beliung|prahara)\b/i], ['water', /\b(banjir|ombak|tsunami|bergelora|air bah|hujan deras|tenggelam)\b/i]];
+const TOKOH_KEY: Record<string, NonNullable<Actor['tokoh']>> = { arjuna: 'arjuna', janaka: 'arjuna', permadi: 'arjuna', bima: 'bima', werkudara: 'bima', bratasena: 'bima', gatotkaca: 'gatotkaca', gatutkaca: 'gatotkaca', hanoman: 'hanoman', anoman: 'hanoman', rahwana: 'rahwana', dasamuka: 'rahwana', kresna: 'kresna', krisna: 'kresna' };
+const TOKOH_RE = new RegExp('\\b(' + Object.keys(TOKOH_KEY).join('|') + ')\\b', 'gi');
 const GIANT_RE = /\b(raksasa|buto|denawa|siluman|monster|rahwana|kumbakarna|cakil|rasaksa|angkara)/i;
 const DUEL_RE = /\b(bertarung|berperang|bertempur|perang tanding|berduel|berkelahi|beradu|bertanding|menyerang|melawan|menantang|bergulat)/i;
 const LOSE_RE = /\b(kalah|tumbang|terlempar|terpental|mundur|lari terbirit|tewas|binasa|dikalahkan)/i;
@@ -915,14 +920,14 @@ const ANIMAL_W: Record<string, WayangAnimal> = { kancil: 'deer', rusa: 'deer', k
 const ANIMAL_RE = new RegExp('\\b(' + Object.keys(ANIMAL_W).join('|') + ')\\b', 'gi');
 const MOUNT_RE = /\b(naik|menunggang|mengendarai|menaiki|berkuda|di atas)\s*(kuda|gajah)?/i;
 function enlivenWayang(plan: Plan) {
-  const had = new Set<unknown>(); for (const sc of plan.scenes) { if (sc.duel) had.add(sc); for (const a of sc.actors) if (a.shoot || a.aji || a.fly) had.add(a); }
+  const had = new Set<unknown>(); for (const sc of plan.scenes) { if (sc.duel || sc.kayon) had.add(sc); for (const a of sc.actors) if (a.shoot || a.aji || a.fly) had.add(a); }
   enlivenWayang0(plan);
   // gerak yang baru ditambahkan → SFX-nya (yang dari Gemini sudah dibuat autoSfx)
-  const fresh = new Set<Scene | Actor>(); for (const sc of plan.scenes) { if (sc.duel && !had.has(sc)) fresh.add(sc); for (const a of sc.actors) if ((a.shoot || a.aji || a.fly) && !had.has(a)) fresh.add(a); }
+  const fresh = new Set<Scene | Actor>(); for (const sc of plan.scenes) { if ((sc.duel || sc.kayon) && !had.has(sc)) fresh.add(sc); for (const a of sc.actors) if ((a.shoot || a.aji || a.fly) && !had.has(a)) fresh.add(a); }
   if (fresh.size) plan.sfx = [...(plan.sfx ?? []), ...wayangActSfx(plan, fresh)].sort((p, q) => p.t - q.t);
 }
 function enlivenWayang0(plan: Plan) {
-  const giants = new Set<CharacterName>(); const animalChar = new Map<string, CharacterName>();
+  const giants = new Set<CharacterName>(); const animalChar = new Map<string, CharacterName>(); const tokohChar = new Map<Actor['tokoh'], CharacterName>();
   // hewan yang jadi tokoh cerita: disebut "si/sang X" atau membuka kalimat (Kancil berkata…)
   const all = plan.scenes.map(sc => textOf(plan, sc)).join(' . ');
   const castAnimals = new Set<string>(); for (const m of all.matchAll(/(?:\b(?:si|sang)\s+|(?:^|[.!?]\s+))(kancil|rusa|kijang|buaya|harimau|macan|gajah|kura-kura|penyu|garuda|burung|ular|kuda)\b/gi)) castAnimals.add(m[1].toLowerCase());
@@ -944,6 +949,16 @@ function enlivenWayang0(plan: Plan) {
     const mm = MOUNT_RE.exec(tx); if (mm && (mm[2] || mm[1].toLowerCase() === 'berkuda')) { const rider = ps().find(p => !p.animal && !p.giant && !p.pk); if (rider) { rider.mount = mm[2]?.toLowerCase() === 'gajah' ? 'elephant' : 'horse'; rider.chore = undefined; sc.actors = sc.actors.filter(x => !(x.kind === 'prop' && x.name === rider.mount)); } }
     // putri/ratu/dewi → tokoh perempuan bergaya putri keraton
     if (PUTRI_RE.test(tx)) { const f = ps().filter(p => FEM.has(p.character!) && !p.pk); (f.length ? f : []).slice(0, 1).forEach(p => { p.putri = true; }); if (!f.length && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'center'; sc.actors.push({ kind: 'person', character: 'woman', slot: sd as any, pose: 'idle', expr: 'neutral', flip: sd === 'right', putri: true } as Actor); } }
+    // tokoh terkenal disebut namanya → bentuk khas (Arjuna, Bima, Gatotkaca, Hanoman, Rahwana, Kresna)
+    for (const m of tx.matchAll(TOKOH_RE)) {
+      const k = TOKOH_KEY[m[1].toLowerCase()]; if (ps().some(p => p.tokoh === k)) continue;
+      const free = ps().filter(p => !p.tokoh && !p.pk && !p.animal && !p.putri && (k === 'rahwana' || !p.giant));
+      let p = (tokohChar.has(k) && free.find(q => q.character === tokohChar.get(k))) || (k === 'rahwana' ? free.find(q => q.giant || q.character === 'ghost' || q.character === 'king') : k === 'kresna' ? free.find(q => q.character === 'king') ?? free.find(q => q.character === 'warrior') : free.find(q => q.character === 'warrior')) || free.find(q => q.character !== 'king' && q.character !== 'elder') || (free.length === 1 && ps().length === 1 ? free[0] : undefined);
+      if (!p && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'center'; p = { kind: 'person', character: 'warrior', slot: sd as any, pose: 'idle', expr: 'neutral', flip: sd === 'right' } as Actor; sc.actors.push(p); }
+      if (p) { if (!tokohChar.has(k)) tokohChar.set(k, p.character!); p.tokoh = k; if (k === 'rahwana') { p.giant = true; if (p.character === 'ghost') p.character = 'warrior'; } }
+    }
+    // adegan tanpa nama: tokoh yang sama (jenis sama, satu-satunya) tetap memakai bentuk khasnya
+    for (const [k, ch] of tokohChar) if (!ps().some(p => p.tokoh === k)) { const c = ps().filter(p => p.character === ch && !p.tokoh && !p.pk && !p.animal); if (c.length === 1 && !TOKOH_RE.test(tx)) c[0].tokoh = k; TOKOH_RE.lastIndex = 0; }
     // punakawan disebut namanya → tokoh itu jadi Semar/Gareng/Petruk/Bagong
     for (const m of tx.matchAll(PK_RE)) {
       const k = m[1].toLowerCase() as Actor['pk']; if (ps().some(p => p.pk === k)) continue;
@@ -953,7 +968,7 @@ function enlivenWayang0(plan: Plan) {
     }
     // raksasa: tokoh hantu/penjahat → buto; disebut tapi tak ada → ditambahkan berhadapan dengan tokoh lain
     if (GIANT_RE.test(tx)) {
-      let g = ps().find(p => p.character === 'ghost') ?? ps().find(p => p.expr === 'angry') ?? (ps().length >= 2 ? ps()[ps().length - 1] : undefined);
+      let g = ps().find(p => p.giant) ?? ps().find(p => p.character === 'ghost') ?? ps().find(p => p.expr === 'angry') ?? (ps().length >= 2 ? ps()[ps().length - 1] : undefined);
       if (!g && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'right'; g = { kind: 'person', character: 'warrior', slot: sd as any, pose: 'point', expr: 'angry', flip: sd === 'right' } as Actor; sc.actors.push(g); }
       if (g) { if (g.character === 'ghost') g.character = 'warrior'; g.giant = true; giants.add(g.character!); if (!g.expr || g.expr === 'neutral') g.expr = 'angry'; }
     } else for (const p of ps()) if (p.character === 'ghost' && giants.size) { p.character = 'warrior'; p.giant = true; }
@@ -971,6 +986,16 @@ function enlivenWayang0(plan: Plan) {
       const p0 = two.find(p => !p.giant) ?? two[0];
       if (p0 && FLY_RE.test(tx)) { p0.fly = true; p0.chore = undefined; }
       else if (p0 && AJI_RE.test(tx) && !p0.chore) p0.aji = true;
+    }
+    if (!sc.kayon) { const kk = KAYON_RE.find(([, re]) => re.test(tx)); if (kk && (!sc.interact || kk[0] !== 'fire' || /\b(hutan|desa|kebakaran|berkobar|lautan|lahar|meletus|istana|kota)\b/i.test(tx))) {
+      if (sc.interact) { delete sc.interact; plan.sfx = (plan.sfx ?? []).filter(e => e.t < sc.start || e.t >= sc.end); } // bencana besar: gunungan, bukan adegan aksi dekat
+      sc.kayon = kk[0]; } }
+    if (SHADOW_RE.test(tx) && !sc.interact) sc.shadow = true; // sisi bayangan untuk mimpi/kenangan/kematian/gaib
+    // siapa yang bicara di kalimat ini (dalang menggerakkan wayangnya)
+    if (!sc.duel) {
+      const pp = ps().filter(p => !p.animal || ps().length === 1); const talk = pp.find(p => p.expr === 'talk');
+      let sp = talk; if (!sp && SPEAK_RE.test(tx) && pp.length) { const byName = pp.map(p => ({ p, i: p.pk ? lowT.indexOf(p.pk) : p.tokoh ? lowT.indexOf(p.tokoh) : -1 })).filter(o => o.i >= 0).sort((a, b) => a.i - b.i)[0]; sp = byName?.p ?? pp.find(p => !p.giant) ?? pp[0]; }
+      if (sp && !sp.chore && !sp.fly && !sp.shoot) sp.speak = true;
     }
     // benda khas wayang yang disebut di kalimat (kuda, gajah, keris, gunungan…)
     const low = ' ' + tx.toLowerCase().replace(/[^a-z\s]/g, ' ') + ' ';

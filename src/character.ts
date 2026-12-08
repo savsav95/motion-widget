@@ -14,11 +14,13 @@ export type OutfitStyle = typeof OUTFITS[number];
 export const CHARACTERS = ['man', 'woman', 'elder', 'kid', 'doctor', 'king', 'warrior', 'ghost', 'businessman', 'villager', 'youngman', 'youngwoman', 'toddler', 'baby'] as const;
 export type CharacterName = typeof CHARACTERS[number];
 
+export const WAYANG_TOKOH = ['arjuna', 'bima', 'gatotkaca', 'hanoman', 'rahwana', 'kresna'] as const;
+export type WayangTokoh = typeof WAYANG_TOKOH[number];
 export interface Look {
   hair?: HairStyle; hairColor?: string; skin?: 'light' | 'tan' | 'dark' | 'pale'; outfit?: OutfitStyle;
   top?: string; bottom?: string; shoes?: string; glasses?: boolean; crown?: boolean; headset?: boolean; stethoscope?: boolean; beard?: boolean; scale?: number;
   /** wajah muda (mata besar berkilau) */ young?: boolean; lashes?: boolean; /** skala kepala (balita: besar) */ head?: number;
-  /** sedang menggendong bayi/balita */ carry?: 'baby' | 'toddler'; /** bayi duduk (bukan tokoh berdiri) */ baby?: boolean; /** wayang: raksasa/buto */ giant?: boolean; /** wayang: putri/ratu (gelung, jamang, kemben) */ putri?: boolean; /** wayang: punakawan */ pk?: 'semar' | 'gareng' | 'petruk' | 'bagong';
+  /** sedang menggendong bayi/balita */ carry?: 'baby' | 'toddler'; /** bayi duduk (bukan tokoh berdiri) */ baby?: boolean; /** wayang: raksasa/buto */ giant?: boolean; /** wayang: putri/ratu (gelung, jamang, kemben) */ putri?: boolean; /** wayang: tokoh terkenal */ tokoh?: WayangTokoh; /** wayang: punakawan */ pk?: 'semar' | 'gareng' | 'petruk' | 'bagong';
 }
 /** Preset tokoh siap pakai */
 export const PRESETS: Record<CharacterName, Look> = {

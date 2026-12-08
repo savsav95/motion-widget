@@ -8,7 +8,7 @@ import type { Ctx } from './core';
 export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'gilded-illumination', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'ascii-crt', 'stick-explainer', 'engraving'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
-export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; }
+export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; /** 'wayang' = pelat kulit berukir (ujung lancip, tepi emas, lubang tatah) */ plate?: 'wayang'; }
 export interface StyleDef {
   id: StyleId; name: string; tagline: string; desc: string; ready: boolean;
   /** subtitle tersedia di gaya ini? (kinetic typography: tidak, karena isinya sudah teks) */
@@ -252,7 +252,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
   'shadow-puppet': {
     id: 'shadow-puppet', name: 'Wayang Bayangan', tagline: 'Wayang kulit berukir di layar kain bercahaya blencong', ready: true, subtitles: true,
     desc: 'Pertunjukan wayang kulit: tokoh berukir menghadap samping dengan tongkat, kulit berwarna tembus cahaya di kelir yang disinari lampu minyak, gunungan sebagai pembuka dan pergantian babak. Tokohnya memerankan isi naskah (berjalan, bekerja, bersedih, bergembira). Cocok untuk dongeng, legenda, cerita rakyat, kisah moral, sejarah.',
-    subtitle: { font: '600 {s}px "Cormorant Garamond", "Cinzel", serif', size: 60, color: '#F6E2B4', stroke: '#1E0E09', strokeW: 0, box: 'rgba(22,10,4,.78)', boxRadius: 6, y: .9 },
+    subtitle: { font: '600 {s}px "Cormorant Garamond", "Cinzel", serif', size: 60, color: '#F6E2B4', stroke: '#1E0E09', strokeW: 0, box: 'rgba(22,10,4,.78)', boxRadius: 6, y: .9, plate: 'wayang' },
     promptRules: `- Video ini PERTUNJUKAN WAYANG KULIT: tokoh, latar dan benda punya gambar wayang sendiri (kulit berukir, menghadap samping, bertongkat) di kelir bercahaya blencong. Tidak ada teks layar selain subtitle.
 - Isi "title" (judul lakon, 2–6 kata) di tingkat atas JSON: tampil di pelat berukir saat gunungan pembuka.
 - Tokoh: raja → king (bermahkota), ksatria/prajurit → warrior, rakyat → villager, orang tua/pendeta → elder, putri/ibu → woman, anak → kid. Raksasa/buto/siluman/monster → tokoh "warrior" dengan "giant": true (muka merah, taring, rambut gimbal, lebih besar).
@@ -261,6 +261,10 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Hewan pemeran (fabel: kancil, buaya, harimau, gajah, kura-kura, kuda, garuda, burung, ular) → tokoh "person" dengan "animal": "deer"|"crocodile"|"tiger"|"elephant"|"turtle"|"horse"|"garuda"|"bird"|"snake" (bisa berjalan "walk-in-left", menghadap, beremosi). Menunggang kuda/gajah → tokoh dengan "mount": "horse"|"elephant". Memanah → tokoh dengan "shoot": true (anak panah melesat ke tokoh lain).
 - Gerak khas wayang (isi bila naskah menyebutnya): perang tanding → adegan diberi "duel": {"win": "left"|"right"} dengan tepat 2 tokoh saling berhadapan (yang kalah terlempar); terbang/melayang → tokoh "fly": true; ajian/kesaktian/mantra → tokoh "aji": true (sinar dari tangan). Tokoh bisa memegang "holds": "keris"|"spear"|"bow"|"mace"|"shield"|"scroll".
 - Benda berukir khusus wayang: horse, elephant, deer, tiger, garuda, bird, fish, snake, crown, keris, sword, bow, arrow, spear, mace, shield, scroll, book, coin, money, gift, tumpeng, lamp, torch, umbrella (payung), gong, mask, skull, cart (pedati), ship, fire, water (kendi), sun, moon, heart. Benda lain otomatis diubah jadi kulit berukir.
+- Tokoh terkenal (bila namanya disebut) → isi "tokoh": "arjuna"|"bima"|"gatotkaca"|"hanoman"|"rahwana"|"kresna" pada tokoh itu (bentuk khas: Bima besar hitam berkuku, Gatotkaca bersayap, Hanoman kera putih, Rahwana raksasa bermahkota, Kresna raja biru). Pakai "tokoh" yang sama di semua adegan tokoh itu.
+- Tokoh yang sedang berbicara di kalimat → "speak": true (dalang menggerakkan tangannya; lawan bicara diam).
+- Mimpi, kenangan, kematian, alam gaib → adegan diberi "shadow": true (wayang tampak sebagai bayangan hitam dari balik kelir).
+- Bencana/alam besar → adegan diberi "kayon": "fire" (kebakaran, api, lahar) | "wind" (angin topan, badai) | "water" (banjir, ombak, laut bergelora): gunungan memerankan alam itu.
 - Satu kalimat satu adegan; maksimal 2 tokoh + 1–2 benda per adegan agar siluet terbaca.
 - Latar wayang: palace (keraton), temple (candi), village (desa), forest (alas), forest-night, mountain, volcano, river, ocean, sawah, battlefield, desert, sky-day, sky-night, livingroom (rumah), office, market, city-day, masjid, graveyard, cave. Ganti latar saat babak/tempat berganti (gunungan otomatis melintas saat latar berganti).
 - Kamera pelan: "static" atau "dolly-in" untuk momen penting. Transisi "blur" (otomatis jadi pergantian ala dalang); "cut" bila adegan bersambung di tempat yang sama.`,
@@ -668,15 +672,40 @@ function wrap(ctx: Ctx, text: string, maxW: number): string[] {
   if (cur) lines.push(cur); return lines;
 }
 
+/** pelat subtitle wayang: kulit cokelat tua berujung lancip, tepi emas ganda, deret lubang tatah, kuncup di kedua ujung */
+function wayangPlate(ctx: Ctx, cx: number, cy: number, w: number, h: number, size: number) {
+  const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, tip = h * .42;
+  const shape = (d: number) => { ctx.beginPath(); ctx.moveTo(x0 - tip + d * 1.6, cy); ctx.lineTo(x0 + d, y0 + d); ctx.lineTo(x1 - d, y0 + d); ctx.lineTo(x1 + tip - d * 1.6, cy); ctx.lineTo(x1 - d, y1 - d); ctx.lineTo(x0 + d, y1 - d); ctx.closePath(); };
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,5,0,.55)'; ctx.shadowBlur = size * .35; ctx.shadowOffsetY = size * .12;
+  const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#4A2414'); g.addColorStop(.5, '#2C140A'); g.addColorStop(1, '#1A0B05');
+  shape(0); ctx.fillStyle = g; ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = '#D9A440'; ctx.lineWidth = size * .07; ctx.lineJoin = 'miter'; ctx.stroke();
+  shape(size * .2); ctx.strokeStyle = 'rgba(217,164,64,.65)'; ctx.lineWidth = size * .025; ctx.stroke();
+  // deret lubang tatah di tepi atas & bawah
+  ctx.fillStyle = 'rgba(255,214,140,.55)'; const step = size * .42, r = size * .045;
+  for (let x = x0 + step; x < x1 - step * .5; x += step) for (const y of [y0 + size * .11, y1 - size * .11]) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  // kuncup (ornamen) di kedua ujung
+  for (const sd of [-1, 1]) {
+    const ex = sd < 0 ? x0 - tip : x1 + tip; ctx.save(); ctx.translate(ex, cy); ctx.scale(sd, 1);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(size * .28, -size * .26, size * .5, 0); ctx.quadraticCurveTo(size * .28, size * .26, 0, 0); ctx.fillStyle = '#D9A440'; ctx.fill();
+    ctx.beginPath(); ctx.arc(size * .27, 0, size * .06, 0, Math.PI * 2); ctx.fillStyle = '#6E1A14'; ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+}
+
 /** Gambar subtitle aktif di waktu t. */
 export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number, H: number, look: SubtitleLook, scale = 1) {
   const cue = cues.find(c => t >= c.start && t < c.end); if (!cue) return;
   const k = Math.min(1, (t - cue.start) / .12); // muncul cepat
   const size = look.size * scale; const text = look.upper ? cue.text.toUpperCase() : cue.text;
   ctx.save(); ctx.font = look.font.replace('{s}', String(Math.round(size))); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const lines = wrap(ctx, text, W * .82); const lh = size * 1.22; const cy = H * look.y - (lines.length - 1) * lh / 2 + (1 - k) * 12 * scale;
+  const lines = wrap(ctx, text, W * (look.plate ? .7 : .82)); const lh = size * 1.22; const cy = H * look.y - (lines.length - 1) * lh / 2 + (1 - k) * 12 * scale;
   ctx.globalAlpha *= k;
-  if (look.box) {
+  if (look.plate === 'wayang') {
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 1.6, h = lines.length * lh + size * .7;
+    wayangPlate(ctx, W / 2, cy + (lines.length - 1) * lh / 2, w, h, size);
+  } else if (look.box) {
     const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 1.1; const h = lines.length * lh + size * .55;
     ctx.fillStyle = look.box; const r = (look.boxRadius ?? 12) * scale; const x0 = W / 2 - w / 2, y0 = cy - lh / 2 - size * .28;
     ctx.beginPath(); (ctx as any).roundRect ? (ctx as any).roundRect(x0, y0, w, h, r) : ctx.rect(x0, y0, w, h); ctx.fill();

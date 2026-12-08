@@ -1,0 +1,100 @@
+{
+ "orientation": "vertical",
+ "duration": 20.0,
+ "style": "shadow-puppet",
+ "voOffset": 1.2,
+ "title": "Bencana dan Mimpi",
+ "subtitles": [
+  {
+   "start": 1.2,
+   "end": 5.4,
+   "text": "Tiba-tiba angin topan menerjang desa."
+  },
+  {
+   "start": 5.4,
+   "end": 9.600000000000001,
+   "text": "Hutan terbakar, api berkobar di mana-mana."
+  },
+  {
+   "start": 9.600000000000001,
+   "end": 13.8,
+   "text": "Air bah datang, ombak bergelora menelan sawah."
+  },
+  {
+   "start": 13.8,
+   "end": 18.0,
+   "text": "Malam itu sang raja bermimpi bertemu ayahnya yang telah wafat."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 1.2,
+   "end": 5.4,
+   "text": "Tiba-tiba angin topan menerjang desa.",
+   "bg": "village",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "villager",
+     "slot": "left",
+     "pose": "scared",
+     "expr": "scared"
+    }
+   ]
+  },
+  {
+   "start": 5.4,
+   "end": 9.600000000000001,
+   "text": "Hutan terbakar, api berkobar di mana-mana.",
+   "bg": "forest",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "left",
+     "pose": "shock",
+     "expr": "shock"
+    }
+   ]
+  },
+  {
+   "start": 9.600000000000001,
+   "end": 13.8,
+   "text": "Air bah datang, ombak bergelora menelan sawah.",
+   "bg": "sawah",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "right",
+     "pose": "scared",
+     "expr": "scared",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 13.8,
+   "end": 18.0,
+   "text": "Malam itu sang raja bermimpi bertemu ayahnya yang telah wafat.",
+   "bg": "palace",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "king",
+     "slot": "left",
+     "pose": "sad",
+     "expr": "sad"
+    },
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "right",
+     "pose": "present",
+     "expr": "talk",
+     "flip": true
+    }
+   ]
+  }
+ ]
+}

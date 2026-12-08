@@ -1,0 +1,108 @@
+{
+ "orientation": "vertical",
+ "duration": 20.0,
+ "style": "shadow-puppet",
+ "voOffset": 1.2,
+ "title": "Para Ksatria",
+ "subtitles": [
+  {
+   "start": 1.2,
+   "end": 5.4,
+   "text": "Arjuna dan Kresna berbincang di keraton."
+  },
+  {
+   "start": 5.4,
+   "end": 9.600000000000001,
+   "text": "Bima datang dengan gagah membawa kabar perang."
+  },
+  {
+   "start": 9.600000000000001,
+   "end": 13.8,
+   "text": "Gatotkaca terbang mengawasi medan perang dari angkasa."
+  },
+  {
+   "start": 13.8,
+   "end": 18.0,
+   "text": "Hanoman berkata lantang menantang Rahwana."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 1.2,
+   "end": 5.4,
+   "text": "Arjuna dan Kresna berbincang di keraton.",
+   "bg": "palace",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "left",
+     "pose": "present",
+     "expr": "talk"
+    },
+    {
+     "kind": "person",
+     "character": "king",
+     "slot": "right",
+     "pose": "idle",
+     "expr": "neutral",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 5.4,
+   "end": 9.600000000000001,
+   "text": "Bima datang dengan gagah membawa kabar perang.",
+   "bg": "forest",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "center",
+     "pose": "point",
+     "expr": "talk",
+     "anim": "walk-in-left"
+    }
+   ]
+  },
+  {
+   "start": 9.600000000000001,
+   "end": 13.8,
+   "text": "Gatotkaca terbang mengawasi medan perang dari angkasa.",
+   "bg": "battlefield",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "center",
+     "pose": "point",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 13.8,
+   "end": 18.0,
+   "text": "Hanoman berkata lantang menantang Rahwana.",
+   "bg": "palace",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "left",
+     "pose": "point",
+     "expr": "angry"
+    },
+    {
+     "kind": "person",
+     "character": "ghost",
+     "slot": "right",
+     "pose": "idle",
+     "expr": "angry",
+     "flip": true
+    }
+   ]
+  }
+ ]
+}

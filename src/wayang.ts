@@ -71,6 +71,7 @@ function arm(ctx: Ctx, sx: number, sy: number, e: [number, number], h: [number, 
 function headwear(ctx: Ctx, L: Look) {
   const hc = L.hairColor && !/^#(F|E|D|C9)/i.test(L.hairColor) ? L.hairColor : '#1C130E';
   const hair = L.hair ?? 'short';
+  if (L.tokoh && tokohHead(ctx, L.tokoh)) return;
   if (L.putri && hair !== 'hijab') { // gelung keling + jamang emas + ronce bunga
     fp(ctx, 'M-30,-44 Q-70,-40 -84,-6 Q-96,30 -70,44 Q-44,50 -36,24 Q-50,10 -40,-12Z', '#1C130E', 3);
     ctx.beginPath(); ctx.arc(-74, 18, 26, 0, Math.PI * 2); ctx.fillStyle = '#1C130E'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
@@ -118,6 +119,7 @@ function head(ctx: Ctx, L: Look, st: CharState, face: string) {
   if (st.blink || e === 'sleepy') { ctx.beginPath(); ctx.moveTo(ex - 12, ey); ctx.lineTo(ex + 10, ey + 1); ctx.stroke(); }
   else if (e === 'happy' || e === 'wink') { ctx.beginPath(); ctx.moveTo(ex - 12, ey + 2); ctx.quadraticCurveTo(ex, ey - 8, ex + 10, ey + 2); ctx.stroke(); }
   else if (e === 'shock' || e === 'scared' || rough) { ctx.beginPath(); ctx.ellipse(ex, ey, 9, 8, 0, 0, Math.PI * 2); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(ex + 2, ey, 4, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
+  else if (L.tokoh === 'bima' || L.tokoh === 'gatotkaca') { ctx.beginPath(); ctx.ellipse(ex, ey, 11, 9, 0, 0, Math.PI * 2); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(ex + 3, ey, 5, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); } // mata thelengan
   else { ctx.beginPath(); ctx.moveTo(ex - 14, ey); ctx.quadraticCurveTo(ex, ey - 7, ex + 12, ey - 1); ctx.quadraticCurveTo(ex, ey + 5, ex - 14, ey); ctx.fill(); ctx.stroke(); }
   // alis
   ctx.beginPath();
@@ -168,7 +170,7 @@ export function drawWayang(ctx: Ctx, L: Look, st: CharState, rods = true) {
   // dalang menggerakkan wayang: melayang & terangguk saat berjalan, bergoyang pelan saat diam
   const bob = st.walking ? -Math.abs(Math.sin(st.walkPhase * .5)) * (st.running ? 22 : 14) : 0;
   const tilt = st.walking ? Math.sin(st.walkPhase * .5) * 2.5 + (st.running ? 6 : 2) : Math.sin(st.t * 1.1) * .8;
-  const big = L.giant ? 1.24 : 1;
+  const big = (L.giant ? 1.24 : 1) * (L.tokoh ? TK[L.tokoh].size : 1);
   ctx.save(); ctx.translate(0, 262 + bob); ctx.rotate(tilt * Math.PI / 180); ctx.scale(big, big); ctx.translate(0, -262);
   try { if (L.pk) punakawan(ctx, L, st, rods); else wayang0(ctx, L, st, rods); } finally { ctx.restore(); }
 }
@@ -261,17 +263,19 @@ function punakawan(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
   if (L.carry) carried(ctx, L.carry, st);
 }
 function wayang0(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
-  const A = armsOf(st); const face = L.giant ? GIANT_FACE : FACE[L.skin ?? 'light'] ?? FACE.light;
-  const long = !!L.putri || SKIRT_LONG.has(L.outfit ?? '') || FEMALE_HAIR.has(L.hair ?? '');
-  const bare = L.crown || L.giant || L.putri || L.outfit === 'armor' || L.outfit === 'robe';
+  const T = L.tokoh; const A = armsOf(st);
+  const face = L.giant ? GIANT_FACE : T ? TK[T].body : FACE[L.skin ?? 'light'] ?? FACE.light; const faceH = T && !L.giant ? TK[T].face : face;
+  const long = !T && (!!L.putri || SKIRT_LONG.has(L.outfit ?? '') || FEMALE_HAIR.has(L.hair ?? ''));
+  const bare = !!T || L.crown || L.giant || L.putri || L.outfit === 'armor' || L.outfit === 'robe';
   const top = bare ? face : (L.outfit === 'labcoat' ? '#EFE6D2' : L.top ?? '#2D4F86');
-  const kain = L.bottom ?? DEEP;
+  const kain = T ? TK[T].kain : L.bottom ?? DEEP;
   const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 30 : 12) : 0;
   const breathe = Math.sin(st.t * 2.2) * 2; const lean = A.lean + (L.hair === 'elder' ? 8 : 0);
   // tongkat tengah (gapit) di belakang tokoh
   if (rods) rod(ctx, 8, -420, 2, 262 + 600, 9);
   // bayangan lantai tipis
   ctx.save(); ctx.globalAlpha *= .18; ell(ctx, 0, 262, 120, 14, INK, false); ctx.restore();
+  if (T === 'hanoman') monkeyTail(ctx, st.t);
   // kaki (profil): belakang lalu depan
   const kneeDrop = A.knee * .6;
   const legs: [number, number][] = [[-1, -sw], [1, sw]];
@@ -287,14 +291,16 @@ function wayang0(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
     const sk = long
       ? 'M-48,-40 Q0,-50 52,-40 Q60,80 70,240 Q20,252 -40,246 Q-58,100 -48,-40Z'
       : 'M-50,-40 Q0,-50 54,-40 Q64,40 74,120 Q30,136 -8,126 Q-40,134 -62,118 Q-56,40 -50,-40Z';
-    fp(ctx, sk, kain, 3.5); parang(ctx, sk, -70, -50, 80, 250, 'rgba(255,214,140,.35)');
+    if (T === 'bima' || T === 'hanoman') poleng(ctx, sk, -80, -60, 90, 260); else { fp(ctx, sk, kain, 3.5); parang(ctx, sk, -70, -50, 80, 250, 'rgba(255,214,140,.35)'); }
     holes(ctx, sk, -64, -44, 76, long ? 244 : 130, 22, 2.2, 'rgba(255,236,190,.5)');
     // uncal: juntaian kain depan
     fp(ctx, 'M30,-30 Q46,40 40,110 L56,186 Q40,196 28,184 L24,110 Q20,40 18,-28Z', RED, 3);
     holes(ctx, 'M30,-30 Q46,40 40,110 L56,186 Q40,196 28,184 L24,110 Q20,40 18,-28Z', 14, -30, 58, 190, 12, 2);
     // badan (profil, dada membusung ke depan)
     const body = 'M-48,-36 Q-58,-110 -50,-160 Q-44,-198 -20,-214 L-12,-230 L16,-232 Q20,-214 36,-204 Q60,-186 58,-140 Q56,-90 46,-60 Q50,-48 52,-36 Q0,-46 -48,-36Z';
+    if (T === 'gatotkaca') gatotWings(ctx, st.t);
     fp(ctx, body, top, 3.5);
+    if (T === 'gatotkaca') { const kt = 'M-46,-200 Q8,-214 50,-196 Q60,-150 54,-110 Q0,-96 -50,-110 Q-56,-160 -46,-200Z'; fp(ctx, kt, '#7A1E18', 3); holes(ctx, kt, -56, -214, 60, -96, 14, 2.4, 'rgba(255,214,140,.7)'); for (const [x, y] of [[-20, -170], [14, -150], [30, -185], [-28, -130]]) withT(ctx, x, y, 0, .12, () => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 40 : 100, a = i * Math.PI / 5; ctx.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } ctx.closePath(); ctx.fillStyle = GOLD2; ctx.fill(); }); } // kotang antakusuma
     if (bare) { // kalung + sabuk emas
       fp(ctx, 'M-26,-214 Q8,-176 42,-196 Q46,-186 40,-180 Q8,-160 -30,-200Z', GOLD, 2.5);
       holes(ctx, body, -56, -226, 60, -50, 16, 2.4);
@@ -306,11 +312,56 @@ function wayang0(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
     fp(ctx, 'M-50,-52 Q0,-62 52,-52 L52,-34 Q0,-44 -50,-34Z', GOLD, 3); // sabuk
     // kepala
     const nod = (st.expr === 'talk' ? Math.sin(st.t * 4.2) * 3 * Math.min(1, st.mouth * 2 + .3) : 0) + (L.putri ? 7 : 0); // putri: kepala luruh (menunduk)
-    withT(ctx, 6, -286 + breathe * .4, A.tilt * .6 + nod, (L.head ?? 1) * 1, () => L.giant ? giantHead(ctx, L, st) : head(ctx, L, st, face));
+    withT(ctx, 6, -286 + breathe * .4, A.tilt * .6 + nod, (L.head ?? 1) * 1, () => L.giant ? giantHead(ctx, L, st) : T === 'hanoman' ? monkeyHead(ctx, st) : head(ctx, L, st, faceH));
     // lengan depan
     arm(ctx, 12, -192 + breathe, A.r.e, A.r.h, A.r.type, face, bare ? null : top, rods);
+    if (T === 'bima') { const [hx, hy] = A.r.h, [ex, ey] = A.r.e; const ang = Math.atan2(hy - ey, hx - ex); withT(ctx, hx, hy, ang * 180 / Math.PI, 1, () => fp(ctx, 'M10,-6 Q70,-30 96,10 Q70,-6 12,8Z', GOLD2, 3)); } // kuku Pancanaka
     if (L.carry) carried(ctx, L.carry, st);
   });
+}
+/** tokoh terkenal: warna wajah/tubuh/kain + ukuran */
+const TK: Record<string, { face: string; body: string; kain: string; size: number }> = {
+  arjuna: { face: '#2A1D16', body: GOLD, kain: '#2D3F6E', size: .96 }, kresna: { face: '#2A1D16', body: '#23304E', kain: '#6E1A14', size: 1.02 },
+  bima: { face: '#2A1D16', body: '#2A1D16', kain: '#1C130E', size: 1.2 }, gatotkaca: { face: '#2A1D16', body: GOLD, kain: '#2D4F86', size: 1.08 },
+  hanoman: { face: '#EFE6D2', body: '#EFE6D2', kain: '#1C130E', size: 1.04 }, rahwana: { face: GIANT_FACE, body: GIANT_FACE, kain: DEEP, size: 1.08 },
+};
+function gatotWings(ctx: Ctx, t: number) { // sayap di punggung (Gatotkaca terbang)
+  const f = Math.sin(t * 4) * 8;
+  for (const [x, a, c] of [[-30, -18, GOLD], [-40, -32, RED]] as const) withT(ctx, x, -190, a + f, 1, () => { const w = 'M0,0 Q-80,-90 -190,-120 L-170,-96 L-210,-82 L-176,-62 L-212,-42 L-166,-30 Q-90,-10 0,30Z'; fp(ctx, w, c, 3); holes(ctx, w, -212, -120, 0, 30, 15, 2.2, 'rgba(255,236,190,.6)'); });
+}
+function monkeyTail(ctx: Ctx, t: number) { const w = Math.sin(t * 2) * 14; ctx.save(); ctx.strokeStyle = INK; ctx.lineCap = 'round'; const d = new Path2D(`M-44,-20 Q-150,${-10 + w} -150,-130 Q-150,-230 -90,${-220 + w} Q-50,-210 -70,-180`); ctx.lineWidth = 26; ctx.stroke(d); ctx.strokeStyle = '#EFE6D2'; ctx.lineWidth = 18; ctx.stroke(d); ctx.restore(); }
+/** kepala kera putih (Hanoman): moncong maju, mata bulat, taring kecil, gelung + jamang */
+function monkeyHead(ctx: Ctx, st: CharState) {
+  const m = st.expr === 'talk' ? st.mouth : st.expr === 'angry' || st.expr === 'shock' ? .7 : .2;
+  const hd = 'M-40,46 Q-62,14 -54,-24 Q-40,-60 4,-60 Q40,-56 50,-30 Q60,-20 74,-12 Q92,-4 92,14 Q90,30 66,34 Q56,46 30,50 Q0,58 -40,46Z';
+  fp(ctx, 'M-52,-30 Q-70,-70 -40,-78 Q-20,-96 10,-80 Q-20,-70 -30,-40Z', '#1C130E', 3); // gelung
+  fp(ctx, hd, '#EFE6D2', 3.5); holes(ctx, hd, -62, -62, 94, 58, 15, 2, 'rgba(160,120,70,.45)');
+  ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(30, -16, 12, 0, Math.PI * 2); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(34, -16, 6, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(52, 22); ctx.lineTo(90, 18 + m * 4); ctx.lineTo(56, 30 + m * 14); ctx.closePath(); ctx.fillStyle = '#5A120C'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(78, 19); ctx.lineTo(84, 19); ctx.lineTo(81, 30); ctx.closePath(); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); ctx.restore();
+  fp(ctx, 'M-46,-40 Q-4,-64 42,-40 L40,-30 Q-4,-52 -44,-28Z', GOLD, 2.5); fp(ctx, 'M-14,-4 Q-34,-18 -40,6 Q-30,0 -26,14 Q-18,2 -14,-4Z', GOLD, 2.5);
+}
+/** tutup kepala tokoh terkenal (dipanggil dari headwear) */
+function tokohHead(ctx: Ctx, T: string) {
+  if (T === 'kresna' || T === 'rahwana') return false; // memakai mahkota biasa
+  if (T === 'bima') { // gelung minangkara: sanggul besar melengkung ke depan
+    fp(ctx, 'M40,-34 Q30,-72 -8,-74 Q-52,-70 -54,-22 Q-40,-36 0,-42 Q24,-44 40,-34Z', '#1C130E', 3);
+    fp(ctx, 'M-30,-66 Q-50,-130 0,-150 Q60,-160 70,-110 Q66,-80 40,-84 Q50,-110 20,-120 Q-10,-120 -6,-70Z', '#1C130E', 3);
+    fp(ctx, 'M-34,-70 L30,-78 L32,-64 L-32,-56Z', GOLD, 2.5); holes(ctx, 'M-30,-66 Q-50,-130 0,-150 Q60,-160 70,-110 Q66,-80 40,-84 Q50,-110 20,-120 Q-10,-120 -6,-70Z', -50, -160, 70, -66, 14, 2.2, 'rgba(255,214,140,.5)');
+    fp(ctx, 'M44,14 Q60,10 64,22 Q54,18 46,24Z', '#1C130E', 2); return true; // kumis
+  }
+  if (T === 'gatotkaca') { // gelung + garuda mungkur emas + kumis
+    fp(ctx, 'M40,-34 Q30,-72 -8,-74 Q-52,-70 -54,-22 Q-40,-36 0,-42 Q24,-44 40,-34Z', '#1C130E', 3);
+    fp(ctx, 'M-40,-60 Q-90,-80 -100,-40 Q-104,-10 -80,6 Q-86,-20 -66,-28 Q-50,-30 -40,-16Z', GOLD, 3);
+    fp(ctx, 'M-26,-70 Q0,-120 30,-80 Q14,-96 0,-90 Q-10,-80 -26,-70Z', '#1C130E', 3); fp(ctx, 'M-44,-40 Q-4,-62 40,-40 L38,-30 Q-4,-50 -42,-28Z', GOLD, 2.5);
+    fp(ctx, 'M44,14 Q62,8 66,22 Q56,16 46,24Z', '#1C130E', 2); return true;
+  }
+  if (T === 'arjuna') { // gelung keling kecil + jamang (halus, tanpa mahkota)
+    fp(ctx, 'M40,-34 Q30,-72 -8,-74 Q-52,-70 -54,-22 Q-40,-36 0,-42 Q24,-44 40,-34Z', '#1C130E', 3);
+    ctx.beginPath(); ctx.arc(-58, -30, 22, 0, Math.PI * 2); ctx.fillStyle = '#1C130E'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    fp(ctx, 'M-46,-40 Q-6,-62 38,-40 L36,-30 Q-4,-50 -44,-28Z', GOLD, 2.5); return true;
+  }
+  return false;
 }
 
 // ===================================================================== panggung
@@ -359,6 +410,17 @@ function off(key: string, W: number, H: number): Ctx {
 }
 const hasFilter = (ctx: Ctx) => typeof (ctx as any).filter === 'string';
 
+/** sisi bayangan: kelir dilihat dari belakang — cahaya terang, wayang jadi bayangan hitam */
+function silhouette(ctx: Ctx, F: Frame, t: number, bg: any, fg: any, k: number, fl: boolean) {
+  const { W, H, u } = F;
+  ctx.save(); ctx.globalAlpha = k * .55; ctx.globalCompositeOperation = 'screen';
+  const g = ctx.createRadialGradient(W / 2, H * .35, 0, W / 2, H * .35, Math.max(W, H) * .7); g.addColorStop(0, '#FFF6E0'); g.addColorStop(.7, '#E9B46A'); g.addColorStop(1, '#6A3012');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  for (const [src, col, a, bl] of [[bg, '#3A1E0C', .55, 3], [fg, '#0D0603', .97, 1.4]] as const) {
+    ctx.save(); ctx.globalAlpha = k * a; ctx.drawImage(shrink('sil', src, W, H, .5, fl ? `blur(${bl * u * .5}px)` : '', col) as any, 0, 0, W, H); ctx.restore();
+  }
+  void t;
+}
 /** gambar satu adegan sebagai pertunjukan wayang. draw(o, 1) = latar saja, draw(o, 2) = tokoh & benda saja */
 /** waktu gunungan: pergantian babak (latar berganti), pembuka, penutup */
 export function wayangTimes(S: { start: number; end: number; bg: string; set?: unknown; transitionOut?: string; actors?: { pk?: string; kind: string }[]; duel?: unknown }[], duration: number) {
@@ -374,33 +436,31 @@ export function wayangAlone(t: number, firstStart: number, lastEnd: number, dura
 }
 let dotPat: { key: number; p: CanvasPattern | null } = { key: 0, p: null };
 /** ubah benda (gaya lain / perabot) jadi kulit tatah: warna kulit tembus cahaya + lubang tatahan */
-function carve(dst: Ctx, src: any, W: number, H: number, u: number, fl: boolean) {
-  const c = off('cv', W, H); if (fl) (c as any).filter = 'sepia(.25) saturate(1.15)';
-  c.drawImage(src, 0, 0); (c as any).filter = 'none';
-  const sz = Math.max(8, Math.round(22 * u));
-  if (dotPat.key !== sz) { const tc: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(sz, sz) : Object.assign(document.createElement('canvas'), { width: sz, height: sz }); const g = tc.getContext('2d'); g.fillStyle = 'rgba(255,232,170,.75)'; g.beginPath(); g.arc(sz / 2, sz / 2, Math.max(1.2, sz * .13), 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(0, 0, Math.max(1, sz * .08), 0, Math.PI * 2); g.fill(); dotPat = { key: sz, p: c.createPattern(tc, 'repeat') }; }
-  
-  c.globalCompositeOperation = 'source-over'; dst.drawImage(c.canvas as any, 0, 0);
+/** salinan kecil (skala f) + filter: blur di resolusi rendah jauh lebih murah */
+function shrink(key: string, src: any, W: number, H: number, f: number, filter: string, tint?: string) {
+  const w = Math.max(1, Math.round(W * f)), h = Math.max(1, Math.round(H * f)); const a = off(key + 'a', w, h);
+  a.drawImage(src, 0, 0, w, h); if (tint) { a.globalCompositeOperation = 'source-in'; a.fillStyle = tint; a.fillRect(0, 0, w, h); a.globalCompositeOperation = 'source-over'; }
+  if (!filter || typeof (a as any).filter !== 'string') return a.canvas;
+  const b = off(key + 'b', w, h); (b as any).filter = filter; b.drawImage(a.canvas as any, 0, 0); (b as any).filter = 'none'; return b.canvas;
 }
 /** gambar satu adegan sebagai pertunjukan wayang. draw(o, n): 1 = latar, 2 = tokoh, 3 = benda belakang, 4 = benda depan */
-export function wayangScene(ctx: Ctx, F: Frame, t: number, draw: (o: Ctx, layer: 1 | 2 | 3 | 4 | 5) => void, figures = true) {
+export function wayangScene(ctx: Ctx, F: Frame, t: number, draw: (o: Ctx, layer: 1 | 2 | 3 | 4 | 5) => void, figures = true, sil = 0) {
   const { W, H, u } = F; const fl = hasFilter(ctx);
   wayangScreen(ctx, F, t);
   // latar wayang (pohon, keraton, gunung berukir) → bayangan jauh di kain, sedikit kabur
   const b = off('bg', W, H); draw(b, 1);
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .78; if (fl) (ctx as any).filter = `blur(${1.6 * u}px) saturate(.85)`;
-  ctx.drawImage(b.canvas as any, 0, 0); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .78;
+  ctx.drawImage(shrink('bgs', b.canvas, W, H, .5, `blur(${.8 * u}px) saturate(.85)`) as any, 0, 0, W, H); ctx.restore();
   if (!F.v) simpingan(ctx, F, t);
   if (!figures) { wayangFront(ctx, F, t); return; }
   // benda belakang (diukir) → tokoh → benda depan (diukir)
   const o = off('fg', W, H);
-  const l = off('ly', W, H); draw(l, 3); carve(o, l.canvas, W, H, u, fl);
-  draw(o, 2);
-  const l2 = off('ly', W, H); draw(l2, 4); carve(o, l2.canvas, W, H, u, fl);
-  // bayangan jatuh di kain + kulit berwarna tembus cahaya
-  ctx.save(); ctx.shadowColor = 'rgba(25,8,0,.55)'; ctx.shadowBlur = 16 * u; ctx.shadowOffsetX = 12 * u + 20000; ctx.shadowOffsetY = 14 * u; ctx.drawImage(o.canvas as any, -20000, 0); ctx.restore();
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; if (fl) (ctx as any).filter = 'saturate(1.3) contrast(1.08)'; ctx.drawImage(o.canvas as any, 0, 0); ctx.restore();
+  draw(o, 3); draw(o, 2); draw(o, 4); // benda (warna kulit dari wyShape) langsung di lapisan tokoh
+  // bayangan jatuh di kain (dibuat di ¼ resolusi) + kulit berwarna tembus cahaya
+  ctx.save(); ctx.globalAlpha = .55; ctx.drawImage(shrink('shd', o.canvas, W, H, .25, `blur(${2 * u}px)`, '#190800') as any, 12 * u, 14 * u, W, H); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(o.canvas as any, 0, 0); ctx.restore();
   ctx.save(); ctx.globalAlpha = .4; ctx.drawImage(o.canvas as any, 0, 0); ctx.restore();
+  if (sil > 0) silhouette(ctx, F, t, b.canvas, o.canvas, sil, fl);
   draw(ctx, 5); // cahaya & efek: langsung, tidak diukir
   wayangFront(ctx, F, t);
 }
@@ -461,9 +521,10 @@ function simpingan(ctx: Ctx, F: Frame, t: number) {
       const x = sd < 0 ? (40 + k * 62) * F.u : F.W - (40 + k * 62) * F.u; const s = .62 * sc * F.u;
       g.save(); g.translate(x, y - 262 * s); g.rotate(sd * (6 - k * 1.5) * Math.PI / 180); g.scale(-sd * s, s); drawWayang(g, L, st(k), true); g.restore();
     });
-    simpC = { key, c };
+    if (hasFilter(g)) { const c2: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(F.W, F.H) : Object.assign(document.createElement('canvas'), { width: F.W, height: F.H }); const g2 = c2.getContext('2d'); g2.filter = `blur(${2 * F.u}px) brightness(.55) saturate(.5)`; g2.drawImage(c, 0, 0); simpC = { key, c: c2 }; }
+    else simpC = { key, c };
   }
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5 + .03 * flick(t); if (hasFilter(ctx)) (ctx as any).filter = `blur(${2 * F.u}px) brightness(.55) saturate(.5)`;
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5 + .03 * flick(t);
   ctx.drawImage(simpC.c, 0, 0); ctx.restore();
 }
 /** judul lakon di pembukaan: pelat berukir di bawah gunungan */

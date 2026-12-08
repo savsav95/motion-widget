@@ -351,9 +351,21 @@ export function drawWayangEmote(ctx: Ctx, em: string, t: number, u: number, top:
 
 /** kilat benturan saat perang tanding (bintang ukir + percik) */
 export function drawClash(ctx: Ctx, x: number, y: number, k: number, s: number) {
-  if (k <= 0 || k >= 1) return; const e = Math.sin(k * Math.PI);
-  withT(ctx, x, y, k * 40, s * (.6 + e * .8), () => { ctx.save(); ctx.globalAlpha *= e; star(ctx, 160, GOLD2); withT(ctx, 0, 0, 18, .6, () => star(ctx, 160, RED)); ctx.restore(); });
+  if (k <= 0 || k >= 1) return; const e = Math.sin(k * Math.PI), q = easeO(k);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalCompositeOperation = 'lighter';
+  // kilatan inti
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 120); g.addColorStop(0, `rgba(255,250,220,${.9 * e})`); g.addColorStop(.5, `rgba(255,190,80,${.45 * e})`); g.addColorStop(1, 'rgba(255,150,40,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 120, 0, Math.PI * 2); ctx.fill();
+  // percikan bunga api
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) { const a = i * 2.39 + .3, r0 = 20 + q * 60, r1 = r0 + 40 + (i % 3) * 30 * q; ctx.strokeStyle = `rgba(255,${200 + (i % 2) * 40},${90 + (i % 3) * 40},${e})`; ctx.lineWidth = 6 - (i % 3) * 1.5;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 + q * q * 30); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 + q * q * 50); ctx.stroke(); }
+  // kilat kecil bercabang
+  ctx.strokeStyle = `rgba(255,245,200,${e})`; ctx.lineWidth = 5;
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, 0); let px = 0, py = 0; for (let j = 1; j <= 4; j++) { px = sd * j * 34; py = -j * 26 + (j % 2 ? 18 : -10); ctx.lineTo(px, py); } ctx.stroke(); }
+  ctx.restore();
 }
+const easeO = (k: number) => 1 - (1 - k) * (1 - k);
 /** sinar kesaktian dari tangan */
 export function drawAji(ctx: Ctx, x: number, y: number, t: number, k: number, s: number) {
   if (k <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha *= Math.min(1, k * 3);
@@ -376,3 +388,21 @@ export function drawWayangAnimal(ctx: Ctx, n: string, t: number, walking: boolea
   withT(ctx, 0, 262 - 180 * k - (air ? 220 + flyUp : 0) + (walking ? -Math.abs(Math.sin(t * 4.5)) * 10 : 0), walking ? Math.sin(t * 4.5) * 2 : 0, k, () => fn(ctx, walking ? t * 1.6 : t * .5, { progress: 1 }));
 }
 function rodW(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, w: number) { ctx.save(); ctx.strokeStyle = '#2E1B0E'; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore(); }
+
+/** gunungan sebagai alam: api berkobar, angin topan, air bergelora (tradisi dalang). Di tengah panggung, di belakang tokoh */
+export function drawKayonFx(ctx: Ctx, F: Frame, kind: 'fire' | 'wind' | 'water', t: number, k: number, gun: (ctx: Ctx, x: number, y: number, h: number, rot: number, t: number) => void) {
+  if (k <= 0) return; const { W, H, u } = F; const base = F.floor + 30 * u, h = H * (F.v ? .42 : .62) * (.6 + .4 * k);
+  ctx.save(); ctx.globalAlpha *= Math.min(1, k * 1.5);
+  if (kind === 'wind') {
+    const rot = Math.sin(t * 5.5) * 32 + Math.sin(t * 13) * 6; gun(ctx, W / 2 + Math.sin(t * 2.2) * W * .12, base, h, rot, t);
+    for (let i = 0; i < 9; i++) { const q = (t * .9 + i / 9) % 1; withT(ctx, W * (1.1 - q * 1.3), base - H * (.15 + (i % 4) * .09) + Math.sin(t * 4 + i) * 30 * u, q * 720 + i * 40, u * .5, () => fp(ctx, 'M0,-30 Q22,-10 0,30 Q-22,-10 0,-30Z', i % 2 ? LEAF : LEAF2, 3)); }
+  } else if (kind === 'fire') {
+    gun(ctx, W / 2 + Math.sin(t * 23) * 4 * u, base + Math.sin(t * 31) * 3 * u, h, Math.sin(t * 17) * 4, t);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha *= .35; ctx.fillStyle = '#E0502A'; ctx.beginPath(); ctx.ellipse(W / 2, base - h * .5, h * .45, h * .55, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    for (let i = 0; i < 7; i++) { const x = W / 2 + (i - 3) * h * .14, fl = .55 + .25 * Math.sin(t * 9 + i * 1.7); withT(ctx, x, base - 10 * u, Math.sin(t * 7 + i) * 6, u * fl * (i % 2 ? .9 : 1.2), () => WAYANG_PROPS.fire(ctx, t * 1.5 + i, { progress: 1 })); }
+  } else {
+    gun(ctx, W / 2 + Math.sin(t * 1.6) * W * .05, base - Math.abs(Math.sin(t * 1.6)) * 30 * u, h, Math.sin(t * 1.6) * 22, t);
+    for (let row = 0; row < 3; row++) { let d = `M-40,${base + 20 * u}`; for (let x = -40; x <= W + 40; x += 30) d += ` L${x},${base - (40 + row * 55) * u + Math.sin(x / (90 * u) + t * (2.4 + row * .5) + row) * 24 * u}`; d += ` L${W + 40},${base + 20 * u}Z`; ctx.save(); ctx.globalAlpha *= .75 - row * .15; fp(ctx, d, ['#2D5E7A', '#3F6A7E', '#5E8AA2'][row], 3); ctx.restore(); }
+  }
+  ctx.restore();
+}
