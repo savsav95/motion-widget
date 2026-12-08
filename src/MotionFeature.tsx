@@ -4,6 +4,7 @@
  * Semua berjalan di browser pengguna. Tidak butuh server.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { STYLE_GUIDE } from './style-guide';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
@@ -77,6 +78,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const hostGen = !!props.generate;
   const [style, setStyle] = useState<StyleId | null>(null);
   const [openGroup, setOpenGroup] = useState('');
+  const [info, setInfo] = useState<StyleId | null>(null);
   const [apiKey, setApiKey] = useState(props.apiKey ?? lsGet(KEY_STORE));
   const [model, setModel] = useState(lsGet(MODEL_STORE) || props.defaultModel || 'gemini-flash-latest');
   const [script, setScript] = useState('');
@@ -244,12 +246,37 @@ export default function MotionFeature(props: MotionFeatureProps) {
         {isOpen && <div style={st.styleGrid}>
           {gr.items.map(d => (
             <button key={d.id} style={{ ...st.styleCard, ...(d.ready ? {} : st.styleCardOff) }} disabled={!d.ready} onClick={() => setStyle(d.id)} title={d.desc}>
-              <div style={st.thumb}><StyleThumb def={d} />{!d.ready && <span style={st.soonBadge}>Segera</span>}</div>
+              <div style={st.thumb}><StyleThumb def={d} />{!d.ready && <span style={st.soonBadge}>Segera</span>}
+                {STYLE_GUIDE[d.id] && <span role="button" tabIndex={0} aria-label={'Cocok untuk konten apa? ' + d.name} style={st.infoBtn} onClick={e => { e.stopPropagation(); setInfo(d.id); }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setInfo(d.id); } }}>i</span>}</div>
               <div style={st.styleName}>{d.name}</div>
               <div style={st.styleTag}>{d.tagline}</div>
             </button>
           ))}
         </div>}</div>); })}
+        <p style={{ ...st.small, marginTop: 10 }}>Bingung memilih? Ketuk tombol <b style={{ color: K.cyan }}>i</b> di pojok kartu untuk melihat konten yang cocok dan contoh judul.</p>
+        {info && STYLE_GUIDE[info] && (() => { const g = STYLE_GUIDE[info]; const d = STYLES[info]; return (
+          <div style={st.modalBg} onClick={() => setInfo(null)}>
+            <div style={st.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={d.name}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                <div style={{ ...st.thumb, width: 78, flex: '0 0 78px' }}><StyleThumb def={d} /></div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 800, fontSize: 17, color: K.text }}>{d.name}</div>
+                  <div style={{ fontSize: 12.5, color: K.cyan, fontWeight: 600, marginTop: 2 }}>{d.tagline}</div>
+                </div>
+                <button style={st.modalX} onClick={() => setInfo(null)} aria-label="Tutup">✕</button>
+              </div>
+              <div style={st.modalH}>✅ Cocok untuk konten</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{g.fit.map(f => <span key={f} style={st.chip}>{f}</span>)}</div>
+              <div style={st.modalH}>💡 Contoh judul <span style={{ color: K.muted, fontWeight: 500 }}>(ketuk untuk langsung dipakai)</span></div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{g.topics.map(tp => (
+                <button key={tp} style={st.topicBtn} onClick={() => { setInfo(null); setStyle(info); setMode('idea'); setIdea(tp); }}>{tp} <span style={{ color: K.cyan }}>→</span></button>))}</div>
+              <div style={st.modalH}>⚠️ Kurang cocok untuk</div>
+              <div style={{ fontSize: 13, color: K.muted, lineHeight: 1.45 }}>{g.avoid}</div>
+              <div style={st.modalH}>🎯 Tips naskah</div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: K.text, lineHeight: 1.5 }}>{g.tips.map(x => <li key={x}>{x}</li>)}</ul>
+              <button style={{ ...st.topicBtn, ...st.modalGo }} onClick={() => { setInfo(null); setStyle(info); }}>Pakai gaya {d.name}</button>
+            </div>
+          </div>); })()}
       </div>
     );
   }
@@ -421,6 +448,14 @@ const st: Record<string, React.CSSProperties> = {
   thumbCanvas: { width: '100%', height: '100%', display: 'block', objectFit: 'cover' },
   thumbSoon: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: K.muted, fontSize: 13 },
   soonBadge: { position: 'absolute', top: 4, left: 4, background: K.blue, color: '#fff', fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 8 },
+  infoBtn: { position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 11, background: 'rgba(7,18,41,.82)', border: `1.5px solid ${K.cyan}`, color: K.cyan, fontWeight: 800, fontSize: 13, fontStyle: 'italic', fontFamily: 'Georgia, serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.4)' },
+  modalBg: { position: 'fixed', inset: 0, background: 'rgba(2,6,18,.72)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 },
+  modal: { background: K.card, border: `1px solid ${K.line2}`, borderRadius: 16, padding: 16, width: '100%', maxWidth: 460, maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,.6)', color: K.text },
+  modalX: { background: 'transparent', border: `1px solid ${K.line2}`, color: K.muted, borderRadius: 8, width: 30, height: 30, cursor: 'pointer', font: 'inherit', flex: '0 0 30px' },
+  modalH: { fontWeight: 800, fontSize: 13.5, color: K.text, margin: '14px 0 7px' },
+  chip: { fontSize: 12, padding: '4px 9px', borderRadius: 20, background: K.card2, border: `1px solid ${K.line2}`, color: K.text },
+  topicBtn: { font: 'inherit', textAlign: 'left', background: K.card2, border: `1px solid ${K.line}`, color: K.text, borderRadius: 10, padding: '8px 11px', fontSize: 13, cursor: 'pointer' },
+  modalGo: { marginTop: 16, width: '100%', textAlign: 'center', background: K.blue, border: 'none', fontWeight: 800, fontSize: 14, padding: '11px 12px' },
   styleName: { fontWeight: 800, fontSize: 13, color: K.text, lineHeight: 1.2 },
   styleTag: { fontSize: 10.5, color: K.cyan, fontWeight: 600, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as any,
   styleDesc: { fontSize: 12, color: K.muted, lineHeight: 1.4 },

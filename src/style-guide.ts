@@ -1,0 +1,101 @@
+/** Panduan singkat per gaya untuk popup ⓘ di menu: cocok untuk apa, contoh judul, kurang cocok untuk apa, dan tips naskah. */
+export interface StyleGuide { fit: string[]; topics: string[]; avoid: string; tips: string[] }
+
+export const STYLE_GUIDE: Record<string, StyleGuide> = {
+  flat: {
+    fit: ['Kisah sehari-hari', 'Keuangan & tips hidup', 'Kesehatan', 'Parenting & keluarga', 'Cerita motivasi'],
+    topics: ['Kenapa Gaji Selalu Habis di Tengah Bulan?', 'Kebiasaan Pagi yang Bikin Hidup Lebih Teratur', 'Kisah Ibu yang Berjuang Membesarkan 3 Anak', 'Bahaya Begadang untuk Tubuhmu', 'Cara Menabung untuk Anak Kos'],
+    avoid: 'Data penuh angka, peta, atau kisah kuno/legenda.',
+    tips: ['Tulis kegiatan yang jelas (menyapu, memasak, naik motor) agar tokoh memerankannya.', 'Satu kalimat = satu adegan.'],
+  },
+  stickman: {
+    fit: ['Psikologi & kebiasaan', 'Produktivitas', 'Fakta unik', 'Komedi ringan', 'Penjelasan konsep sederhana'],
+    topics: ['Kenapa Kita Suka Menunda Pekerjaan?', '5 Tanda Kamu Terlalu Capek Bekerja', 'Efek Domino: Kebiasaan Kecil yang Mengubah Hidup', 'Apa yang Terjadi Jika Tidak Tidur 3 Hari?'],
+    avoid: 'Topik yang butuh tampilan mewah atau suasana sejarah.',
+    tips: ['Judul besar di layar cocok untuk poin-poin bernomor.'],
+  },
+  papercut: {
+    fit: ['Dongeng & cerita anak', 'Kisah inspiratif', 'Cerita keluarga', 'Fabel'],
+    topics: ['Si Kancil dan Buaya', 'Kisah Anak Penjual Koran yang Jadi Guru', 'Dongeng Sebelum Tidur: Bintang yang Hilang', 'Hari Pertama Masuk Sekolah'],
+    avoid: 'Berita serius, data, atau topik teknis.',
+    tips: ['Gerak stop-motion terasa hangat — cocok untuk narasi pelan dan lembut.'],
+  },
+  caveman: {
+    fit: ['Sejarah manusia purba', 'Evolusi & asal-usul', 'Kehidupan zaman batu', 'Komedi "zaman dulu"'],
+    topics: ['Bagaimana Manusia Purba Menemukan Api?', 'Kehidupan Manusia Gua 10.000 Tahun Lalu', 'Asal-usul Uang: Dari Barter ke Koin', 'Manusia Purba Pertama di Indonesia'],
+    avoid: 'Kehidupan modern (kantor, HP, kendaraan).',
+    tips: ['Sebut hewan purba, gua, batu, tombak agar aset khasnya muncul.'],
+  },
+  whiteboard: {
+    fit: ['Edukasi & penjelasan', 'Bisnis & keuangan', 'Tips belajar', 'Materi sekolah', 'Langkah-langkah (tutorial)'],
+    topics: ['Cara Kerja Bunga Bank Dijelaskan Sederhana', '3 Langkah Mulai Usaha dari Rumah', 'Kenapa Langit Berwarna Biru?', 'Rumus Mengatur Gaji 50/30/20'],
+    avoid: 'Cerita penuh aksi atau suasana mistis.',
+    tips: ['Sebut angka dan kata kunci yang jelas — akan ditulis besar di papan.'],
+  },
+  editorial: {
+    fit: ['Berita & analisis', 'Bisnis & ekonomi', 'Teknologi', 'Opini & esai', 'Perbandingan'],
+    topics: ['Kenapa Harga Beras Terus Naik?', 'Perang Dagang AS vs China dalam 60 Detik', 'AI Akan Menggantikan Pekerjaan Ini', 'Startup yang Bangkrut Meski Dapat Triliunan'],
+    avoid: 'Dongeng anak dan cerita fiksi.',
+    tips: ['Kalimat tegas dan padat. Angka dan kutipan tampil sebagai tipografi besar.'],
+  },
+  dataviz: {
+    fit: ['Statistik & data', 'Ekonomi', 'Perbandingan negara', 'Tren dari tahun ke tahun'],
+    topics: ['Penduduk Indonesia dari 1960 sampai Sekarang', 'Negara dengan Utang Terbesar di Dunia', 'Harga Emas 10 Tahun Terakhir', 'Berapa Persen Gaji Habis untuk Makan?'],
+    avoid: 'Cerita tanpa angka.',
+    tips: ['Tulis angka yang benar di naskah — grafik HANYA memakai angka dari naskah.'],
+  },
+  map: {
+    fit: ['Sejarah & perang', 'Geopolitik', 'Perjalanan & penjelajahan', 'Asal-usul suatu bangsa'],
+    topics: ['Kenapa Rusia Menyerang Ukraina?', 'Jalur Rempah: Kenapa Eropa Datang ke Nusantara', 'Kejayaan Majapahit dari Peta', 'Hilangnya Pesawat MH370'],
+    avoid: 'Kisah sehari-hari tanpa tempat yang jelas.',
+    tips: ['Sebut nama negara/kota — kamera terbang dan zoom ke tempat itu otomatis.'],
+  },
+  kinetic: {
+    fit: ['Kutipan & motivasi', 'Fakta cepat', 'Iklan & promo singkat', 'Daftar poin'],
+    topics: ['5 Kalimat yang Mengubah Cara Berpikirmu', 'Fakta Unik yang Jarang Diketahui', 'Promo Toko: Diskon Akhir Tahun', 'Kata-Kata Bijak untuk Pagi Hari'],
+    avoid: 'Cerita panjang dengan banyak tokoh.',
+    tips: ['Kalimat pendek dan bertenaga paling bagus untuk teks bergerak.'],
+  },
+  'shadow-puppet': {
+    fit: ['Mahabharata & Ramayana', 'Legenda & cerita rakyat Nusantara', 'Fabel (kancil, buaya, gajah)', 'Sejarah kerajaan Jawa', 'Nasihat & filosofi Jawa (punakawan)', 'Kisah mistis Jawa', 'Satire sosial lewat punakawan'],
+    topics: ['Gatotkaca: Otot Kawat Tulang Besi', 'Hanoman Membakar Alengka', 'Asal-usul Perang Baratayuda', 'Roro Jonggrang dan 1000 Candi', 'Kancil Menipu Buaya', 'Ken Arok dan Keris Mpu Gandring', 'Nasihat Semar untuk Anak Muda', 'Petruk Jadi Raja', 'Misteri Nyi Roro Kidul', 'Timun Mas Melawan Buto Ijo'],
+    avoid: 'Topik teknis, data/angka, berita, teknologi, atau kehidupan kantor modern.',
+    tips: ['Susun seperti lakon: istana → masalah → punakawan bercanda → perang → penutup. Gunungan muncul otomatis di tiap babak.', 'Sebut nama Arjuna, Bima, Gatotkaca, Hanoman, Rahwana, Kresna, Semar, Gareng, Petruk, Bagong — bentuk khasnya muncul.', 'Kata "bertarung", "terbang", "ajian", "mimpi/arwah", "badai/kebakaran/banjir" memicu gerak & efek khusus.'],
+  },
+  watercolor: {
+    fit: ['Puisi & renungan', 'Kisah cinta', 'Perjalanan & alam', 'Kenangan masa kecil'],
+    topics: ['Surat untuk Ibu', 'Senja Terakhir di Kampung Halaman', 'Perjalanan Mencari Diri Sendiri', 'Hujan Pertama di Bulan Desember'],
+    avoid: 'Data, berita keras, atau aksi cepat.',
+    tips: ['Narasi pelan dan puitis paling cocok.'],
+  },
+  'ink-wash': {
+    fit: ['Filosofi Timur', 'Kata bijak & renungan', 'Kisah legenda Asia', 'Ketenangan & meditasi'],
+    topics: ['Filosofi Air: Lembut tapi Menghancurkan Batu', 'Ajaran Sun Tzu untuk Hidup Modern', 'Legenda Ular Putih', 'Belajar Sabar dari Bambu'],
+    avoid: 'Topik modern yang ramai dan penuh benda.',
+    tips: ['Kalimat pendek bermakna dalam; beri jeda di antara kalimat.'],
+  },
+  'gilded-illumination': {
+    fit: ['Kisah religi & sejarah agama', 'Legenda Eropa abad pertengahan', 'Kisah raja & kerajaan', 'Kebijaksanaan kuno'],
+    topics: ['Kisah Raja Sulaiman yang Bijaksana', 'Perang Salib dalam 1 Menit', 'Legenda Raja Arthur', 'Asal-usul Kalender'],
+    avoid: 'Kehidupan modern dan teknologi.',
+    tips: ['Gaya naskah kuno ("Pada suatu masa...") paling serasi.'],
+  },
+  'silent-film': {
+    fit: ['Sejarah awal abad 20', 'Komedi jadul', 'Kisah penemu', 'Kisah nostalgia'],
+    topics: ['Kisah Pembuatan Film Pertama di Dunia', 'Penemuan Telepon oleh Graham Bell', 'Kehidupan Batavia Tahun 1920', 'Charlie si Pencuri Roti (komedi)'],
+    avoid: 'Topik modern masa kini.',
+    tips: ['Kalimat pendek; teks kartu ala film bisu muncul di antara adegan.'],
+  },
+  'pixel-rpg': {
+    fit: ['Gaming', 'Petualangan & quest', 'Belajar dibuat seperti game', 'Kisah perjuangan "naik level"'],
+    topics: ['Hidupku Seperti Game RPG: Level 1 sampai Sukses', 'Quest Mencari Kerja Pertama', 'Bos Terakhir Bernama Skripsi', 'Sejarah Game Konsol'],
+    avoid: 'Topik serius/duka atau data rinci.',
+    tips: ['Pakai istilah game: level, quest, bos, nyawa, harta.'],
+  },
+  'ascii-crt': {
+    fit: ['Teknologi & internet', 'Hacker & keamanan siber', 'Misteri digital', 'Sejarah komputer'],
+    topics: ['Bagaimana Hacker Mencuri Data?', 'Sejarah Internet dalam 60 Detik', 'Misteri Situs Web Paling Seram', 'Virus Komputer Pertama di Dunia'],
+    avoid: 'Kisah alam, keluarga, atau cerita anak.',
+    tips: ['Nada misterius dan kalimat singkat seperti pesan terminal.'],
+  },
+};
