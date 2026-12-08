@@ -8,7 +8,7 @@ import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
-  STYLE_LIST, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
+  groupedStyles, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
   MOODS, MOOD_LABEL, Mood, musicFor, voiceEnvelope, sceneReport,
 } from './index';
@@ -32,29 +32,51 @@ export interface MotionFeatureProps {
   tts?: TtsFn;
 }
 
-// ------- gambar kartu gaya (dirender langsung dari mesin, jadi selalu sesuai hasil) -------
+// ------- gambar kartu gaya (dirender dari mesin, kecil, satu per satu, lalu disimpan) -------
+// Hanya kelompok yang dibuka yang dirender; hasilnya JPEG kecil disimpan di memori & localStorage agar berikutnya instan.
+const THUMB_VER = 'mw-thumb-t5b-';
+// gambar kartu siap pakai (JPEG kecil di folder thumbs/ repo, lewat jsDelivr); bila tidak ada → dirender di perangkat
+const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@6e5bb495e0dfe9cd2d286b35cad14b12a28e9435/thumbs/';
+const thumbMem = new Map<string, string>();
 let thumbCanvas: HTMLCanvasElement | null = null;
+let thumbQueue: Promise<void> = Promise.resolve();
+function thumbGet(id: string) { if (thumbMem.has(id)) return thumbMem.get(id)!; try { const v = localStorage.getItem(THUMB_VER + id); if (v) { thumbMem.set(id, v); return v; } } catch { } return ''; }
+function makeThumb(def: StyleDef): Promise<string> {
+  const run = thumbQueue.then(async () => {
+    const hit = thumbGet(def.id); if (hit) return hit;
+    await ensureFonts();
+    await new Promise(r => setTimeout(r, 30)); // beri jeda agar layar tetap responsif
+    const { plan } = validatePlan({ ...def.sample, style: def.id });
+    if (!thumbCanvas) thumbCanvas = document.createElement('canvas');
+    const sz = canvasSize(plan.orientation); thumbCanvas.width = sz.width; thumbCanvas.height = sz.height;
+    renderFrame(thumbCanvas.getContext('2d')!, plan, def.sampleT);
+    const small = document.createElement('canvas'); small.width = 240; small.height = 426;
+    small.getContext('2d')!.drawImage(thumbCanvas, 0, 0, 240, 426);
+    thumbCanvas.width = thumbCanvas.height = 1; // lepas memori kanvas besar
+    const url = small.toDataURL('image/jpeg', .78);
+    thumbMem.set(def.id, url); try { localStorage.setItem(THUMB_VER + def.id, url); } catch { }
+    return url;
+  });
+  thumbQueue = run.then(() => { }, () => { });
+  return run;
+}
 function StyleThumb({ def }: { def: StyleDef }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const [url, setUrl] = useState(() => def.sample ? (thumbGet(def.id) || THUMB_BASE + def.id + '.jpg') : '');
+  const [live, setLive] = useState(false);
   useEffect(() => {
-    const c = ref.current; if (!c || !def.sample) return;
+    if (!def.sample || !live) return;
     let alive = true;
-    ensureFonts().then(() => {
-      if (!alive || !ref.current) return;
-      const { plan } = validatePlan({ ...def.sample, style: def.id });
-      if (!thumbCanvas) thumbCanvas = document.createElement('canvas');
-      const s = canvasSize(plan.orientation); thumbCanvas.width = s.width; thumbCanvas.height = s.height;
-      renderFrame(thumbCanvas.getContext('2d')!, plan, def.sampleT);
-      c.width = 270; c.height = 480; c.getContext('2d')!.drawImage(thumbCanvas, 0, 0, 270, 480);
-    });
+    makeThumb(def).then(u => { if (alive) setUrl(u); }).catch(() => { });
     return () => { alive = false; };
-  }, [def]);
-  return def.sample ? <canvas ref={ref} style={st.thumbCanvas} /> : <div style={st.thumbSoon}><span style={{ fontSize: 34 }}>🎨</span><br />Contoh segera hadir</div>;
+  }, [def, live]);
+  if (!def.sample) return <div style={st.thumbSoon}><span style={{ fontSize: 22 }}>🎨</span></div>;
+  return url ? <img src={url} alt="" loading="lazy" decoding="async" style={st.thumbCanvas} onError={() => { if (!live) { setUrl(''); setLive(true); } }} /> : <div style={st.thumbSoon}><span style={st.spin}>⏳</span></div>;
 }
 
 export default function MotionFeature(props: MotionFeatureProps) {
   const hostGen = !!props.generate;
   const [style, setStyle] = useState<StyleId | null>(null);
+  const [openGroup, setOpenGroup] = useState('');
   const [apiKey, setApiKey] = useState(props.apiKey ?? lsGet(KEY_STORE));
   const [model, setModel] = useState(lsGet(MODEL_STORE) || props.defaultModel || 'gemini-flash-latest');
   const [script, setScript] = useState('');
@@ -213,17 +235,21 @@ export default function MotionFeature(props: MotionFeatureProps) {
     return (
       <div style={st.wrap}>
         <h2 style={st.h2}>🎬 Motion — Pilih Gaya Visual</h2>
-        <p style={st.lead}>Pilih gaya video yang ingin dibuat. Gambar di setiap kartu adalah contoh hasilnya.</p>
-        <div style={st.styleGrid}>
-          {STYLE_LIST.map(d => (
-            <button key={d.id} style={{ ...st.styleCard, ...(d.ready ? {} : st.styleCardOff) }} disabled={!d.ready} onClick={() => setStyle(d.id)}>
-              <div style={st.thumb}><StyleThumb def={d} />{!d.ready && <span style={st.soonBadge}>Segera hadir</span>}</div>
+        <p style={st.lead}>Buka satu kelompok, lalu pilih gaya video. Gambar di setiap kartu adalah contoh hasilnya.</p>
+        {groupedStyles().map(gr => { const isOpen = openGroup === gr.name; return (<div key={gr.name} style={st.group}>
+        <button style={{ ...st.groupHead, ...(isOpen ? st.groupHeadOn : {}) }} onClick={() => setOpenGroup(isOpen ? '' : gr.name)} aria-expanded={isOpen}>
+          <span>{gr.name} <span style={{ color: K.muted, fontWeight: 500 }}>· {gr.items.length} gaya</span></span>
+          <span style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: K.cyan }}>▾</span>
+        </button>
+        {isOpen && <div style={st.styleGrid}>
+          {gr.items.map(d => (
+            <button key={d.id} style={{ ...st.styleCard, ...(d.ready ? {} : st.styleCardOff) }} disabled={!d.ready} onClick={() => setStyle(d.id)} title={d.desc}>
+              <div style={st.thumb}><StyleThumb def={d} />{!d.ready && <span style={st.soonBadge}>Segera</span>}</div>
               <div style={st.styleName}>{d.name}</div>
               <div style={st.styleTag}>{d.tagline}</div>
-              <div style={st.styleDesc}>{d.desc}</div>
             </button>
           ))}
-        </div>
+        </div>}</div>); })}
       </div>
     );
   }
@@ -235,6 +261,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
         <button style={st.back} onClick={() => { stopPreview(); setStyle(null); setPlan(null); setFit(null); setStage('idle'); setResult(null); }}>← Ganti gaya</button>
         <h2 style={{ ...st.h2, margin: 0 }}>🎬 {sdef.name}</h2>
       </div>
+      <p style={{ ...st.lead, fontSize: 13, marginTop: -4 }}>{sdef.desc}</p>
       <div style={st.grid}>
         <div style={st.card}>
           {!props.apiKey && !hostGen && (
@@ -383,15 +410,19 @@ const st: Record<string, React.CSSProperties> = {
   lead: { margin: '0 0 16px', color: K.muted, fontSize: 15 },
   topBar: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' },
   back: { padding: '8px 14px', border: `1px solid ${K.line2}`, borderRadius: 10, background: K.card2, color: K.text, fontWeight: 600, cursor: 'pointer' },
-  styleGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 14 },
-  styleCard: { textAlign: 'left', background: K.card, border: `1px solid ${K.line}`, borderRadius: 16, padding: 10, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: 'inherit', color: 'inherit', boxShadow: K.glow },
+  styleGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(30%, 120px), 1fr))', gap: 8, padding: '10px 2px 4px' },
+  group: { marginBottom: 8 },
+  groupHead: { width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '12px 14px', background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, color: K.text, font: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer', textAlign: 'left' },
+  groupHeadOn: { borderColor: K.cyan, background: K.card2 },
+  spin: { fontSize: 18, opacity: .6 },
+  styleCard: { textAlign: 'left', background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, padding: 6, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, font: 'inherit', color: 'inherit', boxShadow: K.glow },
   styleCardOff: { cursor: 'not-allowed', opacity: .55 },
-  thumb: { position: 'relative', width: '100%', aspectRatio: '9 / 16', borderRadius: 12, overflow: 'hidden', background: K.card2 },
-  thumbCanvas: { width: '100%', height: '100%', display: 'block' },
+  thumb: { position: 'relative', width: '100%', aspectRatio: '3 / 4', borderRadius: 8, overflow: 'hidden', background: K.card2 },
+  thumbCanvas: { width: '100%', height: '100%', display: 'block', objectFit: 'cover' },
   thumbSoon: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: K.muted, fontSize: 13 },
-  soonBadge: { position: 'absolute', top: 8, left: 8, background: K.blue, color: '#fff', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 8 },
-  styleName: { fontWeight: 800, fontSize: 15, color: K.text },
-  styleTag: { fontSize: 12, color: K.cyan, fontWeight: 600 },
+  soonBadge: { position: 'absolute', top: 4, left: 4, background: K.blue, color: '#fff', fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 8 },
+  styleName: { fontWeight: 800, fontSize: 13, color: K.text, lineHeight: 1.2 },
+  styleTag: { fontSize: 10.5, color: K.cyan, fontWeight: 600, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as any,
   styleDesc: { fontSize: 12, color: K.muted, lineHeight: 1.4 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 },
   card: { background: K.card, border: `1px solid ${K.line}`, borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: K.glow },

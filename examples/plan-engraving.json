@@ -1,0 +1,119 @@
+{
+ "orientation": "vertical",
+ "duration": 28.9,
+ "voOffset": 2.0,
+ "style": "engraving",
+ "title": "Lebah Madu",
+ "outro": "Kecil, tapi tak pernah sia-sia",
+ "showSubtitles": true,
+ "subtitles": [
+  {
+   "start": 2.0,
+   "end": 5.3,
+   "text": "Inilah lebah madu, pekerja paling tekun di kebun."
+  },
+  {
+   "start": 5.3,
+   "end": 8.6,
+   "text": "Matanya tersusun dari ribuan lensa kecil."
+  },
+  {
+   "start": 8.6,
+   "end": 11.9,
+   "text": "Saat terbang, kait mungil mengunci kedua sayapnya."
+  },
+  {
+   "start": 11.9,
+   "end": 15.2,
+   "text": "Di kakinya ada keranjang untuk membawa serbuk sari."
+  },
+  {
+   "start": 15.2,
+   "end": 18.5,
+   "text": "Padahal ukuran sebenarnya hanya sebesar ujung jari."
+  },
+  {
+   "start": 18.5,
+   "end": 21.8,
+   "text": "Seumur hidup, ia menghasilkan sesendok kecil madu."
+  },
+  {
+   "start": 21.8,
+   "end": 25.1,
+   "text": "Setiap tetes adalah hasil kerja bersama."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 2.0,
+   "end": 5.3,
+   "text": "Inilah lebah madu, pekerja paling tekun di kebun.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "plate",
+    "subject": "bee"
+   }
+  },
+  {
+   "start": 5.3,
+   "end": 8.6,
+   "text": "Matanya tersusun dari ribuan lensa kecil.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "d1"
+   }
+  },
+  {
+   "start": 8.6,
+   "end": 11.9,
+   "text": "Saat terbang, kait mungil mengunci kedua sayapnya.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "d2"
+   }
+  },
+  {
+   "start": 11.9,
+   "end": 15.2,
+   "text": "Di kakinya ada keranjang untuk membawa serbuk sari.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "d3"
+   }
+  },
+  {
+   "start": 15.2,
+   "end": 18.5,
+   "text": "Padahal ukuran sebenarnya hanya sebesar ujung jari.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "whole"
+   }
+  },
+  {
+   "start": 18.5,
+   "end": 21.8,
+   "text": "Seumur hidup, ia menghasilkan sesendok kecil madu.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "colour"
+   }
+  },
+  {
+   "start": 21.8,
+   "end": 25.1,
+   "text": "Setiap tetes adalah hasil kerja bersama.",
+   "bg": "plain",
+   "actors": [],
+   "engrave": {
+    "shot": "final"
+   }
+  }
+ ]
+}

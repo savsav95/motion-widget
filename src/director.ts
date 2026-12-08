@@ -94,6 +94,8 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 // =====================================================================
 const L = (arr: readonly string[]) => arr.join(', ');
 
+/** gaya Lemo: kunci objek per adegan */
+const LEMO_KEY: Record<string, string> = { 'engraving': 'engrave', 'stick-explainer': 'stickx', 'ascii-crt': 'ascii', 'scratch-film': 'scratch', 'silkscreen-poster': 'silk', 'pictogram-motion': 'pictogram', 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -103,6 +105,37 @@ const FIT_USE: Record<StyleId, string> = {
   papercut: 'dongeng, legenda, cerita rakyat, mitos, kisah anak',
   map: 'sejarah, geografi, perang, penjelajahan, kerajaan, rute perdagangan, peristiwa di tempat nyata',
   kinetic: 'kutipan, motivasi, fakta singkat, pengumuman, puisi',
+  editorial: 'explainer, fakta & data, bisnis, keuangan, teknologi, tips, berita, perbandingan',
+  watercolor: 'cerita alam, perjalanan hidup, refleksi, puisi, motivasi tenang, perubahan bertahap, lingkungan',
+  'neon': "malam, kota, hiburan, kuliner malam, cerita pendek, musik, nostalgia, gaya hidup, iklan toko",
+  'blueprint': "penjelasan cara kerja, rencana, bisnis, produk, teknik, proses langkah demi langkah, startup, penemuan",
+  'dataviz': "data, statistik, angka, survei, ekonomi, keuangan, perbandingan, tren, laporan, riset",
+  'silent-film': "cerita lucu, kisah klasik, nostalgia, sejarah, dongeng, kisah moral, komedi, zaman dulu",
+  'ukiyoe': "perjalanan hidup, kisah inspiratif, sejarah Jepang, filosofi, alam, puisi, refleksi diri",
+  'shadow-puppet': "dongeng, legenda, cerita rakyat, kisah moral, mitologi, sejarah, filosofi, cerita pahlawan",
+  'stained-glass': "legenda, kisah moral, sejarah Eropa, abad pertengahan, religi, dongeng, salah paham, rekonsiliasi",
+  'risograph': "kehidupan sehari-hari, kota, rutinitas, cerita ringan, gaya hidup, komunitas, usaha kecil, perubahan bertahap",
+  'ink-wash': "filosofi, kata mutiara, kebijaksanaan Timur, sejarah Tiongkok, bela diri, refleksi diri, menerima kenyataan, kisah pendekar",
+  'woodcut': "kisah perjuangan, gotong royong, pengorbanan, kerajinan tangan, sejarah desa, gagal lalu bangkit, legenda rakyat, kisah musim dingin",
+  'rubber-hose': "cerita lucu, komedi, anak-anak, kebiasaan sehari-hari, kopi & makanan, kisah kebaikan kecil, iklan jenaka, nostalgia",
+  'crayon-book': "dongeng anak, cerita sebelum tidur, persahabatan, kasih sayang, pendidikan anak usia dini, cerita lembut, keluarga",
+  'papercut-red': "legenda, cerita rakyat, tradisi, tahun baru, perayaan, budaya Asia, keberanian anak, mengusir rasa takut, kerajinan tangan",
+  'art-deco': "sejarah 1920\u20131930-an, kemewahan, hotel, gaya hidup elegan, perayaan, tenggat waktu, perjuangan karier, kota besar, musik jazz, tahun baru",
+  'cel-anime-80s': "aksi, petualangan, kecepatan, otomotif, teknologi, misi penting, perjuangan anak muda, nostalgia 80-an, kota malam, mimpi besar",
+  'urban-sketch': "cerita sehari-hari, kota, taman, jalan-jalan, catatan perjalanan, kenangan, romansa ringan, kejadian lucu, gaya hidup santai",
+  'scifi-toon': "komedi, sains populer, teknologi, eksperimen, mencoba banyak pilihan, perbandingan produk, cerita absurd, kehidupan sehari-hari yang lucu",
+  'impasto': "cerita inspiratif, perubahan kecil berdampak besar, seni dan musik, kepedulian, harapan, kebersamaan, kisah emosional, puisi visual",
+  'silhouette-rhythm': "kerja tim, merasa berbeda, belajar dengan tempo sendiri, bangkit setelah gagal, motivasi, olahraga, musik, persahabatan, cerita tanpa banyak kata",
+  'gilded-illumination': "dongeng, fabel, kisah moral, sejarah kuno, agama dan spiritual, kebaikan dan berbagi, harapan, legenda, sastra klasik",
+  'one-line': "perjalanan hidup, biografi, sejarah dari awal sampai kini, proses panjang, keluarga, warisan, refleksi, pesan untuk generasi berikutnya",
+  'spy-titles': "misteri, rahasia, investigasi, peluncuran produk, teka-teki, pengumuman, trailer, cerita detektif, aksi dan petualangan",
+  'pictogram-motion': "layanan publik, berbagi, kepedulian sosial, kota dan transportasi, info praktis, kampanye kebaikan, cerita sederhana yang hangat",
+  'silkscreen-poster': "perjalanan, wisata, merantau, pengembangan diri, refleksi, pulang kampung, kisah hidup, sejarah tempat, geografi",
+  'scratch-film': "alam dan hewan, laut, kisah inspiratif, perjuangan kecil, puisi, refleksi, sains populer, dokumenter, malam dan cahaya",
+  'ascii-crt': "teknologi, komputer, data, komunikasi, luar angkasa, kesetiaan, menunggu, kisah mesin, nostalgia retro, fiksi ilmiah",
+  'stick-explainer': "penjelasan konsep, sains populer, sosial, jaringan, ekonomi, edukasi, statistik sederhana, kerja sama, hubungan antar orang",
+  'engraving': "alam, hewan, serangga, laut, sains, ensiklopedia, museum, ketelitian, kerajinan tangan, proses yang sabar",
+  'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
 const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
 
@@ -348,6 +381,19 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
       const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
       if (style === 'whiteboard') { delete json.sfx; json.board = o.board === 'dark' || o.board === 'white' ? o.board : (Math.random() < .5 ? 'dark' : 'white'); } // SFX whiteboard dibuat otomatis (goresan spidol)
+      if (style === 'pixel-rpg' || style === 'watercolor' || LEMO_KEY[style]) { // satu adegan per kalimat; shot dari Gemini
+        const key = ({ 'pixel-rpg': 'pixel', watercolor: 'watercolor' } as any)[style] ?? LEMO_KEY[style];
+        const g = Array.isArray(json.scenes) ? json.scenes : []; const n = o.sentences.length;
+        json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
+          return { start: i === 0 ? Math.max(.4, st.start - .05) : st.start, end: i < n - 1 ? o.sentences[i + 1].start : Math.min(o.duration - .8, st.end + .5), text: st.text, bg: 'plain', actors: [], [key]: src[key] }; });
+        delete json.sfx;
+      }
+      if (style === 'editorial') { // satu adegan per kalimat; teks dari naskah, tata letak dari Gemini; kartu judul sebelum suara & kartu penutup setelahnya
+        const g = Array.isArray(json.scenes) ? json.scenes : []; const n = o.sentences.length;
+        json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
+          return { start: i === 0 ? Math.max(.4, st.start - .05) : st.start, end: i < n - 1 ? o.sentences[i + 1].start : Math.min(o.duration - .8, st.end + .35), text: st.text, bg: 'plain', actors: [], editorial: src.editorial }; });
+        delete json.sfx;
+      }
       if (style === 'kinetic') { // satu adegan per kalimat; teks dari naskah, gaya dari Gemini
         const g = Array.isArray(json.scenes) ? json.scenes : [];
         json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
