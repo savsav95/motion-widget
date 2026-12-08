@@ -1,0 +1,75 @@
+{
+ "orientation": "vertical",
+ "duration": 24.5,
+ "style": "map",
+ "showSubtitles": true,
+ "subtitles": [
+  {
+   "start": 0,
+   "end": 4.5,
+   "text": "Kerajaan Majapahit berdiri di Trowulan pada tahun 1293."
+  },
+  {
+   "start": 4.5,
+   "end": 9.5,
+   "text": "Wilayah kekuasaan Majapahit meluas dari tahun 1293 hingga 1389."
+  },
+  {
+   "start": 9.5,
+   "end": 14.0,
+   "text": "Pada 1883, Gunung Krakatau meletus dahsyat."
+  },
+  {
+   "start": 14.0,
+   "end": 19.0,
+   "text": "Tahun 2004, tsunami menerjang Aceh dengan 230.000 korban jiwa."
+  },
+  {
+   "start": 19.0,
+   "end": 24.0,
+   "text": "Indonesia dibandingkan Malaysia: 270 juta penduduk melawan 33 juta penduduk."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4.5,
+   "text": "Kerajaan Majapahit berdiri di Trowulan pada tahun 1293.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 4.5,
+   "end": 9.5,
+   "text": "Wilayah kekuasaan Majapahit meluas dari tahun 1293 hingga 1389.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 9.5,
+   "end": 14.0,
+   "text": "Pada 1883, Gunung Krakatau meletus dahsyat.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 14.0,
+   "end": 19.0,
+   "text": "Tahun 2004, tsunami menerjang Aceh dengan 230.000 korban jiwa.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 19.0,
+   "end": 24.0,
+   "text": "Indonesia dibandingkan Malaysia: 270 juta penduduk melawan 33 juta penduduk.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}

@@ -35,6 +35,7 @@ export interface MotionFeatureProps {
 
 // ------- gambar kartu gaya (dirender dari mesin, kecil, satu per satu, lalu disimpan) -------
 // Hanya kelompok yang dibuka yang dirender; hasilnya JPEG kecil disimpan di memori & localStorage agar berikutnya instan.
+const MAP_TH_LABEL: Record<string, string> = { vintage: 'kertas kuno', tactical: 'layar taktis', modern: 'modern terang' };
 const THUMB_VER = 'mw-thumb-w2-';
 // gambar kartu siap pakai (JPEG kecil di folder thumbs/ repo, lewat jsDelivr); bila tidak ada → dirender di perangkat
 const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@7cab9459c914fc7f1f2bd933bfd747bfae3e91ea/thumbs/';
@@ -93,6 +94,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [voUrl, setVoUrl] = useState('');
   const [part, setPart] = useState('');
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
+  const [mapTh, setMapTh] = useState<'auto' | 'vintage' | 'tactical' | 'modern'>('auto');
   const [music, setMusic] = useState<'auto' | 'none' | Mood>('auto');
   const [voEnv, setVoEnv] = useState<number[] | null>(null);
   const [notes, setNotes] = useState('');
@@ -118,7 +120,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}) } : null, [plan, subOn, sdef, board, music, voEnv]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}) } : null, [plan, subOn, sdef, board, mapTh, music, voEnv]);
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
@@ -354,6 +356,16 @@ export default function MotionFeature(props: MotionFeatureProps) {
                 <option value="random">Acak (papan kapur atau papan putih)</option>
                 <option value="dark">Papan kapur hijau gelap</option>
                 <option value="white">Papan putih</option>
+              </select>
+            </label>
+          )}
+          {style === 'map' && (
+            <label style={st.label}>Tampilan peta
+              <select style={st.input} value={mapTh} onChange={e => setMapTh(e.target.value as any)}>
+                <option value="auto">Otomatis sesuai cerita{plan?.mapTheme ? ` (${MAP_TH_LABEL[plan.mapTheme]})` : ''}</option>
+                <option value="vintage">Kertas peta kuno (sejarah)</option>
+                <option value="tactical">Layar taktis gelap (perang modern, berita)</option>
+                <option value="modern">Peta modern terang (perjalanan, geografi)</option>
               </select>
             </label>
           )}

@@ -99,13 +99,19 @@ export const STYLES: Record<StyleId, StyleDef> = {
     id: 'map', name: 'Peta Sejarah', tagline: 'Peta kuno, rute, wilayah meluas', ready: true, subtitles: true,
     desc: 'Kamera terbang di atas peta perkamen, wilayah menyala, rute kapal & pasukan, ikon di lokasi, pita tahun; tokoh hanya sesekali berupa kepala dalam medali. Cocok untuk sejarah & geografi.',
     subtitle: { font: '700 {s}px "Cinzel", Georgia, serif', size: 48, color: '#F6E7C6', stroke: '#3B2A1A', strokeW: 0, box: 'rgba(59,42,26,.82)', boxRadius: 8, y: .86 },
-    promptRules: `- Video ini SATU PETA DUNIA perkamen. Setiap adegan WAJIB punya objek "map" (bg diabaikan, isi "plain"). Kamera terbang otomatis dari pandangan adegan sebelumnya.
+    promptRules: `- Video ini SATU PETA DUNIA (dibuka bola dunia berputar). Setiap adegan WAJIB punya objek "map" (bg diabaikan, isi "plain"). Kamera terbang otomatis dari pandangan adegan sebelumnya.
 - KAMERA OTOMATIS: setiap nama kota/negara/pulau/laut yang disebut di kalimat akan dicari sendiri oleh sistem; kamera terbang & zoom ke sana tepat saat disebut, lengkap dengan pin dan sorotan perbatasan negara. Tulis nama tempat itu di "focus" (urut sesuai naskah), mis. "focus":["Malaka","Portugal"]. Untuk tempat kuno/tidak umum, tetap isi "center".
 - Format "map": {"focus":["Nama Tempat",...], "center":[bujur,lintang](boleh kosong bila focus diisi), "span":<lebar pandangan derajat: 8–15 kota/pulau, 20–50 negara/kawasan, 60–120 benua>, "year":"1293"(opsional),
   "highlights":[{"country":"Indonesia"(nama negara modern bahasa Inggris) ATAU "region":[[bujur,lintang],...≥4 titik batas wilayah kuno], "color":"red|blue|green|gold|purple|orange|black"}],
   "routes":[{"path":[[bujur,lintang],...≥2 titik, lewati laut untuk kapal], "icon":"sail-ship|ship|plane|car|flag|sword", "color":"...", "convoy":"soldier|ship|tank|horse (opsional)", "style":"dash|solid|dots|double"}],
   "markers":[{"at":[bujur,lintang], "icon":<nama benda: crown, sword, shield, castle, flag, candi-stupa, candi-prambanan, pyramid, great-wall, taj-mahal, colosseum, coins, gold, scroll, fire, sail-ship, ship, cannon>, "label":"Nama Tempat"}],
-  "labels":[{"at":[bujur,lintang], "text":"Nama", "big":true}]}
+  "labels":[{"at":[bujur,lintang], "text":"Nama", "big":true}],
+  "yearTo":"1389"(opsional: angka tahun berputar dari "year" ke "yearTo"),
+  "events":[{"kind":"battle|explosion|tsunami|quake|storm|fire|radar|volcano", "at":[bujur,lintang]}](opsional: perang/pertempuran, ledakan/bom, tsunami, gempa, badai, kebakaran, hilang dari radar, gunung meletus),
+  "info":[{"value":"150.000","label":"Pasukan"}](opsional, maks. 2 angka penting DARI NASKAH),
+  "compare":{"a":"Indonesia","b":"Malaysia","stats":["270 juta","33 juta"]}(opsional: layar dibagi dua untuk membandingkan dua negara)}
+- SERANGAN/INVASI: route dengan "style":"attack" (panah tebal ala peta perang) + "convoy". Perjalanan pesawat: "convoy":"plane" (kamera mengikuti pesawat). Kerajaan yang meluas: highlight "region" + "grow":true (wilayah menyebar perlahan).
+- Tampilan peta (opsional, tingkat atas JSON) "mapTheme": "vintage" (kertas kuno: sejarah sebelum 1900), "tactical" (layar taktis gelap: perang modern, militer, berita konflik), "modern" (peta terang: perjalanan, geografi, bencana, ekonomi masa kini).
 - KOORDINAT HARUS AKURAT (bujur positif = timur, lintang negatif = selatan). Contoh: Jakarta [106.8,-6.2], Trowulan [112.4,-7.6], Palembang [104.8,-3], Malaka [102.2,2.2], Beijing [116.4,39.9], Mekkah [39.8,21.4], Lisbon [-9.1,38.7], Amsterdam [4.9,52.4].
 - Utamakan BENDA di peta: tiap adegan 2–4 isi (highlight/route/marker/label). Isi muncul berurutan otomatis.
 - TOKOH SANGAT SEDIKIT: maksimal 1 tokoh per adegan dan hanya di ±1/3 adegan; tokoh tampil sebagai KEPALA dalam medali (slot "bottom-left" atau "bottom-right"). Pilih character sesuai peran (king, warrior, villager, elder, businessman).

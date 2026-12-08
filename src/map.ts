@@ -16,12 +16,17 @@ export interface MapSpec {
   /** waktu kamera mulai terbang ke "center" (default awal adegan) */ flyAt?: number;
   /** lebar pandangan dalam derajat bujur (kecil = dekat). Default 40 */ span?: number;
   /** teks tahun di pita atas, mis. "1293" */ year?: string;
-  highlights?: { country?: string; region?: [number, number][]; color?: string; at?: number }[];
+  /** tahun akhir: angka tahun berputar dari year ke yearTo selama adegan */ yearTo?: string;
+  highlights?: { country?: string; region?: [number, number][]; color?: string; at?: number; /** wilayah meluas dari titik benih */ grow?: boolean; seed?: [number, number] }[];
   routes?: { path: [number, number][]; color?: string; icon?: string; at?: number; dur?: number;
-    /** rombongan kecil berjajar di sepanjang rute */ convoy?: 'soldier' | 'ship' | 'tank' | 'horse';
-    /** gaya garis */ style?: 'dash' | 'solid' | 'dots' | 'double' }[];
+    /** rombongan kecil berjajar di sepanjang rute (pesawat: satu ikon) */ convoy?: 'soldier' | 'ship' | 'tank' | 'horse' | 'plane';
+    /** gaya garis; 'attack' = panah serangan tebal */ style?: 'dash' | 'solid' | 'dots' | 'double' | 'attack' }[];
   markers?: { at: [number, number]; icon: string; label?: string; t?: number; size?: number }[];
   labels?: { at: [number, number]; text: string; t?: number; big?: boolean }[];
+  /** kejadian di peta: perang, ledakan, tsunami, gempa, badai, kebakaran, radar, gunung meletus */
+  events?: { kind: 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano'; at: [number, number]; t?: number }[];
+  /** kartu angka (maks. 2), mis. {"value":"150.000","label":"Pasukan"} */ info?: { value: string; label: string }[];
+  /** layar dibagi dua: bandingkan dua negara (+ angka masing-masing) */ compare?: { a: string; b: string; stats?: (string | undefined)[] };
 }
 
 export interface Country { name: string; path: Path2D; bbox: [number, number, number, number]; /** kotak daratan utama (poligon terbesar) */ core?: [number, number, number, number]; }
@@ -118,7 +123,7 @@ export function findCountry(name?: string, imaginary = false): Country | undefin
 }
 
 // ---------- gaya perkamen ----------
-export const MAPC = { sea: '#E8D7B0', sea2: '#DCC79A', land: '#D6BC88', land2: '#C9AC74', ink: '#5E4224', ink2: '#8A6A42', halo: '#F2E6C8' };
+export const MAPC = { sea: '#E8D7B0', sea2: '#DCC79A', land: '#D6BC88', land2: '#C9AC74', ink: '#5E4224', ink2: '#8A6A42', halo: '#F2E6C8', grid: 'rgba(94,66,36,.18)', coast: '#F2E6C8', font: '"Cinzel", Georgia, serif' };
 export const HL_COLORS: Record<string, string> = { red: '#B5452F', blue: '#2F5E9C', green: '#4E7D3A', gold: '#C9922E', purple: '#6E4A8E', orange: '#D27A2C', black: '#3A2E26' };
 export const hlColor = (c?: string) => (c && (HL_COLORS[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : undefined))) ?? HL_COLORS.red;
 
@@ -140,13 +145,13 @@ export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, 
   const [vx0, vy0, vx1, vy1] = view;
   ctx.fillStyle = MAPC.sea; ctx.fillRect(vx0 - 10, vy0 - 10, vx1 - vx0 + 20, vy1 - vy0 + 20);
   // garis lintang-bujur
-  ctx.strokeStyle = 'rgba(94,66,36,.18)'; ctx.lineWidth = 1.4 / z; ctx.beginPath();
+  ctx.strokeStyle = MAPC.grid; ctx.lineWidth = 1.4 / z; ctx.beginPath();
   for (let lon = -180; lon <= 180; lon += 10) { const x = (lon + 180) * U; if (x >= vx0 && x <= vx1) { ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); } }
   for (let lat = -80; lat <= 80; lat += 10) { const y = (90 - lat) * U; if (y >= vy0 && y <= vy1) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); } }
   ctx.stroke();
   const vis = (imaginary ? getIslands() : getCountries()).filter(c => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1);
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = MAPC.halo; ctx.lineWidth = 16 / z; for (const c of vis) ctx.stroke(c.path); // garis pantai bercahaya
+  ctx.strokeStyle = MAPC.coast; ctx.lineWidth = 16 / z; for (const c of vis) ctx.stroke(c.path); // garis pantai bercahaya
   ctx.strokeStyle = MAPC.sea2; ctx.lineWidth = 30 / z; ctx.globalAlpha *= .35; for (const c of vis) ctx.stroke(c.path); ctx.globalAlpha /= .35;
   ctx.fillStyle = MAPC.land; for (const c of vis) ctx.fill(c.path);
   ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 1.6 / z; for (const c of vis) ctx.stroke(c.path);
@@ -193,10 +198,10 @@ export function yearRibbon(ctx: Ctx, text: string, x: number, y: number, s: numb
 /** label nama tempat (ruang dunia, ukuran tetap di layar) */
 export function mapLabel(ctx: Ctx, text: string, x: number, y: number, z: number, big: boolean, k: number) {
   if (k <= 0) return; const size = (big ? 64 : 44) / z;
-  ctx.save(); ctx.globalAlpha *= k; ctx.font = `700 ${size}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.save(); ctx.globalAlpha *= k; ctx.font = `700 ${size}px ${MAPC.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // jaga label tetap di dalam layar (geser, atau kecilkan bila terlalu panjang)
   const T = ctx.getTransform(), CW = ctx.canvas.width, pad = 30; let w = ctx.measureText(text.toUpperCase()).width * T.a;
-  if (w > CW - pad * 2) { const f = (CW - pad * 2) / w; ctx.font = `700 ${size * f}px "Cinzel", Georgia, serif`; w *= f; }
+  if (w > CW - pad * 2) { const f = (CW - pad * 2) / w; ctx.font = `700 ${size * f}px ${MAPC.font}`; w *= f; }
   const sx = Math.min(Math.max(T.a * x + T.e, w / 2 + pad), CW - w / 2 - pad); x = (sx - T.e) / T.a;
   ctx.lineJoin = 'round'; ctx.lineWidth = 10 / z; ctx.strokeStyle = 'rgba(242,230,200,.9)'; ctx.strokeText(text.toUpperCase(), x, y);
   ctx.fillStyle = MAPC.ink; ctx.fillText(text.toUpperCase(), x, y); ctx.restore();
@@ -212,6 +217,11 @@ export function countryAt(lon: number, lat: number): string | undefined {
 /** ikon mini rombongan (prajurit, kapal, tank, kuda) — digambar ±60 px, menghadap kanan */
 export function drawConvoyIcon(ctx: Ctx, kind: string, col: string, t: number, ph: number) {
   const O = '#2E2015'; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = O; ctx.lineWidth = 5;
+  if (kind === 'plane') { // pesawat dilihat dari atas, menghadap kanan; bayangan di bawah
+    ctx.save(); ctx.translate(10, 26); ctx.globalAlpha *= .25; ctx.fillStyle = '#000'; planeTop(ctx); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#F4F6F8'; planeTop(ctx); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-44, -4); ctx.lineTo(-58, -22); ctx.lineTo(-50, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(-30, -3, 60, 6); return;
+  }
   if (kind === 'ship') {
     const bob = Math.sin(t * 4 + ph) * 3; ctx.translate(0, bob);
     ctx.fillStyle = '#7A4E2A'; ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(34, 0); ctx.lineTo(24, 16); ctx.lineTo(-26, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -239,4 +249,5 @@ export function drawConvoyIcon(ctx: Ctx, kind: string, col: string, t: number, p
   ctx.fillStyle = '#F2D6B3'; ctx.beginPath(); ctx.arc(0, -50, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = shadeHex(col); ctx.beginPath(); ctx.arc(0, -53, 11, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
 }
+function planeTop(ctx: Ctx) { ctx.beginPath(); ctx.moveTo(58, 0); ctx.quadraticCurveTo(52, -8, 36, -8); ctx.lineTo(10, -8); ctx.lineTo(-14, -50); ctx.lineTo(-26, -50); ctx.lineTo(-10, -8); ctx.lineTo(-40, -8); ctx.lineTo(-52, -24); ctx.lineTo(-60, -24); ctx.lineTo(-54, 0); ctx.lineTo(-60, 24); ctx.lineTo(-52, 24); ctx.lineTo(-40, 8); ctx.lineTo(-10, 8); ctx.lineTo(-26, 50); ctx.lineTo(-14, 50); ctx.lineTo(10, 8); ctx.lineTo(36, 8); ctx.quadraticCurveTo(52, 8, 58, 0); ctx.closePath(); }
 function shadeHex(c: string) { const n = parseInt(c.slice(1), 16); const f = (v: number) => Math.max(0, Math.round(v * .7)); return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join(''); }

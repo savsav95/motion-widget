@@ -187,8 +187,94 @@ NEW = {'sweep': sweep, 'water': water, 'sizzle': sizzle, 'washer': washer, 'snor
        'steam': steam, 'brush': brush, 'motor': motor, 'beep': beep, 'ring': ring, 'crunch': crunch, 'page': page, 'gong': gong, 'keprak': keprak}
 PEAK = {'beep': .5, 'ring': .55, 'motor': .7, 'tv': .55, 'water': .6, 'washer': .6, 'snore': .6}
 
+
+# ---------- suara khas gaya Peta ----------
+def pin():
+    # pin jatuh menancap di peta: ketukan kayu + 'tok' rendah
+    d = .4; t = t_(d); x = (np.sin(2 * np.pi * 900 * t) * .5 + np.sin(2 * np.pi * 1700 * t) * .25) * np.exp(-t / .03)
+    x += np.sin(2 * np.pi * 180 * t) * np.exp(-t / .07) * .8 + band(noise(d), 2000, 8000) * np.exp(-t / .008) * .4
+    return x
+
+
+def march():
+    # langkah pasukan berbaris: hentakan sepatu teratur + gemerincing
+    d = 2.4; t = t_(d); x = np.zeros(len(t))
+    for i in range(8):
+        st = i * .3; n = int(SR * .16); a = int(SR * st); tt = np.arange(n) / SR
+        k = band(noise(.16), 80, 900) * np.exp(-tt / .03) + np.sin(2 * np.pi * 70 * tt) * np.exp(-tt / .05) * .7
+        k += band(noise(.16), 3000, 9000) * np.exp(-tt / .02) * .15
+        x[a:a + n] += k * (1 if i % 2 == 0 else .75)
+    return x
+
+
+def gallop():
+    # derap kuda: tiga ketukan cepat berulang
+    d = 2.0; t = t_(d); x = np.zeros(len(t))
+    for c in range(5):
+        for j, off in enumerate([0, .09, .16]):
+            st = c * .4 + off; n = int(SR * .1); a = int(SR * st); tt = np.arange(n) / SR
+            if a + n > len(x): continue
+            x[a:a + n] += (band(noise(.1), 150, 1500) * np.exp(-tt / .02) + np.sin(2 * np.pi * (110 + 20 * j) * tt) * np.exp(-tt / .03)) * (1 - .15 * j)
+    return x
+
+
+def jet():
+    # pesawat melintas: desis jet naik-turun + sedikit efek Doppler
+    d = 3.0; t = t_(d); e = np.exp(-((t - 1.4) / .8) ** 2)
+    x = band(noise(d), 300, 5000) * e + band(noise(d), 60, 300) * e * .8
+    f = 220 * (1 + .12 * np.tanh((1.4 - t) * 2)); ph = 2 * np.pi * np.cumsum(f) / SR
+    x += np.sin(ph) * e * .25
+    return x * env(len(t), .05, .3)
+
+
+def horn():
+    # klakson kapal: nada rendah panjang dua lapis
+    d = 2.2; t = t_(d); f = 110
+    x = sum(a * np.sin(2 * np.pi * f * m * t) for a, m in [(1, 1), (.5, 2), (.35, 3), (.2, 4), (.6, 1.5)])
+    x *= env(len(t), .12, .5) * (1 + .05 * np.sin(2 * np.pi * 5 * t))
+    return x + band(noise(d), 400, 2500) * env(len(t), .1, .5) * .08
+
+
+def wardrum():
+    # genderang perang: dua pukulan bass dalam + gema
+    d = 2.2; t = t_(d); x = np.zeros(len(t))
+    for st, g in [(0, 1), (.42, .85), (1.1, 1)]:
+        n = int(SR * .9); a = int(SR * st); tt = np.arange(n) / SR
+        if a + n > len(x): n = len(x) - a; tt = tt[:n]
+        f = 62 + 40 * np.exp(-tt / .04)
+        k = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt / .35) + band(noise(len(tt) / SR), 100, 1200) * np.exp(-tt / .03) * .35
+        x[a:a + n] += k * g
+    return x
+
+
+def boom():
+    # ledakan: hantaman rendah + derak + gemuruh panjang
+    d = 3.0; t = t_(d); f = 45 + 80 * np.exp(-t / .08)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / .6) * 1.2
+    x += band(noise(d), 40, 400) * np.exp(-t / .9) + band(noise(d), 800, 6000) * np.exp(-t / .12) * .6
+    return x * env(len(t), .002, .8)
+
+
+def rumble():
+    # gemuruh gempa / tsunami: dengung sangat rendah bergetar
+    d = 3.0; t = t_(d); x = band(noise(d), 25, 180) * (1 + .6 * np.sin(2 * np.pi * 7 * t)) + band(noise(d), 180, 800) * .25
+    return x * env(len(t), .4, 1.0)
+
+
+def radar():
+    # sapuan radar: 'ping' bergema dua kali
+    d = 2.0; t = t_(d); x = np.zeros(len(t))
+    for st in (0, 1.0):
+        n = int(SR * .9); a = int(SR * st); tt = np.arange(n) / SR
+        x[a:a + n] += np.sin(2 * np.pi * 1320 * tt) * np.exp(-tt / .25) * .7 + np.sin(2 * np.pi * 2640 * tt) * np.exp(-tt / .1) * .2
+    return x
+
+
+NEW.update({'pin': pin, 'march': march, 'gallop': gallop, 'jet': jet, 'horn': horn, 'wardrum': wardrum, 'boom': boom, 'rumble': rumble, 'radar': radar})
+PEAK.update({'horn': .6, 'rumble': .7, 'radar': .5, 'jet': .7})
+
 if __name__ == '__main__':
-    COMP = {'sizzle': 4, 'crunch': 3, 'glass': 2.5}  # tekan puncak supaya tidak terlalu pelan
+    COMP = {'sizzle': 4, 'crunch': 3, 'glass': 2.5, 'boom': 2.5, 'wardrum': 2}  # tekan puncak supaya tidak terlalu pelan
     import sys
     only = set(sys.argv[1:])
     for n, fn in NEW.items():
