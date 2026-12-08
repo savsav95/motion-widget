@@ -333,7 +333,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
           <label style={st.label}>Musik latar (otomatis mengecil saat narasi bicara)
             <select style={st.input} value={music} onChange={e => { stopPreview(); setMusic(e.target.value as any); }}>
               <option value="auto">Otomatis sesuai cerita{autoMood ? ` (${MOOD_LABEL[autoMood]})` : ''}</option>
-              {MOODS.map(m => <option key={m} value={m}>{MOOD_LABEL[m]}</option>)}
+              {MOODS.map(m => <option key={m} value={m}>{MOOD_LABEL[m]}{plan?.style === 'shadow-puppet' ? (m === 'sad' || m === 'horror' ? ' — gamelan pelog lirih' : m === 'tense' ? ' — gamelan sampak' : ' — gamelan lancaran') : ''}</option>)}
               <option value="none">Tanpa musik</option>
             </select>
           </label>

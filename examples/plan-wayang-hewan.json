@@ -1,0 +1,110 @@
+{
+ "orientation": "vertical",
+ "duration": 22,
+ "style": "shadow-puppet",
+ "voOffset": 1.2,
+ "title": "Kancil dan Ksatria",
+ "subtitles": [
+  {
+   "start": 1.2,
+   "end": 5.2,
+   "text": "Si Kancil berjalan riang ke tepi sungai."
+  },
+  {
+   "start": 5.2,
+   "end": 9.4,
+   "text": "Buaya menghadang, Kancil pun berpikir mencari akal."
+  },
+  {
+   "start": 9.4,
+   "end": 13.6,
+   "text": "Sementara itu Arjuna naik kuda menuju medan laga."
+  },
+  {
+   "start": 13.6,
+   "end": 18.6,
+   "text": "Arjuna memanah raksasa dari kejauhan."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 1.2,
+   "end": 5.2,
+   "text": "Si Kancil berjalan riang ke tepi sungai.",
+   "bg": "river",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "villager",
+     "slot": "center",
+     "pose": "walk",
+     "expr": "happy",
+     "anim": "walk-in-left"
+    }
+   ]
+  },
+  {
+   "start": 5.2,
+   "end": 9.4,
+   "text": "Buaya menghadang, Kancil pun berpikir mencari akal.",
+   "bg": "river",
+   "transitionOut": "cut",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "villager",
+     "slot": "left",
+     "pose": "think",
+     "expr": "think"
+    },
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "right",
+     "pose": "idle",
+     "expr": "angry",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 9.4,
+   "end": 13.6,
+   "text": "Sementara itu Arjuna naik kuda menuju medan laga.",
+   "bg": "battlefield",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "center",
+     "pose": "point",
+     "expr": "talk",
+     "anim": "walk-in-left"
+    }
+   ]
+  },
+  {
+   "start": 13.6,
+   "end": 18.6,
+   "text": "Arjuna memanah raksasa dari kejauhan.",
+   "bg": "battlefield",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "left",
+     "pose": "point",
+     "expr": "angry"
+    },
+    {
+     "kind": "person",
+     "character": "ghost",
+     "slot": "right",
+     "pose": "shock",
+     "expr": "shock",
+     "flip": true
+    }
+   ]
+  }
+ ]
+}

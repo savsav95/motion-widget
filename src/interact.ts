@@ -4,7 +4,7 @@
 // + garis penunjuk dari titik benda ke kata di subtitle.
 // Tiap aksi ada di src/actions/*.ts (gambar, titik penting, kamera, SFX, kata pemicu).
 // =====================================================================
-import { C, circ, clamp, lerp, easeIO, easeOut, easeBack, seg, isWB, WBP } from './core';
+import { C, RS, circ, clamp, lerp, easeIO, easeOut, easeBack, seg, isWB, WBP } from './core';
 import type { SubtitleCue, SubtitleLook } from './styles';
 import type { ActionDef, ActSpec, AnchorName, Anchors, Phase } from './actions/kit';
 import { inject } from './actions/inject';
@@ -86,7 +86,9 @@ export function drawInteract(ctx: Ctx, F: Frame, sc: { start: number; end: numbe
   ctx.save(); ctx.translate(cam.sx, cam.sy); ctx.scale(cam.z, cam.z); ctx.translate(-cam.cx, -cam.cy);
   // whiteboard: bidang latar polos (dinding, lensa tembus pandang) memakai warna papan
   const wbm = isWB(); if (wbm) { const fr = CanvasRenderingContext2D.prototype.fillRect; (ctx as any).fillRect = function (x: number, y: number, w: number, h: number) { const fs = ctx.fillStyle; if (typeof fs === 'string') ctx.fillStyle = WBP.board; fr.call(ctx, x, y, w, h); ctx.fillStyle = fs; }; }
-  let an: Anchors; try { an = A.draw(ctx, T, t, I); } finally { if (wbm) delete (ctx as any).fillRect; }
+  // wayang: dinding penuh dibuang (adegan tampil di kelir)
+  const wym = RS.wayang && !wbm; if (wym) { const fr = ctx.fillRect; (ctx as any).fillRect = function (x: number, y: number, w: number, h: number) { if (w >= 3000 && h >= 3000) return; fr.call(ctx, x, y, w, h); }; }
+  let an: Anchors; try { an = A.draw(ctx, T, t, I); } finally { if (wbm || wym) delete (ctx as any).fillRect; }
   ctx.restore();
   ANCH = {}; for (const k of Object.keys(an) as AnchorName[]) { const p = an[k]; if (p) ANCH[k] = [(p[0] - cam.cx) * cam.z + cam.sx, (p[1] - cam.cy) * cam.z + cam.sy]; }
 }

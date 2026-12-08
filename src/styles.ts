@@ -256,14 +256,16 @@ export const STYLES: Record<StyleId, StyleDef> = {
     promptRules: `- Video ini PERTUNJUKAN WAYANG KULIT: tokoh, latar dan benda punya gambar wayang sendiri (kulit berukir, menghadap samping, bertongkat) di kelir bercahaya blencong. Tidak ada teks layar selain subtitle.
 - Isi "title" (judul lakon, 2–6 kata) di tingkat atas JSON: tampil di pelat berukir saat gunungan pembuka.
 - Tokoh: raja → king (bermahkota), ksatria/prajurit → warrior, rakyat → villager, orang tua/pendeta → elder, putri/ibu → woman, anak → kid. Raksasa/buto/siluman/monster → tokoh "warrior" dengan "giant": true (muka merah, taring, rambut gimbal, lebih besar).
+- Punakawan (cerita lucu/nasihat): tokoh diberi "pk": "semar"|"gareng"|"petruk"|"bagong". Putri/ratu/dewi → tokoh "woman" dengan "putri": true (gelung, jamang, kemben).
+- Hewan pemeran (fabel: kancil, buaya, harimau, gajah, kura-kura, kuda, garuda, burung, ular) → tokoh "person" dengan "animal": "deer"|"crocodile"|"tiger"|"elephant"|"turtle"|"horse"|"garuda"|"bird"|"snake" (bisa berjalan "walk-in-left", menghadap, beremosi). Menunggang kuda/gajah → tokoh dengan "mount": "horse"|"elephant". Memanah → tokoh dengan "shoot": true (anak panah melesat ke tokoh lain).
 - Gerak khas wayang (isi bila naskah menyebutnya): perang tanding → adegan diberi "duel": {"win": "left"|"right"} dengan tepat 2 tokoh saling berhadapan (yang kalah terlempar); terbang/melayang → tokoh "fly": true; ajian/kesaktian/mantra → tokoh "aji": true (sinar dari tangan). Tokoh bisa memegang "holds": "keris"|"spear"|"bow"|"mace"|"shield"|"scroll".
 - Benda berukir khusus wayang: horse, elephant, deer, tiger, garuda, bird, fish, snake, crown, keris, sword, bow, arrow, spear, mace, shield, scroll, book, coin, money, gift, tumpeng, lamp, torch, umbrella (payung), gong, mask, skull, cart (pedati), ship, fire, water (kendi), sun, moon, heart. Benda lain otomatis diubah jadi kulit berukir.
 - Satu kalimat satu adegan; maksimal 2 tokoh + 1–2 benda per adegan agar siluet terbaca.
 - Latar wayang: palace (keraton), temple (candi), village (desa), forest (alas), forest-night, mountain, volcano, river, ocean, sawah, battlefield, desert, sky-day, sky-night, livingroom (rumah), office, market, city-day, masjid, graveyard, cave. Ganti latar saat babak/tempat berganti (gunungan otomatis melintas saat latar berganti).
 - Kamera pelan: "static" atau "dolly-in" untuk momen penting. Transisi "blur" (otomatis jadi pergantian ala dalang); "cut" bila adegan bersambung di tempat yang sama.`,
-    sample: { orientation: 'vertical', duration: 4, style: 'shadow-puppet', scenes: [{ start: 0, end: 4, bg: 'palace', actors: [
-      { kind: 'person', character: 'king', slot: 'left', pose: 'present', expr: 'talk' },
-      { kind: 'person', character: 'warrior', slot: 'right', pose: 'pray', expr: 'neutral', flip: true }] }] } as any, sampleT: 2.4,
+    sample: { orientation: 'vertical', duration: 4, style: 'shadow-puppet', scenes: [{ start: 0, end: 4, bg: 'forest', duel: { win: 'left' }, actors: [
+      { kind: 'person', character: 'warrior', slot: 'left', pose: 'point', expr: 'angry', holds: 'keris' },
+      { kind: 'person', character: 'warrior', slot: 'right', pose: 'point', expr: 'angry', flip: true, giant: true }] }] } as any, sampleT: 2.4,
   },
   'stained-glass': {
     id: 'stained-glass', name: 'Kaca Patri', tagline: 'Jendela kaca warna katedral, disinari matahari dari subuh hingga malam', ready: true, subtitles: false,

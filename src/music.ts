@@ -32,7 +32,17 @@ export function musicFor(plan: { music?: string; title?: string; scenes: { text?
   return guessMood(txt);
 }
 
-export async function loadMusic(m: Mood, ac: BaseAudioContext): Promise<AudioBuffer> {
+/** Wayang memakai gamelan sendiri: suasana → gending (lancaran / sampak / pelog lirih) */
+export function trackFor(plan: { style?: string }, mood: Mood): string {
+  if (plan.style !== 'shadow-puppet') return mood;
+  return mood === 'sad' || mood === 'horror' ? 'gamelan-sad' : mood === 'tense' ? 'gamelan-war' : 'gamelan';
+}
+/** bobot 0..1 gending perang (sampak) per waktu: naik saat adegan perang tanding */
+export function warWeight(plan: { style?: string; scenes: { start: number; end: number; duel?: unknown }[] }): ((t: number) => number) | null {
+  if (plan.style !== 'shadow-puppet') return null; const sp = plan.scenes.filter(s => s.duel).map(s => [s.start - .4, s.end + .3] as const); if (!sp.length) return null;
+  return t => Math.max(0, ...sp.map(([a, b]) => Math.min(1, (t - a) / .5, (b - t) / .6)));
+}
+export async function loadMusic(m: Mood | string, ac: BaseAudioContext): Promise<AudioBuffer> {
   const r = await fetch(MUSIC_DATA[m]); return await ac.decodeAudioData(await r.arrayBuffer());
 }
 
@@ -63,8 +73,9 @@ export function duckCurve(env: number[] | null, duration: number, base: number, 
 }
 
 /** sambungkan musik (loop + ducking) ke tujuan audio, mulai di waktu `at` */
-export function playMusic(ac: BaseAudioContext, buf: AudioBuffer, dest: AudioNode, at: number, duration: number, env: number[] | null, vol = 1) {
+export function playMusic(ac: BaseAudioContext, buf: AudioBuffer, dest: AudioNode, at: number, duration: number, env: number[] | null, vol = 1, mask?: (t: number) => number) {
   const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; const g = ac.createGain(); g.gain.value = 0;
-  g.gain.setValueCurveAtTime(duckCurve(env, duration, .24 * vol, .07 * vol), at, duration);
+  const c = duckCurve(env, duration, .24 * vol, .07 * vol); if (mask) for (let i = 0; i < c.length; i++) c[i] *= Math.max(0, Math.min(1, mask(i / ENV_RATE)));
+  g.gain.setValueCurveAtTime(c, at, duration);
   s.connect(g).connect(dest); s.start(at); s.stop(at + duration); return s;
 }

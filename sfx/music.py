@@ -145,11 +145,96 @@ def epic():
     return T.buf
 
 
-MOODS = {'happy': happy, 'calm': calm, 'sad': sad, 'tense': tense, 'horror': horror, 'epic': epic}
+# ===================== gamelan (wayang): laras slendro / pelog, sintesis sendiri =====================
+SLENDRO = {1: 0, 2: 240, 3: 480, 5: 720, 6: 960}          # sen dari nada 1
+PELOG = {1: 0, 2: 120, 3: 270, 4: 540, 5: 670, 6: 790, 7: 950}
+
+
+def laras(n, base=262.0, scale=None, octv=0):
+    sc = scale or SLENDRO; return base * 2 ** ((sc[n] + 1200 * octv) / 1200)
+
+
+def bar(f, dur=1.4, decay=1.6, parts=((1, 1), (2.76, .35), (5.4, .12)), ombak=3.5):
+    """bilah logam (saron/demung/gender): parsial tak harmonis + ombak (dua bilah sedikit beda nada)"""
+    t = np.arange(int(SR * dur)) / SR; x = np.zeros(len(t))
+    for k, g in parts:
+        for d in (0, ombak / max(f, 1)):
+            x += g * np.sin(2 * np.pi * f * k * (1 + d) * t) * np.exp(-t * decay * k ** .7)
+    return x * np.minimum(1, t / .002) * .5
+
+
+def pencon(f, dur=1.2, decay=2.2):
+    """bonang/kenong: gong kecil berpencu"""
+    return bar(f, dur, decay, ((1, 1), (1.52, .2), (2.0, .35), (3.0, .1)), 2.5)
+
+
+def gong(f=46.0, dur=6.0):
+    t = np.arange(int(SR * dur)) / SR
+    x = np.sin(2 * np.pi * f * t) * (1 + .5 * np.sin(2 * np.pi * 1.6 * t)) + .4 * np.sin(2 * np.pi * f * 2.02 * t) * np.exp(-t * .8) + .2 * np.sin(2 * np.pi * f * 2.9 * t) * np.exp(-t * 1.6)
+    return x * np.exp(-t * .55) * np.minimum(1, t / .02)
+
+
+def kendang(kind):
+    """dhung (rendah), dhah (sedang), tak (tepuk), tung (tinggi)"""
+    if kind == 'tak':
+        t = np.arange(int(SR * .12)) / SR; x = rng.standard_normal(len(t)); return (x - np.convolve(x, np.ones(6) / 6, 'same')) * np.exp(-t * 45) * .8
+    f0 = {'dhung': 95, 'dhah': 140, 'tung': 230}[kind]; t = np.arange(int(SR * .5)) / SR
+    f = f0 * (1 + .6 * np.exp(-t * 25)); return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * (7 if kind == 'dhung' else 11))
+
+
+def suling(f, dur):
+    t = np.arange(int(SR * dur)) / SR; vib = 1 + .006 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1, t / .4)
+    x = np.sin(2 * np.pi * np.cumsum(f * vib) / SR) + .15 * np.sin(2 * np.pi * np.cumsum(2 * f * vib) / SR) + .05 * lowpass(rng.standard_normal(len(t)), 3000)
+    e = np.minimum(1, t / .12) * np.minimum(1, (dur - t) / .2); return x * np.clip(e, 0, 1) * .5
+
+
+def gamelan_piece(balungan, beat, scale=None, base=262.0, bonang=True, kendang_pat=None, slow=False, sul=None):
+    n = len(balungan); T = Track(n * beat)
+    for i, note in enumerate(balungan):
+        t0 = i * beat
+        if note: T.add(t0, bar(laras(note, base, scale), 1.6 if slow else 1.2, 1.2 if slow else 1.8), .55)                 # saron
+        if note and i % 2 == 1: T.add(t0, bar(laras(note, base, scale, -1), 2.4, 1.0), .4)                                 # demung
+        if bonang and note:  # bonang: imbal dua kali lebih cepat, bergantian nada & nada tetangga
+            nxt = balungan[(i + 1) % n] or note; T.add(t0, pencon(laras(note, base, scale, 1), .7), .22); T.add(t0 + beat / 2, pencon(laras(nxt, base, scale, 1), .7), .18)
+        if i % 4 == 3: T.add(t0, pencon(laras(note or 5, base, scale, 0) * .5, 2.4, 1.1), .45)                              # kenong
+        if i % 8 == 5: T.add(t0, pencon(laras(note or 5, base, scale, -1) * .5, 2.6, .9), .35)                             # kempul
+        if kendang_pat:
+            k = kendang_pat[i % len(kendang_pat)]
+            for j, ch in enumerate(k):
+                if ch != '.': T.add(t0 + j * beat / len(k), kendang({'D': 'dhung', 'd': 'dhah', 't': 'tak', 'T': 'tung'}[ch]), .5)
+    T.add(n * beat - .02, gong(), .9)                                                                                  # gong di akhir gongan
+    if sul:
+        for at, note, d in sul: T.add(at * beat, suling(laras(note, base * 2, scale), d * beat), .22)
+    return T.buf
+
+
+def gamelan():  # lancaran slendro: keraton, cerita, legenda
+    bal = [3, 5, 3, 2, 3, 5, 6, 5, 6, 5, 3, 2, 1, 2, 3, 5] * 2
+    pat = ['D..d', '.t.d', 'D.t.', 'd.D.']
+    return gamelan_piece(bal, .48, kendang_pat=pat)
+
+
+def gamelan_war():  # sampak: perang, tegang
+    bal = [2, 2, 2, 2, 3, 3, 3, 3, 5, 5, 5, 5, 6, 6, 6, 6, 5, 5, 5, 5, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 1, 1]
+    pat = ['DtdT', 'tDtd', 'DdtT', 'tTDd']
+    return gamelan_piece(bal, .27, kendang_pat=pat)
+
+
+def gamelan_sad():  # pelog lirih: sedih, seram, malam
+    bal = [0, 5, 0, 6, 0, 5, 0, 4, 0, 2, 0, 1, 0, 2, 0, 3] * 2
+    sul = [(0, 5, 3), (3.5, 6, 2), (6, 5, 2), (9, 4, 3), (13, 2, 2.5), (16, 1, 4), (21, 2, 2), (24, 3, 4), (29, 2, 3)]
+    return gamelan_piece(bal, .9, scale=PELOG, base=220.0, bonang=False, kendang_pat=['D...', '....', '..d.', '....'], slow=True, sul=sul)
+
+
+MOODS = {'happy': happy, 'calm': calm, 'sad': sad, 'tense': tense, 'horror': horror, 'epic': epic, 'gamelan': gamelan, 'gamelan-war': gamelan_war, 'gamelan-sad': gamelan_sad}
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); lines = ['/** Musik latar tertanam (MP3 mono, loop mulus). Dibuat oleh sfx/music.py — sintesis sendiri, bebas hak cipta. */', 'export const MUSIC_DATA: Record<string, string> = {']
+    import sys; only = set(sys.argv[1:])
     for name, fn in MOODS.items():
+        mp3 = os.path.join(OUT, name + '.mp3')
+        if only and name not in only and os.path.exists(mp3):
+            lines.append(f"  '{name}': 'data:audio/mpeg;base64,{base64.b64encode(open(mp3, 'rb').read()).decode()}',"); continue
         x = fn(); x = x / (np.max(np.abs(x)) + 1e-9) * .85; pcm = (x * 32767).astype(np.int16)
         wav = os.path.join(OUT, name + '.wav'); mp3 = os.path.join(OUT, name + '.mp3')
         with wave.open(wav, 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())

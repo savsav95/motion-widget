@@ -18,7 +18,7 @@ export interface Look {
   hair?: HairStyle; hairColor?: string; skin?: 'light' | 'tan' | 'dark' | 'pale'; outfit?: OutfitStyle;
   top?: string; bottom?: string; shoes?: string; glasses?: boolean; crown?: boolean; headset?: boolean; stethoscope?: boolean; beard?: boolean; scale?: number;
   /** wajah muda (mata besar berkilau) */ young?: boolean; lashes?: boolean; /** skala kepala (balita: besar) */ head?: number;
-  /** sedang menggendong bayi/balita */ carry?: 'baby' | 'toddler'; /** bayi duduk (bukan tokoh berdiri) */ baby?: boolean; /** wayang: raksasa/buto */ giant?: boolean;
+  /** sedang menggendong bayi/balita */ carry?: 'baby' | 'toddler'; /** bayi duduk (bukan tokoh berdiri) */ baby?: boolean; /** wayang: raksasa/buto */ giant?: boolean; /** wayang: putri/ratu (gelung, jamang, kemben) */ putri?: boolean; /** wayang: punakawan */ pk?: 'semar' | 'gareng' | 'petruk' | 'bagong';
 }
 /** Preset tokoh siap pakai */
 export const PRESETS: Record<CharacterName, Look> = {

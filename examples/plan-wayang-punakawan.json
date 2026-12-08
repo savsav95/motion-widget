@@ -1,0 +1,13 @@
+{ "orientation": "vertical", "duration": 22, "style": "shadow-puppet", "voOffset": 1.2, "title": "Goro-goro Punakawan",
+ "subtitles": [
+  { "start": 1.2, "end": 5.2, "text": "Semar menasihati Petruk agar tidak sombong." },
+  { "start": 5.2, "end": 9.4, "text": "Gareng dan Bagong tertawa terbahak-bahak." },
+  { "start": 9.4, "end": 13.6, "text": "Di taman keraton, Putri Sinta bersedih menunggu kabar." },
+  { "start": 13.6, "end": 18, "text": "Semar datang membawa kabar gembira untuk sang putri." }
+ ],
+ "scenes": [
+ { "start": 1.2, "end": 5.2, "text": "Semar menasihati Petruk agar tidak sombong.", "bg": "village", "actors": [ { "kind": "person", "character": "elder", "slot": "left", "pose": "point", "expr": "talk" }, { "kind": "person", "character": "villager", "slot": "right", "pose": "shrug", "expr": "smirk", "flip": true } ] },
+ { "start": 5.2, "end": 9.4, "text": "Gareng dan Bagong tertawa terbahak-bahak.", "bg": "village", "actors": [ { "kind": "person", "character": "man", "slot": "left", "pose": "clap", "expr": "happy" }, { "kind": "person", "character": "villager", "slot": "right", "pose": "cheer", "expr": "happy", "flip": true } ] },
+ { "start": 9.4, "end": 13.6, "text": "Di taman keraton, Putri Sinta bersedih menunggu kabar.", "bg": "palace", "actors": [ { "kind": "person", "character": "woman", "slot": "center", "pose": "sad", "expr": "sad" } ] },
+ { "start": 13.6, "end": 18, "text": "Semar datang membawa kabar gembira untuk sang putri.", "bg": "palace", "actors": [ { "kind": "person", "character": "elder", "slot": "left", "pose": "present", "expr": "talk", "anim": "walk-in-left" }, { "kind": "person", "character": "woman", "slot": "right", "pose": "idle", "expr": "happy", "flip": true } ] }
+ ] }

@@ -18,7 +18,7 @@ import { BlueprintSpec, renderBlueprint, cleanBlueprint, blueprintCues } from '.
 import { DatavizSpec, renderDataviz, cleanDataviz, datavizCues } from './lemo/dataviz/index';
 import { SilentSpec, renderSilent, cleanSilent, silentCues } from './lemo/silent-film/index';
 import { UkiyoeSpec, renderUkiyoe, cleanUkiyoe, ukiyoeCues } from './lemo/ukiyoe/index';
-import { drawWayangSet, WAYANG_PROPS, wayangProp, drawWayangEmote, drawClash, drawAji } from './wayang-set';
+import { drawWayangSet, WAYANG_PROPS, wayangProp, drawWayangEmote, drawClash, drawAji, drawWayangAnimal, WAYANG_ANIMALS, type WayangAnimal } from './wayang-set';
 import { drawWayang, wayangScene, wayangGunungan, wayangAlone, wayangTimes, wayangTitle } from './wayang';
 import { GlassSpec, renderGlass, cleanGlass, glassCues } from './lemo/stained-glass/index';
 import { RisoSpec, renderRiso, cleanRiso, risoCues } from './lemo/risograph/index';
@@ -85,7 +85,9 @@ export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?
 export interface Actor {
   kind: 'person' | 'prop';
   /** person: nama tokoh preset */ character?: CharacterName;
-  /** wayang: raksasa (muka merah, taring), terbang, ajian (sinar dari tangan) */ giant?: boolean; fly?: boolean; aji?: boolean;
+  /** wayang: raksasa (muka merah, taring), terbang, ajian (sinar dari tangan) */ giant?: boolean; fly?: boolean; aji?: boolean; putri?: boolean; /** wayang: memanah (anak panah melesat ke tokoh lain) */ shoot?: boolean;
+  /** wayang: hewan pemeran (kancil, buaya, harimau…) / tunggangan */ animal?: WayangAnimal; mount?: 'horse' | 'elephant';
+  /** wayang: punakawan (Semar, Gareng, Petruk, Bagong) */ pk?: 'semar' | 'gareng' | 'petruk' | 'bagong';
   /** person: ubah tampilan preset (warna baju, rambut, dll.) */ look?: Look;
   /** prop: nama benda */ name?: string;
   slot: SlotName; size?: number; enterAt?: number; exitAt?: number;
@@ -271,23 +273,36 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (chore === 'jog') y -= Math.abs(Math.cos(t * 12)) * 16 * s;
   if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
   let ajiK = 0;
-  if (RS.wayang) { if (a.giant) look.giant = true; const m = wayangMotion(F, a, t, sc, x, s); x += m.dx; y += m.dy; rot += m.rot; if (m.flip) flip = m.flip; if (m.pose) { st.prevPose = st.pose; st.pose = m.pose; st.poseK = 1; st.walking = false; } if (a.aji) { ajiK = seg(t, t0 + .5, t0 + 1.1); if (ajiK > 0) { st.prevPose = st.pose; st.pose = 'point'; st.poseK = 1; } } }
+  if (RS.wayang) { if (a.animal) look.baby = true; if (a.giant) look.giant = true; if (a.pk) look.pk = a.pk; if (a.putri) look.putri = true; const m = wayangMotion(F, a, t, sc, x, s); x += m.dx; y += m.dy; rot += m.rot; if (m.flip) flip = m.flip; if (m.pose) { st.prevPose = st.pose; st.pose = m.pose; st.poseK = 1; st.walking = false; } if (a.aji) { ajiK = seg(t, t0 + .5, t0 + 1.1); if (ajiK > 0) { st.prevPose = st.pose; st.pose = 'point'; st.poseK = 1; } } }
   const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote' || bodyPose === 'eat' || bodyPose === 'write' || bodyPose === 'ride' || bodyPose === 'steer';
   ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
   if (seated) { if (LY(3)) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); } ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
   if (chore && LY(3)) choreBack(ctx, chore, st, CE(seated ? 142 : 262));
-  if (LY(2)) drawBody(ctx, look, a.character ?? 'man', st);
+  if (LY(2)) {
+    if (RS.wayang && a.animal) drawWayangAnimal(ctx, a.animal, t, st.walking);
+    else if (RS.wayang && a.mount) { withT(ctx, -10, a.mount === 'elephant' ? -210 : -115, 0, 1, () => drawBody(ctx, look, a.character ?? 'man', { ...st, walking: false })); withT(ctx, 30, 0, 0, a.mount === 'elephant' ? .95 : 1, () => drawWayangAnimal(ctx, a.mount!, t, st.walking)); }
+    else drawBody(ctx, look, a.character ?? 'man', st);
+  }
   if (chore && LY(4)) choreFront(ctx, chore, st, CE(seated ? 142 : 262));
   if (a.holds && hasProp(a.holds) && !seated && !chore && LY(4)) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => propFn(a.holds!)(ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
   if (seated && LY(4)) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
+  if (RS.wayang && a.shoot && LY(4)) { // memanah: anak panah melesat berulang ke lawan
+    const [hx, hy] = handPoint(st); const x0 = x + flip * (hx + 30) * s, y0 = y - 262 * s + hy * s; const tg = sc.actors.find(q => q !== a && q.kind === 'person');
+    const x1 = tg ? slotPos(F, tg.slot, 'person')[0] - flip * 60 * s : (flip > 0 ? F.W * 1.15 : -F.W * .15); const k = shotK(t, t0);
+    if (k >= 0 && k < 1) withT(ctx, lerp(x0, x1, k), y0 - Math.sin(k * Math.PI) * 50 * s, flip > 0 ? 0 : 180, .42 * s, () => WAYANG_PROPS.arrow(ctx, t, { progress: 1 }));
+  }
   if (ajiK > 0 && LY(5)) { const [hx, hy] = handPoint(st); drawAji(ctx, x + flip * (hx + 40) * s, y - 262 * s + hy * s, t, ajiK, s * .55); drawAjiBeam(ctx, x + flip * (hx + 40) * s, y - 262 * s + hy * s, flip, t, ajiK, s, F.W); }
   // efek ekspresi (tidak ikut dicerminkan supaya tanda ?/!/Z tetap terbaca)
   const em = emoteAt(a, t, sc);
   if (em && !RS.cave && shot !== 'close' && !doorClip && LY(RS.wayang ? 5 : 4)) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
   if (doorClip) { if (dark > 0 && LY(2)) { ctx.globalAlpha = dark * .92; ctx.fillStyle = RS.mode === 'whiteboard' ? (WBP.white ? '#3A3F4B' : '#0E1512') : '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
 }
+// ---- memanah: tiap 1,7 dtk sebatang anak panah, 0,55 dtk melayang
+const SHOT_P = 1.7;
+export function shotK(t: number, t0: number) { const u = t - t0 - .7; if (u < 0) return -1; return (u % SHOT_P) / .55; }
+export function shotTimes(sc: Scene, a: Actor): number[] { const t0 = a.enterAt ?? sc.start; const out: number[] = []; for (let c = t0 + .7; c < sc.end - .3; c += SHOT_P) out.push(c); return out; }
 // ---- gerak khusus wayang: perang tanding, terbang
 const DUEL_P = 1.25;
 export function duelInfo(sc: Scene) { const ps = sc.actors.filter(q => q.kind === 'person'); if (!sc.duel || ps.length < 2) return null; const d = sc.end - sc.start; return { ps, f0: sc.start + .35, f1: sc.start + Math.max(1.4, d * .68) }; }
@@ -508,7 +523,7 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 }
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation);
-  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (LY(3)) drawInteract(ctx, F, sc, t); return; }
+  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
   if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore(); }
@@ -854,7 +869,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
         act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character');
         if (plan.style && !['flat', 'whiteboard', 'stickman', 'papercut', 'shadow-puppet'].includes(plan.style)) act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
         act.emote = (EMOTES as readonly string[]).includes(a.emote) ? a.emote : undefined; if (a.emoteAt != null && isFinite(+a.emoteAt)) act.emoteAt = +a.emoteAt;
-        if (a.giant) act.giant = true; if (a.fly) act.fly = true; if (a.aji) act.aji = true;
+        if (a.giant) act.giant = true; if (a.shoot) act.shoot = true; if ((WAYANG_ANIMALS as readonly string[]).includes(a.animal)) act.animal = a.animal; if (a.mount === 'horse' || a.mount === 'elephant') act.mount = a.mount; if (a.putri) act.putri = true; if (/^(semar|gareng|petruk|bagong)$/.test(a.pk)) act.pk = a.pk; if (a.fly) act.fly = true; if (a.aji) act.aji = true;
         act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.chore = (CHORES as readonly string[]).includes(a.chore) ? a.chore : undefined; if (act.chore && a.choreAt != null && isFinite(+a.choreAt)) act.choreAt = +a.choreAt; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
         if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) { const h = (plan.style === 'shadow-puppet' && wayangProp(a.holds)) || matchProp(a.holds); act.holds = h && h !== 'question' ? h : undefined; }
@@ -885,7 +900,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
       // perang tanding: keprak + pukulan tiap beradu, desing saat yang kalah terlempar
       const hs = duelHits(sc); for (const h of hs) out.push({ t: h - .05, name: 'hit', gain: .7 }, { t: h - .02, name: 'keprak', gain: .55 });
       const D = duelInfo(sc); if (D) out.push({ t: D.f1 + .05, name: 'whoosh', gain: .7 }, { t: D.f1 + .9, name: 'drop', gain: .6 });
-      for (const a of sc.actors) { const t0 = a.enterAt ?? sc.start; if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
+      for (const a of sc.actors) { const t0 = a.enterAt ?? sc.start; if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.shoot) for (const c of shotTimes(sc, a)) out.push({ t: c, name: 'whoosh', gain: .55 }, { t: c + .55, name: 'hit', gain: .4 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
     }
   }
   if (plan.style === 'watercolor') return watercolorCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'paper' ? .7 : .6 } as SfxEvent));

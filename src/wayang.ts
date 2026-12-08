@@ -71,6 +71,15 @@ function arm(ctx: Ctx, sx: number, sy: number, e: [number, number], h: [number, 
 function headwear(ctx: Ctx, L: Look) {
   const hc = L.hairColor && !/^#(F|E|D|C9)/i.test(L.hairColor) ? L.hairColor : '#1C130E';
   const hair = L.hair ?? 'short';
+  if (L.putri && hair !== 'hijab') { // gelung keling + jamang emas + ronce bunga
+    fp(ctx, 'M-30,-44 Q-70,-40 -84,-6 Q-96,30 -70,44 Q-44,50 -36,24 Q-50,10 -40,-12Z', '#1C130E', 3);
+    ctx.beginPath(); ctx.arc(-74, 18, 26, 0, Math.PI * 2); ctx.fillStyle = '#1C130E'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-92 + i * 4, 40 + i * 14, 6, 0, Math.PI * 2); ctx.fillStyle = '#F4EAD2'; ctx.fill(); ctx.stroke(); }
+    fp(ctx, 'M40,-34 Q30,-72 -8,-74 Q-52,-70 -54,-22 Q-40,-36 0,-42 Q24,-44 40,-34Z', '#1C130E', 3);
+    fp(ctx, 'M-46,-40 Q-6,-62 38,-40 L36,-30 Q-4,-50 -44,-28Z', GOLD, 2.5); // jamang
+    fp(ctx, 'M6,-58 L14,-80 L22,-58Z', GOLD, 2);
+    return;
+  }
   if (L.crown) { // makuta + garuda mungkur
     fp(ctx, 'M-46,-34 Q-80,-50 -96,-20 Q-104,10 -82,24 Q-92,-4 -70,-12 Q-58,-14 -46,-4Z', GOLD, 3);
     fp(ctx, 'M-44,-30 L40,-34 Q44,-60 30,-80 L18,-120 L6,-96 L-8,-132 L-20,-96 L-34,-116 L-40,-78 Q-52,-56 -44,-30Z', GOLD, 3.5);
@@ -102,7 +111,7 @@ function head(ctx: Ctx, L: Look, st: CharState, face: string) {
   const d = rough
     ? 'M-34,46 Q-56,20 -52,-14 Q-46,-56 0,-58 Q40,-56 46,-30 L58,-14 Q74,-8 70,6 L58,10 Q62,20 54,26 Q58,36 44,40 Q30,52 14,50 L12,62 L-20,62Z'
     : 'M-34,46 Q-56,20 -52,-14 Q-46,-56 0,-58 Q36,-56 44,-34 Q52,-24 56,-14 Q76,-2 80,8 Q66,8 58,8 Q60,16 56,20 Q60,28 52,32 Q42,44 18,46 L14,62 L-20,62Z';
-  if (L.hair === 'long' || L.hair === 'wavy' || L.hair === 'ghost' || L.hair === 'ponytail' || L.hair === 'hijab') headwear(ctx, L);
+  if (!L.putri && (L.hair === 'long' || L.hair === 'wavy' || L.hair === 'ghost' || L.hair === 'ponytail' || L.hair === 'hijab')) headwear(ctx, L);
   fp(ctx, d, face, 3.5);
   // mata
   const ey = -16, ex = 30; ctx.save(); ctx.fillStyle = face === FACE.dark ? '#F2E4C4' : INK; ctx.strokeStyle = INK; ctx.lineWidth = 3;
@@ -126,7 +135,7 @@ function head(ctx: Ctx, L: Look, st: CharState, face: string) {
   ctx.restore();
   // sumping (hiasan telinga)
   fp(ctx, 'M-14,-4 Q-34,-18 -40,6 Q-30,0 -26,14 Q-18,2 -14,-4Z', GOLD, 2.5);
-  if (!(L.hair === 'long' || L.hair === 'wavy' || L.hair === 'ghost' || L.hair === 'ponytail' || L.hair === 'hijab')) headwear(ctx, L);
+  if (L.putri || !(L.hair === 'long' || L.hair === 'wavy' || L.hair === 'ghost' || L.hair === 'ponytail' || L.hair === 'hijab')) headwear(ctx, L);
 }
 
 /** kepala raksasa (buto): rambut gimbal, mata membelalak, hidung besar, taring */
@@ -161,13 +170,100 @@ export function drawWayang(ctx: Ctx, L: Look, st: CharState, rods = true) {
   const tilt = st.walking ? Math.sin(st.walkPhase * .5) * 2.5 + (st.running ? 6 : 2) : Math.sin(st.t * 1.1) * .8;
   const big = L.giant ? 1.24 : 1;
   ctx.save(); ctx.translate(0, 262 + bob); ctx.rotate(tilt * Math.PI / 180); ctx.scale(big, big); ctx.translate(0, -262);
-  try { wayang0(ctx, L, st, rods); } finally { ctx.restore(); }
+  try { if (L.pk) punakawan(ctx, L, st, rods); else wayang0(ctx, L, st, rods); } finally { ctx.restore(); }
 }
 const GIANT_FACE = '#A8341F';
+
+// ===================================================================== punakawan
+/** kain poleng (kotak hitam-putih) */
+function poleng(ctx: Ctx, d: string, x0: number, y0: number, x1: number, y1: number) {
+  ctx.save(); ctx.clip(P(d)); ctx.fillStyle = '#EFE6D2'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.fillStyle = '#1C130E';
+  for (let y = y0, r = 0; y < y1; y += 24, r++) for (let x = x0 + (r % 2) * 24; x < x1; x += 48) ctx.fillRect(x, y, 24, 24);
+  ctx.restore(); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.stroke(P(d));
+}
+function mouthOf(st: CharState) { return st.expr === 'talk' ? st.mouth : st.expr === 'shock' ? .8 : st.expr === 'happy' ? .35 : .1; }
+function pkEye(ctx: Ctx, x: number, y: number, r: number, st: CharState, kind: 'droop' | 'round' | 'squint' | 'almond') {
+  ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  if (st.blink) { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.restore(); return; }
+  if (kind === 'round') { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x + r * .3, y, r * .45, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
+  else if (kind === 'squint') { ctx.beginPath(); ctx.arc(x, y, r * .8, 0, Math.PI * 2); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x - r * .4, y + r * .2, r * .35, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
+  else if (kind === 'droop') { ctx.beginPath(); ctx.moveTo(x - r, y - 2); ctx.quadraticCurveTo(x, y + r * .8, x + r, y + 4); ctx.stroke(); fp(ctx, `M${x + r * .6},${y + 6} Q${x + r},${y + 16} ${x + r * .6},${y + 20} Q${x + r * .2},${y + 14} ${x + r * .6},${y + 6}Z`, '#BFD8E2', 1.5); } // mata sayu berair
+  else { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.quadraticCurveTo(x, y - r * .6, x + r, y); ctx.quadraticCurveTo(x, y + r * .4, x - r, y); ctx.fillStyle = INK; ctx.fill(); }
+  ctx.restore();
+}
+/** Semar, Gareng, Petruk, Bagong: bentuk tubuh khas (pendek gemuk / jangkung / bulat). Lengan memakai pose biasa. */
+function punakawan(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
+  const A = armsOf(st); const k = L.pk!; const sw = st.walking ? Math.sin(st.walkPhase) * 14 : 0; const br = Math.sin(st.t * 2.2) * 2; const m = mouthOf(st);
+  const black = '#2A1D16', white = '#EFE6D2', gold = GOLD;
+  // [bahu y, kepala y, tubuh, kulit, wajah]
+  const cfg = { semar: { sy: -120, skin: black, face: white }, gareng: { sy: -150, skin: gold, face: gold }, petruk: { sy: -250, skin: white, face: white }, bagong: { sy: -130, skin: black, face: black } }[k];
+  if (rods) rod(ctx, 8, cfg.sy - 240, 2, 262 + 600, 9);
+  ctx.save(); ctx.globalAlpha *= .18; ell(ctx, 0, 262, 130, 14, INK, false); ctx.restore();
+  const legLen = k === 'petruk' ? 1.9 : 1;
+  for (const [sd, w] of [[-1, -sw], [1, sw]] as const) {
+    const hy = k === 'petruk' ? -20 : 60, kx = sd * 22 + w * .5, ky = hy + (246 - hy) * .5, fx = sd * 36 + w;
+    limb(ctx, sd * 10, hy, kx, ky, 16 * legLen ** .2, 12, cfg.skin); limb(ctx, kx, ky, fx, 246, 12, 10, cfg.skin); pin(ctx, kx, ky, 5);
+    withT(ctx, fx, 246, 0, 1, () => fp(ctx, 'M-14,-8 Q-10,-14 6,-12 L46,2 Q52,10 40,12 L-12,12 Q-18,4 -14,-8Z', cfg.skin, 3));
+  }
+  const dy = cfg.sy + 190; // geser lengan dari bahu tokoh biasa
+  withT(ctx, 0, dy, 0, 1, () => arm(ctx, -10, -190 + br, A.l.e, A.l.h, A.l.type, cfg.skin, null, rods));
+  if (k === 'semar') {
+    const body = 'M-40,-150 Q-118,-130 -126,-50 Q-134,30 -76,66 L70,66 Q132,40 120,-40 Q108,-120 50,-148 Q0,-166 -40,-150Z';
+    fp(ctx, body, black, 3.5); holes(ctx, body, -130, -160, 130, 70, 20, 2.2, 'rgba(255,230,170,.35)');
+    const kain = 'M-118,0 Q-130,50 -80,80 L76,80 Q126,52 116,0 Q0,24 -118,0Z'; poleng(ctx, kain, -140, -10, 140, 90);
+    withT(ctx, 26, -186 + br * .4, A.tilt * .5, 1, () => {
+      const hd = 'M-48,40 Q-70,0 -56,-36 Q-36,-64 6,-60 Q44,-56 54,-26 Q66,-14 62,0 Q74,10 64,20 Q60,38 40,44 Q10,60 -48,40Z';
+      fp(ctx, hd, white, 3.5); holes(ctx, hd, -70, -64, 74, 60, 16, 2, 'rgba(200,170,120,.5)');
+      fp(ctx, 'M-6,-58 Q-14,-96 18,-104 Q8,-84 22,-62Z', black, 3); // kuncung
+      pkEye(ctx, 28, -16, 12, st, 'droop');
+      ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(30, 22); ctx.quadraticCurveTo(48, 30 + m * 10, 60, 18); ctx.stroke(); if (m > .2) fp(ctx, `M34,24 Q48,${30 + m * 14} 58,20Z`, '#5A120C', 2); ctx.restore();
+      ell(ctx, 50, 4, 12, 8, '#E2D4B6', true);
+    });
+  } else if (k === 'bagong') {
+    const body = 'M-50,-140 Q-122,-110 -120,-30 Q-118,40 -70,64 L70,64 Q124,40 118,-40 Q110,-120 46,-142 Q0,-156 -50,-140Z';
+    fp(ctx, body, black, 3.5); holes(ctx, body, -130, -150, 130, 70, 20, 2.2, 'rgba(255,230,170,.35)');
+    poleng(ctx, 'M-114,-6 Q-120,46 -74,78 L72,78 Q122,46 114,-6 Q0,18 -114,-6Z', -130, -10, 130, 90);
+    withT(ctx, 20, -196 + br * .4, A.tilt * .5, 1.1, () => {
+      const hd = 'M-52,40 Q-74,0 -60,-40 Q-40,-70 6,-66 Q46,-60 56,-24 Q64,0 60,20 Q50,44 10,50 Q-20,54 -52,40Z';
+      fp(ctx, hd, black, 3.5); holes(ctx, hd, -74, -70, 66, 56, 16, 2, 'rgba(255,230,170,.4)');
+      pkEye(ctx, 26, -18, 15, st, 'round');
+      fp(ctx, `M30,14 Q76,${8 - m * 4} 80,24 Q78,${40 + m * 18} 34,${38 + m * 10} Q24,26 30,14Z`, '#B8432E', 3); // bibir dower
+      fp(ctx, 'M-4,-64 Q4,-84 20,-80 Q12,-70 14,-62Z', black, 2.5);
+    });
+  } else if (k === 'gareng') {
+    const body = 'M-44,-160 Q-74,-110 -66,-30 Q-62,20 -52,50 L56,50 Q70,0 62,-70 Q56,-130 34,-162 Q0,-172 -44,-160Z';
+    fp(ctx, body, gold, 3.5); holes(ctx, body, -80, -175, 80, 55, 18, 2.2, 'rgba(255,236,190,.55)');
+    poleng(ctx, 'M-62,-10 Q-70,40 -50,90 L56,90 Q72,40 64,-10 Q0,8 -62,-10Z', -80, -20, 80, 100);
+    fp(ctx, 'M-48,-40 Q0,-50 50,-40 L50,-26 Q0,-36 -48,-26Z', RED, 2.5);
+    withT(ctx, 18, -222 + br * .4, A.tilt * .5, 1, () => {
+      const hd = 'M-40,44 Q-58,10 -50,-26 Q-36,-56 2,-56 Q36,-52 44,-22 Q50,-6 46,8 Q40,34 14,44 Q-10,54 -40,44Z';
+      fp(ctx, hd, gold, 3.5); holes(ctx, hd, -58, -58, 50, 54, 15, 2, 'rgba(255,236,190,.5)');
+      ctx.beginPath(); ctx.arc(56, 6, 20, 0, Math.PI * 2); ctx.fillStyle = '#C9862E'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); // hidung bulat
+      pkEye(ctx, 24, -18, 11, st, 'squint');
+      ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(26, 30); ctx.quadraticCurveTo(38, 36 + m * 10, 46, 28); ctx.stroke(); ctx.restore();
+      fp(ctx, 'M-44,-30 Q-40,-70 4,-72 Q40,-70 42,-36 Q0,-48 -44,-30Z', '#3A2414', 3); // kupluk
+    });
+  } else { // petruk: jangkung, leher panjang, hidung panjang
+    const body = 'M-34,-260 Q-56,-180 -48,-60 Q-46,-30 -40,-10 L44,-10 Q52,-80 48,-170 Q44,-240 24,-262 Q0,-270 -34,-260Z';
+    fp(ctx, body, white, 3.5); holes(ctx, body, -60, -275, 60, -5, 18, 2.2, 'rgba(160,120,70,.45)');
+    poleng(ctx, 'M-48,-70 Q-56,-20 -44,40 L48,40 Q58,-20 50,-70 Q0,-56 -48,-70Z', -60, -80, 60, 50);
+    fp(ctx, 'M-48,-86 Q0,-96 52,-86 L52,-70 Q0,-80 -48,-70Z', RED, 2.5);
+    fp(ctx, 'M-8,-262 L-2,-330 L22,-330 L20,-262Z', white, 3); // leher panjang
+    withT(ctx, 12, -360 + br * .4, A.tilt * .5, 1, () => {
+      const hd = 'M-38,40 Q-56,8 -48,-26 Q-34,-54 2,-54 Q30,-50 40,-26 Q46,-16 48,-8 L126,-4 Q132,2 124,6 L48,12 Q46,30 24,40 Q-4,50 -38,40Z';
+      fp(ctx, hd, white, 3.5); holes(ctx, hd, -56, -56, 130, 50, 15, 2, 'rgba(160,120,70,.45)');
+      pkEye(ctx, 18, -20, 12, st, 'almond');
+      ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(22, 24); ctx.quadraticCurveTo(36, 32 + m * 10, 44, 20); ctx.stroke(); ctx.restore();
+      fp(ctx, 'M-30,-46 Q-24,-86 10,-90 Q0,-70 14,-52Z', '#1C130E', 3); // kuncung
+    });
+  }
+  withT(ctx, 0, dy, 0, 1, () => arm(ctx, 12, -192 + br, A.r.e, A.r.h, A.r.type, cfg.skin, null, rods));
+  if (L.carry) carried(ctx, L.carry, st);
+}
 function wayang0(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
   const A = armsOf(st); const face = L.giant ? GIANT_FACE : FACE[L.skin ?? 'light'] ?? FACE.light;
-  const long = SKIRT_LONG.has(L.outfit ?? '') || FEMALE_HAIR.has(L.hair ?? '');
-  const bare = L.crown || L.giant || L.outfit === 'armor' || L.outfit === 'robe';
+  const long = !!L.putri || SKIRT_LONG.has(L.outfit ?? '') || FEMALE_HAIR.has(L.hair ?? '');
+  const bare = L.crown || L.giant || L.putri || L.outfit === 'armor' || L.outfit === 'robe';
   const top = bare ? face : (L.outfit === 'labcoat' ? '#EFE6D2' : L.top ?? '#2D4F86');
   const kain = L.bottom ?? DEEP;
   const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 30 : 12) : 0;
@@ -206,9 +302,10 @@ function wayang0(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
       holes(ctx, body, -56, -226, 60, -50, 18, 2.4, 'rgba(255,236,190,.55)');
       fp(ctx, 'M-14,-228 L16,-230 L26,-206 L4,-196 L-8,-206Z', '#F2E4C4', 2.5); // kerah
     }
+    if (L.putri) { const kb = 'M-50,-168 Q4,-182 56,-166 L54,-116 Q2,-128 -48,-114Z'; fp(ctx, kb, L.top && L.top !== '#2D4F86' ? L.top : RED, 3); parang(ctx, kb, -54, -184, 60, -112, 'rgba(255,214,140,.4)'); fp(ctx, 'M-50,-170 Q4,-184 56,-168 L56,-160 Q4,-176 -50,-162Z', GOLD, 2); } // kemben
     fp(ctx, 'M-50,-52 Q0,-62 52,-52 L52,-34 Q0,-44 -50,-34Z', GOLD, 3); // sabuk
     // kepala
-    const nod = st.expr === 'talk' ? Math.sin(st.t * 4.2) * 3 * Math.min(1, st.mouth * 2 + .3) : 0;
+    const nod = (st.expr === 'talk' ? Math.sin(st.t * 4.2) * 3 * Math.min(1, st.mouth * 2 + .3) : 0) + (L.putri ? 7 : 0); // putri: kepala luruh (menunduk)
     withT(ctx, 6, -286 + breathe * .4, A.tilt * .6 + nod, (L.head ?? 1) * 1, () => L.giant ? giantHead(ctx, L, st) : head(ctx, L, st, face));
     // lengan depan
     arm(ctx, 12, -192 + breathe, A.r.e, A.r.h, A.r.type, face, bare ? null : top, rods);
@@ -276,11 +373,11 @@ export function wayangAlone(t: number, firstStart: number, lastEnd: number, dura
 let dotPat: { key: number; p: CanvasPattern | null } = { key: 0, p: null };
 /** ubah benda (gaya lain / perabot) jadi kulit tatah: warna kulit tembus cahaya + lubang tatahan */
 function carve(dst: Ctx, src: any, W: number, H: number, u: number, fl: boolean) {
-  const c = off('cv', W, H); if (fl) (c as any).filter = 'sepia(.6) saturate(1.6) hue-rotate(-12deg) contrast(1.12)';
+  const c = off('cv', W, H); if (fl) (c as any).filter = 'sepia(.25) saturate(1.15)';
   c.drawImage(src, 0, 0); (c as any).filter = 'none';
   const sz = Math.max(8, Math.round(22 * u));
   if (dotPat.key !== sz) { const tc: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(sz, sz) : Object.assign(document.createElement('canvas'), { width: sz, height: sz }); const g = tc.getContext('2d'); g.fillStyle = 'rgba(255,232,170,.75)'; g.beginPath(); g.arc(sz / 2, sz / 2, Math.max(1.2, sz * .13), 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(0, 0, Math.max(1, sz * .08), 0, Math.PI * 2); g.fill(); dotPat = { key: sz, p: c.createPattern(tc, 'repeat') }; }
-  c.globalCompositeOperation = 'source-atop'; if (dotPat.p) { c.fillStyle = dotPat.p; c.fillRect(0, 0, W, H); }
+  
   c.globalCompositeOperation = 'source-over'; dst.drawImage(c.canvas as any, 0, 0);
 }
 /** gambar satu adegan sebagai pertunjukan wayang. draw(o, n): 1 = latar, 2 = tokoh, 3 = benda belakang, 4 = benda depan */

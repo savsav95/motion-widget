@@ -2,6 +2,8 @@
 import { C, RS, sh, fl, circ, ell, clamp, lerp, easeIO, easeOut, easeBack, seg, withT, blink } from '../core';
 import { drawCharacter, handPoint, PRESETS, CHARACTERS, CharState, PoseName, ExprName, CharacterName } from '../character';
 import { drawPaperPuppet } from '../puppet';
+import { drawWayang } from '../wayang';
+import { WAYANG_PROPS } from '../wayang-set';
 import { drawSketchPerson, WB_PROPS } from '../wbart';
 import { WB_HOME } from '../wb-home';
 import { PROPS_ALL, matchProp } from '../props';
@@ -17,7 +19,7 @@ function st(pose: PoseName, prev: PoseName, k: number, expr: ExprName, t: number
 function body(ctx: CanvasRenderingContext2D, ch: string, s: CharState, x: number, flip: number) {
   const look = { ...(PRESETS[ch as CharacterName] ?? PRESETS.man) }; const sc = S * (look.scale ?? 1);
   ctx.save(); ctx.translate(x, FLOOR - 262 * sc); ctx.scale(sc * flip, sc);
-  if (RS.mode === 'paper') drawPaperPuppet(ctx, look, s); else if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, s); else drawCharacter(ctx, look, s);
+  if (RS.wayang) drawWayang(ctx, look, s); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, s); else if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, s); else drawCharacter(ctx, look, s);
   ctx.restore();
   const [hx, hy] = handPoint(s); return [x + hx * sc * flip, FLOOR - 262 * sc + hy * sc] as [number, number];
 }
@@ -64,7 +66,7 @@ export const give: ActionDef = {
     // benda berpindah dari tangan A ke tangan B
     const ox = lerp(ha[0], hb[0], hand), oy = lerp(ha[1], hb[1], hand) - Math.sin(hand * Math.PI) * 50;
     const pop = T >= IMPACT ? 1 + .15 * Math.sin(seg(T, IMPACT, 5.1) * Math.PI) : 1;
-    withT(ctx, ox, oy, Math.sin(t * 2) * 3, .3 * pop, () => ((RS.mode === 'whiteboard' && (WB_PROPS[obj] || WB_HOME[obj])) || PROPS_ALL[obj])(ctx, t, { progress: 1, color: obj === 'gift' ? C.purple : undefined }));
+    withT(ctx, ox, oy, Math.sin(t * 2) * 3, .3 * pop, () => ((RS.wayang && WAYANG_PROPS[obj]) || (RS.mode === 'whiteboard' && (WB_PROPS[obj] || WB_HOME[obj])) || PROPS_ALL[obj])(ctx, t, { progress: 1, color: obj === 'gift' ? C.purple : undefined }));
     if (T > IMPACT - .1 && T < 5.8) for (let i = 0; i < 4; i++) sparkleAt(ctx, ox - 90 + i * 60, oy - 90 + (i % 2) * 40, seg(T, IMPACT + i * .08, IMPACT + .5 + i * .08), i, .8);
     // hati kecil melayang (senang)
     if (T > 8.2) for (let i = 0; i < 3; i++) { const k = ((t * .5 + i / 3) % 1); ctx.save(); ctx.globalAlpha = (1 - k) * Math.min(1, joy * 2); withT(ctx, BX - 40 + i * 50 + Math.sin(k * 6 + i) * 20, hb[1] - 260 - k * 280, 0, .7 + i * .1, () => sh(ctx, 'M0,14 Q-30,-6 -18,-22 Q-6,-34 0,-18 Q6,-34 18,-22 Q30,-6 0,14 Z', C.pink, true, 4)); ctx.restore(); }

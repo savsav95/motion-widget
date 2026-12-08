@@ -12,7 +12,7 @@ import type { Plan, Scene, Actor, CameraMove, PropAnim, ExitName, WideSet, Stage
 import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
 import { matchProp } from './props';
-import { WAYANG_SYN } from './wayang-set';
+import { WAYANG_SYN, type WayangAnimal } from './wayang-set';
 import { interactSfx, autoInteract } from './interact';
 import { emoteFor, EMOTE_EXPR } from './emote';
 import { PRESETS, type ExprName, type CharacterName, type Look } from './character';
@@ -900,17 +900,49 @@ function enlivenSilent(plan: Plan, r: R) {
 }
 
 // ===================== Wayang Bayangan: raksasa, perang tanding, terbang, ajian, benda berukir =====================
+const PK_RE = /\b(Semar|Gareng|Petruk|Bagong)\b/gi;
+const PUTRI_RE = /\b(putri|ratu|permaisuri|dewi|sinta|srikandi|subadra|drupadi|banowati|sembadra|bidadari)/i;
+const FEM = new Set(['woman', 'youngwoman']);
+const PANAH_RE = /\b(memanah|dipanah|panah|melepaskan anak panah|membidik|melesatkan)/i;
 const GIANT_RE = /\b(raksasa|buto|denawa|siluman|monster|rahwana|kumbakarna|cakil|rasaksa|angkara)/i;
 const DUEL_RE = /\b(bertarung|berperang|bertempur|perang tanding|berduel|berkelahi|beradu|bertanding|menyerang|melawan|menantang|bergulat)/i;
 const LOSE_RE = /\b(kalah|tumbang|terlempar|terpental|mundur|lari terbirit|tewas|binasa|dikalahkan)/i;
 const FLY_RE = /\b(terbang|melayang|mengangkasa|melesat ke (langit|udara)|ke angkasa)/i;
 const AJI_RE = /\b(ajian|aji |kesaktian|sakti|kekuatan gaib|mantra|petir|cahaya ajaib|bertapa|semedi)/i;
 const SKY = new Set(['sun', 'moon', 'cloud', 'garuda', 'bird']);
+const ANIMAL_W: Record<string, WayangAnimal> = { kancil: 'deer', rusa: 'deer', kijang: 'deer', buaya: 'crocodile', harimau: 'tiger', macan: 'tiger', gajah: 'elephant', 'kura-kura': 'turtle', kura: 'turtle', penyu: 'turtle', garuda: 'garuda', burung: 'bird', ular: 'snake', kuda: 'horse' };
+const ANIMAL_RE = new RegExp('\\b(' + Object.keys(ANIMAL_W).join('|') + ')\\b', 'gi');
+const MOUNT_RE = /\b(naik|menunggang|mengendarai|menaiki|berkuda|di atas)\s*(kuda|gajah)?/i;
 function enlivenWayang(plan: Plan) {
-  const giants = new Set<CharacterName>();
+  const giants = new Set<CharacterName>(); const animalChar = new Map<string, CharacterName>();
+  // hewan yang jadi tokoh cerita: disebut "si/sang X" atau membuka kalimat (Kancil berkata…)
+  const all = plan.scenes.map(sc => textOf(plan, sc)).join(' . ');
+  const castAnimals = new Set<string>(); for (const m of all.matchAll(/(?:\b(?:si|sang)\s+|(?:^|[.!?]\s+))(kancil|rusa|kijang|buaya|harimau|macan|gajah|kura-kura|penyu|garuda|burung|ular|kuda)\b/gi)) castAnimals.add(m[1].toLowerCase());
   for (const sc of plan.scenes) {
     const tx = textOf(plan, sc); const ps = () => sc.actors.filter(x => x.kind === 'person');
     if (sc.crowd && ps().length >= 2) sc.crowd = undefined; // siluet tetap terbaca
+    // hewan pemeran: tokoh manusia diganti hewan (atau ditambah) — benda hewan yang sama dibuang
+    const lowT = tx.toLowerCase(); const named = [...new Set([...lowT.matchAll(ANIMAL_RE)].map(m => m[1]).filter(w => castAnimals.has(w)))];
+    named.sort((a, b) => +animalChar.has(ANIMAL_W[b]) - +animalChar.has(ANIMAL_W[a])); // hewan yang sudah punya pemeran dulu
+    for (const w of named) {
+      const an = ANIMAL_W[w]; if (sc.actors.some(p => p.animal === an)) continue;
+      sc.actors = sc.actors.filter(x => !(x.kind === 'prop' && x.name === an));
+      const free = ps().filter(p => !p.animal && !p.pk && !p.giant && p.character !== 'king' && !p.putri);
+      let p = free.find(q => q.character === animalChar.get(an)) ?? free.find(q => q.character === 'villager' || q.character === 'kid' || q.character === 'man') ?? (ps().length >= named.length ? free[free.length - 1] : undefined);
+      if (!p && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'center'; p = { kind: 'person', character: 'villager', slot: sd as any, pose: 'idle', expr: 'neutral', flip: sd === 'right' } as Actor; sc.actors.push(p); }
+      if (p) { if (!animalChar.has(an)) animalChar.set(an, p.character!); p.animal = an; p.chore = undefined; p.holds = undefined; p.carry = undefined; }
+    }
+    // menunggang kuda/gajah
+    const mm = MOUNT_RE.exec(tx); if (mm && (mm[2] || mm[1].toLowerCase() === 'berkuda')) { const rider = ps().find(p => !p.animal && !p.giant && !p.pk); if (rider) { rider.mount = mm[2]?.toLowerCase() === 'gajah' ? 'elephant' : 'horse'; rider.chore = undefined; sc.actors = sc.actors.filter(x => !(x.kind === 'prop' && x.name === rider.mount)); } }
+    // putri/ratu/dewi → tokoh perempuan bergaya putri keraton
+    if (PUTRI_RE.test(tx)) { const f = ps().filter(p => FEM.has(p.character!) && !p.pk); (f.length ? f : []).slice(0, 1).forEach(p => { p.putri = true; }); if (!f.length && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'center'; sc.actors.push({ kind: 'person', character: 'woman', slot: sd as any, pose: 'idle', expr: 'neutral', flip: sd === 'right', putri: true } as Actor); } }
+    // punakawan disebut namanya → tokoh itu jadi Semar/Gareng/Petruk/Bagong
+    for (const m of tx.matchAll(PK_RE)) {
+      const k = m[1].toLowerCase() as Actor['pk']; if (ps().some(p => p.pk === k)) continue;
+      const free = ps().filter(p => !p.pk && !p.giant && p.character !== 'king'); let p = free.find(q => q.character === 'villager' || q.character === 'man' || q.character === 'elder') ?? (ps().length >= 2 ? free[free.length - 1] : undefined);
+      if (!p && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'center'; p = { kind: 'person', character: 'villager', slot: sd as any, pose: 'idle', expr: 'talk', flip: sd === 'right' } as Actor; sc.actors.push(p); }
+      if (p) p.pk = k;
+    }
     // raksasa: tokoh hantu/penjahat → buto; disebut tapi tak ada → ditambahkan berhadapan dengan tokoh lain
     if (GIANT_RE.test(tx)) {
       let g = ps().find(p => p.character === 'ghost') ?? ps().find(p => p.expr === 'angry') ?? (ps().length >= 2 ? ps()[ps().length - 1] : undefined);
@@ -919,7 +951,9 @@ function enlivenWayang(plan: Plan) {
     } else for (const p of ps()) if (p.character === 'ghost' && giants.size) { p.character = 'warrior'; p.giant = true; }
     // perang tanding: dua tokoh pertama beradu; raksasa yang kalah
     const two = ps();
-    if (DUEL_RE.test(tx) && two.length >= 2 && !sc.interact && (sc.end - sc.start) >= 2.4) {
+    const shooter = PANAH_RE.test(tx) ? two.find(p => !p.giant && !p.animal && !p.pk) : undefined;
+    if (shooter) { shooter.shoot = true; shooter.holds = 'bow'; shooter.chore = undefined; shooter.pose = 'point'; const tg = two.find(p => p !== shooter); if (tg && !tg.flip === !shooter.flip) tg.flip = !shooter.flip; }
+    else if (DUEL_RE.test(tx) && two.length >= 2 && !sc.interact && (sc.end - sc.start) >= 2.4) {
       const [a, b] = two; const gA = !!a.giant, gB = !!b.giant; const loseA = gA && !gB ? true : gB && !gA ? false : LOSE_RE.test(tx) ? false : false;
       const aLeft = side(a.slot) !== 'R' && (side(b.slot) === 'R' || a.slot < b.slot);
       sc.duel = { win: (loseA ? !aLeft : aLeft) ? 'left' : 'right' };
@@ -935,7 +969,7 @@ function enlivenWayang(plan: Plan) {
     let props = sc.actors.filter(x => x.kind === 'prop').length;
     for (const [w, nm] of Object.entries(WAYANG_SYN)) {
       if (props >= 2) break; if (!low.includes(' ' + w.replace(/_/g, ' ') + ' ')) continue;
-      if (sc.actors.some(x => x.kind === 'prop' && x.name === nm) || sc.actors.some(x => x.holds === nm)) continue;
+      if (sc.actors.some(x => x.kind === 'prop' && x.name === nm) || sc.actors.some(x => x.holds === nm || x.animal === nm || x.mount === nm || (x.shoot && (nm === 'arrow' || nm === 'bow')))) continue;
       if (['money', 'water', 'heart', 'house', 'phone', 'mountain', 'tree', 'cloud', 'rock', 'flower'].includes(nm)) continue; // terlalu umum: biar Gemini yang memilih
       const used = new Set(sc.actors.map(x => x.slot)); const sky = SKY.has(nm);
       const slot = sky ? (used.has('top-right') ? 'top-left' : 'top-right') : !used.has('center') ? 'center' : !used.has('mid') ? 'mid' : undefined; if (!slot) continue;

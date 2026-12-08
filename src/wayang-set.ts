@@ -236,6 +236,22 @@ const TIGER: PFn = (ctx, t) => animal(ctx, t, () => {
   fp(ctx, `M-210,-10 Q-300,${-60 + Math.sin(t * 3) * 20} -290,-160 L-270,-150 Q-280,-80 -200,-30Z`, '#D08A30', 4);
   fp(ctx, 'M230,-70 L270,-60 L250,-40Z', '#F4E8CC', 2); ctx.beginPath(); ctx.arc(230, -140, 8, 0, Math.PI * 2); ctx.fillStyle = '#F4E8CC'; ctx.fill(); ctx.beginPath(); ctx.arc(233, -140, 4, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
 });
+const CROC: PFn = (ctx, t) => animal(ctx, t, () => { // buaya
+  const g = Math.sin(t * 4) * 8, jaw = Math.max(0, Math.sin(t * 1.7)) * 14;
+  for (const [x, k] of [[-120, 1], [-80, -1], [90, -1], [130, 1]] as const) fp(ctx, `M${x - 14},110 L${x + 14},110 L${x + 18 + k * g},180 L${x - 10 + k * g},180Z`, '#3E5A2A', 3);
+  const b = 'M-330,100 Q-250,70 -150,60 Q-40,30 100,40 Q170,40 200,60 L330,60 Q340,80 320,90 L210,100 Q160,140 60,140 L-150,140 Q-260,130 -330,100Z';
+  fh(ctx, b, '#5E7A34', 4, 20); fp(ctx, `M200,96 L320,${100 + jaw} Q300,${118 + jaw} 200,120Z`, '#5E7A34', 3);
+  ctx.save(); ctx.fillStyle = '#F4E8CC'; for (let x = 220; x < 320; x += 22) { ctx.beginPath(); ctx.moveTo(x, 92); ctx.lineTo(x + 8, 92); ctx.lineTo(x + 4, 102); ctx.fill(); } ctx.restore();
+  for (let x = -260; x < 160; x += 40) fp(ctx, `M${x},${62 - (x > -150 ? 20 : 8)} L${x + 14},${46 - (x > -150 ? 20 : 4)} L${x + 28},${62 - (x > -150 ? 20 : 8)}Z`, '#3E5A2A', 2);
+  ctx.beginPath(); ctx.arc(190, 46, 8, 0, Math.PI * 2); ctx.fillStyle = GOLD2; ctx.fill(); ctx.beginPath(); ctx.arc(192, 46, 4, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+});
+const TURTLE: PFn = (ctx, t) => animal(ctx, t, () => { // kura-kura
+  const g = Math.sin(t * 3) * 6;
+  for (const x of [-90, 80]) fp(ctx, `M${x - 20},120 L${x + 20},120 L${x + 16 + g},180 L${x - 16 + g},180Z`, '#5E7A34', 3);
+  fp(ctx, `M120,110 Q170,${60 + g} 220,70 Q250,90 230,120 Q190,140 130,140Z`, '#7E9A44', 3); ctx.beginPath(); ctx.arc(215, 88, 6, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+  const sh = 'M-170,140 Q-160,-20 0,-30 Q160,-20 170,140Z'; fh(ctx, sh, '#8A5A2B', 4, 26);
+  ctx.save(); ctx.clip(new Path2D(sh)); ctx.strokeStyle = GOLD; ctx.lineWidth = 6; for (const [x, y] of [[-80, 60], [0, 30], [80, 60], [0, 110]]) { ctx.beginPath(); ctx.arc(x, y, 40, 0, Math.PI * 2); ctx.stroke(); } ctx.restore();
+});
 const GARUDA: PFn = (ctx, t) => withT(ctx, 0, Math.sin(t * 2) * 12, 0, 1, () => {
   const f = Math.sin(t * 5) * 14;
   for (const s of [-1, 1]) withT(ctx, 0, -40, s * f, 1, () => { const w = 'M0,0 Q120,-160 300,-190 L270,-150 L320,-130 L280,-100 L320,-70 L260,-50 Q140,-20 0,40Z'; fh(ctx, w, GOLD); ctx.save(); ctx.strokeStyle = RED; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(30, -10); ctx.quadraticCurveTo(150, -100, 280, -150); ctx.stroke(); ctx.restore(); }, s, 1);
@@ -289,7 +305,7 @@ const SKULL: PFn = (ctx) => { fh(ctx, 'M-150,40 Q-170,-180 0,-190 Q170,-180 150,
 const MASK: PFn = (ctx) => { fh(ctx, 'M-160,-60 Q-150,-200 0,-210 Q150,-200 160,-60 Q150,120 0,200 Q-150,120 -160,-60Z', RED, 5, 20); for (const x of [-70, 70]) fp(ctx, `M${x - 40},-40 Q${x},-90 ${x + 40},-40 Q${x},-10 ${x - 40},-40Z`, '#F4E8CC', 3); fp(ctx, 'M-60,90 Q0,120 60,90 L40,120 L-40,120Z', '#F4E8CC', 3); }; // topeng
 
 export const WAYANG_PROPS: Record<string, PFn> = {
-  horse: HORSE, elephant: ELEPHANT, deer: DEER, tiger: TIGER, garuda: GARUDA, bird: BIRD, fish: FISH, snake: SNAKE,
+  horse: HORSE, elephant: ELEPHANT, deer: DEER, tiger: TIGER, crocodile: CROC, turtle: TURTLE, garuda: GARUDA, bird: BIRD, fish: FISH, snake: SNAKE,
   tree: TREE, 'big-tree': TREE, house: HOUSE, mountain: MOUNT, volcano: MOUNT, sun: SUN, moon: MOON, cloud: CLOUD, 'rain-cloud': CLOUD, flower: FLOWER, fire: FIRE, water: KENDI, rock: ROCK,
   crown: CROWN, keris: KERIS, sword: SWORD, bow: BOW, arrow: ARROW, spear: SPEAR, mace: MACE, shield: SHIELD, scroll: SCROLL, book: BOOK, 'old-map': SCROLL,
   coin: COIN, coins: MONEY, money: MONEY, 'money-stack': MONEY, gold: MONEY, wallet: BAG, bag: BAG, gift: GIFT, tumpeng: TUMPENG, mangkok: FOOD, meat: FOOD,
@@ -297,9 +313,9 @@ export const WAYANG_PROPS: Record<string, PFn> = {
   heart: HEART, umbrella: UMBRELLA, gong: GONG, skull: SKULL, mask: MASK,
 };
 /** benda khusus wayang (tidak ada di gaya lain) + sinonim Indonesia */
-export const WAYANG_ONLY = ['horse', 'elephant', 'deer', 'tiger', 'garuda', 'snake', 'bow', 'arrow', 'mace', 'tumpeng', 'umbrella', 'gong', 'cart', 'mask'];
+export const WAYANG_ONLY = ['crocodile', 'turtle', 'horse', 'elephant', 'deer', 'tiger', 'garuda', 'snake', 'bow', 'arrow', 'mace', 'tumpeng', 'umbrella', 'gong', 'cart', 'mask'];
 export const WAYANG_SYN: Record<string, string> = {
-  kuda: 'horse', gajah: 'elephant', kancil: 'deer', rusa: 'deer', kijang: 'deer', harimau: 'tiger', macan: 'tiger', garuda: 'garuda', elang: 'garuda', burung: 'bird', ikan: 'fish', ular: 'snake', naga: 'snake',
+  kuda: 'horse', gajah: 'elephant', buaya: 'crocodile', kura: 'turtle', penyu: 'turtle', kancil: 'deer', rusa: 'deer', kijang: 'deer', harimau: 'tiger', macan: 'tiger', garuda: 'garuda', elang: 'garuda', burung: 'bird', ikan: 'fish', ular: 'snake', naga: 'snake',
   busur: 'bow', gendewa: 'bow', panah: 'arrow', anak_panah: 'arrow', tombak: 'spear', gada: 'mace', perisai: 'shield', tameng: 'shield', pedang: 'sword', mahkota: 'crown', pohon: 'tree', rumah: 'house', gunung: 'mountain',
   matahari: 'sun', bulan: 'moon', awan: 'cloud', bunga: 'flower', api: 'fire', air: 'water', kendi: 'water', batu: 'rock', lontar: 'scroll', kitab: 'book', uang: 'money', koin: 'coin', kepeng: 'coin', emas: 'gold',
   hadiah: 'gift', tumpeng: 'tumpeng', nasi: 'tumpeng', sesaji: 'tumpeng', pelita: 'lamp', blencong: 'lamp', obor: 'torch', lilin: 'candle', jam: 'clock', ponsel: 'phone', hp: 'phone', motor: 'motor', mobil: 'car',
@@ -348,3 +364,15 @@ export function drawAji(ctx: Ctx, x: number, y: number, t: number, k: number, s:
   ctx.restore();
 }
 export { DEEP };
+
+/** hewan yang bisa jadi pemeran (berjalan, menghadap, beremosi) */
+export const WAYANG_ANIMALS = ['horse', 'elephant', 'deer', 'tiger', 'crocodile', 'turtle', 'garuda', 'bird', 'snake'] as const;
+export type WayangAnimal = typeof WAYANG_ANIMALS[number];
+/** gambar hewan pemeran di koordinat tokoh (pinggul 0,0; lantai 262) */
+export function drawWayangAnimal(ctx: Ctx, n: string, t: number, walking: boolean, flyUp = 0) {
+  const fn = WAYANG_PROPS[n]; if (!fn) return; const air = n === 'garuda' || n === 'bird';
+  const k = n === 'elephant' ? 1.2 : n === 'turtle' ? .7 : n === 'deer' ? .72 : n === 'crocodile' ? .9 : 1;
+  rodW(ctx, 0, -40, 0, 900, 9);
+  withT(ctx, 0, 262 - 180 * k - (air ? 220 + flyUp : 0) + (walking ? -Math.abs(Math.sin(t * 4.5)) * 10 : 0), walking ? Math.sin(t * 4.5) * 2 : 0, k, () => fn(ctx, walking ? t * 1.6 : t * .5, { progress: 1 }));
+}
+function rodW(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, w: number) { ctx.save(); ctx.strokeStyle = '#2E1B0E'; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore(); }

@@ -140,8 +140,43 @@ function paperShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: b
   }
   if (stroke) { const p = typeof d === 'string' ? P(d) : d; const sc = stroke === true ? C.O : stroke; const rgb = hexRgb(sc); ctx.strokeStyle = rgb && lum(rgb) < .3 ? '#3A2E2A' : paperColor(sc); ctx.lineWidth = w * .85; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
 }
+// ---------- Wayang: benda gaya lain digambar ulang sebagai kulit tatah (warna wayang + lubang ukiran) ----------
+const wyCache = new Map<string, string>();
+function anyRgb(c: string): [number, number, number, number] | null {
+  const h = hexRgb(c); if (h) return [...h, 1]; const s3 = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(c); if (s3) return [parseInt(s3[1] + s3[1], 16), parseInt(s3[2] + s3[2], 16), parseInt(s3[3] + s3[3], 16), 1];
+  const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/i.exec(c); return m ? [+m[1], +m[2], +m[3], m[4] != null ? +m[4] : 1] : null;
+}
+/** warna apa pun → warna kulit wayang terdekat (gading, emas, merah, hijau daun, nila, ungu, coklat, hitam) */
+export function wyColor(c: string): string {
+  let o = wyCache.get(c); if (o) return o; const v = anyRgb(c);
+  if (!v) o = c; else {
+    const [r, g, b, a] = v.map((x, i) => i < 3 ? x / 255 : x); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    let hue = 0; if (mx !== mn) { hue = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; hue = (hue * 60 + 360) % 360; }
+    let hex: string;
+    if (l > .86) hex = '#EFE2C4'; else if (l < .2) hex = '#2A1D16';
+    else if (sat < .16) hex = l > .6 ? '#C9A97A' : l > .4 ? '#8A6A48' : '#5A3E28';
+    else if (hue < 18 || hue >= 330) hex = l > .65 ? '#C8553E' : '#A82E25';
+    else if (hue < 68) hex = l > .62 ? '#E2B455' : '#C27E36';
+    else if (hue < 170) hex = l > .55 ? '#7E9A44' : '#4E6B34';
+    else if (hue < 260) hex = l > .6 ? '#4E78A6' : '#2D4F86';
+    else hex = l > .6 ? '#8E4A72' : '#6E2A4E';
+    o = a < 1 ? `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})` : hex;
+  }
+  wyCache.set(c, o); return o;
+}
+let wyPat: CanvasPattern | null | undefined;
+function wyShape(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string, w: number) {
+  const p = typeof d === 'string' ? P(d) : d;
+  if (fill) {
+    ctx.fillStyle = wyColor(fill); ctx.fill(p);
+    if (wyPat === undefined) { const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(22, 22) : Object.assign(document.createElement('canvas'), { width: 22, height: 22 }); const g = c.getContext('2d'); g.fillStyle = 'rgba(255,232,176,.6)'; g.beginPath(); g.arc(11, 11, 2.6, 0, Math.PI * 2); g.arc(0, 0, 1.8, 0, Math.PI * 2); g.arc(22, 0, 1.8, 0, Math.PI * 2); g.arc(0, 22, 1.8, 0, Math.PI * 2); g.arc(22, 22, 1.8, 0, Math.PI * 2); g.fill(); wyPat = ctx.createPattern(c, 'repeat'); }
+    if (wyPat && !/^rgba/.test(ctx.fillStyle as string)) { ctx.fillStyle = wyPat; ctx.fill(p); }
+  }
+  if (stroke) { ctx.strokeStyle = '#1A0F08'; ctx.lineWidth = Math.max(2.5, w * (fill ? .75 : 1)); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(p); }
+}
 export function sh(ctx: Ctx, d: string | Path2D, fill: string | null, stroke: boolean | string = true, w = SW) {
   if (wb()) { wbShape(ctx, d, fill, stroke, w); return; }
+  if (RS.wayang && RS.mode === 'paper' && !RS.bg) { wyShape(ctx, d, fill, stroke, w); return; }
   if (paper()) { paperShape(ctx, d, fill, stroke, w); return; }
   if (stick()) {
     const p = typeof d === 'string' ? P(d) : d;

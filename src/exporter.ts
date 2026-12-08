@@ -6,7 +6,7 @@ import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, 
 import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
 import { SFX_DATA } from './sfx-data';
 import { ensureFonts } from './styles';
-import { musicFor, loadMusic, playMusic, voiceEnvelope } from './music';
+import { musicFor, loadMusic, playMusic, voiceEnvelope, trackFor, warWeight } from './music';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
 
@@ -39,7 +39,12 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
   };
   if (vo) play(vo, plan.voOffset ?? 1, 1);
   const mood = opts.music === false ? null : musicFor(plan);
-  if (mood) { try { const mb = await loadMusic(mood, ac); const env = plan.voiceEnv ?? (vo ? voiceEnvelope(vo, plan.voOffset ?? 1, plan.duration) : null); playMusic(ac, mb, ac.destination, 0, plan.duration, env, opts.musicVol ?? 1); } catch { /* tanpa musik */ } }
+  if (mood) { try {
+    const key = trackFor(plan, mood); const mb = await loadMusic(key, ac); const env = plan.voiceEnv ?? (vo ? voiceEnvelope(vo, plan.voOffset ?? 1, plan.duration) : null);
+    const war = key !== 'gamelan-war' ? warWeight(plan) : null; // wayang: gending berganti sampak saat perang
+    playMusic(ac, mb, ac.destination, 0, plan.duration, env, opts.musicVol ?? 1, war ? t => 1 - war(t) : undefined);
+    if (war) { const wb = await loadMusic('gamelan-war', ac); playMusic(ac, wb, ac.destination, 0, plan.duration, env, (opts.musicVol ?? 1) * 1.1, war); }
+  } catch { /* tanpa musik */ } }
   const base = opts.sfxGain ?? 0.35; // SFX ±−9 dB di bawah VO
   let last: Record<string, number> = {};
   for (const e of plan.sfx ?? []) {
