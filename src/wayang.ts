@@ -7,42 +7,42 @@
  * Koordinat tokoh sama dengan tokoh flat: (0,0) = pinggul, telapak kaki di y≈262, menghadap +x.
  */
 import { Ctx, ell, withT } from './core';
-import { Look, CharState, armsOf } from './character';
+import { Look, CharState, armsOf, PRESETS } from './character';
 import type { Frame } from './backgrounds';
 import { carried } from './puppet';
 
-const INK = '#1A0F08';
-const GOLD = '#D9A13B', GOLD2 = '#F4D27A', RED = '#A82E25', DEEP = '#6E1A14';
+export const INK = '#1A0F08';
+export const GOLD = '#D9A13B', GOLD2 = '#F4D27A', RED = '#A82E25', DEEP = '#6E1A14';
 const FACE: Record<string, string> = { light: '#D9A13B', tan: '#C27E36', dark: '#2A1D16', pale: '#EDE6D8' };
 
 const pcache = new Map<string, Path2D>();
 const P = (d: string) => { let p = pcache.get(d); if (!p) { p = new Path2D(d); pcache.set(d, p); } return p; };
 /** isi + garis tepi tinta */
-function fp(ctx: Ctx, d: string, fill: string, lw = 4) {
+export function fp(ctx: Ctx, d: string, fill: string, lw = 4) {
   const p = P(d); ctx.fillStyle = fill; ctx.fill(p);
   if (lw > 0) { ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(p); }
 }
 /** lubang tatahan (ukiran titik) di dalam bentuk */
-function holes(ctx: Ctx, d: string, x0: number, y0: number, x1: number, y1: number, step = 15, r = 2.6, col = 'rgba(255,236,190,.75)') {
+export function holes(ctx: Ctx, d: string, x0: number, y0: number, x1: number, y1: number, step = 15, r = 2.6, col = 'rgba(255,236,190,.75)') {
   ctx.save(); ctx.clip(P(d)); ctx.fillStyle = col; ctx.beginPath();
   let row = 0;
   for (let y = y0; y <= y1; y += step * .8, row++) for (let x = x0 + (row % 2 ? step / 2 : 0); x <= x1; x += step) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
   ctx.fill(); ctx.restore();
 }
 /** garis-garis parang (motif batik miring) */
-function parang(ctx: Ctx, d: string, x0: number, y0: number, x1: number, y1: number, col: string) {
+export function parang(ctx: Ctx, d: string, x0: number, y0: number, x1: number, y1: number, col: string) {
   ctx.save(); ctx.clip(P(d)); ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.beginPath();
   for (let k = x0 - (y1 - y0); k < x1; k += 26) { ctx.moveTo(k, y1); ctx.lineTo(k + (y1 - y0), y0); }
   ctx.stroke(); ctx.restore();
 }
 /** pita (lengan/kaki) meruncing dari (x1,y1) ke (x2,y2) */
-function limb(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, w1: number, w2: number, col: string) {
+export function limb(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, w1: number, w2: number, col: string) {
   const a = Math.atan2(y2 - y1, x2 - x1), nx = -Math.sin(a), ny = Math.cos(a);
   const d = `M${x1 + nx * w1},${y1 + ny * w1} L${x2 + nx * w2},${y2 + ny * w2} Q${x2 + Math.cos(a) * w2 * 1.4},${y2 + Math.sin(a) * w2 * 1.4} ${x2 - nx * w2},${y2 - ny * w2} L${x1 - nx * w1},${y1 - ny * w1} Q${x1 - Math.cos(a) * w1 * 1.3},${y1 - Math.sin(a) * w1 * 1.3} ${x1 + nx * w1},${y1 + ny * w1}Z`;
   ctx.fillStyle = col; const p = new Path2D(d); ctx.fill(p); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.stroke(p);
 }
-function pin(ctx: Ctx, x: number, y: number, r = 6) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = GOLD2; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); }
-function rod(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, w: number) {
+export function pin(ctx: Ctx, x: number, y: number, r = 6) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = GOLD2; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); }
+export function rod(ctx: Ctx, x1: number, y1: number, x2: number, y2: number, w: number) {
   ctx.save(); ctx.strokeStyle = '#2E1B0E'; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   ctx.strokeStyle = 'rgba(214,160,90,.35)'; ctx.lineWidth = w * .3; ctx.beginPath(); ctx.moveTo(x1 - w * .15, y1); ctx.lineTo(x2 - w * .15, y2); ctx.stroke(); ctx.restore();
 }
@@ -129,17 +129,48 @@ function head(ctx: Ctx, L: Look, st: CharState, face: string) {
   if (!(L.hair === 'long' || L.hair === 'wavy' || L.hair === 'ghost' || L.hair === 'ponytail' || L.hair === 'hijab')) headwear(ctx, L);
 }
 
+/** kepala raksasa (buto): rambut gimbal, mata membelalak, hidung besar, taring */
+function giantHead(ctx: Ctx, L: Look, st: CharState) {
+  const mane = 'M10,-60 Q-30,-96 -70,-70 L-110,-84 L-92,-50 L-136,-40 L-100,-18 L-140,8 L-96,16 L-120,52 L-76,40 L-84,86 L-48,58 L-30,70 Q-50,10 -40,-30 Q-20,-56 10,-60Z';
+  fp(ctx, mane, '#2A120A', 3.5); holes(ctx, mane, -140, -96, 10, 86, 16, 2.4, 'rgba(255,200,120,.45)');
+  const d = 'M-34,50 Q-60,20 -54,-18 Q-46,-62 4,-62 Q44,-60 52,-30 Q66,-24 70,-10 Q92,-6 96,12 Q84,22 64,18 Q72,30 62,40 Q48,56 20,54 L16,66 L-22,66Z';
+  fp(ctx, d, GIANT_FACE, 3.5); holes(ctx, d, -54, -62, 96, 66, 18, 2.2, 'rgba(255,214,160,.45)');
+  ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  // mata membelalak
+  ctx.beginPath(); ctx.arc(30, -18, 15, 0, Math.PI * 2); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke();
+  const lk = st.expr === 'shock' || st.expr === 'scared' ? 0 : 4; ctx.beginPath(); ctx.arc(32 + lk, -18, 7, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(8, -40); ctx.lineTo(50, -30); ctx.lineWidth = 7; ctx.stroke(); ctx.lineWidth = 3; // alis tebal
+  // mulut lebar + taring
+  const m = st.expr === 'talk' ? st.mouth : st.expr === 'angry' || st.expr === 'shock' ? .7 : .25;
+  ctx.beginPath(); ctx.moveTo(30, 30); ctx.lineTo(70, 26 + m * 4); ctx.lineTo(34, 36 + m * 16); ctx.closePath(); ctx.fillStyle = '#4A0E08'; ctx.fill(); ctx.stroke();
+  for (const [x, y, h] of [[44, 28, 14], [60, 27, 12]] as const) { ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(40, 34 + m * 12); ctx.lineTo(46, 20 + m * 10); ctx.lineTo(50, 34 + m * 12); ctx.closePath(); ctx.fillStyle = '#F7EBD0'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+  // anting & mahkota kecil (bila raja raksasa)
+  fp(ctx, 'M-14,-4 Q-34,-18 -40,6 Q-30,0 -26,14 Q-18,2 -14,-4Z', GOLD, 2.5);
+  if (L.crown) headwear(ctx, L);
+}
+
 const SKIRT_LONG = new Set(['dress', 'robe', 'ghost-dress', 'traditional']);
 const FEMALE_HAIR = new Set(['bun', 'hijab', 'wavy', 'long', 'ponytail']);
 
 /** Tokoh wayang kulit. Pakai mesin pose/ekspresi yang sama dengan tokoh flat. */
 export function drawWayang(ctx: Ctx, L: Look, st: CharState, rods = true) {
-  const A = armsOf(st); const face = FACE[L.skin ?? 'light'] ?? FACE.light;
+  // dalang menggerakkan wayang: melayang & terangguk saat berjalan, bergoyang pelan saat diam
+  const bob = st.walking ? -Math.abs(Math.sin(st.walkPhase * .5)) * (st.running ? 22 : 14) : 0;
+  const tilt = st.walking ? Math.sin(st.walkPhase * .5) * 2.5 + (st.running ? 6 : 2) : Math.sin(st.t * 1.1) * .8;
+  const big = L.giant ? 1.24 : 1;
+  ctx.save(); ctx.translate(0, 262 + bob); ctx.rotate(tilt * Math.PI / 180); ctx.scale(big, big); ctx.translate(0, -262);
+  try { wayang0(ctx, L, st, rods); } finally { ctx.restore(); }
+}
+const GIANT_FACE = '#A8341F';
+function wayang0(ctx: Ctx, L: Look, st: CharState, rods: boolean) {
+  const A = armsOf(st); const face = L.giant ? GIANT_FACE : FACE[L.skin ?? 'light'] ?? FACE.light;
   const long = SKIRT_LONG.has(L.outfit ?? '') || FEMALE_HAIR.has(L.hair ?? '');
-  const bare = L.crown || L.outfit === 'armor' || L.outfit === 'robe';
+  const bare = L.crown || L.giant || L.outfit === 'armor' || L.outfit === 'robe';
   const top = bare ? face : (L.outfit === 'labcoat' ? '#EFE6D2' : L.top ?? '#2D4F86');
   const kain = L.bottom ?? DEEP;
-  const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 40 : 26) : 0;
+  const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 30 : 12) : 0;
   const breathe = Math.sin(st.t * 2.2) * 2; const lean = A.lean + (L.hair === 'elder' ? 8 : 0);
   // tongkat tengah (gapit) di belakang tokoh
   if (rods) rod(ctx, 8, -420, 2, 262 + 600, 9);
@@ -177,7 +208,8 @@ export function drawWayang(ctx: Ctx, L: Look, st: CharState, rods = true) {
     }
     fp(ctx, 'M-50,-52 Q0,-62 52,-52 L52,-34 Q0,-44 -50,-34Z', GOLD, 3); // sabuk
     // kepala
-    withT(ctx, 6, -286 + breathe * .4, A.tilt * .6, (L.head ?? 1) * 1, () => head(ctx, L, st, face));
+    const nod = st.expr === 'talk' ? Math.sin(st.t * 4.2) * 3 * Math.min(1, st.mouth * 2 + .3) : 0;
+    withT(ctx, 6, -286 + breathe * .4, A.tilt * .6 + nod, (L.head ?? 1) * 1, () => L.giant ? giantHead(ctx, L, st) : head(ctx, L, st, face));
     // lengan depan
     arm(ctx, 12, -192 + breathe, A.r.e, A.r.h, A.r.type, face, bare ? null : top, rods);
     if (L.carry) carried(ctx, L.carry, st);
@@ -241,20 +273,36 @@ export function wayangTimes(S: { start: number; end: number; bg: string; set?: u
 export function wayangAlone(t: number, firstStart: number, lastEnd: number, duration: number) {
   return t < Math.max(.9, firstStart) || t > Math.min(duration - .9, Math.max(lastEnd - .2, duration - 1.6)) + .7;
 }
-export function wayangScene(ctx: Ctx, F: Frame, t: number, draw: (o: Ctx, layer: 1 | 2) => void, figures = true) {
+let dotPat: { key: number; p: CanvasPattern | null } = { key: 0, p: null };
+/** ubah benda (gaya lain / perabot) jadi kulit tatah: warna kulit tembus cahaya + lubang tatahan */
+function carve(dst: Ctx, src: any, W: number, H: number, u: number, fl: boolean) {
+  const c = off('cv', W, H); if (fl) (c as any).filter = 'sepia(.6) saturate(1.6) hue-rotate(-12deg) contrast(1.12)';
+  c.drawImage(src, 0, 0); (c as any).filter = 'none';
+  const sz = Math.max(8, Math.round(22 * u));
+  if (dotPat.key !== sz) { const tc: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(sz, sz) : Object.assign(document.createElement('canvas'), { width: sz, height: sz }); const g = tc.getContext('2d'); g.fillStyle = 'rgba(255,232,170,.75)'; g.beginPath(); g.arc(sz / 2, sz / 2, Math.max(1.2, sz * .13), 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(0, 0, Math.max(1, sz * .08), 0, Math.PI * 2); g.fill(); dotPat = { key: sz, p: c.createPattern(tc, 'repeat') }; }
+  c.globalCompositeOperation = 'source-atop'; if (dotPat.p) { c.fillStyle = dotPat.p; c.fillRect(0, 0, W, H); }
+  c.globalCompositeOperation = 'source-over'; dst.drawImage(c.canvas as any, 0, 0);
+}
+/** gambar satu adegan sebagai pertunjukan wayang. draw(o, n): 1 = latar, 2 = tokoh, 3 = benda belakang, 4 = benda depan */
+export function wayangScene(ctx: Ctx, F: Frame, t: number, draw: (o: Ctx, layer: 1 | 2 | 3 | 4 | 5) => void, figures = true) {
   const { W, H, u } = F; const fl = hasFilter(ctx);
   wayangScreen(ctx, F, t);
-  // latar → bayangan samar di kain (abu-abu, diperkeras, kabur)
+  // latar wayang (pohon, keraton, gunung berukir) → bayangan jauh di kain, sedikit kabur
   const b = off('bg', W, H); draw(b, 1);
-  b.globalCompositeOperation = 'saturation'; b.fillStyle = '#808080'; b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over';
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .58; if (fl) (ctx as any).filter = `contrast(1.7) brightness(1.08) blur(${3 * u}px)`;
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .78; if (fl) (ctx as any).filter = `blur(${1.6 * u}px) saturate(.85)`;
   ctx.drawImage(b.canvas as any, 0, 0); ctx.restore();
-  // tokoh & benda: bayangan jatuh di kain + kulit berwarna tembus cahaya
+  if (!F.v) simpingan(ctx, F, t);
   if (!figures) { wayangFront(ctx, F, t); return; }
-  const o = off('fg', W, H); draw(o, 2);
+  // benda belakang (diukir) → tokoh → benda depan (diukir)
+  const o = off('fg', W, H);
+  const l = off('ly', W, H); draw(l, 3); carve(o, l.canvas, W, H, u, fl);
+  draw(o, 2);
+  const l2 = off('ly', W, H); draw(l2, 4); carve(o, l2.canvas, W, H, u, fl);
+  // bayangan jatuh di kain + kulit berwarna tembus cahaya
   ctx.save(); ctx.shadowColor = 'rgba(25,8,0,.55)'; ctx.shadowBlur = 16 * u; ctx.shadowOffsetX = 12 * u + 20000; ctx.shadowOffsetY = 14 * u; ctx.drawImage(o.canvas as any, -20000, 0); ctx.restore();
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; if (fl) (ctx as any).filter = 'saturate(1.3) contrast(1.08)'; ctx.drawImage(o.canvas as any, 0, 0); ctx.restore();
   ctx.save(); ctx.globalAlpha = .4; ctx.drawImage(o.canvas as any, 0, 0); ctx.restore();
+  draw(ctx, 5); // cahaya & efek: langsung, tidak diukir
   wayangFront(ctx, F, t);
 }
 
@@ -298,4 +346,37 @@ export function wayangGunungan(ctx: Ctx, F: Frame, t: number, starts: number[], 
     const k = (t - (b - .42)) / .84; if (k < 0 || k > 1) continue;
     drawGunungan(ctx, W * (1.35 - 1.7 * k), base, big, -18 + 36 * k, t); return;
   }
+}
+
+// ===================================================================== simpingan & judul lakon
+/** deretan wayang tertancap di gedebog kiri & kanan kelir (layar horizontal) */
+const SIMP: [Look, number][] = [[{ ...PRESETS.warrior, giant: true }, 1.08], [{ ...PRESETS.king, giant: true }, 1], [{ ...PRESETS.warrior, giant: true, top: '#5A2A1A' }, .92], [{ ...PRESETS.king }, .82], [{ ...PRESETS.warrior }, .74]];
+let simpC: { key: string; c: any } | null = null;
+function simpingan(ctx: Ctx, F: Frame, t: number) {
+  const key = F.W + 'x' + F.H;
+  if (!simpC || simpC.key !== key) { // statis: digambar sekali lalu dipakai ulang
+    const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(F.W, F.H) : Object.assign(document.createElement('canvas'), { width: F.W, height: F.H }); const g = c.getContext('2d') as Ctx;
+    const st = (k: number): CharState => ({ pose: 'idle', prevPose: 'idle', poseK: 1, expr: 'neutral', look: [0, 0], blink: false, mouth: 0, walkPhase: 0, walking: false, running: false, t: 1.3 + k } as CharState);
+    const y = F.floor + 30 * F.u;
+    for (const sd of [-1, 1]) SIMP.forEach(([L, sc], k) => {
+      const x = sd < 0 ? (40 + k * 62) * F.u : F.W - (40 + k * 62) * F.u; const s = .62 * sc * F.u;
+      g.save(); g.translate(x, y - 262 * s); g.rotate(sd * (6 - k * 1.5) * Math.PI / 180); g.scale(-sd * s, s); drawWayang(g, L, st(k), true); g.restore();
+    });
+    simpC = { key, c };
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5 + .03 * flick(t); if (hasFilter(ctx)) (ctx as any).filter = `blur(${2 * F.u}px) brightness(.55) saturate(.5)`;
+  ctx.drawImage(simpC.c, 0, 0); ctx.restore();
+}
+/** judul lakon di pembukaan: pelat berukir di bawah gunungan */
+export function wayangTitle(ctx: Ctx, F: Frame, t: number, title: string | undefined, open0: number) {
+  if (!title) return; const a = Math.min(1, t / .5) * (1 - Math.max(0, Math.min(1, (t - open0 + .1) / .45))); if (a <= 0) return;
+  const { W, u } = F; const y = F.floor + (F.v ? 150 : 80) * u; const fs = (F.v ? 64 : 54) * u;
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `700 ${fs}px "Cinzel", "Cormorant Garamond", serif`; let w = ctx.measureText(title.toUpperCase()).width; const sc = Math.min(1, (W * .86) / w); if (sc < 1) { ctx.font = `700 ${fs * sc}px "Cinzel", "Cormorant Garamond", serif`; w *= sc; }
+  const pw = w + 120 * u, ph = fs * 1.9;
+  ctx.fillStyle = 'rgba(30,12,4,.88)'; ctx.strokeStyle = GOLD; ctx.lineWidth = 3 * u; ctx.beginPath();
+  ctx.moveTo(W / 2 - pw / 2, y); ctx.lineTo(W / 2 - pw / 2 + 30 * u, y - ph / 2); ctx.lineTo(W / 2 + pw / 2 - 30 * u, y - ph / 2); ctx.lineTo(W / 2 + pw / 2, y); ctx.lineTo(W / 2 + pw / 2 - 30 * u, y + ph / 2); ctx.lineTo(W / 2 - pw / 2 + 30 * u, y + ph / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.font = `500 ${fs * .36}px "Cormorant Garamond", serif`; ctx.fillStyle = 'rgba(246,226,180,.75)'; ctx.fillText('— L A K O N —', W / 2, y - ph * .3);
+  ctx.font = `700 ${fs * Math.min(1, sc)}px "Cinzel", "Cormorant Garamond", serif`; ctx.fillStyle = GOLD2; ctx.fillText(title.toUpperCase(), W / 2, y + ph * .1);
+  ctx.restore();
 }

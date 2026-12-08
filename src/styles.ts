@@ -253,11 +253,14 @@ export const STYLES: Record<StyleId, StyleDef> = {
     id: 'shadow-puppet', name: 'Wayang Bayangan', tagline: 'Wayang kulit berukir di layar kain bercahaya blencong', ready: true, subtitles: true,
     desc: 'Pertunjukan wayang kulit: tokoh berukir menghadap samping dengan tongkat, kulit berwarna tembus cahaya di kelir yang disinari lampu minyak, gunungan sebagai pembuka dan pergantian babak. Tokohnya memerankan isi naskah (berjalan, bekerja, bersedih, bergembira). Cocok untuk dongeng, legenda, cerita rakyat, kisah moral, sejarah.',
     subtitle: { font: '600 {s}px "Cormorant Garamond", "Cinzel", serif', size: 60, color: '#F6E2B4', stroke: '#1E0E09', strokeW: 0, box: 'rgba(22,10,4,.78)', boxRadius: 6, y: .9 },
-    promptRules: `- Video ini PERTUNJUKAN WAYANG KULIT: semua tokoh otomatis digambar sebagai wayang kulit (menghadap samping, bertongkat) di layar kain bercahaya lampu; latar tampil sebagai bayangan samar. Tidak ada teks layar selain subtitle.
-- Tetap pakai tokoh, pose, ekspresi, benda & latar seperti biasa (raja → king, prajurit → warrior, rakyat → villager, orang tua → elder, anak → kid, hantu/raksasa → ghost). Gerak tokoh jelas & besar: walk-in, point, cheer, shock, sad, pray.
+    promptRules: `- Video ini PERTUNJUKAN WAYANG KULIT: tokoh, latar dan benda punya gambar wayang sendiri (kulit berukir, menghadap samping, bertongkat) di kelir bercahaya blencong. Tidak ada teks layar selain subtitle.
+- Isi "title" (judul lakon, 2–6 kata) di tingkat atas JSON: tampil di pelat berukir saat gunungan pembuka.
+- Tokoh: raja → king (bermahkota), ksatria/prajurit → warrior, rakyat → villager, orang tua/pendeta → elder, putri/ibu → woman, anak → kid. Raksasa/buto/siluman/monster → tokoh "warrior" dengan "giant": true (muka merah, taring, rambut gimbal, lebih besar).
+- Gerak khas wayang (isi bila naskah menyebutnya): perang tanding → adegan diberi "duel": {"win": "left"|"right"} dengan tepat 2 tokoh saling berhadapan (yang kalah terlempar); terbang/melayang → tokoh "fly": true; ajian/kesaktian/mantra → tokoh "aji": true (sinar dari tangan). Tokoh bisa memegang "holds": "keris"|"spear"|"bow"|"mace"|"shield"|"scroll".
+- Benda berukir khusus wayang: horse, elephant, deer, tiger, garuda, bird, fish, snake, crown, keris, sword, bow, arrow, spear, mace, shield, scroll, book, coin, money, gift, tumpeng, lamp, torch, umbrella (payung), gong, mask, skull, cart (pedati), ship, fire, water (kendi), sun, moon, heart. Benda lain otomatis diubah jadi kulit berukir.
 - Satu kalimat satu adegan; maksimal 2 tokoh + 1–2 benda per adegan agar siluet terbaca.
-- Latar yang cocok: palace, temple, village, forest, mountain, river, sawah, battlefield, desert. Ganti latar saat babak/tempat berganti (gunungan otomatis melintas saat latar berganti).
-- Kamera pelan: "static" atau "dolly-in" untuk momen penting. Transisi "blur" (otomatis jadi pergantian ala dalang).`,
+- Latar wayang: palace (keraton), temple (candi), village (desa), forest (alas), forest-night, mountain, volcano, river, ocean, sawah, battlefield, desert, sky-day, sky-night, livingroom (rumah), office, market, city-day, masjid, graveyard, cave. Ganti latar saat babak/tempat berganti (gunungan otomatis melintas saat latar berganti).
+- Kamera pelan: "static" atau "dolly-in" untuk momen penting. Transisi "blur" (otomatis jadi pergantian ala dalang); "cut" bila adegan bersambung di tempat yang sama.`,
     sample: { orientation: 'vertical', duration: 4, style: 'shadow-puppet', scenes: [{ start: 0, end: 4, bg: 'palace', actors: [
       { kind: 'person', character: 'king', slot: 'left', pose: 'present', expr: 'talk' },
       { kind: 'person', character: 'warrior', slot: 'right', pose: 'pray', expr: 'neutral', flip: true }] }] } as any, sampleT: 2.4,

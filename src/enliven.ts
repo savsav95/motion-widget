@@ -12,6 +12,7 @@ import type { Plan, Scene, Actor, CameraMove, PropAnim, ExitName, WideSet, Stage
 import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
 import { matchProp } from './props';
+import { WAYANG_SYN } from './wayang-set';
 import { interactSfx, autoInteract } from './interact';
 import { emoteFor, EMOTE_EXPR } from './emote';
 import { PRESETS, type ExprName, type CharacterName, type Look } from './character';
@@ -161,7 +162,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut') autoChores(plan, r);
 
   // ---------- 2. latar luas berjalan antar ruang ----------
-  if (style !== 'whiteboard') {
+  if (style !== 'whiteboard' && plan.style !== 'shadow-puppet') { // wayang: babak berganti lewat gunungan
     for (let i = 0; i < S.length - 1; i++) {
       const sc = S[i]; const lead = firstPerson(sc);
       if (sc.set || sc.stage || sc.crowd || !lead || lead.chore || lead.shot === 'close' || r() > .5) continue;
@@ -262,7 +263,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
 
   // ---------- 7. adegan interaktif (jarum suntik ↔ lengan) ----------
   if (style === 'flat' || style === 'papercut' || style === 'whiteboard') autoInteractPlan(plan);
-  if (plan.style === 'shadow-puppet') for (const sc of plan.scenes) if (sc.crowd && sc.actors.filter(x => x.kind === 'person').length >= 2) sc.crowd = undefined; // wayang: siluet tetap terbaca
+  if (plan.style === 'shadow-puppet') enlivenWayang(plan);
   return plan;
 }
 const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
@@ -518,9 +519,10 @@ const NAME_STOP = new Set(('Dia Ia Mereka Kita Kami Saya Aku Anda Kamu Lalu Kemu
   'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember Rp Bersama Tiba Pertama Kedua Ketiga Dulu Dahulu Konon Menurut Sebab Meski Walau Walaupun Biasanya Sering Selalu ' +
   'Mari Ayo Coba Bayangkan Lihat Ternyata Rupanya Memang Hanya Cuma Masih Sudah Belum Pernah Mungkin Tentu Pasti Sebenarnya Misalnya Contohnya Sedangkan Selain Tanpa Bila Apabila Kau Engkau Beliau').split(' '));
 const NAME_RE = /\b(?:(?:Pak|Bu|Mas|Mbak|Kak|Bang|Om|Tante|Mbah|Bu\.|Pak\.)\s+)?[A-Z][a-z]{2,}\b/g;
-const ROLE_KEY: [RegExp, string][] = [[/\bsuami(nya)?\b/i, '@suami'], [/\bistri(nya)?\b/i, '@istri'], [/\b(ayah|bapak)(nya)?\b/i, '@ayah'], [/\b(ibu|mama|bunda)(nya)?\b(?!\s+[A-Z])/i, '@ibu'], [/\b(nenek)\b/i, '@nenek'], [/\b(kakek)\b/i, '@kakek'], [/\b(bos|atasan)\b/i, '@bos']];
+const ROLE_KEY: [RegExp, string][] = [[/\bsuami(nya)?\b/i, '@suami'], [/\bistri(nya)?\b/i, '@istri'], [/\b(ayah|bapak)(nya)?\b/i, '@ayah'], [/\b(ibu|mama|bunda)(nya)?\b(?!\s+[A-Z])/i, '@ibu'], [/\b(nenek)\b/i, '@nenek'], [/\b(kakek)\b/i, '@kakek'], [/\b(bos|atasan)\b/i, '@bos'], [/\b(raja|prabu|sang prabu|baginda)\b/i, '@raja'], [/\b(ratu|permaisuri|putri)\b/i, '@ratu']];
 const GROUP: Partial<Record<CharacterName, string>> = { man: 'm', youngman: 'm', businessman: 'm', king: 'm', warrior: 'm', woman: 'f', youngwoman: 'f', kid: 'c', toddler: 'c' };
-const ROLE_GROUP: Record<string, string> = { '@suami': 'm', '@ayah': 'm', '@kakek': 'm', '@istri': 'f', '@ibu': 'f', '@nenek': 'f' };
+const ROLE_CHAR: Record<string, CharacterName> = { '@raja': 'king' };
+const ROLE_GROUP: Record<string, string> = { '@raja': 'm', '@ratu': 'f', '@suami': 'm', '@ayah': 'm', '@kakek': 'm', '@istri': 'f', '@ibu': 'f', '@nenek': 'f' };
 const ALT_TOPS = ['#F28C8C', '#7CC6A4', '#F5B85C', '#B79CF2', '#6FB7E8', '#E89AC7'];
 function namesIn(tx: string): string[] {
   const out: { k: string; pos: number }[] = [];
@@ -551,7 +553,7 @@ function bindCast(plan: Plan) {
     const used = new Set<Actor>();
     for (const k of keys(sc)) {
       const free = ps.filter(a => !used.has(a) && !a.who); if (!free.length) break; const c0 = first.get(k), g = c0 ? GROUP[c0] : ROLE_GROUP[k];
-      const p = (c0 && free.find(a => a.character === c0)) || free.find(a => g && GROUP[a.character!] === g) || (!g && !c0 ? free[0] : undefined); if (!p) continue;
+      const p = (c0 && free.find(a => a.character === c0)) || (ROLE_CHAR[k] && free.find(a => a.character === ROLE_CHAR[k])) || free.find(a => g && GROUP[a.character!] === g) || (!g && !c0 ? free[0] : undefined); if (!p) continue;
       p.who = k; used.add(p); if (!first.has(k)) first.set(k, p.character!);
     }
     // potongan kalimat: tokoh lain yang tidak disebut tidak ikut tampil
@@ -895,4 +897,49 @@ function enlivenSilent(plan: Plan, r: R) {
   if (!S.some(sc => (sc as any).silent.card && (sc as any).silent.card !== 'none'))
     S.forEach((sc, i) => { const o: any = (sc as any).silent, tx = textOf(plan, sc); if (i % 3 === 1 || /!/.test(tx)) o.card = /!/.test(tx) ? 'shout' : /\b(berbagi|sahabat|senyum|bersama|terima kasih)/i.test(tx) ? 'tender' : 'narr'; });
   return plan;
+}
+
+// ===================== Wayang Bayangan: raksasa, perang tanding, terbang, ajian, benda berukir =====================
+const GIANT_RE = /\b(raksasa|buto|denawa|siluman|monster|rahwana|kumbakarna|cakil|rasaksa|angkara)/i;
+const DUEL_RE = /\b(bertarung|berperang|bertempur|perang tanding|berduel|berkelahi|beradu|bertanding|menyerang|melawan|menantang|bergulat)/i;
+const LOSE_RE = /\b(kalah|tumbang|terlempar|terpental|mundur|lari terbirit|tewas|binasa|dikalahkan)/i;
+const FLY_RE = /\b(terbang|melayang|mengangkasa|melesat ke (langit|udara)|ke angkasa)/i;
+const AJI_RE = /\b(ajian|aji |kesaktian|sakti|kekuatan gaib|mantra|petir|cahaya ajaib|bertapa|semedi)/i;
+const SKY = new Set(['sun', 'moon', 'cloud', 'garuda', 'bird']);
+function enlivenWayang(plan: Plan) {
+  const giants = new Set<CharacterName>();
+  for (const sc of plan.scenes) {
+    const tx = textOf(plan, sc); const ps = () => sc.actors.filter(x => x.kind === 'person');
+    if (sc.crowd && ps().length >= 2) sc.crowd = undefined; // siluet tetap terbaca
+    // raksasa: tokoh hantu/penjahat → buto; disebut tapi tak ada → ditambahkan berhadapan dengan tokoh lain
+    if (GIANT_RE.test(tx)) {
+      let g = ps().find(p => p.character === 'ghost') ?? ps().find(p => p.expr === 'angry') ?? (ps().length >= 2 ? ps()[ps().length - 1] : undefined);
+      if (!g && ps().length < 2) { const sd = ps()[0] && side(ps()[0].slot) === 'L' ? 'right' : ps()[0] ? 'left' : 'right'; g = { kind: 'person', character: 'warrior', slot: sd as any, pose: 'point', expr: 'angry', flip: sd === 'right' } as Actor; sc.actors.push(g); }
+      if (g) { if (g.character === 'ghost') g.character = 'warrior'; g.giant = true; giants.add(g.character!); if (!g.expr || g.expr === 'neutral') g.expr = 'angry'; }
+    } else for (const p of ps()) if (p.character === 'ghost' && giants.size) { p.character = 'warrior'; p.giant = true; }
+    // perang tanding: dua tokoh pertama beradu; raksasa yang kalah
+    const two = ps();
+    if (DUEL_RE.test(tx) && two.length >= 2 && !sc.interact && (sc.end - sc.start) >= 2.4) {
+      const [a, b] = two; const gA = !!a.giant, gB = !!b.giant; const loseA = gA && !gB ? true : gB && !gA ? false : LOSE_RE.test(tx) ? false : false;
+      const aLeft = side(a.slot) !== 'R' && (side(b.slot) === 'R' || a.slot < b.slot);
+      sc.duel = { win: (loseA ? !aLeft : aLeft) ? 'left' : 'right' };
+      for (const p of [a, b]) { p.chore = undefined; p.holds = p.holds ?? 'keris'; if (p.expr !== 'angry') p.expr = 'angry'; }
+      sc.actors = sc.actors.filter(x => x.kind === 'person' ? two.indexOf(x) < 2 : true);
+    } else {
+      const p0 = two.find(p => !p.giant) ?? two[0];
+      if (p0 && FLY_RE.test(tx)) { p0.fly = true; p0.chore = undefined; }
+      else if (p0 && AJI_RE.test(tx) && !p0.chore) p0.aji = true;
+    }
+    // benda khas wayang yang disebut di kalimat (kuda, gajah, keris, gunungan…)
+    const low = ' ' + tx.toLowerCase().replace(/[^a-z\s]/g, ' ') + ' ';
+    let props = sc.actors.filter(x => x.kind === 'prop').length;
+    for (const [w, nm] of Object.entries(WAYANG_SYN)) {
+      if (props >= 2) break; if (!low.includes(' ' + w.replace(/_/g, ' ') + ' ')) continue;
+      if (sc.actors.some(x => x.kind === 'prop' && x.name === nm) || sc.actors.some(x => x.holds === nm)) continue;
+      if (['money', 'water', 'heart', 'house', 'phone', 'mountain', 'tree', 'cloud', 'rock', 'flower'].includes(nm)) continue; // terlalu umum: biar Gemini yang memilih
+      const used = new Set(sc.actors.map(x => x.slot)); const sky = SKY.has(nm);
+      const slot = sky ? (used.has('top-right') ? 'top-left' : 'top-right') : !used.has('center') ? 'center' : !used.has('mid') ? 'mid' : undefined; if (!slot) continue;
+      sc.actors.push({ kind: 'prop', name: nm, slot: slot as any, anim: sky && (nm === 'garuda' || nm === 'bird') ? 'fly-rl' : 'pop' } as Actor); props++;
+    }
+  }
 }

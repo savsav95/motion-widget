@@ -1,0 +1,15 @@
+{ "orientation": "vertical", "duration": 26, "style": "shadow-puppet", "voOffset": 1.2, "music": "epic", "title": "Arjuna dan Raksasa Cakil",
+ "subtitles": [
+  { "start": 1.2, "end": 5.2, "text": "Raja memberi pusaka keris kepada Arjuna." },
+  { "start": 5.2, "end": 9.4, "text": "Arjuna terbang melintasi gunung menuju hutan larangan." },
+  { "start": 9.4, "end": 13.6, "text": "Di sana, raksasa Cakil menghadang dengan marah." },
+  { "start": 13.6, "end": 18.6, "text": "Arjuna dan raksasa itu bertarung, hingga raksasa terlempar kalah." },
+  { "start": 18.6, "end": 22.8, "text": "Dengan ajian sakti, Arjuna menghidupkan kembali mata air." }
+ ],
+ "scenes": [
+ { "start": 1.2, "end": 5.2, "text": "Raja memberi pusaka keris kepada Arjuna.", "bg": "palace", "actors": [ { "kind": "person", "character": "king", "slot": "left", "pose": "present", "expr": "talk" }, { "kind": "person", "character": "warrior", "slot": "right", "pose": "pray", "expr": "neutral", "flip": true }, { "kind": "prop", "name": "keris", "slot": "center", "anim": "pop" } ] },
+ { "start": 5.2, "end": 9.4, "text": "Arjuna terbang melintasi gunung menuju hutan larangan.", "bg": "mountain", "actors": [ { "kind": "person", "character": "warrior", "slot": "center", "pose": "point", "expr": "talk" } ] },
+ { "start": 9.4, "end": 13.6, "text": "Di sana, raksasa Cakil menghadang dengan marah.", "bg": "forest", "actors": [ { "kind": "person", "character": "warrior", "slot": "left", "pose": "shock", "expr": "shock" }, { "kind": "person", "character": "ghost", "slot": "right", "pose": "point", "expr": "angry", "flip": true } ] },
+ { "start": 13.6, "end": 18.6, "text": "Arjuna dan raksasa itu bertarung, hingga raksasa terlempar kalah.", "bg": "forest", "transitionOut": "cut", "actors": [ { "kind": "person", "character": "warrior", "slot": "left", "pose": "point", "expr": "angry" }, { "kind": "person", "character": "ghost", "slot": "right", "pose": "point", "expr": "angry", "flip": true } ] },
+ { "start": 18.6, "end": 22.8, "text": "Dengan ajian sakti, Arjuna menghidupkan kembali mata air.", "bg": "river", "actors": [ { "kind": "person", "character": "warrior", "slot": "left", "pose": "point", "expr": "talk" } ] }
+ ] }

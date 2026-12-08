@@ -18,7 +18,8 @@ import { BlueprintSpec, renderBlueprint, cleanBlueprint, blueprintCues } from '.
 import { DatavizSpec, renderDataviz, cleanDataviz, datavizCues } from './lemo/dataviz/index';
 import { SilentSpec, renderSilent, cleanSilent, silentCues } from './lemo/silent-film/index';
 import { UkiyoeSpec, renderUkiyoe, cleanUkiyoe, ukiyoeCues } from './lemo/ukiyoe/index';
-import { drawWayang, wayangScene, wayangGunungan, wayangAlone, wayangTimes } from './wayang';
+import { drawWayangSet, WAYANG_PROPS, wayangProp, drawWayangEmote, drawClash, drawAji } from './wayang-set';
+import { drawWayang, wayangScene, wayangGunungan, wayangAlone, wayangTimes, wayangTitle } from './wayang';
 import { GlassSpec, renderGlass, cleanGlass, glassCues } from './lemo/stained-glass/index';
 import { RisoSpec, renderRiso, cleanRiso, risoCues } from './lemo/risograph/index';
 import { InkSpec, renderInk, cleanInk, inkCues } from './lemo/ink-wash/index';
@@ -84,6 +85,7 @@ export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?
 export interface Actor {
   kind: 'person' | 'prop';
   /** person: nama tokoh preset */ character?: CharacterName;
+  /** wayang: raksasa (muka merah, taring), terbang, ajian (sinar dari tangan) */ giant?: boolean; fly?: boolean; aji?: boolean;
   /** person: ubah tampilan preset (warna baju, rambut, dll.) */ look?: Look;
   /** prop: nama benda */ name?: string;
   slot: SlotName; size?: number; enterAt?: number; exitAt?: number;
@@ -102,6 +104,7 @@ export interface WideSet { rooms: BgName[]; from: number; to: number; fromX?: nu
 export interface Scene {
   start: number; end: number; text?: string; bg: BgName; bgColor?: string; beats?: { t: number; color: string }[];
   actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
+  /** wayang: perang tanding dua tokoh pertama; win = sisi pemenang */ duel?: { win?: 'left' | 'right' };
   /** whiteboard: kata kunci tulisan tangan (1–3 kata) */ keyword?: string; keywordAt?: number;
   /** whiteboard: tarik panah dari area sebelumnya */ connect?: boolean;
   /** gaya Peta: isi peta adegan ini */ map?: MapSpec;
@@ -256,8 +259,8 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (chore === 'sleep' || chore === 'cry') {
     const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * flip * k, s * k);
     const sob = chore === 'cry' ? Math.abs(Math.sin(t * 7)) * 6 : 0;
-    drawSleep(ctx, CE(0), () => withT(ctx, 40, -205 - sob, -90, 1, () => drawBody(ctx, look, a.character ?? 'man', st)), chore === 'cry'); ctx.restore();
-    if (chore === 'cry') return;
+    if (LY(2)) drawSleep(ctx, CE(0), () => withT(ctx, 40, -205 - sob, -90, 1, () => drawBody(ctx, look, a.character ?? 'man', st)), chore === 'cry'); ctx.restore();
+    if (chore === 'cry' || !LY(RS.wayang ? 5 : 4)) return;
     // "Z z z" di dekat kepala yang berbaring
     const s2 = s * .8; ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x - flip * 290 * s * k, y - 205 * s * k + 330 * s2); ctx.scale(s2, s2); emoteOn(ctx, look, 'zzz', t, t - c0, flip); ctx.restore();
     return;
@@ -267,20 +270,52 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (bodyPose === 'jump') y -= Math.abs(Math.sin(t * 5.5)) * 110 * s;
   if (chore === 'jog') y -= Math.abs(Math.cos(t * 12)) * 16 * s;
   if (bodyPose === 'dance') { rot = Math.sin(t * 5) * 5; y -= Math.abs(Math.sin(t * 10)) * 18 * s; }
+  let ajiK = 0;
+  if (RS.wayang) { if (a.giant) look.giant = true; const m = wayangMotion(F, a, t, sc, x, s); x += m.dx; y += m.dy; rot += m.rot; if (m.flip) flip = m.flip; if (m.pose) { st.prevPose = st.pose; st.pose = m.pose; st.poseK = 1; st.walking = false; } if (a.aji) { ajiK = seg(t, t0 + .5, t0 + 1.1); if (ajiK > 0) { st.prevPose = st.pose; st.pose = 'point'; st.poseK = 1; } } }
   const seated = bodyPose === 'sit' || bodyPose === 'type' || bodyPose === 'remote' || bodyPose === 'eat' || bodyPose === 'write' || bodyPose === 'ride' || bodyPose === 'steer';
   ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK);
-  if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
+  if (seated) { if (LY(3)) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'back', t); ctx.restore(); } ctx.beginPath(); ctx.rect(x - 900 * s, -F.H, 1800 * s, y - 20 * s + F.H); ctx.clip(); }
   ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * flip, s);
-  if (chore) choreBack(ctx, chore, st, CE(seated ? 142 : 262));
-  drawBody(ctx, look, a.character ?? 'man', st);
-  if (chore) choreFront(ctx, chore, st, CE(seated ? 142 : 262));
-  if (a.holds && PROPS_ALL[a.holds] && !seated && !chore) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => propFn(a.holds!)(ctx, t, { progress: clamp(lt / 2) })); }
+  if (chore && LY(3)) choreBack(ctx, chore, st, CE(seated ? 142 : 262));
+  if (LY(2)) drawBody(ctx, look, a.character ?? 'man', st);
+  if (chore && LY(4)) choreFront(ctx, chore, st, CE(seated ? 142 : 262));
+  if (a.holds && hasProp(a.holds) && !seated && !chore && LY(4)) { let [hx, hy] = handPoint(st); if (RS.mode === 'stick') { hx *= .8; hy = hy + 40; } withT(ctx, hx, hy, 0, .32, () => propFn(a.holds!)(ctx, t, { progress: clamp(lt / 2) })); }
   ctx.restore();
-  if (seated) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
+  if (seated && LY(4)) { ctx.save(); ctx.translate(x, y - 262 * s); ctx.scale(s, s); drawSeat(ctx, bodyPose, 'front', t); ctx.restore(); }
+  if (ajiK > 0 && LY(5)) { const [hx, hy] = handPoint(st); drawAji(ctx, x + flip * (hx + 40) * s, y - 262 * s + hy * s, t, ajiK, s * .55); drawAjiBeam(ctx, x + flip * (hx + 40) * s, y - 262 * s + hy * s, flip, t, ajiK, s, F.W); }
   // efek ekspresi (tidak ikut dicerminkan supaya tanda ?/!/Z tetap terbaca)
   const em = emoteAt(a, t, sc);
-  if (em && !RS.cave && shot !== 'close' && !doorClip) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
-  if (doorClip) { if (dark > 0) { ctx.globalAlpha = dark * .92; ctx.fillStyle = RS.mode === 'whiteboard' ? (WBP.white ? '#3A3F4B' : '#0E1512') : '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
+  if (em && !RS.cave && shot !== 'close' && !doorClip && LY(RS.wayang ? 5 : 4)) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
+  if (doorClip) { if (dark > 0 && LY(2)) { ctx.globalAlpha = dark * .92; ctx.fillStyle = RS.mode === 'whiteboard' ? (WBP.white ? '#3A3F4B' : '#0E1512') : '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
+}
+// ---- gerak khusus wayang: perang tanding, terbang
+const DUEL_P = 1.25;
+export function duelInfo(sc: Scene) { const ps = sc.actors.filter(q => q.kind === 'person'); if (!sc.duel || ps.length < 2) return null; const d = sc.end - sc.start; return { ps, f0: sc.start + .35, f1: sc.start + Math.max(1.4, d * .68) }; }
+/** saat-saat beradu senjata (untuk SFX) */
+export function duelHits(sc: Scene): number[] { const D = duelInfo(sc); if (!D) return []; const out: number[] = []; for (let c = D.f0 + DUEL_P / 2; c < D.f1; c += DUEL_P) out.push(c); return out; }
+function wayangMotion(F: Frame, a: Actor, t: number, sc: Scene, x: number, s: number) {
+  const r = { dx: 0, dy: 0, rot: 0, pose: undefined as PoseName | undefined, flip: 0 };
+  const D = duelInfo(sc); const i = D ? D.ps.indexOf(a) : -1;
+  if (D && i >= 0 && i < 2) {
+    const ox = slotPos(F, D.ps[1 - i].slot, 'person')[0]; const dir = Math.sign(ox - x) || (i ? -1 : 1); r.flip = dir;
+    const loser = (x < ox) !== ((sc.duel!.win ?? 'left') === 'left');
+    if (t >= D.f0 && t < D.f1) { const k = ((t - D.f0) % DUEL_P) / DUEL_P; const l = k < .5 ? easeIO(k / .5) : 1 - easeIO((k - .5) / .5); r.dx = dir * Math.max(0, Math.abs(ox - x) / 2 - 200 * s) * l; r.rot = dir * l * 9; r.pose = l > .25 ? 'point' : 'present'; }
+    else if (t >= D.f1) { const k = seg(t, D.f1, D.f1 + 1.1); if (loser) { r.dx = -dir * easeOut(k) * F.W * .6; r.dy = -Math.sin(Math.PI * k) * F.H * .2; r.rot = -dir * 220 * easeIO(k); r.pose = 'shock'; } else r.pose = k > .3 ? 'cheer' : 'point'; }
+  }
+  if (a.fly) { const t0 = a.enterAt ?? sc.start; const k = easeOut(seg(t, t0 + .2, t0 + 1.4)); r.dy -= k * (F.H * .13 + Math.sin(t * 2.2) * 14 * F.u); r.rot += k * (a.flip ? -1 : 1) * 16; r.dx += k * Math.sin(t * .9) * 40 * F.u; if (k > .1) r.pose = r.pose ?? 'point'; }
+  return r;
+}
+/** titik beradu senjata, digambar di atas tokoh */
+function drawDuelClash(ctx: Ctx, F: Frame, sc: Scene, t: number) {
+  const D = duelInfo(sc); if (!D || t < D.f0 || t >= D.f1) return; const k = ((t - D.f0) % DUEL_P) / DUEL_P;
+  const [x0, y0] = slotPos(F, D.ps[0].slot, 'person'), [x1] = slotPos(F, D.ps[1].slot, 'person'); const s = (F.v ? 1.1 : 1) * F.u;
+  drawClash(ctx, (x0 + x1) / 2, y0 - 420 * s, seg(k, .36, .7), s);
+}
+function drawAjiBeam(ctx: Ctx, x: number, y: number, dir: number, t: number, k: number, s: number, W: number) {
+  const len = W * .9 * easeOut(seg(k, .2, 1)); if (len <= 0) return; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) { const w = (26 - i * 8) * s * (1 + .15 * Math.sin(t * 20 + i)); ctx.strokeStyle = i ? `rgba(255,236,170,${.5 + i * .2})` : 'rgba(255,170,60,.45)'; ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); for (let j = 1; j <= 12; j++) ctx.lineTo(x + dir * len * j / 12, y + Math.sin(t * 14 + j * 1.3 + i) * 8 * s * (i ? 1 : 2)); ctx.stroke(); }
+  ctx.restore();
 }
 /** efek ekspresi yang aktif pada waktu t: [nama, waktu mulai] */
 function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefined {
@@ -288,9 +323,12 @@ function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefine
   for (const e of (a.events ?? []).slice().sort((p, q) => p.t - q.t)) { if (e.t > t) break; if (e.emote) { em = e.emote === 'none' ? undefined : e.emote; t0 = e.t; } }
   return em && t >= t0 ? [em, t0] : undefined;
 }
+/** lapisan gambar yang aktif (wayang: 1 latar, 2 tokoh, 3 benda belakang, 4 benda depan; 0 = semua) */
+const LY = (n: number) => RS.layer === 0 || RS.layer === n;
 function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number, dir = 1) {
   if (RS.mode === 'whiteboard') { if (look.baby) { drawChalkEmote(ctx, em, t, u, -100, 30, dir); return; } const hs = look.head ?? 1, hy = -330 - (hs - 1) * 92; drawChalkEmote(ctx, em, t, u, hy - 90 * hs, hy, dir); return; }
   if (RS.mode === 'stick') { if (look.baby) { drawEmote(ctx, em, t, u, -190, -50); return; } const hs = look.head ? 1.35 : 1, hy = -300 - (hs - 1) * 60; drawEmote(ctx, em, t, u, hy - 110 * hs, hy); return; }
+  if (RS.wayang) { const hs = look.head ?? 1; drawWayangEmote(ctx, em, t, u, look.baby ? -200 : -330 - (hs - 1) * 80, look.baby ? -60 : -290, dir); return; }
   if (look.baby) { drawEmote(ctx, em, t, u, -260, -70); return; }
   const hs = look.head ?? 1, hy = -330 - (hs - 1) * 110; drawEmote(ctx, em, t, u, hy - 140 * hs, hy);
 }
@@ -352,7 +390,7 @@ function drawFace(ctx: Ctx, t: number, ph: number) {
 }
 function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const dur = sc.end - t0; const progress = clamp(lt / Math.max(.5, dur));
-  const anim = (a.anim ?? 'none') as string; const fn = PROPS_ALL[a.name ?? ''] ? propFn(a.name!) : undefined; if (!fn) return;
+  const anim = (a.anim ?? 'none') as string; const fn = hasProp(a.name) ? propFn(a.name!) : undefined; if (!fn) return;
   let [x, y] = slotPos(F, a.slot, 'prop');
   let s = (a.size ?? 1) * F.u * (PROP_SIZE[a.name ?? ''] ?? .9), rot = a.rotate ?? 0, sx = a.flip ? -1 : 1, sy = 1, alpha = 1;
   switch (anim) {
@@ -470,15 +508,15 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 }
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation);
-  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.layer !== 1) drawInteract(ctx, F, sc, t); return; }
+  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  if (RS.layer !== 2) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore(); }
+  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore(); }
   if (RS.layer === 1) return;
   ctx.save(); applyCam(ctx, F, cam, 1);
-  if (sc.stage2) drawStage(ctx, F, sc.stage2, t);
-  if (sc.stage) drawStage(ctx, F, sc.stage, t);
-  if (sc.crowd) drawCrowd(ctx, F, sc, t);
+  if (sc.stage2 && LY(3)) drawStage(ctx, F, sc.stage2, t);
+  if (sc.stage && LY(3)) drawStage(ctx, F, sc.stage, t);
+  if (sc.crowd && LY(2)) drawCrowd(ctx, F, sc, t);
   const bubble = (a: Actor) => (a.name === 'thought' || a.name === 'speech') ? 2 : a.kind === 'person' ? 1 : 0;
   const ordered = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => bubble(p.a) - bubble(q.a) || p.i - q.i).map(p => p.a);
   const wbMode = RS.mode === 'whiteboard'; let pen: [number, number] | null = null; let auto = 0;
@@ -500,12 +538,13 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
         continue;
       }
     }
-    if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else drawProp(ctx, F, a, t, sc);
+    if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else if (LY(bubble(a) ? 4 : 3)) drawProp(ctx, F, a, t, sc);
   }
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
-  if (sc.fg === 'desk' || sc.fg === 'counter') FG[sc.fg](ctx, F, t);
+  if ((sc.fg === 'desk' || sc.fg === 'counter') && LY(4)) FG[sc.fg](ctx, F, t);
+  if (sc.duel && RS.wayang && LY(5)) drawDuelClash(ctx, F, sc, t);
   ctx.restore();
-  if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter') { ctx.save(); applyCam(ctx, F, cam, 1.6); RS.bg = true; try { FG[sc.fg]?.(ctx, F, t); } finally { RS.bg = false; } ctx.restore(); }
+  if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter' && LY(4)) { ctx.save(); applyCam(ctx, F, cam, 1.6); RS.bg = true; try { FG[sc.fg]?.(ctx, F, t); } finally { RS.bg = false; } ctx.restore(); }
 }
 
 /** latar luas: ruang-ruang berjejer; kamera bergeser dari ruang from → to */
@@ -514,9 +553,9 @@ function drawWideBg(ctx: Ctx, F: Frame, sc: Scene, t: number, col?: string) {
   for (let k = 0; k < S.rooms.length; k++) {
     const off = (k - px) * F.W; if (Math.abs(off) > F.W * 1.6) continue;
     ctx.save(); ctx.translate(off, 0); ctx.beginPath(); ctx.rect(k === 0 ? -F.W * 2 : 0, -F.H * 2, (k === 0 ? F.W * 2 : 0) + (k === S.rooms.length - 1 ? F.W * 3 : F.W), F.H * 5); ctx.clip();
-    (BG[S.rooms[k]] ?? BG.plain)(ctx, F, t, k === S.to ? col : undefined); ctx.restore();
+    if (RS.wayang) drawWayangSet(ctx, F, S.rooms[k], t); else (BG[S.rooms[k]] ?? BG.plain)(ctx, F, t, k === S.to ? col : undefined); ctx.restore();
   }
-  for (let k = 1; k < S.rooms.length; k++) { const off = (k - px) * F.W; if (Math.abs(off - F.W / 2) > F.W) continue; ctx.save(); ctx.translate(off, 0); seamDivider(ctx, F, !!S.outdoor, t, k); ctx.restore(); }
+  if (!RS.wayang) for (let k = 1; k < S.rooms.length; k++) { const off = (k - px) * F.W; if (Math.abs(off - F.W / 2) > F.W) continue; ctx.save(); ctx.translate(off, 0); seamDivider(ctx, F, !!S.outdoor, t, k); ctx.restore(); }
 }
 /** sambungan antar ruang: dinding berpintu (dalam ruang) atau pohon/tiang (luar ruang) */
 function seamDivider(ctx: Ctx, F: Frame, outdoor: boolean, t: number, k: number) {
@@ -532,7 +571,8 @@ function fl_(ctx: Ctx, x: number, y: number) { line(ctx, `M${x},${y} L${-x},${y}
 /** pintu realistis (gaya flat, rumah & toko): ukuran, posisi gagang, waktu buka/tutup */
 function realDoor(st: StageSpec) { return (RS.mode === 'flat' || RS.mode === 'whiteboard') && (st.kind === 'house' || st.kind === 'store'); }
 /** benda: versi ikon sketchnote di gaya whiteboard bila ada */
-function propFn(name: string) { return (RS.mode === 'whiteboard' && (WB_PROPS[name] || WB_HOME[name])) || PROPS_ALL[name]; }
+function propFn(name: string) { return (RS.wayang && WAYANG_PROPS[name]) || (RS.mode === 'whiteboard' && (WB_PROPS[name] || WB_HOME[name])) || PROPS_ALL[name]; }
+const hasProp = (name?: string) => !!name && (!!PROPS_ALL[name] || (RS.wayang && !!WAYANG_PROPS[name]));
 function doorGeom(F: Frame, st: StageSpec) { const [x, y] = stageDoor(F, st); const k = F.u * (st.small ? .8 : 1); const w = (st.kind === 'store' ? 290 : 260) * k, h = 560 * k; const hand = st.side === 'left' ? 1 : -1; return { x, y, w, h, hand, hx: x + hand * w * .32 }; }
 function doorState(st: StageSpec, t: number) {
   if (st.enterAt == null) return { open: 0, handle: 0 }; const u = t - st.enterAt;
@@ -766,6 +806,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   ctx.restore();
   if (RS.mode === 'paper' && !RS.wayang) paperTexture(ctx, F);
   if (RS.wayang) wayangGunungan(ctx, F, t, wayangTimes(S, plan.duration).starts, S[0]?.start ?? 0, S[S.length - 1]?.end ?? plan.duration, plan.duration);
+  if (RS.wayang) wayangTitle(ctx, F, t, plan.title, wayangTimes(S, plan.duration).open0);
   const cover = (kind: TransitionName, k: number) => {
     if (k <= 0) return;
     if (kind === 'cover-cloud') { cloud(ctx, lerp(F.W * 1.6, F.W * .65, k), lerp(F.H * 1.2, F.H * .52, k), lerp(2, 8, k) * F.u); cloud(ctx, lerp(-F.W * .6, F.W * .3, k), lerp(-F.H * .1, F.H * .45, k), lerp(2, 8, k) * F.u); }
@@ -797,14 +838,14 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), engrave: __ALL_STYLES__ ? cleanEngrave(s.engrave) : undefined, stickx: __ALL_STYLES__ ? cleanStickEx(s.stickx) : undefined, ascii: cleanAscii(s.ascii), scratch: __ALL_STYLES__ ? cleanScratch(s.scratch) : undefined, silk: __ALL_STYLES__ ? cleanSilk(s.silk) : undefined, pictogram: __ALL_STYLES__ ? cleanPicto(s.pictogram) : undefined, spy: __ALL_STYLES__ ? cleanSpy(s.spy) : undefined, oneline: __ALL_STYLES__ ? cleanOneLine(s.oneline) : undefined, gilded: cleanGilded(s.gilded), silhouette: __ALL_STYLES__ ? cleanSilhouette(s.silhouette) : undefined, impasto: __ALL_STYLES__ ? cleanImpasto(s.impasto) : undefined, scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, sketch: __ALL_STYLES__ ? cleanSketch(s.sketch) : undefined, cel: __ALL_STYLES__ ? cleanCel(s.cel) : undefined, deco: __ALL_STYLES__ ? cleanDeco(s.deco) : undefined, paperRed: __ALL_STYLES__ ? cleanPaperRed(s.paperRed) : undefined, crayon: __ALL_STYLES__ ? cleanCrayon(s.crayon) : undefined, rubber: __ALL_STYLES__ ? cleanRubber(s.rubber) : undefined, woodcut: __ALL_STYLES__ ? cleanWoodcut(s.woodcut) : undefined, ink: cleanInk(s.ink), riso: __ALL_STYLES__ ? cleanRiso(s.riso) : undefined, glass: __ALL_STYLES__ ? cleanGlass(s.glass) : undefined, ukiyoe: __ALL_STYLES__ ? cleanUkiyoe(s.ukiyoe) : undefined, silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: __ALL_STYLES__ ? cleanBlueprint(s.blueprint) : undefined, neon: __ALL_STYLES__ ? cleanNeon(s.neon) : undefined, watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, duel: s.duel ? { win: s.duel.win === 'right' ? 'right' : 'left' } : undefined, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), engrave: __ALL_STYLES__ ? cleanEngrave(s.engrave) : undefined, stickx: __ALL_STYLES__ ? cleanStickEx(s.stickx) : undefined, ascii: cleanAscii(s.ascii), scratch: __ALL_STYLES__ ? cleanScratch(s.scratch) : undefined, silk: __ALL_STYLES__ ? cleanSilk(s.silk) : undefined, pictogram: __ALL_STYLES__ ? cleanPicto(s.pictogram) : undefined, spy: __ALL_STYLES__ ? cleanSpy(s.spy) : undefined, oneline: __ALL_STYLES__ ? cleanOneLine(s.oneline) : undefined, gilded: cleanGilded(s.gilded), silhouette: __ALL_STYLES__ ? cleanSilhouette(s.silhouette) : undefined, impasto: __ALL_STYLES__ ? cleanImpasto(s.impasto) : undefined, scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, sketch: __ALL_STYLES__ ? cleanSketch(s.sketch) : undefined, cel: __ALL_STYLES__ ? cleanCel(s.cel) : undefined, deco: __ALL_STYLES__ ? cleanDeco(s.deco) : undefined, paperRed: __ALL_STYLES__ ? cleanPaperRed(s.paperRed) : undefined, crayon: __ALL_STYLES__ ? cleanCrayon(s.crayon) : undefined, rubber: __ALL_STYLES__ ? cleanRubber(s.rubber) : undefined, woodcut: __ALL_STYLES__ ? cleanWoodcut(s.woodcut) : undefined, ink: cleanInk(s.ink), riso: __ALL_STYLES__ ? cleanRiso(s.riso) : undefined, glass: __ALL_STYLES__ ? cleanGlass(s.glass) : undefined, ukiyoe: __ALL_STYLES__ ? cleanUkiyoe(s.ukiyoe) : undefined, silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: __ALL_STYLES__ ? cleanBlueprint(s.blueprint) : undefined, neon: __ALL_STYLES__ ? cleanNeon(s.neon) : undefined, watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
       const act: Actor = { ...a, kind, slot: pick(SLOTS, a.slot, kind === 'person' ? 'center' : 'mid', 'slot'), size: clamp(+(a.size ?? 1) || 1, .3, 2.5) };
       if (a.enterAt != null) act.enterAt = +a.enterAt; if (a.exitAt != null) act.exitAt = +a.exitAt;
       if (kind === 'prop') {
-        const nm = matchProp(a.name); if (!nm || nm === 'question') { if (nm !== 'question') w.push(`benda "${a.name}" tidak dikenal → dilewati`); continue; }
+        const nm = (plan.style === 'shadow-puppet' && wayangProp(a.name)) || matchProp(a.name); if (!nm || nm === 'question') { if (nm !== 'question') w.push(`benda "${a.name}" tidak dikenal → dilewati`); continue; }
         act.name = nm; act.anim = pick(PROP_ANIMS, a.anim ?? 'none', 'none', 'anim'); const ins = matchProp(a.inside); act.inside = ins && ins !== 'question' ? ins : undefined;
         if ((nm === 'thought' || nm === 'speech') && !act.inside) continue; // gelembung kosong tidak perlu
         if (a.exit) act.exit = a.exit;
@@ -813,9 +854,10 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
         act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character');
         if (plan.style && !['flat', 'whiteboard', 'stickman', 'papercut', 'shadow-puppet'].includes(plan.style)) act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
         act.emote = (EMOTES as readonly string[]).includes(a.emote) ? a.emote : undefined; if (a.emoteAt != null && isFinite(+a.emoteAt)) act.emoteAt = +a.emoteAt;
+        if (a.giant) act.giant = true; if (a.fly) act.fly = true; if (a.aji) act.aji = true;
         act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.chore = (CHORES as readonly string[]).includes(a.chore) ? a.chore : undefined; if (act.chore && a.choreAt != null && isFinite(+a.choreAt)) act.choreAt = +a.choreAt; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
-        if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) { const h = matchProp(a.holds); act.holds = h && h !== 'question' ? h : undefined; }
+        if (a.gaze) act.gaze = pick(LOOKS, a.gaze, 'center', 'gaze'); if (a.holds) { const h = (plan.style === 'shadow-puppet' && wayangProp(a.holds)) || matchProp(a.holds); act.holds = h && h !== 'question' ? h : undefined; }
         act.events = (Array.isArray(a.events) ? a.events : []).map((e: any) => ({ t: +e.t, pose: e.pose ? pick(POSES, e.pose, 'idle', 'pose') : undefined, expr: e.expr ? pick(EXPRESSIONS, e.expr, 'neutral', 'expr') : undefined, look: e.look ? pick(LOOKS, e.look, 'center', 'look') : undefined, emote: e.emote === 'none' || (EMOTES as readonly string[]).includes(e.emote) ? e.emote : undefined }));
       }
       if (typeof a.label === 'string' && a.label.trim()) act.label = a.label.trim().slice(0, 22);
@@ -839,6 +881,12 @@ export function autoSfx(plan: Plan): SfxEvent[] {
     const W = wayangTimes(plan.scenes, plan.duration);
     out.push({ t: .05, name: 'gong', gain: .75 }, { t: W.open0 - .12, name: 'keprak', gain: .7 }, { t: W.close0 + .55, name: 'gong', gain: .7 });
     for (const b of W.starts) out.push({ t: b - .5, name: 'keprak', gain: .65 });
+    for (const sc of plan.scenes) {
+      // perang tanding: keprak + pukulan tiap beradu, desing saat yang kalah terlempar
+      const hs = duelHits(sc); for (const h of hs) out.push({ t: h - .05, name: 'hit', gain: .7 }, { t: h - .02, name: 'keprak', gain: .55 });
+      const D = duelInfo(sc); if (D) out.push({ t: D.f1 + .05, name: 'whoosh', gain: .7 }, { t: D.f1 + .9, name: 'drop', gain: .6 });
+      for (const a of sc.actors) { const t0 = a.enterAt ?? sc.start; if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
+    }
   }
   if (plan.style === 'watercolor') return watercolorCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'paper' ? .7 : .6 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'neon') return neonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
