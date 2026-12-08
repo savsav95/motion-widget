@@ -622,16 +622,18 @@ for (const [id, txt] of Object.entries(EXTRA)) STYLES[id as StyleId].promptRules
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
 /** kelompok di menu pilih gaya (gaya yang belum masuk kelompok tampil di "Lainnya") */
 export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
-  { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'caveman', 'papercut', 'rubber-hose', 'scifi-toon', 'silhouette-rhythm'] },
-  { name: 'Gambar Tangan & Kertas', ids: ['whiteboard', 'watercolor', 'blueprint', 'risograph', 'crayon-book', 'urban-sketch', 'one-line', 'silkscreen-poster'] },
-  { name: 'Penjelasan, Data & Peta', ids: ['editorial', 'kinetic', 'dataviz', 'map', 'pictogram-motion', 'stick-explainer'] },
-  { name: 'Seni Klasik Dunia', ids: ['ukiyoe', 'ink-wash', 'woodcut', 'shadow-puppet', 'stained-glass', 'papercut-red', 'impasto', 'gilded-illumination', 'engraving'] },
-  { name: 'Retro, Game & Malam', ids: ['pixel-rpg', 'silent-film', 'neon', 'art-deco', 'cel-anime-80s', 'spy-titles', 'scratch-film', 'ascii-crt'] },
+  { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'papercut', 'caveman'] },
+  { name: 'Edukasi, Data & Peta', ids: ['whiteboard', 'editorial', 'dataviz', 'map', 'kinetic'] },
+  { name: 'Seni & Suasana', ids: ['shadow-puppet', 'watercolor', 'ink-wash', 'gilded-illumination'] },
+  { name: 'Retro & Game', ids: ['silent-film', 'pixel-rpg', 'ascii-crt'] },
 ];
+/** gaya yang disembunyikan dari menu (gambarnya potongan film contoh, jarang cocok dengan naskah). Kodenya tetap ada; untuk memunculkan lagi: hapus dari sini, kembalikan ke STYLE_GROUPS, build dengan --define:__ALL_STYLES__=true */
+export const HIDDEN_STYLES = new Set<string>(['neon', 'blueprint', 'ukiyoe', 'stained-glass', 'risograph', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'stick-explainer', 'engraving']);
+export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
   const used = new Set(STYLE_GROUPS.flatMap(g => g.ids));
   const out = STYLE_GROUPS.map(g => ({ name: g.name, items: g.ids.filter(id => (STYLE_IDS as readonly string[]).includes(id)).map(id => STYLES[id as StyleId]) })).filter(g => g.items.length);
-  const rest = STYLE_LIST.filter(d => !used.has(d.id)); if (rest.length) out.push({ name: 'Lainnya', items: rest });
+  const rest = STYLE_LIST.filter(d => !used.has(d.id) && !HIDDEN_STYLES.has(d.id)); if (rest.length) out.push({ name: 'Lainnya', items: rest });
   return out;
 }
 

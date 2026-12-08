@@ -8,7 +8,7 @@ import {
   Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
   SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
 } from './motionlib';
-import { STYLES, STYLE_IDS, StyleId, buildSubtitles } from './styles';
+import { STYLES, STYLE_IDS, VISIBLE_STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
@@ -137,13 +137,13 @@ const FIT_USE: Record<StyleId, string> = {
   'engraving': "alam, hewan, serangga, laut, sains, ensiklopedia, museum, ketelitian, kerajinan tangan, proses yang sabar",
   'pixel-rpg': 'cerita perjalanan/petualangan, motivasi, pengembangan diri, nostalgia, gaming, tips bertahap, kisah perjuangan',
 };
-const STYLE_FIT = STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
+const STYLE_FIT = VISIBLE_STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
 
 export interface StyleFit { level: 'ok' | 'weak'; reason: string; suggest: StyleId[]; }
 /** rapikan "fit" dari model */
 export function cleanFit(f: any, style: StyleId): StyleFit {
   const level = f?.level === 'weak' ? 'weak' : 'ok';
-  const suggest = (Array.isArray(f?.suggest) ? f.suggest : []).filter((x: any) => (STYLE_IDS as readonly string[]).includes(x) && x !== style).slice(0, 2) as StyleId[];
+  const suggest = (Array.isArray(f?.suggest) ? f.suggest : []).filter((x: any) => (VISIBLE_STYLE_IDS as readonly string[]).includes(x) && x !== style).slice(0, 2) as StyleId[];
   return { level: level === 'weak' && suggest.length ? 'weak' : 'ok', reason: typeof f?.reason === 'string' ? f.reason.slice(0, 200) : '', suggest };
 }
 
@@ -236,7 +236,7 @@ Gaya yang dipilih pengguna: ${STYLES[style]?.name ?? style}. Nilai apakah isi na
 ${STYLE_FIT}
 - "level": "ok" bila gaya cocok atau masih bisa digambarkan dengan wajar; "weak" bila isi naskah sulit/dipaksakan di gaya ini (mis. motivasi di Peta Sejarah, tips keuangan modern di Manusia Purba).
 - "reason": 1 kalimat singkat bahasa Indonesia sederhana untuk pengguna.
-- "suggest": 1–2 id gaya lain yang lebih cocok (hanya bila "weak"), dari: ${STYLE_IDS.filter(x => x !== style).join(', ')}.
+- "suggest": 1–2 id gaya lain yang lebih cocok (hanya bila "weak"), dari: ${VISIBLE_STYLE_IDS.filter(x => x !== style).join(', ')}.
 Walau "weak", TETAP buat rencana adegan sebaik mungkin di gaya yang dipilih.
 
 ## FORMAT KELUARAN (JSON saja, tanpa penjelasan)
