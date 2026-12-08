@@ -361,8 +361,10 @@ const hasFilter = (ctx: Ctx) => typeof (ctx as any).filter === 'string';
 
 /** gambar satu adegan sebagai pertunjukan wayang. draw(o, 1) = latar saja, draw(o, 2) = tokoh & benda saja */
 /** waktu gunungan: pergantian babak (latar berganti), pembuka, penutup */
-export function wayangTimes(S: { start: number; end: number; bg: string; set?: unknown; transitionOut?: string }[], duration: number) {
-  const starts = S.slice(1).filter((q, k) => (S[k].transitionOut ?? 'blur') !== 'cut' && (q.bg !== S[k].bg || !!q.set !== !!S[k].set)).map(q => q.start);
+export function wayangTimes(S: { start: number; end: number; bg: string; set?: unknown; transitionOut?: string; actors?: { pk?: string; kind: string }[]; duel?: unknown }[], duration: number) {
+  // babak baru: latar berganti, masuk goro-goro (punakawan muncul), atau masuk perang
+  const pk = (q: typeof S[number]) => !!q.actors?.some(a => a.pk);
+  const starts = S.slice(1).filter((q, k) => (S[k].transitionOut ?? 'blur') !== 'cut' && (q.bg !== S[k].bg || !!q.set !== !!S[k].set || (pk(q) && !pk(S[k])) || (!!q.duel && !S[k].duel))).map(q => q.start);
   const first = S[0]?.start ?? 0, last = S[S.length - 1]?.end ?? duration;
   return { starts, open0: Math.max(.9, first), close0: Math.min(duration - .9, Math.max(last - .2, duration - 1.6)) };
 }

@@ -890,18 +890,25 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
 }
 
 /** SFX otomatis dari isi Plan */
+/** SFX gerak wayang: perang tanding, memanah, ajian, terbang. only = hanya adegan/tokoh ini (dipakai enliven untuk gerak yang baru ditambahkan) */
+export function wayangActSfx(plan: Plan, only?: Set<Scene | Actor>): SfxEvent[] {
+  const out: SfxEvent[] = [];
+  for (const sc of plan.scenes) {
+    if (!only || only.has(sc)) { // perang tanding: keprak + pukulan tiap beradu, desing saat yang kalah terlempar
+      for (const h of duelHits(sc)) out.push({ t: h - .05, name: 'hit', gain: .7 }, { t: h - .02, name: 'keprak', gain: .55 });
+      const D = duelInfo(sc); if (D) out.push({ t: D.f1 + .05, name: 'whoosh', gain: .7 }, { t: D.f1 + .9, name: 'drop', gain: .6 });
+    }
+    for (const a of sc.actors) { if (only && !only.has(a)) continue; const t0 = a.enterAt ?? sc.start; if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.shoot) for (const c of shotTimes(sc, a)) out.push({ t: c, name: 'whoosh', gain: .55 }, { t: c + .55, name: 'hit', gain: .4 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
+  }
+  return out;
+}
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];
   if (plan.style === 'shadow-puppet') { // gong pembuka & penutup, keprak dalang saat gunungan melintas
     const W = wayangTimes(plan.scenes, plan.duration);
     out.push({ t: .05, name: 'gong', gain: .75 }, { t: W.open0 - .12, name: 'keprak', gain: .7 }, { t: W.close0 + .55, name: 'gong', gain: .7 });
     for (const b of W.starts) out.push({ t: b - .5, name: 'keprak', gain: .65 });
-    for (const sc of plan.scenes) {
-      // perang tanding: keprak + pukulan tiap beradu, desing saat yang kalah terlempar
-      const hs = duelHits(sc); for (const h of hs) out.push({ t: h - .05, name: 'hit', gain: .7 }, { t: h - .02, name: 'keprak', gain: .55 });
-      const D = duelInfo(sc); if (D) out.push({ t: D.f1 + .05, name: 'whoosh', gain: .7 }, { t: D.f1 + .9, name: 'drop', gain: .6 });
-      for (const a of sc.actors) { const t0 = a.enterAt ?? sc.start; if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.shoot) for (const c of shotTimes(sc, a)) out.push({ t: c, name: 'whoosh', gain: .55 }, { t: c + .55, name: 'hit', gain: .4 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
-    }
+    out.push(...wayangActSfx(plan));
   }
   if (plan.style === 'watercolor') return watercolorCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'paper' ? .7 : .6 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'neon') return neonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));

@@ -34,9 +34,9 @@ export interface MotionFeatureProps {
 
 // ------- gambar kartu gaya (dirender dari mesin, kecil, satu per satu, lalu disimpan) -------
 // Hanya kelompok yang dibuka yang dirender; hasilnya JPEG kecil disimpan di memori & localStorage agar berikutnya instan.
-const THUMB_VER = 'mw-thumb-w1-';
+const THUMB_VER = 'mw-thumb-w2-';
 // gambar kartu siap pakai (JPEG kecil di folder thumbs/ repo, lewat jsDelivr); bila tidak ada → dirender di perangkat
-const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@9418fa2ddd421d580df0f6607c44f88dda94b75f/thumbs/';
+const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@7cab9459c914fc7f1f2bd933bfd747bfae3e91ea/thumbs/';
 const thumbMem = new Map<string, string>();
 let thumbCanvas: HTMLCanvasElement | null = null;
 let thumbQueue: Promise<void> = Promise.resolve();

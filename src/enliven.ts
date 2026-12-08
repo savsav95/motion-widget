@@ -13,6 +13,7 @@ import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
 import { matchProp } from './props';
 import { WAYANG_SYN, type WayangAnimal } from './wayang-set';
+import { wayangActSfx } from './motionlib';
 import { interactSfx, autoInteract } from './interact';
 import { emoteFor, EMOTE_EXPR } from './emote';
 import { PRESETS, type ExprName, type CharacterName, type Look } from './character';
@@ -914,6 +915,13 @@ const ANIMAL_W: Record<string, WayangAnimal> = { kancil: 'deer', rusa: 'deer', k
 const ANIMAL_RE = new RegExp('\\b(' + Object.keys(ANIMAL_W).join('|') + ')\\b', 'gi');
 const MOUNT_RE = /\b(naik|menunggang|mengendarai|menaiki|berkuda|di atas)\s*(kuda|gajah)?/i;
 function enlivenWayang(plan: Plan) {
+  const had = new Set<unknown>(); for (const sc of plan.scenes) { if (sc.duel) had.add(sc); for (const a of sc.actors) if (a.shoot || a.aji || a.fly) had.add(a); }
+  enlivenWayang0(plan);
+  // gerak yang baru ditambahkan → SFX-nya (yang dari Gemini sudah dibuat autoSfx)
+  const fresh = new Set<Scene | Actor>(); for (const sc of plan.scenes) { if (sc.duel && !had.has(sc)) fresh.add(sc); for (const a of sc.actors) if ((a.shoot || a.aji || a.fly) && !had.has(a)) fresh.add(a); }
+  if (fresh.size) plan.sfx = [...(plan.sfx ?? []), ...wayangActSfx(plan, fresh)].sort((p, q) => p.t - q.t);
+}
+function enlivenWayang0(plan: Plan) {
   const giants = new Set<CharacterName>(); const animalChar = new Map<string, CharacterName>();
   // hewan yang jadi tokoh cerita: disebut "si/sang X" atau membuka kalimat (Kancil berkata…)
   const all = plan.scenes.map(sc => textOf(plan, sc)).join(' . ');
