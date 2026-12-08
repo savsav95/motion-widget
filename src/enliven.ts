@@ -79,7 +79,7 @@ function textOf(plan: Plan, sc: Scene) { return sc.text || (plan.subtitles ?? []
 const firstPerson = (sc: Scene) => sc.actors.find(a => a.kind === 'person');
 
 export function enliven(plan: Plan, r: R = Math.random): Plan {
-  const style = plan.style ?? 'flat';
+  const style = plan.style === 'shadow-puppet' ? 'papercut' : plan.style ?? 'flat'; // wayang = mesin Paper Cut, tampilan beda
   if (style === 'map') return enlivenMap(plan);
   if (style === 'kinetic') return enlivenKinetic(plan, r);
   if (style === 'editorial') return enlivenEditorial(plan, r);
@@ -181,6 +181,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
         if (!p) { p = { ...prevLead, events: [], holds: undefined, anim: 'none', enterAt: undefined, exitAt: undefined, pose: 'idle' }; nx.actors.unshift(p); }
         else { nx.actors = [p, ...nx.actors.filter(a => a !== p)]; p.character = prevLead.character; p.look = prevLead.look; p.anim = 'none'; p.enterAt = undefined; }
         p.slot = prevLead.slot === 'center' ? (r() < .5 ? 'left' : 'right') : prevLead.slot; p.shot = 'full';
+        for (const q of nx.actors) if (q !== p && q.kind === 'person' && side(q.slot) === side(p.slot)) q.slot = side(p.slot) === 'L' ? 'right' : 'left'; // tokoh lain tidak menumpuk
         p.events = (p.events ?? []).filter(e => e.t > nx.start + 1.7);
         for (const a of nx.actors) if (a !== p) a.enterAt = Math.max(a.enterAt ?? nx.start, nx.start + 1.6);
         // benda tidak menumpuk di sisi tokoh
@@ -261,6 +262,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
 
   // ---------- 7. adegan interaktif (jarum suntik ↔ lengan) ----------
   if (style === 'flat' || style === 'papercut' || style === 'whiteboard') autoInteractPlan(plan);
+  if (plan.style === 'shadow-puppet') for (const sc of plan.scenes) if (sc.crowd && sc.actors.filter(x => x.kind === 'person').length >= 2) sc.crowd = undefined; // wayang: siluet tetap terbaca
   return plan;
 }
 const side = (x: string) => x.includes('left') ? 'L' : x.includes('right') ? 'R' : 'C';
@@ -594,7 +596,7 @@ export interface SceneIssue { i: number; start: number; level: 'warn' | 'info'; 
 const ACTION_WORDS = /(berlari|lari|memasak|makan|tidur|menangis|membeli|belanja|menulis|membaca|bekerja|mengetik|menyapu|mencuci|menyetir|naik|masuk|keluar|memberi|memukul|minum|menelepon)/i;
 export function sceneReport(plan: Plan): SceneIssue[] {
   const out: SceneIssue[] = []; const S = plan.scenes; const style = plan.style ?? 'flat';
-  const actorStyle = ['flat', 'whiteboard', 'stickman', 'papercut', 'caveman'].includes(style);
+  const actorStyle = ['flat', 'whiteboard', 'stickman', 'papercut', 'caveman', 'shadow-puppet'].includes(style);
   const voEnd = Math.max(0, ...(plan.subtitles ?? []).map(c => c.end));
   S.forEach((sc, i) => {
     const add = (level: SceneIssue['level'], msg: string) => out.push({ i, start: sc.start, level, msg });

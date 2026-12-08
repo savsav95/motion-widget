@@ -167,7 +167,7 @@ function paperBaby(ctx: Ctx, L: Look, st: CharState, skin: string) {
   pin(ctx, 0, 40, 8);
 }
 /** bayi (bedong) / balita digendong di depan dada */
-function carried(ctx: Ctx, kind: 'baby' | 'toddler', st: CharState) {
+export function carried(ctx: Ctx, kind: 'baby' | 'toddler', st: CharState) {
   const t = st.t; const kid: CharState = { ...st, expr: kind === 'baby' && Math.sin(t * .7) > .4 ? 'sleepy' : 'happy', blink: (t % 3.1) > 2.95, look: [0, 0] };
   if (kind === 'baby') withT(ctx, 0, -120 + Math.sin(t * 2.5) * 3, -10, 1, () => {
     sh(ctx, 'M-110,-20 Q-130,40 -60,64 L90,60 Q140,50 136,0 Q130,-50 80,-58 L-60,-56 Q-110,-50 -110,-20Z', '#FFF1D6', false);

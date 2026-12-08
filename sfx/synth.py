@@ -162,13 +162,37 @@ def page():
     d = .9; t = t_(d); return band(noise(d), 800, 6000) * strokes(d, [.05], .55, 1.5) * (1 + .5 * np.sin(2 * np.pi * 20 * t))
 
 
+def gong():
+    # gong gamelan: nada rendah inharmonik + dengung (ombak) panjang
+    d = 4.2; t = t_(d); f0 = 92
+    x = sum(a * np.sin(2 * np.pi * f0 * m * t + p) * np.exp(-t / dk) for a, m, p, dk in
+            [(1, 1, 0, 2.6), (.55, 1.006, 1, 2.6), (.35, 2.02, .5, 1.3), (.22, 2.76, 2, .9), (.12, 4.07, 1.2, .5), (.08, 5.4, .3, .3)])
+    x *= 1 + .25 * np.sin(2 * np.pi * 3.1 * t)
+    hit = band(noise(.06), 200, 2500) * np.linspace(1, 0, int(SR * .06)) * .3
+    x[:len(hit)] += hit
+    return x * env(len(t), .004, .6)
+
+
+def keprak():
+    # keprak/cempala dalang: dua ketukan kayu kering
+    d = .55; t = t_(d); x = np.zeros(len(t))
+    for st, g in [(0, 1), (.16, .8)]:
+        n = int(SR * .09); i = int(SR * st); tt = np.arange(n) / SR
+        k = (np.sin(2 * np.pi * 1180 * tt) * .6 + np.sin(2 * np.pi * 2350 * tt) * .3) * np.exp(-tt / .018) + band(noise(.09), 1500, 7000) * np.exp(-tt / .006) * .5
+        x[i:i + n] += k * g
+    return x
+
+
 NEW = {'sweep': sweep, 'water': water, 'sizzle': sizzle, 'washer': washer, 'snore': snore, 'tv': tv, 'glass': glass,
-       'steam': steam, 'brush': brush, 'motor': motor, 'beep': beep, 'ring': ring, 'crunch': crunch, 'page': page}
+       'steam': steam, 'brush': brush, 'motor': motor, 'beep': beep, 'ring': ring, 'crunch': crunch, 'page': page, 'gong': gong, 'keprak': keprak}
 PEAK = {'beep': .5, 'ring': .55, 'motor': .7, 'tv': .55, 'water': .6, 'washer': .6, 'snore': .6}
 
 if __name__ == '__main__':
     COMP = {'sizzle': 4, 'crunch': 3, 'glass': 2.5}  # tekan puncak supaya tidak terlalu pelan
+    import sys
+    only = set(sys.argv[1:])
     for n, fn in NEW.items():
+        if only and n not in only: continue
         x = fn()
         if n in COMP: x = np.tanh(norm(x, 1) * COMP[n])
         save(n, x, PEAK.get(n, .75)); print('ok', n)

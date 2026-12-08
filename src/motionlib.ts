@@ -18,7 +18,7 @@ import { BlueprintSpec, renderBlueprint, cleanBlueprint, blueprintCues } from '.
 import { DatavizSpec, renderDataviz, cleanDataviz, datavizCues } from './lemo/dataviz/index';
 import { SilentSpec, renderSilent, cleanSilent, silentCues } from './lemo/silent-film/index';
 import { UkiyoeSpec, renderUkiyoe, cleanUkiyoe, ukiyoeCues } from './lemo/ukiyoe/index';
-import { ShadowSpec, renderShadow, cleanShadow, shadowCues } from './lemo/shadow-puppet/index';
+import { drawWayang, wayangScene, wayangGunungan, wayangAlone, wayangTimes } from './wayang';
 import { GlassSpec, renderGlass, cleanGlass, glassCues } from './lemo/stained-glass/index';
 import { RisoSpec, renderRiso, cleanRiso, risoCues } from './lemo/risograph/index';
 import { InkSpec, renderInk, cleanInk, inkCues } from './lemo/ink-wash/index';
@@ -77,7 +77,7 @@ export type TransitionName = typeof TRANSITIONS[number];
 export const LOOKS = ['center', 'left', 'right', 'up', 'down'] as const;
 export type LookDir = typeof LOOKS[number];
 export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble',
-  'sweep', 'water', 'sizzle', 'washer', 'snore', 'tv', 'glass', 'steam', 'brush', 'motor', 'beep', 'ring', 'crunch', 'page'] as const;
+  'sweep', 'water', 'sizzle', 'washer', 'snore', 'tv', 'glass', 'steam', 'brush', 'motor', 'beep', 'ring', 'crunch', 'page', 'gong', 'keprak'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
 export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; emote?: EmoteName | 'none'; }
@@ -112,7 +112,6 @@ export interface Scene {
   /** gaya dataviz (Lemo-Opuscar) */ dataviz?: DatavizSpec;
   /** gaya silent-film (Lemo-Opuscar) */ silent?: SilentSpec;
   /** gaya ukiyoe (Lemo-Opuscar) */ ukiyoe?: UkiyoeSpec;
-  /** gaya shadow-puppet (Lemo-Opuscar) */ shadow?: ShadowSpec;
   /** gaya stained-glass (Lemo-Opuscar) */ glass?: GlassSpec;
   /** gaya risograph (Lemo-Opuscar) */ riso?: RisoSpec;
   /** gaya ink-wash (Lemo-Opuscar) */ ink?: InkSpec;
@@ -297,7 +296,7 @@ function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number, dir 
 }
 const SET_PAN = 1.6;
 function drawBody(ctx: Ctx, look: Look, ch: CharacterName, st: CharState) {
-  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st, look.carry); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') drawPaperPuppet(ctx, look, st); else drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st, look.carry); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') { if (RS.wayang && !look.baby) drawWayang(ctx, look, st); else drawPaperPuppet(ctx, look, st); } else drawCharacter(ctx, look, st);
 }
 const CROWD_CH: CharacterName[] = ['woman', 'man', 'kid', 'villager', 'elder', 'businessman', 'woman', 'man'];
 const CROWD_TOP = ['#F59C8E', '#7EA8F3', '#9FD8BA', '#FFD97A', '#C9C3F6', '#F3B37A', '#8FD3E8', '#E8A0C8'];
@@ -471,10 +470,11 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 }
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation);
-  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { drawInteract(ctx, F, sc, t); return; }
+  if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.layer !== 1) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore();
+  if (RS.layer !== 2) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore(); }
+  if (RS.layer === 1) return;
   ctx.save(); applyCam(ctx, F, cam, 1);
   if (sc.stage2) drawStage(ctx, F, sc.stage2, t);
   if (sc.stage) drawStage(ctx, F, sc.stage, t);
@@ -711,8 +711,8 @@ function mouthAt(t: number): number {
 }
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   setTalk(plan.subtitles, plan.voiceEnv);
-  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : plan.style === 'papercut' ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman';
-  if (RS.mode === 'paper') { // stop-motion 12 fps: frame kembar tidak digambar ulang
+  RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : (plan.style === 'papercut' || plan.style === 'shadow-puppet') ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman'; RS.wayang = plan.style === 'shadow-puppet'; RS.layer = 0;
+  if (RS.mode === 'paper' && !RS.wayang) { // stop-motion 12 fps: frame kembar tidak digambar ulang
     t = Math.floor(t * 12) / 12;
     if (lastPaper.ctx === ctx && lastPaper.plan === plan && lastPaper.t === t) return;
     lastPaper.ctx = ctx; lastPaper.plan = plan; lastPaper.t = t;
@@ -725,7 +725,6 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'silent-film') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderSilent(ctx, plan, t, F.W, F.H); const sty = STYLES['silent-film']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'ukiyoe') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderUkiyoe(ctx, plan, t, F.W, F.H); const sty = STYLES['ukiyoe']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'shadow-puppet') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderShadow(ctx, plan, t, F.W, F.H); const sty = STYLES['shadow-puppet']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'stained-glass') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderGlass(ctx, plan, t, F.W, F.H); const sty = STYLES['stained-glass']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'risograph') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderRiso(ctx, plan, t, F.W, F.H); const sty = STYLES['risograph']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'ink-wash') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderInk(ctx, plan, t, F.W, F.H); const sty = STYLES['ink-wash']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
@@ -761,18 +760,20 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if (prev && (inT === 'blur' || inT === 'zoom-through') && t < cur.start + TR) { const k = 1 - easeIO(seg(t, cur.start, cur.start + TR)); blur = Math.max(blur, 30 * k); zoom = 1 + (inT === 'zoom-through' ? -.15 : .06) * k; }
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H);
   const ts = t;
-  if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore(); ctx.filter = `blur(${blur * F.u}px)`; ctx.translate(F.W / 2, F.H / 2); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
+  if (RS.wayang) wayangScene(ctx, F, t, (o, layer) => { RS.layer = layer; try { drawScene(o, plan, cur, ts); } finally { RS.layer = 0; } }, !wayangAlone(t, S[0]?.start ?? 0, S[S.length - 1]?.end ?? plan.duration, plan.duration));
+  else if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore(); ctx.filter = `blur(${blur * F.u}px)`; ctx.translate(F.W / 2, F.H / 2); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
   else drawScene(ctx, plan, cur, ts);
   ctx.restore();
-  if (RS.mode === 'paper') paperTexture(ctx, F);
+  if (RS.mode === 'paper' && !RS.wayang) paperTexture(ctx, F);
+  if (RS.wayang) wayangGunungan(ctx, F, t, wayangTimes(S, plan.duration).starts, S[0]?.start ?? 0, S[S.length - 1]?.end ?? plan.duration, plan.duration);
   const cover = (kind: TransitionName, k: number) => {
     if (k <= 0) return;
     if (kind === 'cover-cloud') { cloud(ctx, lerp(F.W * 1.6, F.W * .65, k), lerp(F.H * 1.2, F.H * .52, k), lerp(2, 8, k) * F.u); cloud(ctx, lerp(-F.W * .6, F.W * .3, k), lerp(-F.H * .1, F.H * .45, k), lerp(2, 8, k) * F.u); }
     if (kind === 'cover-water') waveCover(ctx, F, lerp(F.H * 1.1, -F.H * .1, k), t, C.deep2);
     if (kind === 'cover-dark') { ctx.save(); ctx.fillStyle = C.dark2; ctx.beginPath(); ctx.rect(-F.W, -F.H, F.W * 3, F.H * 3); ctx.arc(F.W / 2, F.H / 2, Math.max(1, Math.hypot(F.W, F.H) * (1 - k) * .6), 0, Math.PI * 2, true); ctx.fill(); ctx.restore(); }
   };
-  if (next && outT.startsWith('cover')) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
-  if (prev && inT.startsWith('cover')) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
+  if (next && outT.startsWith('cover') && !RS.wayang) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
+  if (prev && inT.startsWith('cover') && !RS.wayang) cover(inT, 1 - easeIO(seg(t, cur.start, cur.start + .45)));
   if ((plan.style === 'stickman' || plan.style === 'caveman') && cur.keyword) drawCaption(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .15));
   if ((plan.style === 'flat' || plan.style === 'papercut' || !plan.style) && cur.keyword && !cur.interact) drawEmphasis(ctx, F, cur.keyword, t - (cur.keywordAt ?? cur.start + .3), cur.end - t, plan.style === 'papercut');
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
@@ -796,7 +797,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), engrave: __ALL_STYLES__ ? cleanEngrave(s.engrave) : undefined, stickx: __ALL_STYLES__ ? cleanStickEx(s.stickx) : undefined, ascii: cleanAscii(s.ascii), scratch: __ALL_STYLES__ ? cleanScratch(s.scratch) : undefined, silk: __ALL_STYLES__ ? cleanSilk(s.silk) : undefined, pictogram: __ALL_STYLES__ ? cleanPicto(s.pictogram) : undefined, spy: __ALL_STYLES__ ? cleanSpy(s.spy) : undefined, oneline: __ALL_STYLES__ ? cleanOneLine(s.oneline) : undefined, gilded: cleanGilded(s.gilded), silhouette: __ALL_STYLES__ ? cleanSilhouette(s.silhouette) : undefined, impasto: __ALL_STYLES__ ? cleanImpasto(s.impasto) : undefined, scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, sketch: __ALL_STYLES__ ? cleanSketch(s.sketch) : undefined, cel: __ALL_STYLES__ ? cleanCel(s.cel) : undefined, deco: __ALL_STYLES__ ? cleanDeco(s.deco) : undefined, paperRed: __ALL_STYLES__ ? cleanPaperRed(s.paperRed) : undefined, crayon: __ALL_STYLES__ ? cleanCrayon(s.crayon) : undefined, rubber: __ALL_STYLES__ ? cleanRubber(s.rubber) : undefined, woodcut: __ALL_STYLES__ ? cleanWoodcut(s.woodcut) : undefined, ink: cleanInk(s.ink), riso: __ALL_STYLES__ ? cleanRiso(s.riso) : undefined, glass: __ALL_STYLES__ ? cleanGlass(s.glass) : undefined, shadow: cleanShadow(s.shadow), ukiyoe: __ALL_STYLES__ ? cleanUkiyoe(s.ukiyoe) : undefined, silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: __ALL_STYLES__ ? cleanBlueprint(s.blueprint) : undefined, neon: __ALL_STYLES__ ? cleanNeon(s.neon) : undefined, watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), pixel: cleanPixel(s.pixel), engrave: __ALL_STYLES__ ? cleanEngrave(s.engrave) : undefined, stickx: __ALL_STYLES__ ? cleanStickEx(s.stickx) : undefined, ascii: cleanAscii(s.ascii), scratch: __ALL_STYLES__ ? cleanScratch(s.scratch) : undefined, silk: __ALL_STYLES__ ? cleanSilk(s.silk) : undefined, pictogram: __ALL_STYLES__ ? cleanPicto(s.pictogram) : undefined, spy: __ALL_STYLES__ ? cleanSpy(s.spy) : undefined, oneline: __ALL_STYLES__ ? cleanOneLine(s.oneline) : undefined, gilded: cleanGilded(s.gilded), silhouette: __ALL_STYLES__ ? cleanSilhouette(s.silhouette) : undefined, impasto: __ALL_STYLES__ ? cleanImpasto(s.impasto) : undefined, scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, sketch: __ALL_STYLES__ ? cleanSketch(s.sketch) : undefined, cel: __ALL_STYLES__ ? cleanCel(s.cel) : undefined, deco: __ALL_STYLES__ ? cleanDeco(s.deco) : undefined, paperRed: __ALL_STYLES__ ? cleanPaperRed(s.paperRed) : undefined, crayon: __ALL_STYLES__ ? cleanCrayon(s.crayon) : undefined, rubber: __ALL_STYLES__ ? cleanRubber(s.rubber) : undefined, woodcut: __ALL_STYLES__ ? cleanWoodcut(s.woodcut) : undefined, ink: cleanInk(s.ink), riso: __ALL_STYLES__ ? cleanRiso(s.riso) : undefined, glass: __ALL_STYLES__ ? cleanGlass(s.glass) : undefined, ukiyoe: __ALL_STYLES__ ? cleanUkiyoe(s.ukiyoe) : undefined, silent: cleanSilent(s.silent), dataviz: cleanDataviz(s.dataviz), blueprint: __ALL_STYLES__ ? cleanBlueprint(s.blueprint) : undefined, neon: __ALL_STYLES__ ? cleanNeon(s.neon) : undefined, watercolor: cleanWatercolor(s.watercolor), stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -810,7 +811,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
       }
       else {
         act.character = pick(CHARACTERS, a.character ?? 'man', 'man', 'character');
-        if (plan.style && !['flat', 'whiteboard', 'stickman', 'papercut'].includes(plan.style)) act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
+        if (plan.style && !['flat', 'whiteboard', 'stickman', 'papercut', 'shadow-puppet'].includes(plan.style)) act.character = ({ youngman: 'man', youngwoman: 'woman', toddler: 'kid', baby: 'kid' } as Record<string, CharacterName>)[act.character!] ?? act.character;
         act.emote = (EMOTES as readonly string[]).includes(a.emote) ? a.emote : undefined; if (a.emoteAt != null && isFinite(+a.emoteAt)) act.emoteAt = +a.emoteAt;
         act.carry = a.carry === 'baby' || a.carry === 'toddler' ? a.carry : undefined; act.chore = (CHORES as readonly string[]).includes(a.chore) ? a.chore : undefined; if (act.chore && a.choreAt != null && isFinite(+a.choreAt)) act.choreAt = +a.choreAt; act.anim = pick(PERSON_ANIMS, a.anim ?? 'none', 'none', 'anim');
         act.pose = pick(POSES, a.pose ?? 'idle', 'idle', 'pose'); act.expr = pick(EXPRESSIONS, a.expr ?? 'neutral', 'neutral', 'expr'); act.shot = pick(SHOTS, a.shot ?? 'full', 'full', 'shot');
@@ -834,13 +835,17 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
 /** SFX otomatis dari isi Plan */
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];
+  if (plan.style === 'shadow-puppet') { // gong pembuka & penutup, keprak dalang saat gunungan melintas
+    const W = wayangTimes(plan.scenes, plan.duration);
+    out.push({ t: .05, name: 'gong', gain: .75 }, { t: W.open0 - .12, name: 'keprak', gain: .7 }, { t: W.close0 + .55, name: 'gong', gain: .7 });
+    for (const b of W.starts) out.push({ t: b - .5, name: 'keprak', gain: .65 });
+  }
   if (plan.style === 'watercolor') return watercolorCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'paper' ? .7 : .6 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'neon') return neonCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'blueprint') return blueprintCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'dataviz') return datavizCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'silent-film') return silentCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'ukiyoe') return ukiyoeCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
-  if (plan.style === 'shadow-puppet') return shadowCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'stained-glass') return glassCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'risograph') return risoCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'ink-wash') return inkCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));

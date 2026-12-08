@@ -1,0 +1,150 @@
+{
+ "orientation": "horizontal",
+ "duration": 24,
+ "style": "shadow-puppet",
+ "voOffset": 1.2,
+ "music": "epic",
+ "subtitles": [
+  {
+   "start": 1.2,
+   "end": 5,
+   "text": "Dahulu kala, seorang raja bijak memimpin negerinya."
+  },
+  {
+   "start": 5,
+   "end": 9,
+   "text": "Suatu hari, rakyat datang mengadu dengan wajah sedih."
+  },
+  {
+   "start": 9,
+   "end": 13.5,
+   "text": "Sang prajurit berjalan ke hutan mencari sumber air."
+  },
+  {
+   "start": 13.5,
+   "end": 18,
+   "text": "Ia terkejut melihat raksasa menjaga mata air itu."
+  },
+  {
+   "start": 18,
+   "end": 22.5,
+   "text": "Akhirnya rakyat bersorak gembira, air kembali mengalir."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 1.2,
+   "end": 5,
+   "text": "Dahulu kala, seorang raja bijak memimpin negerinya.",
+   "bg": "palace",
+   "transitionOut": "blur",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "king",
+     "slot": "left",
+     "pose": "present",
+     "expr": "talk"
+    },
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "right",
+     "pose": "pray",
+     "expr": "neutral",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 5,
+   "end": 9,
+   "text": "Suatu hari, rakyat datang mengadu dengan wajah sedih.",
+   "bg": "palace",
+   "transitionOut": "blur",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "villager",
+     "slot": "right",
+     "pose": "sad",
+     "expr": "sad",
+     "flip": true,
+     "anim": "walk-in-right"
+    },
+    {
+     "kind": "person",
+     "character": "king",
+     "slot": "left",
+     "pose": "think",
+     "expr": "worry"
+    }
+   ]
+  },
+  {
+   "start": 9,
+   "end": 13.5,
+   "text": "Sang prajurit berjalan ke hutan mencari sumber air.",
+   "bg": "forest",
+   "transitionOut": "blur",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "center",
+     "anim": "walk-in-left",
+     "pose": "point",
+     "expr": "talk"
+    }
+   ]
+  },
+  {
+   "start": 13.5,
+   "end": 18,
+   "text": "Ia terkejut melihat raksasa menjaga mata air itu.",
+   "bg": "river",
+   "transitionOut": "blur",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "warrior",
+     "slot": "left",
+     "pose": "shock",
+     "expr": "shock"
+    },
+    {
+     "kind": "person",
+     "character": "ghost",
+     "slot": "right",
+     "pose": "cheer",
+     "expr": "angry",
+     "flip": true
+    }
+   ]
+  },
+  {
+   "start": 18,
+   "end": 22.5,
+   "text": "Akhirnya rakyat bersorak gembira, air kembali mengalir.",
+   "bg": "village",
+   "transitionOut": "blur",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "villager",
+     "slot": "left",
+     "pose": "cheer",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "right",
+     "pose": "wave",
+     "expr": "happy",
+     "flip": true
+    }
+   ]
+  }
+ ]
+}

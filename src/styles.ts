@@ -250,18 +250,17 @@ export const STYLES: Record<StyleId, StyleDef> = {
     sample: { orientation: 'horizontal', duration: 6, style: 'ukiyoe', scenes: [{ start: 0, end: 6, text: 'Perjalanan panjang dimulai dari satu langkah kecil.', bg: 'plain', actors: [], ukiyoe: { shot: 'wave' } }] } as any, sampleT: 4.4,
   },
   'shadow-puppet': {
-    id: 'shadow-puppet', name: 'Wayang Bayangan', tagline: 'Teater bayangan kulit berwarna di layar kain, disinari lampu minyak', ready: true, subtitles: false,
-    desc: 'Pertunjukan bayangan kulit berukir: boneka berwarna dengan tongkat, layar kain bercahaya lampu minyak, panggung kayu & penonton, sang pemanah dan sepuluh matahari, tanah terbakar lalu pulih, serta pemandangan dari balik layar. Kalimat tampil di papan dalang. Diadaptasi dari Lemo-Opuscar (MIT).',
-    subtitle: { font: '600 {s}px "Cormorant Garamond", serif', size: 48, color: '#f3e2bf', stroke: '#1e0e09', strokeW: 10, y: .9 },
-    promptRules: `- Video ini PERTUNJUKAN WAYANG BAYANGAN (boneka kulit di layar kain bercahaya lampu) tentang seorang pahlawan pemanah dan sepuluh matahari. Tidak memakai tokoh/latar kartun biasa (actors kosong, bg "plain"). Kalimat otomatis tampil di papan dalang.
-- Tingkat atas JSON: "title" = judul 2–5 kata (di papan judul), "spSub" = anak judul 3–6 kata (boleh kosong), "outro" = kesimpulan 2–7 kata (papan "TAMAT").
-- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "shadow": {"shot":"house|suns|burn|hero|aim|volley|spare|heal|backstage"}
-- Arti shot: house = panggung & lampu dinyalakan (pembuka, suasana); suns = sepuluh matahari muncul (masalah datang bertubi-tubi, berlebihan, serakah);
-  burn = sungai mendidih, tanah terbakar (bencana, krisis, dampak buruk); hero = pemanah masuk & berpose gagah (pahlawan/tokoh datang, tekad);
-  aim = menarik busur, panah pertama (fokus, keputusan penting); volley = panah beruntun, matahari padam (aksi cepat, menyelesaikan masalah satu per satu);
-  spare = busur diturunkan, satu matahari disisakan (menahan diri, secukupnya, bijak); heal = sungai & pohon pulih (pulih, harapan, damai); backstage = di balik layar, tangan dalang (rahasia, refleksi, pelajaran).
-- Urutan alami: house → suns → burn → hero → aim → volley → spare → heal → backstage. Jangan pakai shot yang sama dua kali berturut-turut.`,
-    sample: { orientation: 'horizontal', duration: 6, style: 'shadow-puppet', scenes: [{ start: 0, end: 6, text: 'Sang pemanah datang dengan tekad bulat.', bg: 'plain', actors: [], shadow: { shot: 'aim' } }] } as any, sampleT: 3.2,
+    id: 'shadow-puppet', name: 'Wayang Bayangan', tagline: 'Wayang kulit berukir di layar kain bercahaya blencong', ready: true, subtitles: true,
+    desc: 'Pertunjukan wayang kulit: tokoh berukir menghadap samping dengan tongkat, kulit berwarna tembus cahaya di kelir yang disinari lampu minyak, gunungan sebagai pembuka dan pergantian babak. Tokohnya memerankan isi naskah (berjalan, bekerja, bersedih, bergembira). Cocok untuk dongeng, legenda, cerita rakyat, kisah moral, sejarah.',
+    subtitle: { font: '600 {s}px "Cormorant Garamond", "Cinzel", serif', size: 60, color: '#F6E2B4', stroke: '#1E0E09', strokeW: 0, box: 'rgba(22,10,4,.78)', boxRadius: 6, y: .9 },
+    promptRules: `- Video ini PERTUNJUKAN WAYANG KULIT: semua tokoh otomatis digambar sebagai wayang kulit (menghadap samping, bertongkat) di layar kain bercahaya lampu; latar tampil sebagai bayangan samar. Tidak ada teks layar selain subtitle.
+- Tetap pakai tokoh, pose, ekspresi, benda & latar seperti biasa (raja → king, prajurit → warrior, rakyat → villager, orang tua → elder, anak → kid, hantu/raksasa → ghost). Gerak tokoh jelas & besar: walk-in, point, cheer, shock, sad, pray.
+- Satu kalimat satu adegan; maksimal 2 tokoh + 1–2 benda per adegan agar siluet terbaca.
+- Latar yang cocok: palace, temple, village, forest, mountain, river, sawah, battlefield, desert. Ganti latar saat babak/tempat berganti (gunungan otomatis melintas saat latar berganti).
+- Kamera pelan: "static" atau "dolly-in" untuk momen penting. Transisi "blur" (otomatis jadi pergantian ala dalang).`,
+    sample: { orientation: 'vertical', duration: 4, style: 'shadow-puppet', scenes: [{ start: 0, end: 4, bg: 'palace', actors: [
+      { kind: 'person', character: 'king', slot: 'left', pose: 'present', expr: 'talk' },
+      { kind: 'person', character: 'warrior', slot: 'right', pose: 'pray', expr: 'neutral', flip: true }] }] } as any, sampleT: 2.4,
   },
   'stained-glass': {
     id: 'stained-glass', name: 'Kaca Patri', tagline: 'Jendela kaca warna katedral, disinari matahari dari subuh hingga malam', ready: true, subtitles: false,

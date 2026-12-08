@@ -38,7 +38,7 @@ export function P(d: string): Path2D { let p = cache.get(d); if (!p) { p = new P
 // =====================================================================
 import rough from 'roughjs';
 export type RenderMode = 'flat' | 'whiteboard' | 'stick' | 'paper';
-export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false, cave: false };
+export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false, cave: false, /** gaya Wayang Bayangan (di atas mode paper) */ wayang: false, /** 0 = semua, 1 = latar saja, 2 = tanpa latar */ layer: 0 as 0 | 1 | 2 };
 /** gambar tanpa terpengaruh mode (mis. tangan berwarna di whiteboard) */
 export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
 /** papan whiteboard: 'dark' = papan kapur hijau gelap (kapur putih), 'white' = papan putih (spidol hitam + arsiran warna) */

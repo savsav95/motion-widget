@@ -95,7 +95,7 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
 const L = (arr: readonly string[]) => arr.join(', ');
 
 /** gaya Lemo: kunci objek per adegan */
-const LEMO_KEY: Record<string, string> = { 'engraving': 'engrave', 'stick-explainer': 'stickx', 'ascii-crt': 'ascii', 'scratch-film': 'scratch', 'silkscreen-poster': 'silk', 'pictogram-motion': 'pictogram', 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'shadow-puppet': 'shadow', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
+const LEMO_KEY: Record<string, string> = { 'engraving': 'engrave', 'stick-explainer': 'stickx', 'ascii-crt': 'ascii', 'scratch-film': 'scratch', 'silkscreen-poster': 'silk', 'pictogram-motion': 'pictogram', 'spy-titles': 'spy', 'one-line': 'oneline', 'gilded-illumination': 'gilded', 'silhouette-rhythm': 'silhouette', 'impasto': 'impasto', 'scifi-toon': 'scifi', 'urban-sketch': 'sketch', 'cel-anime-80s': 'cel', 'art-deco': 'deco', 'papercut-red': 'paperRed', 'crayon-book': 'crayon', 'rubber-hose': 'rubber', 'woodcut': 'woodcut', 'ink-wash': 'ink', 'risograph': 'riso', 'stained-glass': 'glass', 'ukiyoe': 'ukiyoe', 'silent-film': 'silent', 'dataviz': 'dataviz', blueprint: 'blueprint', 'neon': 'neon',};
 /** kegunaan tiap gaya, untuk cek kecocokan */
 const FIT_USE: Record<StyleId, string> = {
   flat: 'serba bisa: cerita, edukasi, keuangan, kesehatan, misteri, sejarah ringan',
@@ -148,7 +148,7 @@ export function cleanFit(f: any, style: StyleId): StyleFit {
 }
 
 export function buildSystemPrompt(style: StyleId = 'flat'): string {
-  const canInteract = style === 'flat' || style === 'papercut' || style === 'whiteboard';
+  const canInteract = style === 'flat' || style === 'papercut' || style === 'shadow-puppet' || style === 'whiteboard';
   const interactFmt = canInteract ? `      "interact": { "action": "<aksi>", "phase": "before|during|after|through|all", "callouts": [ { "word": "<kata persis di kalimat>", "at": "tool|target|inner|after" } ], "object": "<benda, khusus give>", "spill": <true bila tumpah, khusus pour> } (opsional, adegan interaktif),\n` : '';
   const interactRules = canInteract ? `
 ## ADEGAN INTERAKTIF (sebelum → kejadian → sesudah)
