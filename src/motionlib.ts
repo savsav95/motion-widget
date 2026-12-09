@@ -5,7 +5,7 @@
  */
 import { stickLineBg } from './core';
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle, tube } from './core';
-import { BG, BGX, FG, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
+import { BG, BGX, FG, drawMess, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
 import { WB_HOME } from './wb-home';
 import { drawSketchPerson, drawChalkEmote, drawWbSet, WB_PROPS, WBT, WB_SETS, WbSetName, pen, pen as wbPen, shape, hatch, blank, hand, accI } from './wbart';
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
@@ -154,6 +154,8 @@ export interface Scene {
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
   /** whiteboard: latar sketsa sederhana (rumah, kantor, taman, …) */ wbSet?: WbSetName;
   /** perabot besar latar (sofa/kasur) disembunyikan — tokoh memakai perabotnya sendiri */ bare?: boolean;
+  /** (flat) variasi latar (warna dinding/perabot) supaya ruang yang sama tidak kembar */ bgVar?: number;
+  /** (flat) lantai berantakan (pakaian, kertas, mainan berserakan) */ mess?: boolean;
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
   /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
   /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
@@ -213,7 +215,10 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
   const LV: Record<LookDir, [number, number]> = { center: [0, 0], left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
   const an = (a.anim ?? 'none') as string; const t0 = a.enterAt ?? sc.start;
   const walking = pose === 'walk' || (an.startsWith('walk-in') && t < t0 + 1.2) || (an.startsWith('walk-out') && a.exitAt != null && t > a.exitAt - 1.2);
-  return { pose: walking && pose === 'idle' ? 'walk' : pose, prevPose: prev, poseK: easeBack(seg(t, poseT, poseT + (RS.mode === 'stick' ? .18 : .4))), expr, look: LV[gaze] ?? [0, 0],
+  // melirik sesekali bila tidak diarahkan (tokoh tidak menatap kosong)
+  let look: [number, number] = LV[gaze] ?? [0, 0]; const ph = a.slot.length * 1.7 + (a.character?.length ?? 0);
+  if (!a.gaze && gaze === 'center' && !walking) { const g = (t + ph) % 5.3; if (g > 4.1 && g < 5) look = [Math.sin(ph * 3) > 0 ? .8 : -.8, g < 4.5 ? 0 : .3]; }
+  return { pose: walking && pose === 'idle' ? 'walk' : pose, prevPose: prev, poseK: easeBack(seg(t, poseT, poseT + (RS.mode === 'stick' ? .18 : .4))), expr, look,
     blink: blink(t, (a.slot.length % 3) * .7), mouth: mouthAt(t), walkPhase: t * 9, walking, running: pose === 'run', t };
 }
 
@@ -560,7 +565,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } finally { RS.bg = false; BGX.bare = false; } ctx.restore(); }
+  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); if (sc.mess && !RS.wayang) drawMess(ctx, F, t); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
   if (RS.layer === 1) return;
   ctx.save(); applyCam(ctx, F, cam, 1);
   if (RS.wayang && sc.kayon && LY(3)) drawKayonFx(ctx, F, sc.kayon, t, Math.min(easeOut(seg(t, sc.start, sc.start + .8)), 1 - easeIO(seg(t, sc.end - .5, sc.end))), drawGunungan);

@@ -20,6 +20,7 @@ import { PRESETS, type ExprName, type CharacterName, type Look } from './charact
 import { findPlace } from './places';
 import { WB_SET_HAS, type WbSetName } from './wbart';
 import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
+import { flatPlace, flatAct, outdoorFor, HOME_RE } from './flatfit';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -57,7 +58,7 @@ const POSE_WORDS: [RegExp, PoseName][] = [
   [/\b(telepon|chat|whatsapp|hp|ponsel|pesan)/i, 'phone'],
   [/\b(berdoa|doa|ibadah|syukur)/i, 'pray'],
 ];
-const FILLER: PoseName[] = ['point', 'present', 'count', 'think', 'wave', 'shrug', 'lookfar'];
+const FILLER: PoseName[] = ['hips', 'scratch', 'present', 'count', 'think', 'shrug', 'lookfar'];
 const FILLER_NEG: PoseName[] = ['shock', 'facepalm', 'scared', 'think', 'shrug', 'sad'];
 
 const STORES: [RegExp, Partial<StageSpec>][] = [
@@ -95,6 +96,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   const S = plan.scenes;
   const people = style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut';
   if (people) bindCast(plan);
+  if (style === 'flat') flatPlace(plan, textOf, r);
 
   // ---------- 1. set interaktif (rumah, toko, bahtera, gua) ----------
   if (style === 'stickman' || style === 'caveman' || style === 'flat' || style === 'whiteboard') {
@@ -111,12 +113,13 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
         if (/(bahtera|kapal|perahu)/i.test(tx)) st = { kind: 'ark' }; else if (/\bgua\b|\bgoa\b/i.test(tx)) st = { kind: 'cave' }; else if (/(gubuk|pondok|tempat tinggal|rumah)/i.test(tx)) st = { kind: 'hut' };
       } else {
         for (const [re, v] of STORES) { const m = tx.match(re); if (m) { st = { kind: 'store', ...v }; if (!v.text) st.text = m[2].toUpperCase(); break; } }
-        if (!st && /(pulang|masuk rumah|ke rumah|rumahnya|di rumah|rumah)/i.test(tx) && style === 'stickman') st = { kind: 'house' };
+        if (!st && /(pulang|masuk rumah|ke rumah|rumahnya|di rumah|rumah)/i.test(tx) && style === 'stickman' && !(HOME_RE.test(tx) && !EXIT_RE.test(tx) && !ENTER_RE.test(tx))) st = { kind: 'house' };
         // gaya flat: rumah berpintu hanya bila tokoh benar-benar masuk / keluar
         if (!st && (style === 'flat' || wbd) && (EXIT_RE.test(tx) || ENTER_RE.test(tx))) st = { kind: 'house', colors: pickOf(r, HOUSE_COLS) };
       }
       if (!st) return;
       stages++; st.side = r() < .5 ? 'left' : 'right';
+      if (style === 'flat') { const ob = outdoorFor(st.kind, sc.bg); if (ob) { sc.bg = ob; delete sc.bgVar; sc.mess = false; } } // rumah/toko berpintu = tampak luar
       const p = firstPerson(sc);
       // benda besar lain disingkirkan agar set terlihat
       sc.actors = sc.actors.filter(a => a.kind === 'person' || !BIG.has(a.name ?? '')).map(a => a.kind === 'prop' && a.slot.startsWith('ground') ? { ...a, slot: st!.side === 'left' ? 'top-right' : 'top-left', size: Math.min(a.size ?? 1, .7) } : a);
@@ -205,6 +208,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
       const want = POSE_WORDS.filter(([re, pz]) => re.test(tx) && (full || (pz !== 'sit' && pz !== 'type')) && !(style === 'caveman' && pz === 'type')).map(([, pz]) => pz);
       if (want.length && (p.pose ?? 'idle') === 'idle' && !(p.events ?? []).length) { p.events = [{ t: +(t0 + .3).toFixed(2), pose: want[0] }]; continue; }
       if ((p.events ?? []).length >= 2 || len < 2.6) continue;
+      if (style === 'flat' && p.pose && p.pose !== 'idle' && !(p.events ?? []).length) continue; // pose pilihan Gemini dipertahankan
       const cur = (p.events ?? []).slice(-1)[0]?.pose ?? p.pose ?? 'idle';
       const neg = /^(sad|shock|scared|worry|angry)$/.test(p.expr ?? '');
       const opts = [...want, ...(neg ? FILLER_NEG : FILLER)].filter(x => x !== cur && (full || (x !== 'sit' && x !== 'type')));
@@ -256,8 +260,11 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   // ---------- 5c. tokoh konsisten: nama/peran yang sama → tokoh & penampilan yang sama di semua adegan ----------
   if (people) castLock(plan);
 
+  // ---------- 5d. (flat) adegan ikut kalimat: lelah, berantakan, bertanya, suasana, benda cocok, tidak kosong, lapisan depan, penyambung ----------
+  if (style === 'flat') flatAct(plan, textOf, r, style);
+
   // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
-  S.forEach(sc => {
+  if (style !== 'flat') S.forEach(sc => {
     if (sc.keyword) return; const m = textOf(plan, sc).match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)|tahun\s\d{3,4})/i);
     if (m) sc.keyword = m[0].trim().slice(0, 24);
   });
@@ -353,6 +360,8 @@ function enlivenKinetic(plan: Plan, r: R) {
 // ===================== pekerjaan rumah (tokoh memakai barang) =====================
 const BG_HAS: Partial<Record<string, string[]>> = { livingroom: ['sofa', 'window'], bedroom: ['bed', 'window'], kos: ['bed'], kitchen: ['window'], classroom: ['blackboard'], hospital: ['window'] };
 const CHORE_RULES: [RegExp, ChoreName][] = [
+  [/((begadang|sampai larut|semalaman|tengah malam)[^.]*(belajar|tugas|skripsi|ujian|pr\b)|(belajar|tugas|skripsi|ujian)[^.]*(begadang|sampai larut|semalaman|tengah malam))/i, 'study'],
+  [/(begadang|lembur sampai|bekerja sampai larut|kerja sampai (larut|malam|pagi)|terjaga semalaman)/i, 'laptop'],
   [/(mencuci motor|cuci motor|nyuci motor|memandikan motor|mencuci (sepeda motor|kendaraan)|cuci mobil|mencuci mobil)/i, 'washbike'],
   [/(menyuapi|menyuap(kan)?\b|suapi|disuapi|memberi makan (anak|bayi|si kecil|adik|balita)|mpasi|makan bubur bayi)/i, 'feed'],
   [/((menangis|nangis|terisak|tersedu)[^.]{0,30}(kasur|kamar|tempat tidur|bantal|semalaman|sendirian|tersedu)|menangis sampai tertidur|membenamkan wajah)/i, 'cry'],

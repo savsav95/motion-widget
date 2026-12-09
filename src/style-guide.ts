@@ -6,7 +6,7 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     fit: ['Kisah sehari-hari', 'Keuangan & tips hidup', 'Kesehatan', 'Parenting & keluarga', 'Cerita motivasi'],
     topics: ['Kenapa Gaji Selalu Habis di Tengah Bulan?', 'Kebiasaan Pagi yang Bikin Hidup Lebih Teratur', 'Kisah Ibu yang Berjuang Membesarkan 3 Anak', 'Bahaya Begadang untuk Tubuhmu', 'Cara Menabung untuk Anak Kos'],
     avoid: 'Data penuh angka, peta, atau kisah kuno/legenda.',
-    tips: ['Tulis kegiatan yang jelas (menyapu, memasak, naik motor) agar tokoh memerankannya.', 'Satu kalimat = satu adegan.'],
+    tips: ['Tulis kegiatan yang jelas (menyapu, memasak, naik motor) agar tokoh memerankannya.', 'Sebut tempatnya (di dapur, di kamar, di kantor) agar latar tepat.', 'Angka (gaji naik 20%) tampil sebagai benda (grafik, koin), bukan tulisan.', 'Satu kalimat = satu adegan.'],
   },
   stickman: {
     fit: ['Psikologi & kebiasaan', 'Produktivitas', 'Fakta unik', 'Komedi ringan', 'Penjelasan konsep sederhana'],

@@ -8,7 +8,7 @@ import type { Ctx } from './core';
 export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'pixel-rpg', 'watercolor', 'neon', 'blueprint', 'dataviz', 'silent-film', 'ukiyoe', 'shadow-puppet', 'stained-glass', 'risograph', 'ink-wash', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'gilded-illumination', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'ascii-crt', 'stick-explainer', 'engraving'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
-export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; upper?: boolean; /** 'wayang' = pelat kulit berukir (ujung lancip, tepi emas, lubang tatah) */ plate?: 'wayang'; }
+export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; /** posisi untuk video mendatar (bila beda) */ yH?: number; upper?: boolean; /** 'wayang' = pelat kulit berukir (ujung lancip, tepi emas, lubang tatah) */ plate?: 'wayang'; }
 export interface StyleDef {
   id: StyleId; name: string; tagline: string; desc: string; ready: boolean;
   /** subtitle tersedia di gaya ini? (kinetic typography: tidak, karena isinya sudah teks) */
@@ -26,8 +26,12 @@ export const STYLES: Record<StyleId, StyleDef> = {
   flat: {
     id: 'flat', name: 'Kartun Flat', tagline: 'Ilustrasi pastel bergaris tepi', ready: true, subtitles: true,
     desc: 'Tokoh kartun dan benda hidup memerankan isi naskah. Rapi, ramah, cocok untuk semua topik.',
-    subtitle: { font: SANS, size: 56, color: '#FFFFFF', stroke: '#1E1B3A', strokeW: 12, y: .8 },
-    promptRules: '',
+    subtitle: { font: SANS, size: 54, color: '#FFFFFF', stroke: '#1E1B3A', strokeW: 0, box: 'rgba(30,27,58,.8)', boxRadius: 22, y: .885, yH: .935 },
+    promptRules: `- Latar = tempat yang disebut/tersirat kalimat (dapur saat membuat kopi, kamar saat begadang). Cerita "kerja dari rumah" tetap di rumah (jangan bank/kantor tanpa alasan). Bila sudah di dalam rumah, JANGAN taruh benda "house".
+- Tokoh memerankan kalimat: lelah/begadang = duduk mengantuk; pertanyaan = berpikir (bukan melambai); melambai hanya untuk sapaan.
+- Benda harus berhubungan langsung dengan kalimat (jangan uang di dapur bila kalimat tidak membahas uang). TANPA tulisan di layar: angka ditunjukkan lewat benda (persen naik = chart-up, gaji/uang = money-stack/coins, tahun = calendar, jam = clock). Kosongkan "keyword".
+- Cerita sedih/tragedi: ekspresi sad/worry, tanpa cheer/jump/heart/sparkle.
+- Benda penting boleh muncul lagi di adegan berikutnya (slot sama) sebagai penyambung.`,
     sample: { orientation: 'vertical', duration: 4, scenes: [{ start: 0, end: 4, bg: 'livingroom', actors: [
       { kind: 'person', character: 'woman', slot: 'left', pose: 'phone', holds: 'phone', expr: 'happy' },
       { kind: 'prop', name: 'piggy', slot: 'ground-right', alive: true, size: .8 },
@@ -715,7 +719,7 @@ export function drawSubtitle(ctx: Ctx, cues: SubtitleCue[], t: number, W: number
   const k = Math.min(1, (t - cue.start) / .12); // muncul cepat
   const size = look.size * scale; const text = look.upper ? cue.text.toUpperCase() : cue.text;
   ctx.save(); ctx.font = look.font.replace('{s}', String(Math.round(size))); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const lines = wrap(ctx, text, W * (look.plate ? .7 : .82)); const lh = size * 1.22; const cy = H * look.y - (lines.length - 1) * lh / 2 + (1 - k) * 12 * scale;
+  const lines = wrap(ctx, text, W * (look.plate ? .7 : .82)); const lh = size * 1.22; const cy = H * (W > H && look.yH ? look.yH : look.y) - (lines.length - 1) * lh / 2 + (1 - k) * 12 * scale;
   ctx.globalAlpha *= k;
   if (look.plate === 'wayang') {
     const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + size * 1.6, h = lines.length * lh + size * .7;

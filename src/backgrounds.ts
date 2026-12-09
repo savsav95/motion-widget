@@ -98,33 +98,74 @@ function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) 
 }
 
 /** true = perabot besar latar (sofa/kasur) tidak digambar, karena tokoh sedang memakai perabotnya sendiri */
-export const BGX = { bare: false };
+export const BGX = { bare: false, variant: 0 };
+const pick = <T,>(a: T[]) => a[((BGX.variant % a.length) + a.length) % a.length];
+/** lantai berantakan: pakaian, kertas, mainan, kaleng, buku berserakan (lapisan latar, di belakang tokoh) */
+export function drawMess(ctx: Ctx, F: Frame, t: number) {
+  const u = F.u, W = F.W, y0 = F.floor;
+  const shirt = 'M-46,0 L-20,-10 Q0,4 20,-10 L46,0 L60,30 L40,40 L36,110 L-36,110 L-40,40 L-60,30Z';
+  const items: [number, number, number, number][] = [[.1, 60, -18, 0], [.3, 150, 12, 1], [.47, 40, 0, 2], [.62, 170, -8, 3], [.82, 70, 25, 4], [.92, 190, -30, 5], [.2, 220, 40, 6], [.72, 260, 0, 1]];
+  for (const [fx, dy, rot, k] of items) withT(ctx, W * fx, y0 + dy * u, rot, u * .9, () => {
+    if (k === 0) { withT(ctx, 0, 0, 90, .8, () => sh(ctx, shirt, C.blue)); }
+    else if (k === 1) { rect(ctx, -60, -10, 120, 80, 4, C.white); line(ctx, 'M-40,10 L40,10 M-40,30 L30,30 M-40,50 L20,50', 3, C.steel2); }
+    else if (k === 2) { sh(ctx, 'M-70,0 L50,0 Q80,0 80,-24 L60,-40 L-70,-40Z', C.coral); circ(ctx, -40, 6, 16, C.dark); circ(ctx, 40, 6, 16, C.dark); }
+    else if (k === 3) { withT(ctx, 0, 0, 0, 1, () => { rect(ctx, -26, -70, 52, 70, 10, C.red); rect(ctx, -26, -50, 52, 20, 0, C.white, false); }); }
+    else if (k === 4) { circ(ctx, 0, -38, 38, C.yellow); line(ctx, 'M-36,-38 Q0,-20 36,-38', 4, C.orange); }
+    else if (k === 5) { rect(ctx, -70, -30, 140, 30, 6, C.purple); rect(ctx, -60, -58, 120, 28, 6, C.mint2); }
+    else { withT(ctx, 0, 0, 0, .7, () => sh(ctx, 'M-20,-90 L20,-90 L24,-20 Q50,-10 70,10 L60,30 Q30,10 -20,10Z', C.pink)); }
+  });
+}
 export const BG: Record<BgName, BgFn> = {
   plain: (ctx, F, t, col) => { fillAll(ctx, F, col ?? C.pink); band(ctx, F, F.floor, C.counter); },
 
   kitchen: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.pink);
-    windowArch(ctx, W * .62, fl_ - 1120 * u, 300 * u, 420 * u, C.sky);
-    for (let i = 0; i < 3; i++) { rect(ctx, W * .06 + i * 110 * u, fl_ - 1180 * u, 90 * u, 150 * u, 10, C.white); circ(ctx, W * .06 + i * 110 * u + 45 * u, fl_ - 1100 * u, 10 * u, C.steel2, true, 4); }
-    sh(ctx, `M${-W},${fl_ - 330 * u} L${W * 2},${fl_ - 330 * u} L${W * 2},${fl_ - 290 * u} L${-W},${fl_ - 290 * u}Z`, C.counter);
-    band(ctx, F, fl_ - 290 * u, C.lav2); line(ctx, `M${-W},${fl_ - 150 * u} L${W * 2},${fl_ - 150 * u}`, 4, C.lav3);
-    for (let i = 0; i < 5; i++) { const x = i * W / 4; line(ctx, `M${x},${fl_ - 290 * u} L${x},${fl_}`, 4, C.lav3); circ(ctx, x + 40 * u, fl_ - 220 * u, 8 * u, C.steel2, true, 3); }
-    band(ctx, F, fl_, C.counter, true);
+    // dapur sungguhan: lemari atas, keramik dinding, meja dapur + lemari bawah, kompor + wajan, kulkas, rak bumbu
+    const u = F.u, W = F.W, fl_ = F.floor; const wall = col ?? pick(['#FCE9CF', '#DDF0E4', '#E3ECF8']); const cab = pick([C.mint2, '#F2B880', C.blue]), tile = pick([C.white, '#FFF6E6', '#F0F6FF']);
+    fillAll(ctx, F, wall);
+    const top = fl_ - 330 * u, tH = 300 * u;
+    ctx.save(); ctx.beginPath(); ctx.rect(-W, top - tH, W * 3, tH); ctx.clip(); ctx.fillStyle = tile; ctx.fillRect(-W, top - tH, W * 3, tH);
+    for (let i = -20; i < 40; i++) line(ctx, `M${i * 75 * u},${top - tH} L${i * 75 * u},${top}`, 2, C.steel2); for (let j = 1; j < 4; j++) line(ctx, `M${-W},${top - j * 75 * u} L${W * 2},${top - j * 75 * u}`, 2, C.steel2); ctx.restore();
+    windowArch(ctx, W * .5 - 150 * u, fl_ - 1130 * u, 300 * u, 420 * u, C.sky);
+    for (const [x0, n] of [[-W * .1, 3], [W * .5 + 200 * u, 3]] as [number, number][]) for (let i = 0; i < n; i++) { const x = x0 + i * 150 * u; rect(ctx, x, fl_ - 1150 * u, 140 * u, 300 * u, 10, cab); rect(ctx, x + 50 * u, fl_ - 880 * u, 40 * u, 10 * u, 4, C.steel2); }
+    // rak bumbu
+    rect(ctx, W * .5 - 170 * u, top - 190 * u, 340 * u, 16 * u, 4, C.wood); [C.red, C.yellow2, C.green2, C.coral].forEach((c, i) => { rect(ctx, W * .5 - 150 * u + i * 85 * u, top - 260 * u, 50 * u, 70 * u, 10, c); rect(ctx, W * .5 - 146 * u + i * 85 * u, top - 280 * u, 42 * u, 22 * u, 6, C.white); });
+    // meja & lemari bawah
+    sh(ctx, `M${-W},${top} L${W * 2},${top} L${W * 2},${top + 40 * u} L${-W},${top + 40 * u}Z`, C.steel);
+    band(ctx, F, top + 40 * u, cab); for (let i = -6; i < 16; i++) { const x = i * 190 * u; line(ctx, `M${x},${top + 40 * u} L${x},${fl_}`, 4, shade(cab, -.25)); rect(ctx, x + 70 * u, top + 90 * u, 50 * u, 10 * u, 4, C.steel2); }
+    // kompor + wajan berasap
+    withT(ctx, W * .16, top, 0, u, () => { rect(ctx, -120, -26, 240, 26, 6, C.dark); circ(ctx, -55, -30, 6, C.orange, false); sh(ctx, 'M-110,-40 Q-60,-6 -10,-40Z', C.dark); line(ctx, 'M-10,-38 L60,-60', 10, C.dark); rect(ctx, 40, -110, 80, 80, 14, C.silver); rect(ctx, 30, -120, 100, 16, 6, C.steel2);
+      ctx.save(); ctx.globalAlpha *= .5; for (let k = 0; k < 3; k++) { const ph = (t * .6 + k / 3) % 1; circ(ctx, 80 + Math.sin(t * 2 + k) * 14, -140 - ph * 140, 14 + ph * 16, C.white, false); } ctx.restore(); });
+    // kulkas
+    if (!BGX.bare) withT(ctx, W * .9, fl_, 0, u, () => { rect(ctx, -130, -1000, 260, 1000, 24, C.silver); line(ctx, 'M-130,-620 L130,-620', 5); rect(ctx, -110, -760, 16, 90, 6, C.steel2); rect(ctx, -110, -560, 16, 140, 6, C.steel2); circ(ctx, 40, -860, 22, C.coral); rect(ctx, 10, -800, 70, 50, 6, C.yellow); });
+    band(ctx, F, fl_, pick(['#E9D2B0', '#CFC6E8', '#D8E3D0']), true);
+    for (let i = -8; i < 20; i++) line(ctx, `M${i * 160 * u},${fl_} L${i * 160 * u - 60 * u},${F.H}`, 3, '#00000012');
   },
   livingroom: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.mint);
-    sh(ctx, `M${-W},${fl_ - 600 * u} L${W * .55},${-F.H} L${W * 2},${-F.H} L${W * 2},${fl_ - 900 * u}Z`, C.cream, false);
-    windowArch(ctx, W * .66, fl_ - 1150 * u, 280 * u, 420 * u, C.sky);
+    // 4 variasi ruang tamu (warna dinding, sofa, perabot) supaya adegan berurutan tidak kembar
+    const u = F.u, W = F.W, fl_ = F.floor; const v = ((BGX.variant % 4) + 4) % 4;
+    const wall = col ?? [C.mint, '#FFD9BF', '#CFE6F7', '#DCD3F2'][v], sofa = [C.pink2, C.blue, '#7CC6A4', C.yellow2][v];
+    fillAll(ctx, F, wall);
+    if (v === 0) sh(ctx, `M${-W},${fl_ - 600 * u} L${W * .55},${-F.H} L${W * 2},${-F.H} L${W * 2},${fl_ - 900 * u}Z`, C.cream, false);
+    else { band(ctx, F, fl_ - 420 * u, shade(wall, -.06)); line(ctx, `M${-W},${fl_ - 420 * u} L${W * 2},${fl_ - 420 * u}`, 5, C.white); }
+    if (v === 0) windowArch(ctx, W * .66, fl_ - 1150 * u, 280 * u, 420 * u, C.sky);
+    if (v === 1) { [[.18, 200, 150, C.sky], [.4, 140, 180, C.yellow], [.72, 220, 160, C.coral]].forEach(([x, w, h, c]) => { rect(ctx, W * (x as number), fl_ - 1080 * u, (w as number) * u, (h as number) * u, 6, C.white); rect(ctx, W * (x as number) + 14 * u, fl_ - 1066 * u, (w as number) * u - 28 * u, (h as number) * u - 28 * u, 4, c as string, false); circ(ctx, W * (x as number) + (w as number) * u * .6, fl_ - 1030 * u, 18 * u, C.white, false); });
+      withT(ctx, W * .9, fl_, 0, u, () => { line(ctx, 'M0,0 L0,-760', 8); sh(ctx, 'M-80,-760 L80,-760 L50,-900 L-50,-900Z', C.cream); ctx.save(); ctx.globalAlpha *= .2; sh(ctx, 'M-80,-760 L80,-760 L200,-300 L-200,-300Z', C.yellow, false); ctx.restore(); rect(ctx, -60, -12, 120, 12, 6, C.dark); }); }
+    if (v === 2) { withT(ctx, W * .02, fl_, 0, u, () => { rect(ctx, 0, -1100, 300, 1100, 8, C.wood); for (let k = 0; k < 4; k++) { const y = -1060 + k * 260; line(ctx, `M10,${y + 220} L290,${y + 220}`, 8, C.brown2); for (let b = 0; b < 6; b++) rect(ctx, 22 + b * 44, y + 220 - (130 + (b * 37 % 50)), 36, 130 + (b * 37 % 50), 4, [C.coral, C.blue, C.yellow2, C.mint2, C.purple, C.peach][(b + k) % 6]); } });
+      withT(ctx, W * .72, fl_ - 1000 * u, 0, u, () => { circ(ctx, 0, 0, 90, C.white); line(ctx, `M0,0 L0,-60 M0,0 L${Math.cos(t) * 40},${Math.sin(t) * 40}`, 7); }); }
+    if (v === 3) { windowArch(ctx, W * .62, fl_ - 1150 * u, 280 * u, 420 * u, C.sky); for (const sx of [W * .62 - 70 * u, W * .62 + 280 * u + 10 * u]) sh(ctx, `M${sx},${fl_ - 1180 * u} L${sx + 60 * u},${fl_ - 1180 * u} Q${sx + 40 * u},${fl_ - 900 * u} ${sx + 70 * u},${fl_ - 660 * u} L${sx},${fl_ - 660 * u}Z`, C.coral);
+      withT(ctx, W * .14, fl_, 0, u, () => { rect(ctx, -170, -260, 340, 260, 10, C.wood); line(ctx, 'M-170,-130 L170,-130', 5, C.brown2); rect(ctx, -150, -640, 300, 190, 10, C.dark); rect(ctx, -134, -624, 268, 158, 6, '#3B4C7A', false); rect(ctx, -20, -450, 40, 190, 4, C.dark); }); }
     // sofa
-    if (!BGX.bare) withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -420, -330, 840, 210, 70, C.pink2); rect(ctx, -460, -200, 920, 200, 60, C.pink2); fl(ctx, rr(-440, -60, 880, 50, 25), shade(C.pink2, -.12)); rect(ctx, -500, -240, 130, 240, 60, C.pink2); rect(ctx, 370, -240, 130, 240, 60, C.pink2); });
-    band(ctx, F, fl_, C.cream2, true);
-    plantPot(ctx, W * .08, fl_, u * 1.2);
+    if (!BGX.bare) withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -420, -330, 840, 210, 70, sofa); rect(ctx, -460, -200, 920, 200, 60, sofa); fl(ctx, rr(-440, -60, 880, 50, 25), shade(sofa, -.12)); rect(ctx, -500, -240, 130, 240, 60, sofa); rect(ctx, 370, -240, 130, 240, 60, sofa);
+      if (v) { rect(ctx, -330, -300, 140, 120, 40, v === 1 ? C.yellow : v === 2 ? C.coral : C.purple); rect(ctx, 200, -300, 140, 120, 40, C.white); } });
+    band(ctx, F, fl_, [C.cream2, '#E9C9A8', '#D9CFB8', '#E3D6C8'][v], true);
+    if (v) withT(ctx, W * .5, fl_ + 160 * F.u, 0, F.u, () => { ell(ctx, 0, 0, 520, 90, [C.coral, C.blue2, C.mint2, C.purple][v], true); ell(ctx, 0, 0, 420, 60, shade([C.coral, C.blue2, C.mint2, C.purple][v], .25), false); });
+    if (v !== 2) plantPot(ctx, W * (v === 3 ? .9 : .08), fl_, u * 1.2);
   },
   bedroom: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.lav);
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? pick([C.lav, '#F7D6C9', '#CFE3F2']));
     windowArch(ctx, W * .12, fl_ - 1150 * u, 280 * u, 400 * u, C.night2, true);
     rect(ctx, W * .58, fl_ - 1080 * u, 220 * u, 160 * u, 10, C.cream); circ(ctx, W * .58 + 110 * u, fl_ - 1000 * u, 40 * u, C.mint);
-    if (!BGX.bare) withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -460, -420, 60, 420, 20, C.wood); rect(ctx, -440, -220, 880, 140, 30, C.white); rect(ctx, -440, -260, 300, 90, 40, C.white); rect(ctx, -140, -250, 580, 170, 40, C.blue); fl(ctx, rr(-140, -110, 580, 30, 14), C.blue2); rect(ctx, -440, -80, 880, 80, 10, C.wood); });
+    if (!BGX.bare) withT(ctx, W * .5, fl_, 0, u, () => { rect(ctx, -460, -420, 60, 420, 20, C.wood); rect(ctx, -440, -220, 880, 140, 30, C.white); rect(ctx, -440, -260, 300, 90, 40, C.white); rect(ctx, -140, -250, 580, 170, 40, pick([C.blue, C.coral, C.mint2])); fl(ctx, rr(-140, -110, 580, 30, 14), shade(pick([C.blue, C.coral, C.mint2]), -.15)); rect(ctx, -440, -80, 880, 80, 10, C.wood); });
     band(ctx, F, fl_, C.lav3, true); lamp(ctx, W * .85, fl_ - 700 * u, u * .7, t);
   },
   office: (ctx, F, t, col) => {

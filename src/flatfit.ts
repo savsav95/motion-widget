@@ -1,0 +1,240 @@
+/**
+ * Kartun Flat: penyelaras adegan ↔ kalimat (dipanggil dari enliven).
+ *  A. latar ikut kalimat (dapur → dapur, "gaji naik" saat kerja dari rumah ≠ bank), variasi ruang tamu, rumah tidak muncul saat di dalam rumah
+ *  B. tokoh memerankan kalimat (begadang → duduk lelah di meja, berantakan → lantai berserakan, pertanyaan → berpikir + tanda tanya)
+ *  C. suasana: cerita sedih/tegang tanpa senyum lebar, hati, sorak
+ *  D. benda cocok kalimat (uang di dapur dibuang), angka jadi benda (slip/koin/grafik/jam), bukan tulisan layar
+ *  E. tidak ada adegan kosong
+ *  F. lapisan depan (tanaman, rumput, daun) untuk kedalaman
+ *  G. benda penyambung antar adegan & kamera puncak
+ */
+import type { Plan, Scene, Actor, SlotName } from './motionlib';
+import type { BgName, FgName } from './backgrounds';
+import type { PoseName, ExprName } from './character';
+import { matchProp, PROPS_ALL } from './props';
+import { guessMood } from './music';
+
+type R = () => number;
+type TextOf = (plan: Plan, sc: Scene) => string;
+
+// ---------------- A. tempat ----------------
+const PLACE: [RegExp, BgName][] = [
+  [/(rumah sakit|\bdokter\b|klinik|puskesmas|\bpasien\b|dirawat|opname|\bigd\b)/i, 'hospital'],
+  [/(\bdapur\b|memasak|\bmasak\b|menggoreng|membuat kopi|bikin kopi|menyeduh|\bkulkas\b|cuci piring|mencuci piring)/i, 'kitchen'],
+  [/(kamar tidur|\bkamar\b|begadang|\btidur\b|tertidur|\bkasur\b|mengantuk|ngantuk|insomnia|bangun pagi|terbangun|ranjang)/i, 'bedroom'],
+  [/(ruang tamu|\bsofa\b|nonton tv|menonton tv|televisi|ruang keluarga)/i, 'livingroom'],
+  [/(\bkantor\b|\brapat\b|meeting|atasan|\bbos\b|rekan kerja|ruang kerja kantor)/i, 'office'],
+  [/(\bbank\b|\batm\b|teller)/i, 'bank'],
+  [/(\bpasar\b|pedagang pasar|lapak)/i, 'market'],
+  [/\bwarung\b/i, 'warung'],
+  [/(\bkelas\b|\bguru\b|\bmurid\b|\bujian\b)/i, 'classroom'],
+  [/\bsekolah\b/i, 'sekolah'],
+  [/(masjid|musala|mushola|musholla)/i, 'masjid'],
+  [/(\bsawah\b|\bpetani\b|\bpanen\b)/i, 'sawah'],
+  [/(\bpantai\b)/i, 'beach'],
+  [/(\bkos\b|\bkost\b|indekos)/i, 'kos'],
+  [/(jalan raya|\bmacet\b|kemacetan|lalu lintas)/i, 'city-day'],
+  [/\bgang\b/i, 'gang'],
+  [/(\bhutan\b|rimba)/i, 'forest'],
+  [/(\bdesa\b|\bkampung\b)/i, 'village'],
+];
+/** latar sehari-hari yang boleh diganti mengikuti kalimat (latar dramatis seperti laut/angkasa dibiarkan) */
+const EVERYDAY = new Set<string>(['plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom', 'warung', 'kos', 'sekolah', 'gang', 'city-day', 'masjid', 'village', 'sawah', 'pangkalan-ojek']);
+export const INDOOR = new Set<string>(['kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'hospital', 'classroom', 'kos', 'dark-room', 'haunted-house']);
+const HOME_ROOMS = new Set<string>(['kitchen', 'livingroom', 'bedroom', 'kos']);
+export const HOME_RE = /(dari rumah|di rumah|dalam rumah|di dalam rumah|\bwfh\b|rumahnya sendiri|seisi rumah|rumah berantakan|rumah (jadi |menjadi )?(kotor|bersih|rapi|sepi|ramai))/i;
+
+/** A. latar mengikuti kalimat + kesinambungan + variasi + rumah tidak muncul saat di dalam rumah */
+export function flatPlace(plan: Plan, textOf: TextOf, r: R) {
+  const S = plan.scenes; const all = S.map(sc => textOf(plan, sc)).join(' ');
+  const homeStory = HOME_RE.test(all) || /(bekerja dari rumah|kerja dari rumah|ibu rumah tangga|keluarga|suami|istri|bayi|anak)/i.test(all);
+  let prevHome: BgName | undefined;
+  S.forEach(sc => {
+    if (sc.interact || sc.set) return; const tx = textOf(plan, sc);
+    if (EVERYDAY.has(sc.bg)) {
+      let hit: BgName | undefined;
+      for (const [re, bg] of PLACE) { if (!re.test(tx)) continue; if (bg === 'office' && (HOME_RE.test(tx) || /(dari rumah|wfh)/i.test(all) && !/\bkantor\b/i.test(tx))) continue; hit = bg; break; }
+      if (!hit && /(dari rumah|di rumah|\bwfh\b)/i.test(tx) && !HOME_ROOMS.has(sc.bg)) hit = 'livingroom';
+      if (hit) sc.bg = hit;
+      else if (!PLACE.some(([re, bg]) => bg === sc.bg && re.test(tx)) && homeStory && sc.bg !== 'plain' && !HOME_ROOMS.has(sc.bg) && INDOOR.has(sc.bg)) {
+        // latar umum (bank, kantor, ...) tanpa alasan di kalimat, padahal cerita di rumah → tetap di rumah
+        sc.bg = prevHome === 'bedroom' || prevHome === 'livingroom' ? prevHome : 'livingroom';
+      }
+    }
+    if (HOME_ROOMS.has(sc.bg)) prevHome = sc.bg;
+  });
+  // variasi: ruang yang sama berulang → warna dinding / perabot berbeda tiap 2 adegan
+  const count: Record<string, number> = {}; const off = Math.floor(r() * 4); let run = 0;
+  S.forEach((sc, i) => {
+    const same = i > 0 && S[i - 1].bg === sc.bg;
+    run = same ? run + 1 : 0;
+    if (!same || run % 2 === 0) count[sc.bg] = (count[sc.bg] ?? -1) + 1;
+    if (HOME_ROOMS.has(sc.bg) || sc.bg === 'office') sc.bgVar = (count[sc.bg] + off) % 4;
+  });
+  // sedang di dalam rumah → benda "rumah" tidak muncul tiba-tiba
+  S.forEach(sc => {
+    const tx = textOf(plan, sc);
+    if (INDOOR.has(sc.bg) || HOME_RE.test(tx)) sc.actors = sc.actors.filter(a => a.kind !== 'prop' || (matchProp(a.name) ?? a.name) !== 'house' || sc.actors.length === 1 && !INDOOR.has(sc.bg));
+  });
+}
+/** rumah/toko berpintu digambar di luar: latar dalam ruangan diganti latar luar */
+export function outdoorFor(kind: string, bg: string): BgName | undefined {
+  if (!INDOOR.has(bg) && bg !== 'plain') return;
+  return kind === 'store' ? 'city-day' : 'village';
+}
+
+// ---------------- B/C/D/E/F/G ----------------
+const TIRED_RE = /(begadang|mengantuk|ngantuk|kelelahan|\blelah\b|capek|\bletih\b|\blesu\b|kurang tidur|terjaga semalaman)/i;
+const MESS_RE = /(berantakan|acak-acakan|berserakan|\bkotor\b|kapal pecah|sampah (di mana-mana|berserakan)|tidak terurus)/i;
+const Q_RE = /(\?|^\s*(kenapa|mengapa|bagaimana|apakah|apa yang|siapa|kapan|di mana|benarkah|bisakah)\b)/i;
+const GREET_RE = /(\bhalo\b|\bhai\b|selamat (pagi|siang|sore|malam|datang)|menyapa|\bsapa\b|dadah|perkenalkan|kenalan|sampai jumpa|\bbye\b|melambai|assalamualaikum)/i;
+const NEG_RE = /(sedih|menangis|marah|kecewa|menghilang|\bhilang\b|lenyap|jatuh|tewas|meninggal|wafat|tragedi|tragis|bencana|gagal|bangkrut|\brugi\b|kecelakaan|darurat|takut|cemas|khawatir|misteri|tidak pernah ditemukan|duka|korban|hancur|sakit|menderita|kesepian|\bsepi\b|sunyi|hampa|sendirian|putus asa|stres|terpuruk|kehilangan|ditipu|penipuan|utang menumpuk|terjerat|dipecat|\bphk\b)/i;
+const POS_RE = /(bahagia|senang|gembira|berhasil|sukses|menang|\blega\b|tersenyum|tertawa|bersyukur|alhamdulillah|akhirnya bisa|bangga|naik|hore|cuan|untung)/i;
+const HAPPY_EXPR = new Set<string>(['happy', 'wink', 'smirk']);
+const HAPPY_POSE = new Set<string>(['cheer', 'jump', 'dance', 'clap', 'wave', 'raisehands']);
+const HAPPY_PROP = new Set<string>(['heart', 'sparkle', 'gift', 'crown']);
+
+/** kelompok benda yang sering salah tempat: hanya boleh tampil bila kalimat menyebut topiknya */
+const TOPIC: { props: string[]; re: RegExp }[] = [
+  { props: ['money', 'coin', 'coins', 'money-stack', 'wallet', 'piggy', 'card', 'gold', 'safe', 'receipt', 'calculator'], re: /(uang|gaji|\brp\b|rupiah|harga|biaya|bayar|\bbeli|belanja|\bjual|untung|\brugi|mahal|murah|tabung|hutang|utang|kredit|cicil|modal|bisnis|dolar|ekonomi|termahal|\bkaya\b|miskin|bonus|investasi|saham|\bbank|\bdana\b|duit|ongkos|tagihan|pajak|\bjuta|\bribu|miliar|triliun|keuangan|pendapatan|penghasilan|persen|dompet|celengan|emas|kasir)/i },
+  { props: ['heart'], re: /(cinta|sayang|kasih|rindu|menikah|pacar|romantis|\bsuka\b|peduli|jantung|hati|\blike\b|komentar|bahagia)/i },
+  { props: ['gift', 'crown'], re: /(hadiah|kado|ulang tahun|menang|juara|raja|ratu|bonus|kejutan)/i },
+  { props: ['mask'], re: /(masker|virus|covid|pandemi|penyakit|\bflu\b|batuk|polusi|\basap\b|kuman|bersin)/i },
+  { props: ['clock', 'hourglass', 'alarm-clock', 'calendar'], re: /(\bjam\b|waktu|menit|detik|\bhari\b|tahun|bulan|minggu|\blama\b|sore|pagi|malam|siang|terlambat|tenggat|deadline|dekade|abad|sejak|berjam|tanggal|setiap|sampai|berlalu|kapan|segera|cepat)/i },
+  { props: ['chart-up', 'chart-down', 'percent'], re: /(naik|turun|persen|%|meningkat|menurun|grafik|tumbuh|anjlok|bertambah|berkurang|data|statistik|angka)/i },
+  { props: ['sword', 'shield', 'cannon', 'skull', 'coffin', 'tombstone'], re: /(perang|pedang|serang|pertempuran|mati|tewas|kubur|makam|meninggal|hantu|seram|bajak|bahaya|tentara|prajurit)/i },
+];
+/** kata di kalimat → benda (untuk mengisi adegan / mengganti benda yang salah) */
+const NOUNS: [RegExp, string][] = [
+  [/(kopi|teh|minum|secangkir)/i, 'cup'], [/(laptop|komputer|mengetik)/i, 'laptop'], [/(\bhp\b|ponsel|handphone|telepon|pesan|chat)/i, 'phone'], [/(buku|membaca|belajar)/i, 'book'],
+  [/(\bjam\b|waktu|terlambat|menit)/i, 'clock'], [/(kalender|tanggal|tahun|dekade|bulan)/i, 'calendar'], [/(\bide\b|gagasan|solusi|rahasia|tips|cara)/i, 'bulb'], [/(cari|mencari|pencarian|selidik|teori|menyelidiki)/i, 'magnifier'],
+  [/(bajak|pembajakan|bahaya|darurat|waspada|ancaman|peringatan)/i, 'warning'], [/(pesawat|terbang|penerbangan)/i, 'plane'], [/(kapal|laut|samudra|pelayaran)/i, 'ship'], [/(rumah sakit|obat|sakit)/i, 'pills'],
+  [/(gaji|uang|\brp\b|rupiah|tabungan|biaya)/i, 'money'], [/(sampah|berantakan|kotor)/i, 'trash-can'], [/(tidur|mengantuk|begadang)/i, 'alarm-clock'], [/(cinta|sayang|menikah)/i, 'heart'],
+  [/(hadiah|kado)/i, 'gift'], [/(dunia|global|negara)/i, 'globe'], [/(makan|nasi|lapar)/i, 'plate'], [/(hujan|badai|cuaca)/i, 'rain-cloud'], [/(api|kebakaran)/i, 'fire'],
+];
+const BUBBLE = new Set(['thought', 'speech']);
+const canon = (a: Actor) => matchProp(a.name) ?? a.name ?? '';
+const persons = (sc: Scene) => sc.actors.filter(a => a.kind === 'person');
+const leadOf = (sc: Scene) => persons(sc).find(a => !['baby', 'toddler', 'ghost'].includes(a.character ?? ''));
+const has = (name: string) => !!PROPS_ALL[name];
+const FG_FOR: Partial<Record<string, FgName>> = { livingroom: 'plant', bedroom: 'plant', office: 'plant', kos: 'plant', classroom: 'books', forest: 'leaves', village: 'grass', sawah: 'grass', mountain: 'grass', river: 'grass', beach: 'palm', 'forest-night': 'leaves', enchanted: 'leaves', prehistoric: 'grass', masjid: 'grass', graveyard: 'fog', 'haunted-house': 'cobweb', 'dark-room': 'cobweb', 'sky-day': 'clouds', 'sky-night': 'clouds' };
+
+function relevant(name: string, tx: string): boolean {
+  const g = TOPIC.find(x => x.props.includes(name)); return !g || g.re.test(tx);
+}
+function nounProp(tx: string, sc: Scene): string | undefined {
+  const used = new Set([...sc.actors.map(canon), ...sc.actors.map(a => matchProp(a.holds) ?? '')]);
+  for (const [re, p] of NOUNS) if (re.test(tx) && has(p) && !used.has(p) && relevant(p, tx)) return p;
+  return undefined;
+}
+function freeTop(sc: Scene): SlotName {
+  const L = leadOf(sc); const taken = new Set(sc.actors.map(a => a.slot));
+  const pref: SlotName[] = L && L.slot.includes('right') ? ['top-left', 'mid-left', 'top-right', 'top'] : ['top-right', 'mid-right', 'top-left', 'top'];
+  return pref.find(s => !taken.has(s)) ?? 'top';
+}
+function numberProp(tx: string): string | undefined {
+  if (!/\d|persen|setengah|separuh|dua kali|lipat/i.test(tx)) return;
+  if (/(\d+\s*(%|persen)|persen)/i.test(tx)) return /(naik|meningkat|bertambah|tumbuh|melonjak|lebih banyak)/i.test(tx) ? 'chart-up' : /(turun|anjlok|berkurang|merosot|menyusut|hilang)/i.test(tx) ? 'chart-down' : 'percent';
+  if (/(\brp\b|rupiah|juta|ribu|miliar|triliun|dolar|gaji|uang|harga|biaya)/i.test(tx)) return 'money-stack';
+  if (/\d+\s*(jam|menit|detik)/i.test(tx)) return 'clock';
+  if (/(\d+\s*(hari|minggu|bulan|tahun|dekade|abad))|tahun \d{3,4}|\b(19|20)\d\d\b/i.test(tx)) return 'calendar';
+  return;
+}
+
+export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
+  const S = plan.scenes; const all = S.map(sc => textOf(plan, sc)).join(' ');
+  const mood = guessMood(all); const darkPlan = mood === 'sad' || mood === 'tense' || mood === 'horror';
+  const flat = style === 'flat';
+  plan.sfx = plan.sfx ?? [];
+  S.forEach((sc, i) => {
+    if (sc.interact) return; const tx = textOf(plan, sc); const L = leadOf(sc);
+    const t0 = Math.max(L?.enterAt ?? sc.start, sc.start);
+    // ---- B. lelah / begadang ----
+    if (L && TIRED_RE.test(tx) && !/(tidak (lagi )?(lelah|capek|mengantuk))/i.test(tx)) {
+      L.expr = 'sleepy'; L.events = (L.events ?? []).map(e => ({ ...e, expr: undefined }));
+      if (!L.chore) { L.pose = 'idle'; L.events = [{ t: +(t0 + .4).toFixed(2), pose: 'yawn' }, ...(sc.end - t0 > 3 ? [{ t: +(t0 + 2.2).toFixed(2), pose: 'sad' as PoseName }] : [])]; }
+      if (!L.emote || L.emote === 'sparkle' || L.emote === 'love') { L.emote = /(mengantuk|ngantuk|begadang|kurang tidur|terjaga)/i.test(tx) ? 'zzz' : 'sweat'; L.emoteAt = +(t0 + .8).toFixed(2); }
+    }
+    // ---- B. rumah berantakan ----
+    if (MESS_RE.test(tx) && (INDOOR.has(sc.bg) || HOME_RE.test(tx))) { sc.mess = true; if (!INDOOR.has(sc.bg)) sc.bg = 'livingroom'; }
+    // ---- B. pertanyaan → berpikir + tanda tanya, bukan melambai ----
+    if (L && !L.chore && Q_RE.test(tx)) {
+      L.pose = 'think'; L.events = (L.events ?? []).filter(e => !e.pose); L.expr = 'think';
+      if (!L.emote || !['question', 'shock', 'dizzy'].includes(L.emote)) { L.emote = 'question'; L.emoteAt = +(t0 + .5).toFixed(2); }
+      if (sc.end - t0 > 3.2) L.events.push({ t: +(t0 + 2).toFixed(2), pose: 'scratch' });
+    }
+    // melambai hanya untuk sapaan
+    if (!GREET_RE.test(tx)) for (const p of persons(sc)) {
+      if (p.pose === 'wave') p.pose = i === 0 ? 'hips' : 'idle';
+      p.events = (p.events ?? []).map(e => e.pose === 'wave' ? { ...e, pose: (Q_RE.test(tx) ? 'think' : r() < .5 ? 'hips' : 'present') as PoseName } : e);
+    }
+    // ---- C. suasana ----
+    const neg = NEG_RE.test(tx) && !POS_RE.test(tx); const calm = darkPlan && !POS_RE.test(tx);
+    if (neg || calm) {
+      const ex: ExprName = neg ? (/(marah|kesal|geram)/i.test(tx) ? 'angry' : /(takut|cemas|khawatir|misteri|darurat)/i.test(tx) ? 'worry' : 'sad') : 'neutral';
+      for (const p of persons(sc)) {
+        if (!p.expr || HAPPY_EXPR.has(p.expr) || neg && p.expr === 'neutral') p.expr = ex === 'neutral' && p.expr === 'happy' ? 'worry' : ex;
+        if (neg && !p.chore) p.events = (p.events ?? []).map(e => e.pose && /^(shrug|present|count|point|hips|scratch|lookfar)$/.test(e.pose) ? { ...e, pose: 'sad' as PoseName } : e);
+        p.events = (p.events ?? []).map(e => ({ ...e, expr: e.expr && HAPPY_EXPR.has(e.expr) ? ex : e.expr, pose: e.pose && HAPPY_POSE.has(e.pose) ? (neg ? 'sad' : 'think') as PoseName : e.pose }));
+        if (p.pose && HAPPY_POSE.has(p.pose)) p.pose = neg ? 'sad' : 'think';
+        if (p.emote === 'love' || p.emote === 'sparkle') { delete p.emote; delete p.emoteAt; }
+      }
+      if (sc.crowd?.emote === 'love' || sc.crowd?.emote === 'sparkle') delete sc.crowd.emote;
+      const rest = sc.actors.filter(a => !(a.kind === 'prop' && HAPPY_PROP.has(canon(a))));
+      if (rest.length) sc.actors = rest;
+      for (const a of sc.actors) if (a.kind === 'prop' && BUBBLE.has(canon(a)) && a.inside && HAPPY_PROP.has(matchProp(a.inside) ?? a.inside)) a.inside = 'question';
+    }
+    // ---- D. benda cocok kalimat ----
+    const bad = sc.actors.filter(a => a.kind === 'prop' && !BUBBLE.has(canon(a)) && !relevant(canon(a), tx));
+    for (const b of bad) { const np = nounProp(tx, sc); if (np) { b.name = np; b.alive = b.alive ?? true; } else if (sc.actors.length > 1) sc.actors.splice(sc.actors.indexOf(b), 1); }
+    for (const a of sc.actors) if (a.kind === 'prop' && BUBBLE.has(canon(a)) && a.inside) {
+      const ins = matchProp(a.inside) ?? a.inside;
+      if (!relevant(ins, tx) || ins === 'mask' && !/(masker|topeng|penyamaran|menyamar)/i.test(tx)) a.inside = nounProp(tx, sc) ?? 'question';
+    }
+    // angka → benda (bukan tulisan layar)
+    if (flat) {
+      delete sc.keyword; delete sc.keywordAt;
+      const np = numberProp(tx);
+      if (np && has(np) && !sc.actors.some(a => canon(a) === np || (np === 'money-stack' && /^(money|coins?|money-stack)$/.test(canon(a)))) && sc.actors.filter(a => a.kind === 'prop').length < 3 && !sc.stage)
+        sc.actors.push({ kind: 'prop', name: np, slot: freeTop(sc), size: .7, anim: 'pop', alive: np !== 'calendar', enterAt: +Math.min(sc.end - 1, sc.start + .7).toFixed(2) });
+    }
+    // ---- E. tidak kosong ----
+    const visible = sc.actors.filter(a => a.kind === 'person' || !BUBBLE.has(canon(a)) || a.inside);
+    if (!visible.length && !sc.stage && !sc.crowd) {
+      const prevL = i > 0 ? leadOf(S[i - 1]) : undefined;
+      if (prevL && EVERYDAY.has(sc.bg) && !prevL.chore) sc.actors.unshift({ ...prevL, events: [], pose: 'idle', anim: 'none', enterAt: undefined, exitAt: undefined, exit: undefined, emote: undefined, emoteAt: undefined, holds: undefined });
+      else { const np = nounProp(tx, sc) ?? 'question'; sc.actors.push({ kind: 'prop', name: np, slot: 'center', size: 1, anim: 'pop', alive: true, enterAt: sc.start + .3 }); }
+    }
+    // isi pertama tidak terlambat muncul (adegan tidak kosong lama)
+    const first = Math.min(...sc.actors.map(a => a.enterAt ?? sc.start));
+    if (first > sc.start + 1.1) { const a = sc.actors.find(x => (x.enterAt ?? sc.start) === first)!; a.enterAt = +(sc.start + .4).toFixed(2); }
+    // ---- F. lapisan depan ----
+    if (flat && (!sc.fg || sc.fg === 'none') && !sc.set && !persons(sc).some(p => p.shot === 'close' || p.shot === 'medium')) {
+      const fg = FG_FOR[sc.bg];
+      if (fg && !(fg === 'plant' && sc.actors.some(a => a.slot === 'left' || a.slot === 'ground-left' || a.slot === 'bottom-left')) && !(fg === 'books' && sc.actors.some(a => /right/.test(a.slot) && a.kind === 'person'))) sc.fg = fg;
+    }
+  });
+  if (!flat) return;
+  // ---- G. benda penyambung: benda yang sama di adegan berurutan tetap di tempatnya (tidak keluar-masuk) ----
+  for (let i = 1; i < S.length; i++) {
+    const A = S[i - 1], B = S[i]; if (A.interact || B.interact || A.set || B.set) continue;
+    for (const b of B.actors) {
+      if (b.kind !== 'prop' || BUBBLE.has(canon(b))) continue;
+      const a = A.actors.find(x => x.kind === 'prop' && canon(x) === canon(b)); if (!a) continue;
+      delete a.exit; delete a.exitAt; b.anim = 'none'; b.enterAt = undefined; b.slot = a.slot; b.size = a.size; delete b.exit;
+      if (A.bg === B.bg) A.transitionOut = 'cut';
+    }
+  }
+  // ---- G. eskalasi: satu adegan puncak dengan kamera cepat, adegan lain tenang, penutup mundur pelan ----
+  const score = (sc: Scene, i: number) => { const tx = textOf(plan, sc); return (tx.includes('!') ? 2 : 0) + (/\d/.test(tx) ? 1 : 0) + (/(akhirnya|ternyata|tiba-tiba|puncak|meledak|menghilang|melonjak|drastis|langsung|seketika)/i.test(tx) ? 1.5 : 0) + i / S.length * .8; };
+  let top = -1, best = 1.4;
+  S.forEach((sc, i) => { if (i === 0 || i === S.length - 1 || sc.set || sc.stage || sc.interact || sc.camera === 'action') return; const s = score(sc, i); if (s > best) { best = s; top = i; } });
+  S.forEach((sc, i) => {
+    if (sc.set || sc.interact || sc.camera === 'action') return;
+    if (i === top) {
+      const f = sc.actors.find(a => a.kind === 'prop' && !BUBBLE.has(canon(a)) && /^(center|mid|top|top-left|top-right|mid-left|mid-right)$/.test(a.slot)) ?? leadOf(sc);
+      if (f) { sc.camera = 'zoom-fast'; sc.focus = f.slot; sc.cameraAt = +Math.min(sc.end - 1, Math.max(f.enterAt ?? sc.start, sc.start) + .3).toFixed(2); }
+    } else if (sc.camera === 'zoom-fast') sc.camera = i < top || top < 0 ? 'dolly-in' : 'pan-left';
+    if (i === S.length - 1 && S.length > 2 && (sc.camera === 'push' || sc.camera === 'orbit' || sc.camera === 'zoom-fast' || sc.camera === 'tilt-up')) sc.camera = 'dolly-in';
+  });
+}

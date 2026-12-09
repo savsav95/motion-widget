@@ -3,7 +3,7 @@ import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, 
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
   'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry',
-  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride', 'scroll', 'water', 'steer', 'feed'] as const;
+  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride', 'scroll', 'water', 'steer', 'feed', 'hips', 'scratch', 'yawn'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
@@ -46,7 +46,7 @@ interface ArmDef { e: [number, number]; h: [number, number]; type: HandType; }
 interface PoseDef { l: ArmDef; r: ArmDef; lean?: number; tilt?: number; knee?: number; }
 const A = (ex: number, ey: number, hx: number, hy: number, type: HandType = 'open'): ArmDef => ({ e: [ex, ey], h: [hx, hy], type });
 const POSE: Record<PoseName, PoseDef> = {
-  idle: { l: A(-118, -80, -116, 10), r: A(118, -80, 116, 10) },
+  idle: { l: A(-122, -84, -104, 4), r: A(122, -84, 104, 4) },
   walk: { l: A(-118, -80, -116, 10), r: A(118, -80, 116, 10) },
   run: { l: A(-150, -110, -110, -30, 'fist'), r: A(140, -60, 175, -150, 'fist'), lean: 6 },
   wave: { l: A(-118, -80, -116, 10), r: A(185, -215, 200, -345, 'palm') },
@@ -89,6 +89,10 @@ const POSE: Record<PoseName, PoseDef> = {
   water: { l: A(-118, -80, -116, 10), r: A(175, -100, 230, -55, 'hold'), tilt: 6 },
   steer: { l: A(60, -100, 185, -150, 'fist'), r: A(150, -100, 230, -120, 'fist'), lean: 4 },
   feed: { l: A(-118, -80, -116, 10), r: A(170, -140, 245, -190, 'hold'), tilt: 4 },
+  // gerak kecil saat diam (tidak kaku)
+  hips: { l: A(-185, -120, -100, -40, 'fist'), r: A(185, -120, 100, -40, 'fist'), tilt: -3 },
+  scratch: { l: A(-122, -84, -104, 4), r: A(175, -230, 80, -410, 'open'), tilt: 6 },
+  yawn: { l: A(-175, -235, -120, -380, 'fist'), r: A(110, -150, 38, -285, 'palm'), tilt: -5 },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
 function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
@@ -115,6 +119,10 @@ function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
     case 'steer': { const w = Math.sin(t * .8) * 12; return { ...a, h: [a.h[0], a.h[1] + side * w] }; }
     case 'feed': { if (side < 0) return a; const k = Math.max(0, Math.sin(t * 1.8)) ** .8; return { ...a, h: [a.h[0] + k * 40, a.h[1] + k * 10], e: [a.e[0] + k * 20, a.e[1]] }; }
     case 'lookfar': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 1.5) * 6, a.h[1]] } : a;
+    case 'idle': return { ...a, h: [a.h[0] + Math.sin(t * 1.6 + side) * 5 * side, a.h[1] + Math.sin(t * 2.4 + side) * 3], e: [a.e[0] + Math.sin(t * 1.6 + side) * 2 * side, a.e[1]] };
+    case 'scratch': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 15) * 9, a.h[1] + Math.cos(t * 15) * 4] } : a;
+    case 'hips': return { ...a, e: [a.e[0] + Math.sin(t * 1.8) * 4 * side, a.e[1]] };
+    case 'yawn': return side < 0 ? { ...a, h: [a.h[0], a.h[1] - Math.max(0, Math.sin(t * 1.5)) * 20] } : a;
     default: return a;
   }
 }
@@ -137,7 +145,7 @@ function mixArm(a: ArmDef, b: ArmDef, k: number): ArmDef {
 
 function drawHand(ctx: Ctx, x: number, y: number, ang: number, type: HandType, skin: string, skin2: string, mirror: boolean) {
   withT(ctx, x, y, ang, 1, () => {
-    const s = 1.15;
+    const s = .94;
     ctx.scale(s, s);
     if (type === 'fist' || type === 'hold') {
       sh(ctx, 'M-18,-26 Q18,-34 38,-16 Q46,4 38,22 Q16,34 -16,26 Q-28,0 -18,-26Z', skin);
