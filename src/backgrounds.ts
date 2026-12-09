@@ -8,7 +8,7 @@ export interface Frame { W: number; H: number; floor: number; u: number; v: bool
 export const BACKGROUNDS = ['plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom',
   'palace', 'temple', 'desert', 'village', 'battlefield', 'forest', 'enchanted', 'forest-night', 'mountain', 'volcano', 'river',
   'beach', 'ocean', 'underwater', 'sky-day', 'sky-night', 'space', 'graveyard', 'haunted-house', 'dark-room', 'city-day', 'city-night', 'map', 'cave', 'prehistoric',
-  'gang', 'gang-night', 'warung', 'pangkalan-ojek', 'kos', 'sawah', 'masjid', 'sekolah', 'airport', 'control-room'] as const;
+  'gang', 'gang-night', 'warung', 'pangkalan-ojek', 'kos', 'sawah', 'masjid', 'sekolah', 'airport', 'control-room', 'plane-cabin', 'train'] as const;
 export type BgName = typeof BACKGROUNDS[number];
 
 export const FOREGROUNDS = ['none', 'plant', 'books', 'desk', 'counter', 'clouds', 'palm', 'grass', 'fog', 'leaves', 'curtain', 'cobweb', 'bars'] as const;
@@ -156,6 +156,36 @@ export const BG: Record<BgName, BgFn> = {
     band(ctx, F, fl_, '#CBD5E1', true); for (let i = -8; i < 20; i++) line(ctx, `M${i * 200 * u},${fl_} L${i * 200 * u - 80 * u},${F.H}`, 3, '#00000010');
     // kursi tunggu
     if (!BGX.bare) for (const cx of [W * .12, W * .88]) withT(ctx, cx, fl_, 0, u * .9, () => { for (let k = -1; k <= 1; k++) { rect(ctx, k * 110 - 48, -230, 96, 120, 20, C.blue2); rect(ctx, k * 110 - 50, -120, 100, 36, 12, C.blue); } line(ctx, 'M-150,-84 L150,-84 M-120,-84 L-120,0 M120,-84 L120,0', 8, C.dark); });
+  },
+  'plane-cabin': (ctx, F, t, col) => {
+    // kabin pesawat: dinding melengkung, jendela oval berawan bergerak, bagasi kabin, deretan kursi
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#EEF0F4');
+    sh(ctx, `M${-W},${fl_ - 1500 * u} Q${W * .5},${fl_ - 1700 * u} ${W * 2},${fl_ - 1500 * u} L${W * 2},${-F.H} L${-W},${-F.H}Z`, '#D9DEE7', false);
+    rect(ctx, -W, fl_ - 1480 * u, W * 3, 200 * u, 0, '#C9D0DC'); for (let i = -6; i < 16; i++) { rect(ctx, i * 300 * u + 20 * u, fl_ - 1470 * u, 260 * u, 180 * u, 18, '#DDE2EA'); circ(ctx, i * 300 * u + 150 * u, fl_ - 1310 * u, 8 * u, '#FFE58A', false); }
+    for (let i = -4; i < 12; i++) { const x = i * 330 * u + 120 * u, y = fl_ - 1020 * u;
+      withT(ctx, x, y, 0, u, () => { ell(ctx, 0, 0, 95, 130, '#B9C2D0', true, 0, 6); ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, 70, 104, 0, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = C.sky; ctx.fillRect(-80, -120, 160, 240); const cx = ((t * 160 + i * 97) % 320) - 160; cloud(ctx, -cx, -20, .45); cloud(ctx, -cx + 200, 50, .35); ctx.restore(); ell(ctx, 0, 0, 70, 104, null as any, true, 0, 5); });
+    }
+    if (!BGX.bare) for (let i = -3; i < 10; i++) withT(ctx, i * 420 * u + 210 * u, fl_, 0, u * .95, () => { rect(ctx, -110, -560, 220, 420, 50, '#3E6FB0'); rect(ctx, -90, -600, 180, 70, 24, '#F1F3F7'); rect(ctx, -130, -170, 260, 90, 30, '#2F5C96'); rect(ctx, -20, -90, 40, 90, 6, '#8C96A8'); });
+    band(ctx, F, fl_, '#8E7FB0', true); for (let i = -8; i < 20; i++) line(ctx, `M${i * 200 * u},${fl_ + 30 * u} L${i * 200 * u + 90 * u},${fl_ + 30 * u}`, 5, '#ffffff22');
+  },
+  train: (ctx, F, t, col) => {
+    // gerbong kereta: jendela lebar dengan pemandangan bergerak (sawah, bukit, tiang listrik), pegangan gantung, kursi
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#E8EFE9');
+    const top = fl_ - 1350 * u, wh = 620 * u;
+    ctx.save(); ctx.beginPath(); ctx.rect(-W, top, W * 3, wh); ctx.clip();
+    ctx.fillStyle = C.sky; ctx.fillRect(-W, top, W * 3, wh); const sp = t * 420 * u;
+    for (let i = -2; i < 8; i++) { const x = ((i * 700 * u - sp * .35) % (W * 3.5) + W * 3.5) % (W * 3.5) - W; sh(ctx, `M${x - 500 * u},${top + wh} Q${x},${top + wh * .25} ${x + 500 * u},${top + wh}Z`, i % 2 ? '#9BCB8A' : '#86BC7A', false); }
+    ctx.fillStyle = '#B9DD8C'; ctx.fillRect(-W, top + wh * .78, W * 3, wh * .22);
+    for (let i = -2; i < 12; i++) { const x = ((i * 520 * u - sp) % (W * 3) + W * 3) % (W * 3) - W; line(ctx, `M${x},${top + wh} L${x},${top + wh * .15}`, 8, '#6B5B4B'); line(ctx, `M${x - 40 * u},${top + wh * .22} L${x + 40 * u},${top + wh * .22}`, 6, '#6B5B4B'); }
+    line(ctx, `M${-W},${top + wh * .2} L${W * 2},${top + wh * .26}`, 3, '#55555588');
+    ctx.restore();
+    for (let i = -4; i < 12; i++) rect(ctx, i * 560 * u - 30 * u, top - 20 * u, 60 * u, wh + 40 * u, 8, '#C7D3CB');
+    rect(ctx, -W, top - 40 * u, W * 3, 40 * u, 0, '#C7D3CB'); rect(ctx, -W, top + wh, W * 3, 40 * u, 0, '#C7D3CB');
+    line(ctx, `M${-W},${top - 260 * u} L${W * 2},${top - 260 * u}`, 10, '#9AA5A0');
+    for (let i = -4; i < 14; i++) { const x = i * 240 * u + 120 * u, sw = Math.sin(t * 2 + i) * 4; withT(ctx, x, top - 260 * u, sw, u, () => { line(ctx, 'M0,0 L0,110', 6, '#9AA5A0'); ell(ctx, 0, 140, 34, 34, null as any, true, 0, 8); }); }
+    if (!BGX.bare) { rect(ctx, -W, fl_ - 330 * u, W * 3, 200 * u, 30, '#D9704F'); rect(ctx, -W, fl_ - 150 * u, W * 3, 80 * u, 20, '#B85A3E'); }
+    band(ctx, F, fl_, '#9AA0A8', true);
   },
   'control-room': (ctx, F, t, col) => {
     // ruang kontrol / radar: gelap, layar radar & peta, meja konsol berlampu

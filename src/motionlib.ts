@@ -101,6 +101,7 @@ export interface Actor {
   pose?: PoseName; expr?: ExprName; gaze?: LookDir; events?: ActorEvent[];
   /** person: framing tokoh */ shot?: Shot;
   /** person: benda yang dipegang */ holds?: string;
+  /** prop (flat): diletakkan di meja kecil (tidak melayang) */ on?: 'table';
   /** cara keluar frame menjelang exitAt (atau akhir adegan bila exitAt kosong & exit diisi) */ exit?: ExitName;
   /** tulisan nama di bawah benda (mis. "MAJAPAHIT") */ label?: string;
   /** person (flat): efek ekspresi di kepala (asap, menangis, bom marah, ...) */ emote?: EmoteName; emoteAt?: number;
@@ -111,6 +112,7 @@ export interface Actor {
 export interface WideSet { rooms: BgName[]; from: number; to: number; fromX?: number; outdoor?: boolean; }
 export interface Scene {
   start: number; end: number; text?: string; bg: BgName; bgColor?: string; beats?: { t: number; color: string }[];
+  /** flat: latar dicerminkan (sisi lain ruangan, supaya ruang yang sama tidak terlihat berulang) */ bgFlip?: boolean;
   actors: Actor[]; camera?: CameraMove; focus?: SlotName; cameraAt?: number; fg?: FgName; transitionOut?: TransitionName;
   /** wayang: tokoh yang sedang bicara digerakkan dalang (lihat Actor.speak) */
   /** wayang: sisi bayangan (wayang jadi siluet hitam: mimpi, kenangan, kematian, gaib) */ shadow?: boolean;
@@ -461,7 +463,14 @@ function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (ex != null && a.exit) { const k = easeIO(seg(t, ex - .45, ex)); if (k > 0) switch (a.exit) {
     case 'shrink': s *= 1 - k; break; case 'slide-left': x = lerp(x, -.4 * F.W, k); break; case 'slide-right': x = lerp(x, 1.4 * F.W, k); break;
     case 'fly-up': y = lerp(y, -.4 * F.H, k); rot += k * 20; break; case 'drop-down': y = lerp(y, 1.4 * F.H, k); rot -= k * 30; break; case 'spin-out': s *= 1 - k; rot += k * 300; break; } }
-  if (a.slot.startsWith('ground')) y -= (PROP_FOOT[a.name ?? ''] ?? 200) * s;
+  if (a.on === 'table' && RS.mode === 'flat' && !(RS as any).map) {
+    // meja kecil di lantai; benda berdiri di atasnya
+    const tx = slotPos(F, a.slot, 'prop')[0], ty = F.floor, tk = F.u * (F.v ? .95 : .85), top = ty - 330 * tk;
+    if (LY(3)) { ctx.save(); ctx.globalAlpha *= alpha; withT(ctx, tx, ty, 0, tk, () => { ell(ctx, 0, 0, 190, 18, '#00000022', false);
+      rect(ctx, -150, -300, 26, 300, 6, '#A9714A'); rect(ctx, 124, -300, 26, 300, 6, '#A9714A'); rect(ctx, -140, -120, 280, 20, 6, '#B98157');
+      rect(ctx, -185, -335, 370, 44, 14, '#C98B5A'); rect(ctx, -170, -330, 340, 12, 6, '#E0A877', false); }); ctx.restore(); }
+    const dy = y - slotPos(F, a.slot, 'prop')[1]; s *= .62; y = top - (PROP_FOOT[a.name ?? ''] ?? 200) * s + dy;
+  } else if (a.slot.startsWith('ground')) y -= (PROP_FOOT[a.name ?? ''] ?? 200) * s;
   if (a.alive) { const hop = Math.max(0, Math.sin(t * 3.2)), land = Math.max(0, -Math.sin(t * 3.2)); y -= hop * 30 * F.u; sy *= 1 + .08 * hop - .1 * land; sx *= 1 - .05 * hop + .08 * land; }
   if (s <= .001 || alpha <= 0) return;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * sx, s * sy);
@@ -567,7 +576,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); if (sc.mess && !RS.wayang) drawMess(ctx, F, t); if (sc.tod || sc.rain) todTint(ctx, F, sc, true); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
+  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else { if (sc.bgFlip && RS.mode === 'flat') { ctx.translate(F.W, 0); ctx.scale(-1, 1); } (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } if (sc.mess && !RS.wayang) drawMess(ctx, F, t); if (sc.tod || sc.rain) todTint(ctx, F, sc, true); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
   if (RS.layer === 1) return;
   ctx.save(); applyCam(ctx, F, cam, 1);
   if (RS.wayang && sc.kayon && LY(3)) drawKayonFx(ctx, F, sc.kayon, t, Math.min(easeOut(seg(t, sc.start, sc.start + .8)), 1 - easeIO(seg(t, sc.end - .5, sc.end))), drawGunungan);

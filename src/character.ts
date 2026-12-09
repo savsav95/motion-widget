@@ -269,19 +269,20 @@ function drawHead(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string)
   else if (L.young) eyes(x => { ell(ctx, x + ex, 5 + ey, 10.5, 12.5, C.O, false); circ(ctx, x + ex + 3.5, 0 + ey, 3.6, C.white, false); circ(ctx, x + ex - 3, 10 + ey, 1.8, C.white, false); if (L.lashes) line(ctx, `M${x + 9},${-4} L${x + 17},${-11} M${x + 11},${2} L${x + 19},${-2}`, 3.5); });
   else eyes(x => { circ(ctx, x + ex, 6 + ey, 8.5, C.O, false); circ(ctx, x + ex + 2.5, 2 + ey, 2.6, C.white, false); });
   // alis
-  const brow = (d1: string, d2: string) => { line(ctx, d1, 4.5); line(ctx, d2, 4.5); };
-  if (e === 'angry') brow('M-44,-24 L-12,-12', 'M18,-12 L54,-24');
+  const brow = (d1: string, d2: string, w = 4.5) => { line(ctx, d1, w); line(ctx, d2, w); };
+  if (e === 'angry') { brow('M-46,-28 L-10,-12', 'M16,-12 L56,-28', 7); ctx.save(); ctx.globalAlpha *= .28; ell(ctx, 4, -8, 70, 30, '#E8574A', false); ctx.restore(); }
+  else if (e === 'happy') brow('M-40,-26 Q-26,-34 -12,-26', 'M22,-28 Q36,-36 50,-28');
   else if (e === 'sad' || e === 'worry' || e === 'scared') brow('M-42,-14 L-12,-24', 'M20,-24 L52,-14');
   else if (e === 'shock') brow('M-42,-32 Q-26,-40 -10,-32', 'M20,-32 Q36,-40 52,-32');
   else if (e === 'think') brow('M-42,-22 L-12,-26', 'M20,-30 Q36,-38 52,-28');
   // mulut
   switch (e) {
-    case 'happy': sh(ctx, 'M-18,40 Q8,72 34,40 Q8,48 -18,40Z', C.O, true, 4); fl(ctx, 'M-4,56 Q8,66 20,56 Q8,52 -4,56Z', C.coral); break;
+    case 'happy': sh(ctx, 'M-24,38 Q8,86 40,38 Q8,48 -24,38Z', C.O, true, 4); fl(ctx, 'M-18,41 Q8,49 34,41 L32,47 Q8,54 -16,47Z', C.white); fl(ctx, 'M-4,62 Q8,74 22,62 Q8,56 -4,62Z', C.coral); break;
     case 'talk': ell(ctx, 8, 50, 14, 4 + 10 * st.mouth, C.O, true, 0, 4); break;
-    case 'shock': ell(ctx, 8, 54, 13, 17, C.O, true, 0, 4); break;
+    case 'shock': ell(ctx, 8, 56, 15, 22, C.O, true, 0, 4); ell(ctx, 8, 66, 9, 7, C.coral, false); break;
     case 'scared': sh(ctx, 'M-14,56 Q-6,46 2,56 Q10,46 18,56 Q26,46 32,56', null, true, 4); break;
-    case 'sad': line(ctx, 'M-8,58 Q8,46 24,58', 4.5); break;
-    case 'angry': sh(ctx, 'M-14,52 L30,52 Q30,64 8,64 Q-14,64 -14,52Z', C.O, true, 4); line(ctx, 'M-10,56 L26,56', 3, C.white); break;
+    case 'sad': line(ctx, 'M-12,62 Q8,42 28,62', 5); break;
+    case 'angry': sh(ctx, 'M-20,50 Q8,44 36,50 Q36,68 8,68 Q-20,68 -20,50Z', C.O, true, 4); fl(ctx, 'M-14,52 Q8,48 30,52 L30,62 Q8,64 -14,62Z', C.white); line(ctx, 'M-14,57 L30,57 M-3,50 L-3,64 M8,49 L8,65 M19,50 L19,64', 2.5); break;
     case 'worry': line(ctx, 'M-10,54 Q0,48 8,54 Q16,60 26,54', 4.5); break;
     case 'smirk': line(ctx, 'M-6,52 Q14,58 30,44', 4.5); break;
     case 'think': line(ctx, 'M-4,54 L22,50', 4.5); break;
