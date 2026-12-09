@@ -20,7 +20,7 @@ import { PRESETS, type ExprName, type CharacterName, type Look } from './charact
 import { findPlace } from './places';
 import { WB_SET_HAS, type WbSetName } from './wbart';
 import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
-import { flatPlace, flatAct, outdoorFor, HOME_RE } from './flatfit';
+import { flatPlace, flatAct, outdoorFor, HOME_RE, dropInFrame } from './flatfit';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -271,6 +271,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
 
   // ---------- 7. adegan interaktif (jarum suntik ↔ lengan) ----------
   if (style === 'flat' || style === 'papercut' || style === 'whiteboard') autoInteractPlan(plan);
+  if (/^(flat|whiteboard|stickman|papercut|caveman|shadow-puppet)$/.test(style)) dropInFrame(plan);
   if (plan.style === 'shadow-puppet') enlivenWayang(plan);
   return plan;
 }

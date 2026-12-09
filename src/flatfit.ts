@@ -13,6 +13,7 @@ import type { BgName, FgName } from './backgrounds';
 import type { PoseName, ExprName } from './character';
 import { matchProp, PROPS_ALL } from './props';
 import { guessMood } from './music';
+import { CHORE_PROPS } from './chores';
 
 type R = () => number;
 type TextOf = (plan: Plan, sc: Scene) => string;
@@ -90,8 +91,8 @@ const TIRED_RE = /(begadang|mengantuk|ngantuk|kelelahan|\blelah\b|capek|\bletih\
 const MESS_RE = /(berantakan|acak-acakan|berserakan|\bkotor\b|kapal pecah|sampah (di mana-mana|berserakan)|tidak terurus)/i;
 const Q_RE = /(\?|^\s*(kenapa|mengapa|bagaimana|apakah|apa yang|siapa|kapan|di mana|benarkah|bisakah)\b)/i;
 const GREET_RE = /(\bhalo\b|\bhai\b|selamat (pagi|siang|sore|malam|datang)|menyapa|\bsapa\b|dadah|perkenalkan|kenalan|sampai jumpa|\bbye\b|melambai|assalamualaikum)/i;
-const NEG_RE = /(sedih|menangis|marah|kecewa|menghilang|\bhilang\b|lenyap|jatuh|tewas|meninggal|wafat|tragedi|tragis|bencana|gagal|bangkrut|\brugi\b|kecelakaan|darurat|takut|cemas|khawatir|misteri|tidak pernah ditemukan|duka|korban|hancur|sakit|menderita|kesepian|\bsepi\b|sunyi|hampa|sendirian|putus asa|stres|terpuruk|kehilangan|ditipu|penipuan|utang menumpuk|terjerat|dipecat|\bphk\b)/i;
-const POS_RE = /(bahagia|senang|gembira|berhasil|sukses|menang|\blega\b|tersenyum|tertawa|bersyukur|alhamdulillah|akhirnya bisa|bangga|naik|hore|cuan|untung)/i;
+const NEG_RE = /(sedih|menangis|marah|kecewa|menghilang|\bhilang\b|lenyap|jatuh(?! cinta| hati)|tewas|meninggal|wafat|tragedi|tragis|bencana|gagal|bangkrut|\brugi\b|kecelakaan|darurat|takut|cemas|khawatir|misteri|tidak pernah ditemukan|duka|korban|hancur|sakit|menderita|kesepian|\bsepi\b|sunyi|hampa|sendirian|putus asa|stres|terpuruk|kehilangan|ditipu|penipuan|utang menumpuk|terjerat|dipecat|\bphk\b)/i;
+const POS_RE = /(bahagia|senang|gembira|berhasil|sukses|menang|\blega\b|tersenyum|tertawa|bersyukur|alhamdulillah|akhirnya bisa|bangga|naik|hore|cuan|untung|cinta|jatuh hati)/i;
 const HAPPY_EXPR = new Set<string>(['happy', 'wink', 'smirk']);
 const HAPPY_POSE = new Set<string>(['cheer', 'jump', 'dance', 'clap', 'wave', 'raisehands']);
 const HAPPY_PROP = new Set<string>(['heart', 'sparkle', 'gift', 'crown']);
@@ -280,4 +281,37 @@ export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
     } else if (sc.camera === 'zoom-fast') sc.camera = i < top || top < 0 ? 'dolly-in' : 'pan-left';
     if (i === S.length - 1 && S.length > 2 && (sc.camera === 'push' || sc.camera === 'orbit' || sc.camera === 'zoom-fast' || sc.camera === 'tilt-up')) sc.camera = 'dolly-in';
   });
+}
+
+// ---------- benda yang sudah "dipakai" di layar tidak muncul lagi sebagai benda melayang ----------
+const EMOTE_PROP: Record<string, string[]> = { love: ['heart'], idea: ['bulb'], question: ['question'], shock: ['exclaim'], sparkle: ['sparkle'] };
+const POSE_PROP: Record<string, string[]> = { phone: ['phone'], scroll: ['phone'], type: ['laptop'], remote: ['tv'], brushteeth: ['toothbrush'] };
+const STAGE_PROP: Record<string, string[]> = { house: ['house', 'door'], store: ['house', 'door', 'store', 'shop'], hut: ['house'], cave: ['cave'], ark: ['sail-ship', 'ship'] };
+const BG_PROP: Partial<Record<string, string[]>> = { airport: ['plane'], 'control-room': ['radar', 'control-tower'], 'city-night': ['moon'], 'sky-night': ['moon'] };
+/** nama benda yang sudah tergambar oleh tokoh/latar adegan ini (pegangan, kegiatan, gendongan, emote, pose, rumah, latar, hujan) */
+export function inFrame(sc: Scene): Set<string> {
+  const u = new Set<string>(); const add = (n?: string) => { if (!n) return; u.add(n); const m = matchProp(n); if (m) u.add(m); };
+  for (const a of sc.actors) {
+    if (a.kind !== 'person') continue;
+    add(a.holds); if (a.chore) (CHORE_PROPS as Record<string, string[]>)[a.chore]?.forEach(add);
+    if (a.carry) ['baby', 'toddler', a.carry].forEach(add);
+    for (const e of [a.emote, ...(a.events ?? []).map(x => x.emote)]) if (e && e !== 'none') EMOTE_PROP[e]?.forEach(add);
+    for (const ps of [a.pose, ...(a.events ?? []).map(x => x.pose)]) if (ps) POSE_PROP[ps]?.forEach(add);
+  }
+  if (sc.stage) STAGE_PROP[(sc.stage as { kind?: string }).kind ?? '']?.forEach(add);
+  BG_PROP[sc.bg]?.forEach(add);
+  if (sc.rain === 'out') ['rain-cloud'].forEach(add);
+  return u;
+}
+export function dropInFrame(plan: Plan) {
+  for (const sc of plan.scenes) {
+    if (sc.interact) continue; const used = inFrame(sc); const seen = new Set<string>();
+    const keep = sc.actors.filter(a => {
+      if (a.kind !== 'prop') return true; const c = canon(a);
+      if (BUBBLE.has(c)) return true;
+      if (used.has(c) || used.has(a.name ?? '') || seen.has(c)) return false; // sudah dipegang/dipakai, atau benda kembar
+      seen.add(c); return true;
+    });
+    if (keep.length) sc.actors = keep;
+  }
 }
