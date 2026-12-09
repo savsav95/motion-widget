@@ -270,6 +270,33 @@ def radar():
     return x
 
 
+def ocean():
+    # ombak laut: desis pecah ombak yang naik-turun pelan (±6 dtk)
+    d = 6.0; t = t_(d); sw = (.55 + .45 * np.sin(2 * np.pi * t / 3.0 - 1.2)) ** 2
+    x = band(noise(d), 120, 2600) * sw + band(noise(d), 40, 160) * .5 * (.6 + .4 * np.sin(2 * np.pi * t / 3.0))
+    return x * env(len(t), .8, 1.4)
+
+
+def wind():
+    # angin di ketinggian: desau bernada yang berubah pelan
+    d = 6.0; t = t_(d); x = np.zeros(len(t))
+    for lo, hi, f, ph in ((250, 700, .21, 0), (600, 1500, .33, 1.7), (90, 260, .13, 3.1)):
+        x += band(noise(d), lo, hi) * (.5 + .5 * np.sin(2 * np.pi * f * t + ph)) ** 1.5
+    return x * env(len(t), 1.2, 1.6)
+
+
+def hum():
+    # dengung ruang komando: nada rendah listrik + desis halus + bip jauh
+    d = 6.0; t = t_(d)
+    x = (np.sin(2 * np.pi * 60 * t) + .5 * np.sin(2 * np.pi * 120 * t) + .25 * np.sin(2 * np.pi * 180 * t)) * (.85 + .15 * np.sin(2 * np.pi * .4 * t))
+    x = x * .5 + band(noise(d), 1500, 6000) * .08
+    for st in (1.3, 4.1):
+        n = int(SR * .12); a = int(SR * st); tt = np.arange(n) / SR; x[a:a + n] += np.sin(2 * np.pi * 1760 * tt) * np.exp(-tt / .05) * .18
+    return x * env(len(t), 1.0, 1.5)
+
+
+NEW.update({'ocean': ocean, 'wind': wind, 'hum': hum})
+PEAK.update({'ocean': .55, 'wind': .5, 'hum': .45})
 NEW.update({'pin': pin, 'march': march, 'gallop': gallop, 'jet': jet, 'horn': horn, 'wardrum': wardrum, 'boom': boom, 'rumble': rumble, 'radar': radar})
 PEAK.update({'horn': .6, 'rumble': .7, 'radar': .5, 'jet': .7})
 

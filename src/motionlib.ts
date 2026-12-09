@@ -48,9 +48,10 @@ import { PixelSpec, renderPixelRpg, cleanPixel, pixelCues } from './lemo/pixel-r
 import { WatercolorSpec, renderWatercolor, cleanWatercolor, watercolorCues } from './lemo/watercolor/index';
 import { resolvePlace, scanAll, Resolved } from './places';
 import { drawWavingFlag, hasFlag, REGION_FLAG } from './flags';
-import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, smoothPath, findCountry, hlColor, MAPC, countryAt, drawConvoyIcon, findProvince, provincePath, countryPath, DETAIL_SPAN } from './map';
-import { MT, MapTheme, MAP_THEMES, setMapTheme, guessMapTheme, tiltSrcW, tiltWarp, tiltFwd, drawGlobe, globeBackdrop, labelS, cityPin, attackArrow, EMPIRES, empireKey, landClip, growPath, MAP_EVENTS, EVENT_RULES, eventGround, eventSprite, drawDecor, themeOverlay, themeCompass, themeYear, yearAt, infoCards, comparePanel } from './mapfx';
-import { eraName, frontFor, drawFront, choroShape, drawChoro, choroCenter, choroLegend, spotlight, drawFlows, FlowKind, WORLD_DEST, drawNight, drawWeather, WEATHER_RULES, WEATHERS, pathKm, scaleBar, routeTag, fmtKm, siegeGround, siegeSprite } from './mapfx2';
+import { MapSpec, proj, U, drawBaseMap, compass, agedPaper, yearRibbon, smoothPath, findCountry, hlColor, MAPC, countryAt, drawConvoyIcon, findProvince, provincePath, countryPath, DETAIL_SPAN, inCountry, provKey, provLabel, eraFor, findEra, ERA_NAMES, kabKey, idName, COUNTRY_ALIAS } from './map';
+import { MT, MapTheme, MAP_THEMES, setMapTheme, guessMapTheme, tiltSrcW, tiltWarp, tiltFwd, drawGlobe, globeBackdrop, labelS, resetLabels, cityPin, attackArrow, EMPIRES, empireKey, landClip, growPath, MAP_EVENTS, EVENT_RULES, eventGround, eventSprite, drawDecor, themeOverlay, themeCompass, themeYear, yearAt, infoCards, comparePanel } from './mapfx';
+import { findFigure, Figure } from './figures';
+import { eraName, sideLegend, timelineBar, frontFor, drawFront, choroShape, drawChoro, choroCenter, choroLegend, spotlight, drawFlows, FlowKind, WORLD_DEST, drawNight, drawWeather, WEATHER_RULES, WEATHERS, pathKm, scaleBar, routeTag, fmtKm, siegeGround, siegeSprite } from './mapfx2';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle, HIDDEN_STYLES } from './styles';
@@ -83,7 +84,7 @@ export const LOOKS = ['center', 'left', 'right', 'up', 'down'] as const;
 export type LookDir = typeof LOOKS[number];
 export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble',
   'sweep', 'water', 'sizzle', 'washer', 'snore', 'tv', 'glass', 'steam', 'brush', 'motor', 'beep', 'ring', 'crunch', 'page', 'gong', 'keprak',
-  'pin', 'march', 'gallop', 'jet', 'horn', 'wardrum', 'boom', 'rumble', 'radar'] as const;
+  'pin', 'march', 'gallop', 'jet', 'horn', 'wardrum', 'boom', 'rumble', 'radar', 'ocean', 'wind', 'hum'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
 export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; emote?: EmoteName | 'none'; }
@@ -176,6 +177,7 @@ export interface Plan {
   /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
   /** tampilan peta: kertas kuno / layar taktis gelap / modern terang (kosong = otomatis dari naskah) */ mapTheme?: MapTheme;
   /** peta dimiringkan seperti di meja (default ya) */ mapTilt?: boolean;
+  /** garis waktu di bawah peta bila ada ≥3 tahun berbeda (false = matikan) */ mapTimeline?: boolean;
   /** bola dunia berputar di awal (default ya) */ mapIntro?: boolean;
   /** musik latar: suasana (happy/calm/sad/tense/horror/epic), 'none', atau kosong = otomatis dari naskah */ music?: string;
   /** keras-pelan suara VO, 50 nilai/dtk (diisi otomatis dari audio) → gerak bibir */ voiceEnv?: number[];
@@ -879,7 +881,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) && (__ALL_STYLES__ || !HIDDEN_STYLES.has(input.style)) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, ukSub: typeof input?.ukSub === 'string' && input.ukSub.trim() ? input.ukSub.trim().slice(0, 50) : undefined, silentSub: typeof input?.silentSub === 'string' && input.silentSub.trim() ? input.silentSub.trim().slice(0, 60) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined,
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, ukSub: typeof input?.ukSub === 'string' && input.ukSub.trim() ? input.ukSub.trim().slice(0, 50) : undefined, silentSub: typeof input?.silentSub === 'string' && input.silentSub.trim() ? input.silentSub.trim().slice(0, 60) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined,
     music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
@@ -942,9 +944,13 @@ function mapCues(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = []; const intro = mapIntroEnd(plan); const vin = (plan.mapTheme ?? 'vintage') === 'vintage';
   const add = (t: number, name: SfxName, gain = .6) => { if (t >= 0 && t < plan.duration - .2) out.push({ t: +t.toFixed(2), name, gain }); };
   if (intro) { add(.05, 'riser', .35); add(intro - .55, 'whoosh', .55); }
+  // suara latar: dengung ruang komando (tema taktis) sepanjang video
+  if (plan.mapTheme === 'tactical' && plan.mapWorld !== 'imaginary') for (let q = Math.max(.2, intro); q < plan.duration - 1.5; q += 5.4) add(q, 'hum', .22);
   plan.scenes.forEach((sc, i) => {
-    const m = sc.map; if (!m) return; const T = mapTimeline(sc, i === 0 ? intro : 0);
-    if (i > 0 && m.center) add(m.flyAt ?? sc.start, vin ? 'paper' : 'whoosh-soft', .45);
+    const m = sc.map; if (!m) return; const T = mapTimeline(sc, sceneT0(plan, i));
+    if (i > 0 && m.center) { const a0 = mapEnd(plan.scenes, i - 1, false); let dl = m.center[0] - a0.center[0]; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
+      if (plan.mapWorld !== 'imaginary' && Math.hypot(dl, m.center[1] - a0.center[1]) >= 70) { add((m.flyAt ?? sc.start) + .15, 'whoosh', .55); add((m.flyAt ?? sc.start) + .9, 'whoosh-soft', .4); } // lompat lewat bola dunia
+      else add(m.flyAt ?? sc.start, vin ? 'paper' : 'whoosh-soft', .45); }
     for (const k of m.keys ?? []) add(k.t, vin ? 'paper' : 'whoosh-soft', .35);
     let pins = 0; (m.markers ?? []).forEach((q, j) => { if (pins >= 2) return; pins++; add(T.mk[j], q.icon.startsWith('flag:') ? 'swipe' : 'pin', q.icon.startsWith('flag:') ? .3 : .55); });
     (m.highlights ?? []).forEach((h, j) => { if (j < 2) add(T.hl[j], h.grow ? 'riser' : 'shimmer', h.grow ? .4 : .25); });
@@ -966,6 +972,10 @@ function mapCues(plan: Plan): SfxEvent[] {
     (m.events ?? []).forEach((e, j) => { if (e.kind === 'siege') { add(T.ev[j], 'horn', .45); add(T.ev[j] + .6, 'wardrum', .5); } });
     if (m.weather === 'rain') { add(sc.start + .1, 'water', .3); add(sc.start + Math.min(2, (sc.end - sc.start) * .5), 'rumble', .35); }
     if (m.yearTo && m.year) for (let q = 0; q < 6; q++) add(sc.start + .5 + q * .22, 'tick', .25);
+    // suara latar per adegan: laut (kapal, dagang, tsunami) atau angin (pandangan lebar)
+    { const len = sc.end - sc.start; const sea = (m.routes ?? []).some(r => r.convoy === 'ship') || (m.flows ?? []).some(f => f.kind === 'trade') || (m.events ?? []).some(e => e.kind === 'tsunami' || e.kind === 'storm');
+      const wide = !sea && ((m.span ?? 0) >= 90 || (!!m.calm && (m.span ?? 0) >= 40)); const amb: SfxName | null = sea ? 'ocean' : wide ? 'wind' : null;
+      if (amb && len > 2.5) for (let q = sc.start + .1; q < sc.end - 2; q += 5.4) add(q, amb, amb === 'ocean' ? .3 : .26); }
     if (m.info?.length && !m.compare) add(Math.max(sc.start, i === 0 ? intro : 0) + .9, 'pop', .45);
     if (m.compare) { add(sc.start + .2, 'swipe', .55); add(sc.start + .55, 'hit', .45); }
   });
@@ -1208,7 +1218,15 @@ function paperTexture(ctx: Ctx, F: Frame) {
 // rute + ikon bergerak, penanda ikon, label, pita tahun; tokoh hanya kepala dalam medali.
 // =====================================================================
 const HL_RED = '#B5452F';
-const ll = (v: any): [number, number] | null => Array.isArray(v) && v.length >= 2 && isFinite(+v[0]) && isFinite(+v[1]) ? [clamp(+v[0], -180, 180), clamp(+v[1], -85, 85)] : null;
+const ll = (v: any): [number, number] | null => {
+  if (v && !Array.isArray(v) && typeof v === 'object') v = [v.lon ?? v.lng ?? v.longitude, v.lat ?? v.latitude]; // {lat, lon} dari Gemini
+  if (!Array.isArray(v) || v.length < 2 || !isFinite(+v[0]) || !isFinite(+v[1])) return null;
+  let a = +v[0], b = +v[1]; if (Math.abs(b) > 90 && Math.abs(a) <= 90) [a, b] = [b, a]; // [lintang, bujur] tertukar
+  return [clamp(a, -180, 180), clamp(b, -85, 85)];
+};
+/** potong teks di batas kata */
+const cutWords = (x: string, n: number) => { x = x.trim(); if (x.length <= n) return x; const c = x.slice(0, n + 1); const i = c.lastIndexOf(' '); return (i > n * .45 ? c.slice(0, i) : x.slice(0, n)).replace(/[,.;:\-–]+$/, ''); };
+const EVENT_ALIAS: Record<string, string> = { war: 'battle', perang: 'battle', pertempuran: 'battle', fight: 'battle', bomb: 'explosion', bom: 'explosion', ledakan: 'explosion', earthquake: 'quake', gempa: 'quake', hurricane: 'storm', typhoon: 'storm', badai: 'storm', eruption: 'volcano', letusan: 'volcano', kebakaran: 'fire', pengepungan: 'siege' };
 /**
  * Peta nyata: cari nama tempat/negara yang disebut di kalimat adegan (dan di "focus"),
  * lalu kamera terbang & zoom ke sana tepat saat disebut, dengan penanda dan sorotan perbatasan.
@@ -1270,28 +1288,57 @@ export function autoMap(plan: Plan) {
   const allTx = plan.scenes.map(textOf).join(' '); const years = [...allTx.matchAll(YEAR_RE)].map(m => +m[1]);
   if (!plan.mapTheme) plan.mapTheme = guessMapTheme(allTx, years);
   const introEnd = mapIntroEnd(plan);
+  // warna pihak tetap sama sepanjang video (Jerman selalu merah, Polandia selalu biru, ...)
+  const sideCol = new Map<string, string>(); let colN = 0;
+  const colorFor = (key?: string) => { if (!key) return COLS[col++ % COLS.length]; let c = sideCol.get(key); if (!c) { const used = new Set(sideCol.values()); c = COLS.find(x => !used.has(x)) ?? COLS[colN % COLS.length]; colN++; sideCol.set(key, c); } return c; };
+  const sideName = (c: string) => findEra(c)?.name ?? idName(c) ?? c;
   let col = 0, routeN = 0; let prevPt: [number, number] | null = null; let cur: View | null = null; let curYear: number | undefined, yearSi = -9, calmNow = false, siNow = 0;
-  const nm = (n: string) => calmNow || siNow - yearSi > 1 ? title(n) : eraName(title(n), curYear);
+  const nm = (n: string) => { const c = COUNTRY_ALIAS[n] || findCountry(n)?.name.toLowerCase() === n ? idName(findCountry(n)?.name ?? n) : undefined; const er = findEra(n); const t = er?.name ?? c ?? provLabel(n) ?? title(n); return calmNow || siNow - yearSi > 1 ? t : eraName(t, curYear); };
+  /** koordinat [lintang, bujur] tertukar yang masih dalam rentang: tukar bila versi tertukar jauh lebih dekat ke tempat yang disebut */
+  const fixSwapped = (m: MapSpec, hits: Resolved[]) => {
+    if (!hits.length) return;
+    const dd = (p: [number, number]) => Math.min(...hits.map(h => Math.hypot(p[0] - h.center[0], p[1] - h.center[1]) / Math.max(4, h.span)));
+    const fx = (p?: [number, number] | null) => { if (!p) return; const q: [number, number] = [p[1], p[0]]; if (dd(p) > .8 && dd(q) < .35 && dd(q) < dd(p) * .3) { p[0] = q[0]; p[1] = q[1]; } };
+    fx(m.center); for (const k of m.markers ?? []) fx(k.at); for (const l of m.labels ?? []) fx(l.at); for (const e of m.events ?? []) fx(e.at);
+    for (const r of m.routes ?? []) { const sw = r.path.map(p => [p[1], p[0]] as [number, number]); const a = r.path.reduce((x, p) => x + dd(p), 0), b = sw.reduce((x, p) => x + dd(p), 0); if (a > r.path.length * 1.2 && b < a * .4) r.path.forEach((p, j) => { p[0] = sw[j][0]; p[1] = sw[j][1]; }); }
+  };
+  const figShown = new Set<string>(); let figSide = 0;
   plan.scenes.forEach((sc, si) => {
     const len = Math.max(1.2, sc.end - sc.start); const t0 = Math.max(sc.start, si === 0 ? introEnd + .1 : sc.start);
+    // tokoh sejarah disebut → medali kepala + nama + tahun hidup (sekali per tokoh, maks. satu per adegan)
+    { const tx0 = textOf(sc) ?? ''; const fg = findFigure(tx0); const tag = (f: Figure) => f.name + '|' + f.years;
+      for (const a of sc.actors) if (a.kind === 'person' && a.label && !a.label.includes('|')) { const g = findFigure(a.label); if (g) { a.label = tag(g.f); a.character = a.character ?? g.f.ch; figShown.add(g.f.name); } }
+      if (fg && !figShown.has(fg.f.name)) { const pa = sc.actors.find(a => a.kind === 'person');
+        if (pa) { if (!pa.label?.includes('|')) { pa.label = tag(fg.f); pa.character = fg.f.ch; } }
+        else if (len >= 2.5) sc.actors.push({ kind: 'person', character: fg.f.ch, slot: figSide++ % 2 ? 'bottom-right' : 'bottom-left', label: tag(fg.f), enterAt: clamp(t0 + fg.pos * len * .5, t0 + .2, sc.end - 2) } as Actor);
+        figShown.add(fg.f.name); } }
     const tx = textOf(sc) ?? ''; const last = si === plan.scenes.length - 1;
     const hits: (Resolved & { t: number })[] = [];
-    const add = (name: string, t: number) => { const r = resolvePlace(name, aspect); if (r && !hits.some(h => h.name === r.name || (h.country && h.country === r.country))) hits.push({ ...r, t }); };
+    const add = (name: string, t: number) => { const r = resolvePlace(name, aspect); if (r && !hits.some(h => h.name === r.name || (h.country && h.country === r.country) || (h.prov && r.prov && provKey(h.prov) === provKey(r.prov)))) hits.push({ ...r, t }); };
     for (const f of sc.map?.focus ?? []) add(f, t0);
     for (const h of scanAll(tx)) add(h.name, clamp(t0 + h.pos * len * .5 - .1, t0, sc.end - 1.4)); // disebut → muncul lebih awal (½ jalan kalimat)
     hits.sort((a, b) => a.t - b.t);
+    // sebutan pendek di dalam sebutan panjang ("Jerman" di "Jerman Barat", "Pakistan" di "Pakistan Timur") dibuang
+    { const lw = tx.toLowerCase(); const cnt = (w: string) => lw.split(w).length - 1;
+      for (let q = hits.length - 1; q >= 0; q--) { const a = hits[q].name; const longer = hits.filter(b => b.name.startsWith(a + ' ') || b.name.endsWith(' ' + a)); if (longer.length >= 2 || (longer.length && cnt(a) <= longer.reduce((x, b) => x + cnt(b.name), 0))) hits.splice(q, 1); } }
     // negara sebagai pelaku ("pasukan Belanda", "kekuasaan Belanda") tidak ikut menarik kamera bila ada tempat lain yang lebih khusus
     const low = tx.toLowerCase();
-    const mv0 = MOVE_RE.test(tx); if (hits.some(h => !h.country) && !(mv0 && !prevPt && hits.length < 3)) for (let q = hits.length - 1; q >= 0; q--) { const h = hits[q]; if (!h.country) continue; const ix = low.indexOf(h.name); if (ix > 0 && /(pasukan|tentara|armada|kapal|bangsa|orang|penjajah|kolonial|pemerintah|kerajaan|kekuasaan|serdadu|prajurit|kompeni|militer)\s+$/.test(low.slice(Math.max(0, ix - 14), ix))) hits.splice(q, 1); }
+    const mv0 = MOVE_RE.test(tx); if ((hits.some(h => !h.country) || (!mv0 && hits.length > 1)) && !(mv0 && !prevPt && hits.length < 3)) for (let q = hits.length - 1; q >= 0; q--) { const h = hits[q]; if (!h.country) continue; const occ = [...low.matchAll(new RegExp(h.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].map(x => x.index!).filter(ix => !hits.some(o => o !== h && o.name.endsWith(' ' + h.name) && low.slice(Math.max(0, ix - o.name.length + h.name.length), ix + h.name.length) === o.name)); if (occ.length && occ.every(ix => ix > 0 && /(pasukan|tentara|armada|kapal|bangsa|orang|penjajah|kolonial|pemerintah|kerajaan|kekuasaan|serdadu|prajurit|kompeni|militer|dikuasai|dijajah|diduduki|milik|oleh|jajahan)\s+$/.test(low.slice(Math.max(0, ix - 14), ix)))) hits.splice(q, 1); }
+    // nama perang ("Perang Jawa", "Perang Aceh") bukan tempat kejadian bila ada tempat lain yang disebut
+    if (hits.length > 1) for (let q = hits.length - 1; q >= 0; q--) { const ix = low.indexOf(hits[q].name); if (ix > 0 && /perang\s+$/.test(low.slice(Math.max(0, ix - 8), ix))) hits.splice(q, 1); }
     // "dari X" = asal, "ke/menuju/hingga Y" = tujuan
     const near = (re: RegExp) => { let best: (typeof hits)[number] | undefined, bd = 1e9; for (const h of hits) { const ix = low.indexOf(h.name); if (ix < 0) continue; const pre = low.slice(Math.max(0, ix - 12), ix); const mm = re.exec(pre); if (mm && pre.length - mm.index < bd) { bd = pre.length - mm.index; best = h; } } return best; };
-    const fromH = near(/\bdari\s+(kota\s+|pelabuhan\s+)?$/), toH = near(/\b(ke|menuju|hingga|sampai|tiba di|mendarat di)\s+(kota\s+|pelabuhan\s+)?$/);
+    const viaH = near(/\b(melalui|lewat|via|menembus|melewati)\s+(kota\s+)?$/), fromH = near(/\bdari\s+(kota\s+|pelabuhan\s+)?$/), toH = near(/\b(ke|menuju|hingga|sampai|tiba di|mendarat di)\s+(kota\s+|pelabuhan\s+)?$/);
     siNow = si;
-    const m: MapSpec = sc.map ?? {}; sc.map = m; const gem = !!m.center; // pandangan dari Gemini dihormati
+    const m: MapSpec = sc.map ?? {}; sc.map = m;
+    fixSwapped(m, hits);
+    const gem = !!m.center; // pandangan dari Gemini dihormati (kecuali kalimat tenang)
     // tahun (dan tahun akhir untuk angka berputar)
     const ys = [...tx.matchAll(YEAR_RE)].map(x => x[1]); if (!m.year && ys[0]) m.year = ys[0];
     if (!m.yearTo && ys.length >= 2 && ys[1] !== m.year && /(hingga|sampai|sampai dengan|-|–|ke tahun|menjelang)/i.test(tx)) m.yearTo = ys[1];
     if (m.year && isFinite(parseInt(m.year, 10))) { curYear = parseInt(m.year, 10); yearSi = si; }
+    // negara modern pada zamannya: Rusia 1960 → Uni Soviet, India 1900 → Hindia Britania
+    if (curYear) for (const h of hits) { if (!h.country || ERA_NAMES.includes(h.name)) continue; const en = eraFor(h.country, curYear); if (en) { h.country = en; h.name = findEra(en)?.name.toLowerCase() ?? h.name; } }
     const moving = MOVE_RE.test(tx) || (PLANE_RE.test(tx) && hits.length === 1 && !!prevPt);
     const calm = m.calm ?? (CALM_RE.test(tx) || (last && !moving)); if (calm) m.calm = true; calmNow = calm;
     const fk = FLOW_RULES.find(([re]) => re.test(tx));
@@ -1307,7 +1354,7 @@ export function autoMap(plan: Plan) {
     // kerajaan yang meluas
     const ek = empireKey(tx); let growView = false;
     if (ek && !m.choro && !calm && !(fk && hits.length) && (GROW_RE.test(tx) || (EMPIRES[ek].countries && /(jajahan|koloni|wilayah|daerah|menjajah|menguasai|kekuasaan|imperium|kekaisaran)/i.test(tx))) && !(m.highlights ?? []).some(h => h.grow)) {
-      const E = EMPIRES[ek]; m.highlights = m.highlights ?? []; const c0 = COLS[col++ % COLS.length];
+      const E = EMPIRES[ek]; m.highlights = m.highlights ?? []; const c0 = colorFor('e:' + ek);
       if (E.region) {
         const reg = E.region; const seed = hits[0]?.center ?? reg.reduce((a, q) => [a[0] + q[0] / reg.length, a[1] + q[1] / reg.length], [0, 0] as [number, number]);
         m.highlights.push({ region: reg, color: c0, at: t0 + .2, grow: true, seed });
@@ -1321,13 +1368,13 @@ export function autoMap(plan: Plan) {
       }
     }
     // kejadian (perang, pengepungan, ledakan, tsunami, gempa, badai, kebakaran, radar, gunung meletus)
-    const evK = EVENT_RULES.find(([re]) => re.test(tx));
+    const evK = /\b(setelah|sesudah|pasca|usai|seusai|sejak)\s+(perang|pertempuran)\b/i.test(tx) ? undefined : EVENT_RULES.find(([re]) => re.test(tx)); // "setelah perang" = sudah lewat
     if (!m.events?.length && evK && !calm) {
       const tgt = (toH ?? hits.find(h => !h.country && !h.area) ?? hits[hits.length - 1])?.center ?? prevPt ?? m.center; const p = posOf(tx, evK[0]);
       if (tgt) m.events = [{ kind: evK[1], at: tgt, t: clamp(p >= 0 ? t0 + p * len * .55 : t0 + .6, t0 + .3, sc.end - 1) }];
     }
     if (!hits.length) {
-      if (calm && cur && !gem) { m.center = cur.center; m.span = cur.span; m.flyAt = sc.start; } // penutup tanpa tempat: mundur pelan dari pandangan terakhir
+      if (calm && cur) { m.center = cur.center; m.span = cur.span; m.flyAt = sc.start; } // penutup tanpa tempat: mundur pelan dari pandangan terakhir
       if (m.night && !m.center && cur) { m.center = cur.center; m.span = Math.max(cur.span, 40); }
       if (m.center) cur = { center: m.center, span: m.span ?? 40 };
       return;
@@ -1338,6 +1385,7 @@ export function autoMap(plan: Plan) {
       const dLon = Math.max(...lo) - Math.min(...lo), dLat = Math.max(...la) - Math.min(...la);
       return { center: [(Math.max(...lo) + Math.min(...lo)) / 2, (Math.max(...la) + Math.min(...la)) / 2], span: clamp(Math.max(dLon * 1.6, dLat * 1.6 * aspect, ...g.map(h => h.span * .8)), 6, 140) };
     };
+    const routeSides: (string | undefined)[] = [];
     // arus perpindahan (migrasi, perdagangan, penyebaran wabah/agama)
     if (!m.flows?.length && !m.routes?.length && !m.choro && !m.compare && fk && !ATTACK_RE.test(tx) && !PLANE_RE.test(tx) && (hits.length >= 2 || prevPt || fk[1] === 'spread')) {
       const one = hits.length === 1 && fk[1] !== 'spread' && !!prevPt && !fromH; const s0 = fromH ?? hits[0];
@@ -1348,17 +1396,19 @@ export function autoMap(plan: Plan) {
     }
     // gerakan (pasukan/armada/pesawat): dari tempat pertama ke terakhir, atau dari tempat terakhir adegan sebelumnya
     if (!m.routes?.length && !m.flows?.length && !m.compare && !m.choro && !calm && moving && (hits.length >= 2 || prevPt)) {
-      const one = hits.length < 2 || (!!prevPt && !/\bdari\b/i.test(tx)); const from = one ? { ...hits[0], name: '_prev', center: prevPt!, country: countryAt(prevPt![0], prevPt![1]), t: t0, span: 10 } as (Resolved & { t: number }) : fromH ?? hits.find(h => h.country) ?? hits[0];
-      const to = one ? (toH ?? hits[hits.length - 1]) : (toH && toH !== from ? toH : [...hits].reverse().find(h => h !== from)!);
+      // pelaku di awal kalimat ("Jerman menyerang Prancis") = asal rute
+      const mvIx = MOVE_RE.exec(tx)?.index ?? -1; const subjFirst = hits.length >= 2 && !!hits[0].country && mvIx > 0 && low.indexOf(hits[0].name) >= 0 && low.indexOf(hits[0].name) < mvIx;
+      const one = hits.length < 2 || (!!prevPt && !/\bdari\b/i.test(tx) && !subjFirst); const from = one ? { ...hits[0], name: '_prev', center: prevPt!, country: countryAt(prevPt![0], prevPt![1]), t: t0, span: 10 } as (Resolved & { t: number }) : fromH ?? (subjFirst ? hits[0] : hits.find(h => h.country) ?? hits[0]);
+      const to = one ? (toH ?? [...hits].reverse().find(h => h !== viaH) ?? hits[hits.length - 1]) : (toH && toH !== from ? toH : [...hits].reverse().find(h => h !== from && h !== viaH) ?? [...hits].reverse().find(h => h !== from)!);
       const convoy = PLANE_RE.test(tx) ? 'plane' : /(armada|kapal|laut|berlayar|angkatan laut|perahu|pelaut|terbawa arus|hanyut|puing)/i.test(tx) ? 'ship' : /(tank|lapis baja)/i.test(tx) ? 'tank' : /(kavaleri|berkuda|kuda|mongol)/i.test(tx) ? 'horse' : /(pasukan|tentara|prajurit|serang|serbu|invasi|sisir|militer|rakyat|pengungsi|migrasi|bala)/i.test(tx) ? 'soldier' : undefined;
-      const b = to.center; let a = from.center;
-      if (!one && from.country && countryAt(b[0], b[1]) !== from.country) { // mulai dari dalam wilayah asal, dekat perbatasan yang menghadap tujuan
+      const b = to.center; let a = from.center; const sideA = from.country ?? countryAt(from.center[0], from.center[1]); const sideK = sideA && curYear ? eraFor(sideA, curYear) ?? sideA : sideA; const rc = colorFor(sideK); routeSides.push(sideK);
+      if (!one && from.country && !inCountry(from.country, b[0], b[1])) { // mulai dari dalam wilayah asal, dekat perbatasan yang menghadap tujuan
         let inside: [number, number] | null = null;
-        for (let q = 1; q <= 40; q++) { const u = q / 40; const p: [number, number] = [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u]; if (countryAt(p[0], p[1]) === from.country) { inside = p; break; } }
+        for (let q = 1; q <= 40; q++) { const u = q / 40; const p: [number, number] = [b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u]; if (inCountry(from.country, p[0], p[1])) { inside = p; break; } }
         if (inside) { const d = Math.hypot(a[0] - inside[0], a[1] - inside[1]); const k2 = Math.min(1, Math.max(8, Math.hypot(b[0] - inside[0], b[1] - inside[1])) / Math.max(.001, d)); a = [inside[0] + (a[0] - inside[0]) * k2, inside[1] + (a[1] - inside[1]) * k2]; }
       }
       const dx = b[0] - a[0], dy = b[1] - a[1]; const bend = (routeN % 2 ? -1 : 1) * .22;
-      const mid: [number, number] = [(a[0] + b[0]) / 2 - dy * bend, (a[1] + b[1]) / 2 + dx * bend];
+      const mid: [number, number] = viaH && viaH !== from && viaH !== to ? viaH.center : [(a[0] + b[0]) / 2 - dy * bend, (a[1] + b[1]) / 2 + dx * bend];
       if (!one && a !== from.center) { from.center = a; from.span = Math.min(from.span, 30); }
       const attack = ATTACK_RE.test(tx) && convoy !== 'plane';
       const dur = clamp(len * .45, 1.6, 3); const at = clamp(Math.min(from.t, to.t) + .3, t0 + .2, Math.max(t0 + .2, sc.end - dur - .5));
@@ -1366,13 +1416,13 @@ export function autoMap(plan: Plan) {
       if (attack && PINCER_RE.test(tx)) { // serangan menjepit: dua panah dari dua sisi
         const L = Math.hypot(dx, dy) || 1; const nx = -dy / L, ny = dx / L; const o = L * .45;
         const a1: [number, number] = [a[0] + nx * o, a[1] + ny * o], a2: [number, number] = [a[0] - nx * o, a[1] - ny * o];
-        m.routes = [a1, a2].map((p, j) => ({ path: [p, [(p[0] + b[0]) / 2 + (j ? -1 : 1) * nx * o * .25, (p[1] + b[1]) / 2 + (j ? -1 : 1) * ny * o * .25] as [number, number], b], color: COLS[col % COLS.length], at: at + j * .25, dur, style: 'attack' as const }));
-      } else m.routes = [{ path: [a, mid, b], color: COLS[col % COLS.length], at, dur, convoy, days, dayUnit, style: attack ? 'attack' : convoy === 'plane' ? 'dash' : (['dash', 'solid', 'dots', 'double'] as const)[routeN++ % 4] }];
-      if (attack && FRONT_RE.test(tx) && !m.front) { const fr = frontFor(a, b, BACK_RE.test(tx)); m.front = { ...fr, at: at + .2, dur: Math.max(1.6, sc.end - at - .8), color: COLS[col % COLS.length] === 'red' ? 'black' : 'red' }; }
+        m.routes = [a1, a2].map((p, j) => ({ path: [p, [(p[0] + b[0]) / 2 + (j ? -1 : 1) * nx * o * .25, (p[1] + b[1]) / 2 + (j ? -1 : 1) * ny * o * .25] as [number, number], b], color: rc, at: at + j * .25, dur, style: 'attack' as const }));
+      } else m.routes = [{ path: [a, mid, b], color: rc, at, dur, convoy, days, dayUnit, style: attack ? 'attack' : convoy === 'plane' ? 'dash' : (['dash', 'solid', 'dots', 'double'] as const)[routeN++ % 4] }];
+      if (attack && FRONT_RE.test(tx) && !m.front) { const fr = frontFor(a, b, BACK_RE.test(tx)); m.front = { ...fr, at: at + .2, dur: Math.max(1.6, sc.end - at - .8), color: rc === 'red' ? 'black' : 'red' }; }
     }
     if (m.routes?.length || m.flows?.length) {
       if (m.routes?.length) {
-        const pts = [...m.routes.flatMap(r => r.path), ...hits.map(h => h.center), ...(m.front ? [...m.front.from, ...m.front.to] : [])];
+        const rp = m.routes.flatMap(r => r.path); for (let q = hits.length - 1; q >= 0; q--) { const h = hits[q]; if (h.country && hits.length > 1 && !rp.some(p => Math.hypot(p[0] - h.center[0], p[1] - h.center[1]) < h.span * .7)) hits.splice(q, 1); } const pts = [...rp, ...hits.filter(h => !h.country || rp.some(p => Math.hypot(p[0] - h.center[0], p[1] - h.center[1]) < h.span * .7)).map(h => h.center), ...(m.front ? [...m.front.from, ...m.front.to] : [])];
         const v = viewOf(pts.map(c => ({ ...hits[0], center: c, span: 6 })));
         m.center = v.center; m.span = Math.max(v.span, m.span ?? 0) || v.span; m.flyAt = sc.start;
         // kejadian di ujung rute terjadi setelah rombongan tiba
@@ -1381,13 +1431,14 @@ export function autoMap(plan: Plan) {
       if (F.v && m.center && m.span && m.routes?.length) m.center = [m.center[0], m.center[1] - m.span / aspect * .07]; // isi sedikit ke atas: bawah layar untuk subtitle
     } else if (m.choro) {
       const P = hits.filter(h => h.country || h.prov); const lo = P.map(h => h.center[0]), la = P.map(h => h.center[1]); m.center = [(Math.min(...lo) + Math.max(...lo)) / 2, (Math.min(...la) + Math.max(...la)) / 2 - (F.v ? 4 : 0)]; m.span = clamp(Math.max(Math.max(...lo) - Math.min(...lo) + 24, (Math.max(...la) - Math.min(...la) + 16) * aspect, ...P.map(h => h.span)) * 1.12, 10, 330); m.flyAt = sc.start; m.spot = false;
-    } else if (!m.compare && !growView && !gem) {
+    } else if (!m.compare && !growView && (!gem || calm)) {
       const all = viewOf(hits);
       // sudah terlihat? kamera tidak berpindah (tidak memaksa zoom ke setiap nama)
       const seen = !!cur && hits.every(h => Math.abs(h.center[0] - cur!.center[0]) < cur!.span * .36 && Math.abs(h.center[1] - cur!.center[1]) < cur!.span / aspect * .36 && h.span >= cur!.span * .4) && all.span <= cur!.span * 1.25;
       if (calm) { // pertanyaan / renungan / penutup: satu pandangan lebar sejak awal, lalu mundur pelan
         const v = { center: all.center, span: clamp(all.span * 1.3, 12, 200) };
         if (!seen || !cur || v.span > cur.span * 1.2) { m.center = v.center; m.span = v.span; m.flyAt = sc.start; }
+        else if (gem && cur) { m.center = cur.center; m.span = cur.span; m.flyAt = sc.start; }
       } else if (!seen) {
         // satu pindahan per kalimat; pindah lagi hanya bila tempat berikutnya jauh & ada jeda ≥2,2 dtk
         const groups: (typeof hits)[] = [];
@@ -1400,17 +1451,31 @@ export function autoMap(plan: Plan) {
     }
     // penanda & sorotan (lebih cepat muncul); kalimat tenang: cukup sorotan & nama
     m.markers = m.markers ?? []; m.highlights = m.highlights ?? []; m.labels = m.labels ?? [];
+    { const seenH = new Set<string>(); m.highlights = m.highlights.filter(h => { const k = h.country ? 'c:' + (findCountry(h.country)?.name ?? h.country) : h.prov ? 'p:' + provKey(h.prov) : ''; if (!k) return true; if (seenH.has(k)) return false; seenH.add(k); return true; });
+      for (const h of m.highlights) { if (h.country) { h.country = findCountry(h.country)?.name ?? h.country; if (!h.grow) h.color = colorFor(h.country); } else if (h.prov && !h.grow) h.color = colorFor('p:' + provKey(h.prov)); else if (!h.color) h.color = COLS[col++ % COLS.length]; } }
     const castle = CASTLE_RE.test(tx); const ht = (h: { t: number }) => calm ? Math.max(h.t, t0 + .4) : h.t;
     if (!m.choro) for (const h of hits) {
       const tm = Math.min(ht(h) + .35, sc.end - .6);
-      if (h.prov) { if (!m.highlights.some(x => x.prov === h.prov) && m.highlights.length < 6) m.highlights.push({ prov: h.prov, color: COLS[col++ % COLS.length], at: ht(h) + .15 }); if (m.labels.length < 6) m.labels.push({ at: h.center, text: nm(h.name), t: ht(h) + .4, big: true }); continue; }
-      if (h.country) { if (!m.highlights.some(x => x.country && findCountry(x.country)?.name === h.country) && m.highlights.length < 6) m.highlights.push({ country: h.country, color: COLS[col++ % COLS.length], at: ht(h) + .15 }); if (!m.labels.some(l => Math.hypot(l.at[0] - h.center[0], l.at[1] - h.center[1]) < 3) && m.labels.length < 6) m.labels.push({ at: h.center, text: nm(h.name), t: ht(h) + .45, big: true, span: h.span } as any); }
+      if (h.prov) { if (!m.highlights.some(x => x.prov && provKey(x.prov) === provKey(h.prov!)) && m.highlights.length < 6) m.highlights.push({ prov: h.prov, color: colorFor('p:' + provKey(h.prov)), at: ht(h) + .15 }); if (m.labels.length < 6) m.labels.push({ at: h.center, text: nm(h.name), t: ht(h) + .4, big: true }); continue; }
+      if (h.country) { if (!m.highlights.some(x => x.country && findCountry(x.country)?.name === h.country) && m.highlights.length < 6) m.highlights.push({ country: h.country, color: colorFor(h.country), at: ht(h) + .15 }); if (!m.labels.some(l => Math.hypot(l.at[0] - h.center[0], l.at[1] - h.center[1]) < Math.min(3, h.span * .12)) && m.labels.length < 6) m.labels.push({ at: h.center, text: nm(h.name), t: ht(h) + .45, big: true, span: h.span } as any); }
       else if (h.area) { if (m.labels.length < 6) m.labels.push({ at: h.center, text: nm(h.name), t: ht(h) + .3, big: true }); }
       else if (!m.markers.some(k => Math.hypot(k.at[0] - h.center[0], k.at[1] - h.center[1]) < Math.max(1.5, h.span * .12)) && m.markers.length < 6) m.markers.push({ at: h.center, icon: calm ? 'label' : m.events?.some(e => Math.hypot(e.at[0] - h.center[0], e.at[1] - h.center[1]) < 1) || /^(gunung|selat|teluk|tanjung|danau|sungai)\b/i.test(h.name) ? 'label' : castle ? 'castle' : h.span <= 16 ? 'city' : 'pin', label: nm(h.name), t: tm });
-      const fk2 = h.country && hasFlag(h.country) ? h.country : REGION_FLAG[h.name];
+      const fk2 = ERA_NAMES.includes(h.name) ? undefined : h.country && hasFlag(h.country) ? h.country : curYear && curYear < 1993 && REGION_FLAG[h.name] === '_EU' ? undefined : REGION_FLAG[h.name];
       if (!calm && fk2 && !m.markers.some(k => k.icon === 'flag:' + fk2) && m.markers.length < 6) m.markers.push({ at: [h.center[0], h.center[1] + h.span * .1], icon: 'flag:' + fk2, t: Math.min(h.t + .25, sc.end - .7) });
     }
+    // sorotan negara jauh lebih besar dari pandangan (mis. "Indonesia" saat zoom ke Jawa) hanya menutupi peta
+    if (m.span) { const vs = m.span; m.highlights = m.highlights.filter(h => { if (!h.country || h.grow) return true; const r = resolvePlace(h.country, aspect); return !r || r.span < vs * 3.2 || hits.some(x => x.country === h.country); }); }
     for (const l of m.labels as any[]) { if (!l.span) continue; const sp = l.span; delete l.span; if (m.markers.some(k => !k.icon.startsWith('flag:') && Math.hypot(k.at[0] - l.at[0], k.at[1] - l.at[1]) < sp * .25)) l.at = [l.at[0], l.at[1] - sp * .2]; }
+    // adegan perang: keterangan warna pihak
+    if (!m.legend?.length && !calm && (m.routes?.some(r => r.style === 'attack') || m.events?.some(e => e.kind === 'battle' || e.kind === 'siege') || m.front)) {
+      const L: { text: string; color: string }[] = []; const addS = (c?: string) => { if (!c || L.some(x => x.text === sideName(c))) return; L.push({ text: sideName(c), color: colorFor(c) }); };
+      for (const sd of routeSides) addS(sd);
+      for (const r of m.routes ?? []) { const b = r.path[r.path.length - 1]; const cb0 = countryAt(b[0], b[1]); const cb = cb0 && curYear ? eraFor(cb0, curYear) ?? cb0 : cb0;
+        const city = hits.find(h => !h.country && !h.area && Math.hypot(h.center[0] - b[0], h.center[1] - b[1]) < 2); // sasaran kota: pakai nama kota (Malaka, bukan Malaysia)
+        if (city && cb && !hits.some(h => h.country === cb)) { const tx2 = nm(city.name).split('|')[0]; if (!L.some(x => x.text === tx2)) L.push({ text: tx2, color: colorFor(cb) }); } else addS(cb); }
+      for (const h of m.highlights) if (h.country && !h.grow) addS(h.country);
+      if (L.length >= 2) { m.legend = L.slice(0, 3); for (const l of m.legend) { const h = m.highlights.find(x => x.country && sideName(x.country) === l.text); if (h) h.color = l.color; } }
+    }
     // kejadian tanpa tempat khusus → di tempat terakhir yang disebut
     if (m.events?.length && !hits.length && prevPt) m.events[0].at = prevPt;
     prevPt = m.routes?.length ? m.routes[m.routes.length - 1].path[m.routes[m.routes.length - 1].path.length - 1] : hits[hits.length - 1].center;
@@ -1424,13 +1489,14 @@ function cleanMap(m: any): MapSpec | undefined {
   const CONV = ['soldier', 'ship', 'tank', 'horse', 'plane'], STY = ['dash', 'solid', 'dots', 'double', 'attack'];
   const str = (x: any, n: number) => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, n) : undefined;
   return { center: c, span: m.span != null && isFinite(+m.span) ? clamp(+m.span, 2, 360) : undefined, focus: focus.length ? focus : undefined, year: str(m.year, 16), yearTo: str(m.yearTo, 16),
-    highlights: (Array.isArray(m.highlights) ? m.highlights : []).slice(0, 6).map((h: any) => ({ country: typeof h.country === 'string' ? h.country : undefined, prov: typeof h.prov === 'string' && findProvince(h.prov) ? h.prov.toLowerCase() : undefined, region: Array.isArray(h.region) ? h.region.map(ll).filter(Boolean) : undefined, color: h.color, at: num(h.at), grow: !!h.grow || undefined, seed: ll(h.seed) ?? undefined })).filter((h: any) => h.country || h.prov || (h.region && h.region.length >= 3)),
+    highlights: (Array.isArray(m.highlights) ? m.highlights : []).slice(0, 6).map((h: any) => ({ country: typeof h.country === 'string' && (h.country.trim().length === 1 || findCountry(h.country)) ? h.country : undefined, prov: typeof h.kab === 'string' && kabKey(h.kab) ? 'kab:' + kabKey(h.kab) : typeof h.prov === 'string' && findProvince(h.prov) ? h.prov.toLowerCase() : typeof h.prov === 'string' && kabKey(h.prov) ? 'kab:' + kabKey(h.prov) : undefined, region: Array.isArray(h.region) ? h.region.map(ll).filter(Boolean) : undefined, color: h.color, at: num(h.at), grow: !!h.grow || undefined, seed: ll(h.seed) ?? undefined })).filter((h: any) => h.country || h.prov || (h.region && h.region.length >= 3)),
     routes: (Array.isArray(m.routes) ? m.routes : []).slice(0, 4).map((r: any) => ({ path: (Array.isArray(r.path) ? r.path : []).map(ll).filter(Boolean), color: r.color, icon: PROPS_ALL[r.icon] && !CONV.includes(r.convoy) && r.icon !== 'plane' ? r.icon : undefined, at: num(r.at), dur: num(r.dur),
       convoy: CONV.includes(r.convoy) ? r.convoy : ['sail-ship', 'ship'].includes(r.icon) ? 'ship' : r.icon === 'plane' ? 'plane' : r.icon === 'sword' ? 'soldier' : undefined, style: STY.includes(r.style) ? r.style : undefined, days: num(r.days) != null ? clamp(Math.round(num(r.days)!), 2, 999) : undefined, dayUnit: str(r.dayUnit, 10), km: r.km === false ? false : undefined })).filter((r: any) => r.path.length >= 2).map((r: any, i: number) => { if (r.path.length === 2) { const [p, q] = r.path; const dx = q[0] - p[0], dy = q[1] - p[1]; const b = (i % 2 ? -.22 : .22); r.path = [p, [(p[0] + q[0]) / 2 - dy * b, (p[1] + q[1]) / 2 + dx * b], q]; } if (!r.style) r.style = (['dash', 'solid', 'dots', 'double'] as const)[i % 4]; return r; }),
-    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: typeof k.icon === 'string' && k.icon.startsWith('flag:') && hasFlag(k.icon.slice(5)) ? k.icon : ['city', 'castle', 'pin', 'label'].includes(k.icon) ? k.icon : matchProp(k.icon) ?? 'pin', label: typeof k.label === 'string' ? k.label.slice(0, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
-    labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: String(l.text ?? '').slice(0, 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text),
-    events: (Array.isArray(m.events) ? m.events : []).slice(0, 3).map((e: any) => ({ kind: MAP_EVENTS.includes(e.kind) ? e.kind : undefined, at: ll(e.at), t: num(e.t) })).filter((e: any) => e.kind && e.at),
+    markers: (Array.isArray(m.markers) ? m.markers : []).slice(0, 6).map((k: any) => ({ at: ll(k.at), icon: typeof k.icon === 'string' && k.icon.startsWith('flag:') && hasFlag(k.icon.slice(5)) ? k.icon : ['city', 'castle', 'pin', 'label'].includes(k.icon) ? k.icon : matchProp(k.icon) ?? 'pin', label: typeof k.label === 'string' ? cutWords(k.label, 24) : undefined, t: num(k.t), size: num(k.size) })).filter((k: any) => k.at),
+    labels: (Array.isArray(m.labels) ? m.labels : []).slice(0, 6).map((l: any) => ({ at: ll(l.at), text: cutWords(String(l.text ?? ''), 24), t: num(l.t), big: !!l.big })).filter((l: any) => l.at && l.text),
+    events: (Array.isArray(m.events) ? m.events : []).slice(0, 3).map((e: any) => ({ kind: MAP_EVENTS.includes(e.kind) ? e.kind : EVENT_ALIAS[String(e.kind ?? '').toLowerCase()], at: ll(e.at), t: num(e.t) })).filter((e: any) => e.kind && e.at),
     info: (Array.isArray(m.info) ? m.info : []).slice(0, 2).map((x: any) => ({ value: str(x.value, 18), label: str(x.label, 26) ?? '' })).filter((x: any) => x.value),
+    legend: Array.isArray(m.legend) ? m.legend.slice(0, 3).map((l: any) => ({ text: String(l?.text ?? '').slice(0, 20), color: typeof l?.color === 'string' ? l.color : 'red' })).filter((l: any) => l.text) : undefined,
     calm: m.calm === true || undefined, spot: m.spot === false ? false : undefined, night: m.night === true || undefined, weather: WEATHERS.includes(m.weather) ? m.weather : undefined,
     front: m.front && Array.isArray(m.front.from) && Array.isArray(m.front.to) && m.front.from.map(ll).filter(Boolean).length >= 2 && m.front.to.map(ll).filter(Boolean).length >= 2 ? { from: m.front.from.map(ll).filter(Boolean), to: m.front.to.map(ll).filter(Boolean), at: num(m.front.at), dur: num(m.front.dur), color: m.front.color } : undefined,
     flows: (Array.isArray(m.flows) ? m.flows : []).slice(0, 2).map((f: any) => ({ from: ll(f.from), to: (Array.isArray(f.to) ? f.to : []).map(ll).filter(Boolean).slice(0, 8), kind: ['people', 'trade', 'spread'].includes(f.kind) ? f.kind : 'people', color: f.color, at: num(f.at) })).filter((f: any) => f.from && f.to.length),
@@ -1438,6 +1504,15 @@ function cleanMap(m: any): MapSpec | undefined {
     compare: m.compare && typeof m.compare.a === 'string' && typeof m.compare.b === 'string' && findCountry(m.compare.a) && findCountry(m.compare.b) ? { a: m.compare.a, b: m.compare.b, stats: Array.isArray(m.compare.stats) ? [str(m.compare.stats[0], 18), str(m.compare.stats[1], 18)] : undefined } : undefined };
 }
 type View = { center: [number, number]; span: number };
+const yearsCache = new WeakMap<Plan, { key: string; years: number[]; at: { t: number; y: number }[] }>();
+/** tahun-tahun di peta (untuk garis waktu) */
+function planYears(plan: Plan) {
+  const key = plan.scenes.map(s => (s.map?.year ?? '') + '>' + (s.map?.yearTo ?? '') + '@' + s.start).join(); const c = yearsCache.get(plan); if (c && c.key === key) return c;
+  const at: { t: number; y: number }[] = []; for (const s of plan.scenes) { const y = parseInt(s.map?.year ?? '', 10); if (isFinite(y)) at.push({ t: s.start, y }); const y2 = parseInt(s.map?.yearTo ?? '', 10); if (isFinite(y2)) at.push({ t: s.end - .8, y: y2 }); }
+  const years = [...new Set(at.map(q => q.y))].sort((a, b) => a - b); const r = { key, years, at }; yearsCache.set(plan, r); return r;
+}
+/** tahun yang berlaku di adegan i (tahun adegan itu atau adegan sebelumnya) → batas negara sesuai zaman */
+function sceneYear(S: Scene[], i: number): number | undefined { for (let j = i; j >= 0; j--) { const y = parseInt(S[j].map?.year ?? '', 10); if (isFinite(y)) return y; } }
 const DRIFT = .08; // dorongan zoom pelan sepanjang adegan agar peta tidak diam
 /** bola dunia pembuka: lama tampil (0 = tanpa) */
 export function mapIntroEnd(plan: Plan) { return plan.style === 'map' && plan.mapWorld !== 'imaginary' && plan.mapIntro !== false && plan.scenes.length ? Math.min(1.6, Math.max(.9, (plan.scenes[0].end - plan.scenes[0].start) * .4)) : 0; }
@@ -1458,6 +1533,21 @@ function flyView(a: View, b: View, k: number): View {
 }
 /** ujung rute (bujur, lintang) pada kemajuan k */
 function routeTip(r: NonNullable<MapSpec['routes']>[number], k: number): [number, number] { const P = smoothPath(r.path, 120); return P[Math.max(0, Math.min(P.length - 1, Math.round((P.length - 1) * k)))]; }
+/** waktu paling awal isi adegan i boleh muncul: setelah bola dunia pembuka / lompatan bola dunia */
+function sceneT0(plan: Plan, i: number): number {
+  if (i === 0) return mapIntroEnd(plan); if (plan.mapWorld === 'imaginary') return 0; const S = plan.scenes;
+  const a = mapEnd(S, i - 1, false), T0 = mapTargets(S, i, false)[0]; let dl = T0.v.center[0] - a.center[0]; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
+  const dist = Math.hypot(dl, T0.v.center[1] - a.center[1]); if (dist < 70) return 0;
+  return T0.t + clamp(1.1 + dist / Math.max(4, Math.min(a.span, T0.v.span)) * .25, 1, S[i].map?.calm ? 2.2 : 1.8) * .8;
+}
+/** lompatan jauh antar adegan → bola dunia sesaat di tengah penerbangan */
+function globeHop(S: Scene[], i: number, t: number): { a: number; lon: number; lat: number } | null {
+  if (i <= 0) return null; const a = mapEnd(S, i - 1, false), T0 = mapTargets(S, i, false)[0]; let dl = T0.v.center[0] - a.center[0]; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
+  const dist = Math.hypot(dl, T0.v.center[1] - a.center[1]); if (dist < 70) return null;
+  const d = clamp(1.1 + dist / Math.max(4, Math.min(a.span, T0.v.span)) * .25, 1, S[i].map?.calm ? 2.2 : 1.8); const k = seg(t, T0.t, T0.t + d); if (k <= 0 || k >= 1) return null;
+  const e = easeIO(k); const al = clamp((Math.sin(Math.PI * k) - .2) / .55, 0, 1); if (al <= 0) return null;
+  return { a: easeIO(al), lon: a.center[0] + dl * e, lat: a.center[1] + (T0.v.center[1] - a.center[1]) * e };
+}
 function mapCamera(S: Scene[], i: number, imag: boolean, t: number, t0min = 0): View {
   const sc = S[i]; const T = mapTargets(S, i, imag); let v: View = i > 0 ? mapEnd(S, i - 1, imag) : T[0].v;
   for (let j = 0; j < T.length; j++) { const dist = Math.hypot(T[j].v.center[0] - v.center[0], T[j].v.center[1] - v.center[1]) / Math.max(4, Math.min(v.span, T[j].v.span)); const d = clamp((j === 0 ? 1.1 : 1.0) + dist * .25, 1, sc.map?.calm ? 2.2 : 1.8); v = flyView(v, T[j].v, seg(t, T[j].t, T[j].t + d)); }
@@ -1512,11 +1602,19 @@ function mapLayerA(g: Ctx, m: MapSpec, T: ReturnType<typeof mapTimeline>, tp: nu
       g.globalAlpha *= .62; g.fillStyle = col; g.fill(p); g.globalAlpha /= .62; g.strokeStyle = col; g.lineWidth = 5 / z; g.setLineDash([18 / z, 10 / z]); g.lineDashOffset = -t * 30 / z; g.stroke(p); g.setLineDash([]);
       g.restore(); return;
     }
+    if (MT.theme === 'vintage' && !h.region) { // tinta: garis batas ditelusuri pena, lalu warna meresap
+      const bb = h.prov ? provincePath(h.prov)?.bbox : findCountry(h.country!, imag)?.bbox; const per = bb ? 3 * ((bb[2] - bb[0]) + (bb[3] - bb[1])) : 4000;
+      const k1 = easeIO(seg(tp, T.hl[j], T.hl[j] + 1.1)), k2 = seg(tp, T.hl[j] + .7, T.hl[j] + 1.4);
+      if (k2 > 0) { g.globalAlpha *= .5 * k2; g.fillStyle = col; g.fill(p); g.globalAlpha /= .5 * k2; }
+      g.strokeStyle = k1 < 1 ? MAPC.ink : col; g.lineWidth = (k1 < 1 ? 4.5 : 6) / z; g.lineJoin = 'round'; if (k1 < 1) g.setLineDash([per * k1, per * 2]); g.stroke(p); g.setLineDash([]);
+      if (k1 >= 1) { g.save(); g.strokeStyle = MAPC.halo; g.lineWidth = 2.5 / z; g.setLineDash([16 / z, 14 / z]); g.lineDashOffset = -t * 40 / z; g.stroke(p); g.restore(); const pulse = .5 + .5 * Math.sin(t * 4); g.globalAlpha *= .25 * pulse; g.lineWidth = 18 / z; g.strokeStyle = col; g.stroke(p); }
+      g.restore();
+    } else {
     g.translate(c[0], c[1]); const gs = h.region ? lerp(.55, 1, easeOut(kk)) : 1; g.scale(gs, gs); g.translate(-c[0], -c[1]);
     g.globalAlpha *= .5 * kk; g.fillStyle = col; g.fill(p); g.globalAlpha /= .5;
     g.strokeStyle = col; g.lineWidth = 6 / z; if (h.region) { g.setLineDash([22 / z, 12 / z]); g.lineDashOffset = -t * 30 / z; } g.stroke(p); g.setLineDash([]); g.lineDashOffset = 0;
     if (h.country || h.prov) { g.save(); g.strokeStyle = MAPC.halo; g.lineWidth = 2.5 / z; g.setLineDash([16 / z, 14 / z]); g.lineDashOffset = -t * 40 / z; g.stroke(p); g.restore(); }
-    const pulse = .5 + .5 * Math.sin(t * 4); g.globalAlpha *= .25 * pulse; g.lineWidth = 18 / z; g.stroke(p); g.restore();
+    const pulse = .5 + .5 * Math.sin(t * 4); g.globalAlpha *= .25 * pulse; g.lineWidth = 18 / z; g.stroke(p); g.restore(); }
     // negara/provinsi kecil di pandangan jauh: lingkaran penanda agar tetap terlihat
     const cc2 = h.country ? findCountry(h.country, imag) : null; const bb = h.prov ? provincePath(h.prov)?.bbox : (cc2?.core ?? cc2?.bbox);
     if (bb && Math.max(bb[2] - bb[0], bb[3] - bb[1]) * z < 60) { const cx2 = (bb[0] + bb[2]) / 2, cy2 = (bb[1] + bb[3]) / 2; g.save(); g.globalAlpha *= kk; g.strokeStyle = col; g.lineWidth = 6 / z; g.beginPath(); g.arc(cx2, cy2, (34 + 6 * Math.sin(t * 4)) / z, 0, Math.PI * 2); g.stroke(); g.globalAlpha *= .3; g.fillStyle = col; g.fill(); g.restore(); }
@@ -1578,8 +1676,9 @@ function mapLayerB(ctx: Ctx, F: Frame, m: MapSpec, T: ReturnType<typeof mapTimel
   });
   if (!m.choro) (m.labels ?? []).forEach((l, j) => { let [x, y, k] = toS(l.at[0], l.at[1]); const kk = seg(tp, T.lb[j], T.lb[j] + .45);
     // wilayah kecil di layar: nama digeser ke atas + garis penunjuk, agar bentuknya tidak tertutup
-    for (const h of m.highlights ?? []) { const bb = h.prov ? provincePath(h.prov)?.bbox : h.country ? (findCountry(h.country)?.core ?? findCountry(h.country)?.bbox) : undefined; if (!bb) continue;
-      const cl = (bb[0] + bb[2]) / 2 / U - 180, ca = 90 - (bb[1] + bb[3]) / 2 / U; if (Math.hypot(cl - l.at[0], ca - l.at[1]) > Math.max(3, (bb[2] - bb[0]) / U * .6)) continue;
+    const near = (m.highlights ?? []).map(h => { const bb = h.prov ? provincePath(h.prov)?.bbox : h.country ? (findCountry(h.country)?.core ?? findCountry(h.country)?.bbox) : undefined; if (!bb) return null; const cl = (bb[0] + bb[2]) / 2 / U - 180, ca = 90 - (bb[1] + bb[3]) / 2 / U; const d = Math.hypot(cl - l.at[0], ca - l.at[1]); return d > Math.max(h.prov?.startsWith('kab:') ? .3 : 3, (bb[2] - bb[0]) / U * .6) ? null : { bb, d }; }).filter(Boolean).sort((a, b) => a!.d - b!.d);
+    for (const nb of near.slice(0, 1)) { const bb = nb!.bb;
+      const cl = (bb[0] + bb[2]) / 2 / U - 180, ca = 90 - (bb[1] + bb[3]) / 2 / U;
       const sz = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * z * k; if (sz > 170 * F.u) break; const [X0, Y0] = toS(cl, ca); const ny = Y0 - Math.max(sz * .55, 30 * F.u) - 70 * k * F.u;
       if (kk > 0) { ctx.save(); ctx.globalAlpha *= kk; ctx.strokeStyle = MT.theme === 'tactical' ? '#9FF3D6' : MAPC.ink; ctx.lineWidth = 3 * F.u; ctx.beginPath(); ctx.moveTo(X0, Y0 - sz * .3); ctx.lineTo(X0, ny + 30 * k * F.u); ctx.stroke(); ctx.restore(); }
       x = X0; y = ny; break; }
@@ -1590,41 +1689,52 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
   const F = frameOf(plan.orientation); const S = plan.scenes; const { W, H } = F;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
   const imag = plan.mapWorld === 'imaginary'; setMapTheme(imag ? 'vintage' : plan.mapTheme);
-  const intro = mapIntroEnd(plan); const t0min = i === 0 ? intro : 0;
+  const intro = mapIntroEnd(plan); const t0min = sceneT0(plan, i);
   const sc = S[i]; const cam = mapCamera(S, i, imag, t, t0min); const [lon, lat] = cam.center; const span = cam.span;
   const z = W / (span * U); const [cx, cy] = proj(lon, lat);
   const oy = F.v ? H * .03 : 0; // pusat peta sedikit ke bawah: ruang atas untuk medali & label
   const m = sc.map; const T = mapTimeline(sc, t0min);
   // getaran kamera saat ledakan / gempa / perang
   let shx = 0, shy = 0; (m?.events ?? []).forEach((e, j) => { const age = t - T.ev[j]; if (age < 0 || age > 1.4) return; const a = (e.kind === 'quake' ? 16 : e.kind === 'explosion' ? 12 : e.kind === 'battle' ? 5 : 0) * (1 - age / 1.4) * F.u; shx += Math.sin(t * 61) * a; shy += Math.cos(t * 47) * a; });
-  const tf = plan.mapTilt === false ? 0 : 1; const Ws = tf ? tiltSrcW(W, tf) : W; const ox = (Ws - W) / 2;
+  resetLabels(); const tf = plan.mapTilt === false ? 0 : 1; const Ws = tf ? tiltSrcW(W, tf) : W; const ox = (Ws - W) / 2;
   const g = tf ? mapSrcCtx(Ws, H) : ctx;
-  g.save(); g.translate(ox + W / 2 + shx, H / 2 + oy + shy); g.scale(z, z); g.translate(-cx, -cy);
-  const view: [number, number, number, number] = [cx - (W / 2 + ox) / z, cy - (H / 2 + oy) / z, cx + (W / 2 + ox) / z, cy + (H / 2) / z];
-  drawBaseMap(g, z, view, imag); if (!imag) drawDecor(g, z, view);
+  // dunia berputar sangat pelan (±2°) agar video panjang tidak terasa datar
+  const rot = !imag && plan.duration > 12 && !m?.compare ? 2 * Math.PI / 180 * Math.sin(t * 2 * Math.PI / 40) * Math.min(1, t / 4) : 0; const cr = Math.cos(rot), sr = Math.sin(rot);
+  g.save(); g.translate(ox + W / 2 + shx, H / 2 + oy + shy); if (rot) g.rotate(rot); g.scale(z, z); g.translate(-cx, -cy);
+  const hw = ((W / 2 + ox) * Math.abs(cr) + (H / 2 + Math.abs(oy)) * Math.abs(sr)) / z, hh = ((W / 2 + ox) * Math.abs(sr) + (H / 2 + Math.abs(oy)) * Math.abs(cr)) / z;
+  const view: [number, number, number, number] = rot ? [cx - hw, cy - hh, cx + hw, cy + hh] : [cx - (W / 2 + ox) / z, cy - (H / 2 + oy) / z, cx + (W / 2 + ox) / z, cy + (H / 2) / z];
+  drawBaseMap(g, z, view, imag, sceneYear(S, i)); if (!imag) drawDecor(g, z, view);
   // adegan tanpa isi sendiri → isi adegan sebelumnya tetap terlihat (redup), peta tidak pernah kosong
   // ... juga di awal adegan sebelum isi barunya muncul (memudar)
   const firstT = m && hasItems(m) ? Math.min(...T.hl, ...T.rt, ...T.mk, ...T.lb, ...T.ev, ...T.fl, ...(m.choro ? [T.ch] : []), ...(m.front ? [T.fr] : [])) : 0;
   const carry = i > 0 && hasItems(S[i - 1].map) && (!hasItems(m) || t < firstT) ? S[i - 1] : null;
   const carryA = !carry ? 0 : !hasItems(m) ? .5 : .5 * (1 - seg(t, firstT - .5, firstT));
-  const Tc = carry ? mapTimeline(carry, i - 1 === 0 ? intro : 0) : null;
+  const Tc = carry ? mapTimeline(carry, sceneT0(plan, i - 1)) : null;
   const nightK = m?.night ? Math.min(easeIO(seg(t, sc.start, sc.start + .9)), 1 - seg(t, sc.end - .3, sc.end + .3)) : 0;
   if (carry && carryA > 0) mapLayerA(g, carry.map!, Tc!, carry.end + 5, t, z, imag, carryA, view, 0);
   if (m) mapLayerA(g, m, T, t, t, z, imag, 1, view, nightK, sc.start);
   g.restore();
   if (tf) tiltWarp(ctx, (g as any).canvas, W, H, ox, tf);
-  const toS: ToS = (lo, la) => { const [px, py] = proj(lo, la); return tiltFwd(W / 2 + shx + (px - cx) * z, H / 2 + oy + shy + (py - cy) * z, W, H, tf); };
+  const toS: ToS = (lo, la) => { const [px, py] = proj(lo, la); const qx = (px - cx) * z, qy = (py - cy) * z; return tiltFwd(W / 2 + shx + qx * cr - qy * sr, H / 2 + oy + shy + qx * sr + qy * cr, W, H, tf); };
   if (carry && carryA > 0) mapLayerB(ctx, F, carry.map!, Tc!, carry.end + 5, t, toS, carryA, z);
   if (m) mapLayerB(ctx, F, m, T, t, t, toS, 1, z);
   if (m?.weather) drawWeather(ctx, m.weather, W, H, F.u, t, Math.min(seg(t, sc.start, sc.start + .7), 1 - seg(t, sc.end - .35, sc.end)));
   if (MT.theme === 'vintage') agedPaper(ctx, W, H); else themeOverlay(ctx, W, H, t, lon, lat, F.u);
   if (!imag && span < 90 && !m?.compare) scaleBar(ctx, F.v ? 60 * F.u : 70 * F.u, F.v ? H * .055 + (MT.theme === 'tactical' ? 60 * F.u : 0) : H - 70 * F.u, F.u, z, lat, seg(t, intro, intro + .6));
   if (m?.choro) choroLegend(ctx, m.choro, W, H, F.u, F.v, seg(t, T.ch + .2, T.ch + .7) * (1 - seg(t, sc.end - .3, sc.end)));
+  if (m?.legend?.length && !m.choro && !m.compare) { const a0 = Math.min(T.rt[0] ?? 99, T.ev[0] ?? 99, m.front ? T.fr : 99, sc.start + 1.2); sideLegend(ctx, m.legend, W, H, F.u, F.v, seg(t, a0, a0 + .5) * (1 - seg(t, sc.end - .3, sc.end)), hlColor); }
   themeCompass(ctx, W - 130 * F.u, F.v ? H * .12 : H * .2, .9 * F.u, compass);
   // layar perbandingan dua negara
   if (m?.compare) comparePanel(ctx, W, H, F.u, F.v, findCountry(m.compare.a)?.name === m.compare.a ? m.compare.a : m.compare.a, m.compare.b, m.compare.stats ?? [], [hlColor('blue'), hlColor('red')], t, Math.max(sc.start + .2, t0min), sc.end, drawWavingFlag, hasFlag);
   if (sc.keyword && !m?.compare && !sc.actors.some(a => a.label && a.label.toUpperCase() === sc.keyword!.replace('|', ' ').toUpperCase())) { (RS as any).map = true; propLabel(ctx, F, sc.keyword.replace('|', ' '), W / 2, F.v ? H * (m?.year ? .19 : .12) : H * (m?.year ? .24 : .13), seg(t, sc.keywordAt ?? sc.start + .5, (sc.keywordAt ?? sc.start + .5) + .4), 60); (RS as any).map = false; }
   if (m?.year && !m.compare) themeYear(ctx, yearAt(m.year, m.yearTo, seg(t, sc.start + .5, Math.max(sc.start + 1.5, sc.end - .8))), W / 2, F.v ? H * .1 : H * .12, F.u, easeBack(seg(t, Math.max(sc.start, t0min) + .2, Math.max(sc.start, t0min) + .6)), yearRibbon);
+  // garis waktu: ≥3 tahun berbeda di naskah; titik bergerak ke tahun adegan ini
+  { const TY = planYears(plan); if (TY.years.length >= 3 && plan.mapTimeline !== false && !m?.compare) {
+    const yi = TY.at.filter(q => q.t <= t + 1e-6); const prev = yi.length > 1 ? yi[yi.length - 2] : yi[0]; const lastY = yi[yi.length - 1];
+    let cur = lastY ? lastY.y : TY.years[0];
+    if (lastY && prev && lastY !== prev) cur = prev.y + (lastY.y - prev.y) * easeIO(seg(t, lastY.t, lastY.t + 1)); // titik meluncur ke tahun baru
+    if (m?.year && m.yearTo) { const yy = parseInt(yearAt(m.year, m.yearTo, seg(t, sc.start + .5, Math.max(sc.start + 1.5, sc.end - .8))), 10); if (isFinite(yy)) cur = yy; }
+    const endK = 1 - seg(t, plan.duration - .4, plan.duration); timelineBar(ctx, TY.years, cur, W, H, F.u, F.v, seg(t, intro + .3, intro + .9) * endK, t); } }
   if (m?.info?.length && !m.compare) infoCards(ctx, W, H, F.u, F.v, m.info, t, Math.max(sc.start, t0min) + .9, sc.end);
   // aktor layar: benda besar & tokoh (kepala dalam medali)
   if (!m?.compare) for (const a of sc.actors) {
@@ -1638,7 +1748,9 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
     ctx.fillStyle = MT.theme === 'tactical' ? '#2E5A63' : MT.theme === 'modern' ? '#DCE7F0' : '#E9DDBF'; ctx.fillRect(-R, -R, R * 2, R * 2); ctx.translate(0, R * .2); const hs = R / 118; ctx.scale(hs, hs); drawTubeBust(ctx, a.character ?? 'man', personState(a, t, sc)); ctx.restore();
     ctx.strokeStyle = MT.theme === 'tactical' ? '#9FF3D6' : MAPC.ink; ctx.lineWidth = 5 * F.u; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, R + 18, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
-    if (a.label) { (RS as any).map = true; propLabel(ctx, F, a.label, x, y + R + 50 * F.u, seg(t, t0 + .3, t0 + .7)); (RS as any).map = false; }
+    if (a.label) { const [nmL, yrs] = a.label.split('|'); const kL = seg(t, t0 + .3, t0 + .7); (RS as any).map = true; propLabel(ctx, F, nmL, x, y + R + 50 * F.u, kL, nmL.length > 16 ? 38 : 46); (RS as any).map = false;
+      if (yrs && kL > 0) { ctx.save(); ctx.globalAlpha *= seg(t, t0 + .55, t0 + .9); ctx.font = `700 ${34 * F.u}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const yx = clamp(x, 160 * F.u, W - 160 * F.u), yy = y + R + 112 * F.u;
+        ctx.lineJoin = 'round'; ctx.lineWidth = 8 * F.u; ctx.strokeStyle = MT.theme === 'tactical' ? 'rgba(4,16,22,.9)' : MT.theme === 'modern' ? 'rgba(255,255,255,.95)' : MAPC.halo; ctx.strokeText(yrs, yx, yy); ctx.fillStyle = MT.theme === 'tactical' ? '#9FF3D6' : MT.theme === 'modern' ? '#1F2A44' : MAPC.ink; ctx.fillText(yrs, yx, yy); ctx.restore(); } }
   }
   // bola dunia pembuka: berputar lalu kamera menukik ke tempat pertama
   if (intro && t < intro) {
@@ -1648,6 +1760,9 @@ function renderMap(ctx: Ctx, plan: Plan, t: number) {
     drawGlobe(ctx, W / 2, H / 2 + oy * .5, R, tgt.center[0] - 110 * (1 - e), tgt.center[1] * e * .9, t);
     ctx.restore();
   }
+  // lompatan jauh (>70°) antar adegan: lewat bola dunia yang berputar
+  const hop = !imag ? globeHop(S, i, t) : null;
+  if (hop) { ctx.save(); ctx.globalAlpha = hop.a; globeBackdrop(ctx, W, H, t); const R = Math.min(W, H) * .42 * (1 + .35 * (1 - hop.a)); drawGlobe(ctx, W / 2, H / 2 + oy * .5, R, hop.lon, hop.lat, t); ctx.restore(); }
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
   if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, W, H, MT.theme === 'vintage' ? sty.subtitle : { ...sty.subtitle, font: MT.theme === 'tactical' ? '600 {s}px "B612 Mono", monospace' : '700 {s}px "Outfit", sans-serif', box: MT.theme === 'tactical' ? 'rgba(4,16,22,.88)' : 'rgba(20,32,48,.82)', color: MT.theme === 'tactical' ? '#C8FFF0' : '#FFFFFF' }, F.v ? 1 : .8);
   const fe = seg(t, plan.duration - .5, plan.duration); if (fe > 0) { ctx.save(); ctx.globalAlpha = fe; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); }

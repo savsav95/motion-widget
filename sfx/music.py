@@ -1,5 +1,5 @@
 """Musik latar buatan sendiri (bebas hak cipta), loop mulus per suasana.
-Pakai:  python3 sfx/music.py  → menulis sfx/music/<suasana>.mp3 dan src/music-data.ts
+Pakai:  python3 sfx/music.py  → menulis sfx/music/<suasana>.mp3 (dimuat widget saat ekspor lewat assetUrl)
 Suasana: happy (ceria), calm (tenang), sad (sedih), tense (tegang), horror (seram), epic (sejarah/megah)
 """
 import numpy as np, subprocess, os, wave, base64
@@ -229,15 +229,14 @@ def gamelan_sad():  # pelog lirih: sedih, seram, malam
 MOODS = {'happy': happy, 'calm': calm, 'sad': sad, 'tense': tense, 'horror': horror, 'epic': epic, 'gamelan': gamelan, 'gamelan-war': gamelan_war, 'gamelan-sad': gamelan_sad}
 
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); lines = ['/** Musik latar tertanam (MP3 mono, loop mulus). Dibuat oleh sfx/music.py — sintesis sendiri, bebas hak cipta. */', 'export const MUSIC_DATA: Record<string, string> = {']
+    os.makedirs(OUT, exist_ok=True)
     import sys; only = set(sys.argv[1:])
     for name, fn in MOODS.items():
         mp3 = os.path.join(OUT, name + '.mp3')
         if only and name not in only and os.path.exists(mp3):
-            lines.append(f"  '{name}': 'data:audio/mpeg;base64,{base64.b64encode(open(mp3, 'rb').read()).decode()}',"); continue
+            continue
         x = fn(); x = x / (np.max(np.abs(x)) + 1e-9) * .85; pcm = (x * 32767).astype(np.int16)
         wav = os.path.join(OUT, name + '.wav'); mp3 = os.path.join(OUT, name + '.mp3')
         with wave.open(wav, 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-ac', '1', '-b:a', '40k', mp3], check=True); os.remove(wav)
-        lines.append(f"  '{name}': 'data:audio/mpeg;base64,{base64.b64encode(open(mp3, 'rb').read()).decode()}',"); print('ok', name, round(len(x) / SR, 1), 's')
-    lines.append('};'); open(os.path.join(HERE, '..', 'src', 'music-data.ts'), 'w').write('\n'.join(lines) + '\n')
+        print('ok', name, round(len(x) / SR, 1), 's')

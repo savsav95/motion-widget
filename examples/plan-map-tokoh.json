@@ -1,0 +1,62 @@
+{
+ "orientation": "vertical",
+ "duration": 22.0,
+ "style": "map",
+ "showSubtitles": true,
+ "subtitles": [
+  {
+   "start": 0.1,
+   "end": 5.4,
+   "text": "Tahun 1405, Laksamana Cheng Ho berlayar dari Nanjing."
+  },
+  {
+   "start": 5.6,
+   "end": 10.9,
+   "text": "Armadanya singgah di Semarang dan Palembang."
+  },
+  {
+   "start": 11.1,
+   "end": 16.4,
+   "text": "Tahun 1511, Portugis merebut Malaka."
+  },
+  {
+   "start": 16.6,
+   "end": 21.9,
+   "text": "Tahun 1596, Cornelis de Houtman tiba di Banten."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5.5,
+   "text": "Tahun 1405, Laksamana Cheng Ho berlayar dari Nanjing.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 5.5,
+   "end": 11.0,
+   "text": "Armadanya singgah di Semarang dan Palembang.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 11.0,
+   "end": 16.5,
+   "text": "Tahun 1511, Portugis merebut Malaka.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 16.5,
+   "end": 22.0,
+   "text": "Tahun 1596, Cornelis de Houtman tiba di Banten.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}

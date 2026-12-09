@@ -2,7 +2,7 @@
  * Musik latar: pilih suasana dari teks naskah, putar berulang, mengecil (ducking) saat narasi bicara.
  * Juga: amplop suara VO (untuk gerak bibir sesuai audio).
  */
-import { MUSIC_DATA } from './music-data';
+import { assetUrl } from './assets';
 
 export const MOODS = ['happy', 'calm', 'sad', 'tense', 'horror', 'epic'] as const;
 export type Mood = typeof MOODS[number];
@@ -42,8 +42,12 @@ export function warWeight(plan: { style?: string; scenes: { start: number; end: 
   if (plan.style !== 'shadow-puppet') return null; const sp = plan.scenes.filter(s => s.duel).map(s => [s.start - .4, s.end + .3] as const); if (!sp.length) return null;
   return t => Math.max(0, ...sp.map(([a, b]) => Math.min(1, (t - a) / .5, (b - t) / .6)));
 }
-export async function loadMusic(m: Mood | string, ac: BaseAudioContext): Promise<AudioBuffer> {
-  const r = await fetch(MUSIC_DATA[m]); return await ac.decodeAudioData(await r.arrayBuffer());
+const musicBytes = new Map<string, Promise<ArrayBuffer | null>>();
+/** musik latar (MP3 di sfx/music/, dimuat saat dibutuhkan; gagal → null = tanpa musik) */
+export async function loadMusic(m: Mood | string, ac: BaseAudioContext): Promise<AudioBuffer | null> {
+  let p = musicBytes.get(m); if (!p) { p = fetch(assetUrl('sfx/music/' + m + '.mp3')).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); musicBytes.set(m, p); }
+  const b = await p; if (!b) { musicBytes.delete(m); return null; }
+  try { return await ac.decodeAudioData(b.slice(0)); } catch { return null; }
 }
 
 /** amplop keras-pelan VO, 50 nilai per detik (0..1), sudah digeser voOffset */

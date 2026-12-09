@@ -2,9 +2,11 @@
  * Peta Sejarah: data negara (Natural Earth 110m via world-atlas, domain publik),
  * proyeksi ekuirektangular, gaya perkamen kuno, dan alat gambar peta.
  */
-import { feature } from 'topojson-client';
+import { feature, merge } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
-import detail from './map-detail.json';
+import provData from './map-prov.json';
+import kabIndex from './kab-index.json';
+import { assetUrl } from './assets';
 import { Ctx } from './core';
 
 export const U = 20; // satuan dunia per derajat
@@ -34,6 +36,7 @@ export interface MapSpec {
   labels?: { at: [number, number]; text: string; t?: number; big?: boolean }[];
   /** kejadian di peta: perang, ledakan, tsunami, gempa, badai, kebakaran, radar, gunung meletus */
   events?: { kind: 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano' | 'siege'; at: [number, number]; t?: number }[];
+  /** keterangan warna pihak (adegan perang), mis. [{text:"Jerman",color:"red"}] */ legend?: { text: string; color: string }[];
   /** kartu angka (maks. 2), mis. {"value":"150.000","label":"Pasukan"} */ info?: { value: string; label: string }[];
   /** layar dibagi dua: bandingkan dua negara (+ angka masing-masing) */ compare?: { a: string; b: string; stats?: (string | undefined)[] };
 }
@@ -69,13 +72,62 @@ export function getCountries(): Country[] {
 }
 // ---------- data rinci untuk zoom dekat: negara 50m + provinsi Indonesia 10m ----------
 let det: Country[] | null = null, provs: Country[] | null = null;
-export function getDetail(): Country[] { return det ??= toCountries(feature((detail as any).w, (detail as any).w.objects.c)); }
-export function getProvinces(): Country[] { return provs ??= toCountries(feature((detail as any).p, (detail as any).p.objects.p)); }
+let w50: any = null, w50p: Promise<void> | null = null;
+/** muat data negara 50m (sekali; gagal → tetap memakai 110m) */
+export function loadMapDetail(): Promise<void> {
+  return w50p ??= fetch(assetUrl('data/map-world50.json')).then(r => r.ok ? r.json() : null).then(j => { if (j?.objects?.c) { w50 = j; det = null; pathCache.clear(); } }).catch(() => { /* lewati */ });
+}
+/** negara rinci 50m; sebelum termuat = data 110m */
+export function getDetail(): Country[] { if (!w50) { loadMapDetail(); return getCountries(); } return det ??= toCountries(feature(w50, w50.objects.c)); }
+export function getProvinces(): Country[] { return provs ??= toCountries(feature(provData as any, (provData as any).objects.p)); }
+// ---------- batas negara sesuai zaman: gabungan negara modern (topojson merge) ----------
+export interface EraDef { key: string; name: string; members: string[]; from: number; to: number; /** negara modern yang "menjadi" negara ini pada zamannya (Rusia → Uni Soviet) */ core?: string[]; alias: string[]; /** dari negara bagian Jerman (data provinsi) */ de?: 'east' | 'west'; /** dari provinsi Indonesia */ pv?: string[]; }
+const DDR_STATES = ['Berlin', 'Brandenburg', 'Mecklenburg-Vorpommern', 'Sachsen', 'Sachsen-Anhalt', 'Thüringen'];
+export const ERAS: EraDef[] = [
+  { key: 'ussr', name: 'Uni Soviet', from: 1922, to: 1991, core: ['Russia'], alias: ['uni soviet', 'soviet union', 'ussr', 'urss', 'soviet'], members: ['Russia', 'Ukraine', 'Belarus', 'Moldova', 'Lithuania', 'Latvia', 'Estonia', 'Georgia', 'Armenia', 'Azerbaijan', 'Kazakhstan', 'Uzbekistan', 'Turkmenistan', 'Kyrgyzstan', 'Tajikistan'] },
+  { key: 'yugo', name: 'Yugoslavia', from: 1918, to: 1992, core: ['Serbia'], alias: ['yugoslavia', 'yugoslavia raya'], members: ['Slovenia', 'Croatia', 'Bosnia and Herz.', 'Serbia', 'Montenegro', 'Kosovo', 'Macedonia', 'North Macedonia'] },
+  { key: 'cs', name: 'Cekoslowakia', from: 1918, to: 1992, core: ['Czechia', 'Slovakia'], alias: ['cekoslowakia', 'czechoslovakia', 'chekoslowakia'], members: ['Czechia', 'Slovakia'] },
+  { key: 'ah', name: 'Austria-Hungaria', from: 1867, to: 1918, core: ['Austria', 'Hungary'], alias: ['austria-hungaria', 'austria hungaria', 'austria-hungary', 'austro-hungaria', 'kekaisaran austria-hungaria'], members: ['Austria', 'Hungary', 'Czechia', 'Slovakia', 'Slovenia', 'Croatia', 'Bosnia and Herz.'] },
+  { key: 'ott', name: 'Kesultanan Utsmani', from: 1517, to: 1922, core: ['Turkey'], alias: ['kesultanan utsmani', 'turki utsmani', 'kekaisaran utsmani', 'kekaisaran ottoman', 'ottoman', 'utsmaniyah'], members: ['Turkey', 'Syria', 'Iraq', 'Lebanon', 'Israel', 'Palestine', 'Jordan'] },
+  { key: 'bi', name: 'Hindia Britania', from: 1858, to: 1946, core: ['India', 'Pakistan', 'Bangladesh'], alias: ['hindia britania', 'british india', 'india britania', 'british raj'], members: ['India', 'Pakistan', 'Bangladesh'] },
+  { key: 'pk', name: 'Pakistan', from: 1947, to: 1971, core: ['Pakistan', 'Bangladesh'], alias: [], members: ['Pakistan', 'Bangladesh'] },
+  { key: 'sd', name: 'Sudan', from: 1956, to: 2011, core: ['S. Sudan'], alias: [], members: ['Sudan', 'S. Sudan'] },
+  { key: 'et', name: 'Etiopia', from: 1952, to: 1992, core: ['Eritrea'], alias: [], members: ['Ethiopia', 'Eritrea'] },
+  { key: 'kr', name: 'Korea', from: 0, to: 1945, core: ['North Korea', 'South Korea'], alias: ['korea bersatu', 'semenanjung korea'], members: ['North Korea', 'South Korea'] },
+  { key: 'tt', name: 'Indonesia', from: 1976, to: 1999, core: ['Indonesia'], alias: [], members: ['Indonesia', 'Timor-Leste'] },
+  { key: 'idng', name: 'Indonesia', from: 1949, to: 1962, core: ['Indonesia'], alias: [], members: [], pv: ['*', '-Papua', '-Papua Barat'] },
+  { key: 'ng', name: 'Nugini Belanda', from: 1949, to: 1962, alias: ['nugini belanda', 'netherlands new guinea', 'papua belanda', 'dutch new guinea'], members: [], pv: ['Papua', 'Papua Barat'] },
+  { key: 'ddr', name: 'Jerman Timur', from: 1949, to: 1990, alias: ['jerman timur', 'east germany', 'republik demokratik jerman', 'ddr', 'gdr'], members: [], de: 'east' },
+  { key: 'brd', name: 'Jerman Barat', from: 1949, to: 1990, alias: ['jerman barat', 'west germany', 'republik federal jerman', 'brd', 'frg'], members: [], de: 'west' },
+];
+/** sebutan lama yang menunjuk satu negara modern (label tetap nama lama) */
+const ERA_POINT: Record<string, string> = { 'pakistan timur': 'Bangladesh', 'pakistan barat': 'Pakistan', 'timor portugis': 'Timor-Leste', 'timor timur': 'Timor-Leste', 'rhodesia': 'Zimbabwe', 'zaire': 'Dem. Rep. Congo', 'dahomey': 'Benin', 'abyssinia': 'Ethiopia', 'abesinia': 'Ethiopia', 'ceylon': 'Sri Lanka', 'sailan': 'Sri Lanka', 'siam': 'Thailand', 'burma': 'Myanmar', 'persia': 'Iran', 'formosa': 'Taiwan', 'kampuchea': 'Cambodia', 'hindia belanda': 'Indonesia', 'malaya': 'Malaysia', 'tanganyika': 'Tanzania', 'gold coast': 'Ghana', 'pantai emas': 'Ghana' };
+export const ERA_NAMES = [...ERAS.flatMap(e => e.alias), ...Object.keys(ERA_POINT)];
+const eraCache = new Map<string, Country>();
+function eraCountry(e: EraDef, detailed: boolean): Country | undefined {
+  const hi = detailed && !!w50; const k = e.key + (hi ? ':d' : ''); if (eraCache.has(k)) return eraCache.get(k);
+  let geo: any;
+  if (e.pv) { const pd: any = provData; const all = e.pv[0] === '*'; geo = merge(pd, pd.objects.p.geometries.filter((g: any) => all ? !e.pv!.includes('-' + g.properties.name) : e.pv!.includes(g.properties.name))); }
+  else if (e.de) { const pd: any = provData; const gs = pd.objects.g?.geometries ?? []; geo = merge(pd, gs.filter((g: any) => DDR_STATES.includes(g.properties.name) === (e.de === 'east'))); }
+  else { const topo: any = hi ? w50 : world; const obj = hi ? topo.objects.c : topo.objects.countries; const gs = obj.geometries.filter((g: any) => e.members.includes(g.properties.name)); if (!gs.length) return; geo = merge(topo, gs); }
+  const c = toCountries({ features: [{ type: 'Feature', properties: { name: '@' + e.key }, geometry: geo }] })[0]; if (c) eraCache.set(k, c); return c;
+}
+/** "@kunci" (hasil eraFor) atau sebutan zaman ("uni soviet") */
+const eraByName = (n: string) => { n = n.toLowerCase().trim(); return n[0] === '@' ? ERAS.find(e => '@' + e.key === n) : ERAS.find(e => e.alias.includes(n)); };
+/** negara zaman (gabungan) menurut nama, mis. "Uni Soviet", "Jerman Timur" */
+export function findEra(name: string): EraDef | undefined { return eraByName(name); }
+/** negara modern pada tahun tertentu → nama negara zamannya (Rusia 1960 → Uni Soviet) */
+export function eraFor(country: string, year?: number): string | undefined {
+  if (!year || !isFinite(year)) return; const e = ERAS.find(x => x.core?.includes(country) && year >= x.from && year <= x.to); return e ? '@' + e.key : undefined;
+}
+/** gabungan yang berlaku pada tahun itu (untuk batas di peta dasar) */
+export function activeEras(year?: number): EraDef[] { return year && isFinite(year) ? ERAS.filter(e => year >= e.from && year <= e.to) : []; }
 /** zoom dekat (lebar pandangan < DETAIL_SPAN derajat) memakai data rinci */
 export const DETAIL_SPAN = 55;
 const pathCache = new Map<string, Path2D>();
 /** jalur negara; rinci = 50m (Indonesia = gabungan provinsi 10m) */
 export function countryPath(name: string, detailed: boolean): Path2D | undefined {
+  const er = eraByName(name); if (er) return eraCountry(er, detailed)?.path;
   if (!detailed) return getCountries().find(c => c.name === name)?.path;
   const k = 'd:' + name; if (pathCache.has(k)) return pathCache.get(k);
   let p: Path2D | undefined;
@@ -96,6 +148,12 @@ const PROV_GROUP: Record<string, string[]> = {
   'kalimantan timur': ['Kalimantan Timur'], 'kaltim': ['Kalimantan Timur'], 'kalimantan utara': ['Kalimantan Timur'], 'kaltara': ['Kalimantan Timur'],
   'sulawesi utara': ['Sulawesi Utara'], 'sulut': ['Sulawesi Utara'], 'gorontalo': ['Gorontalo'], 'sulawesi tengah': ['Sulawesi Tengah'], 'sulteng': ['Sulawesi Tengah'], 'sulawesi barat': ['Sulawesi Barat'], 'sulbar': ['Sulawesi Barat'],
   'sulawesi selatan': ['Sulawesi Selatan'], 'sulsel': ['Sulawesi Selatan'], 'sulawesi tenggara': ['Sulawesi Tenggara'], 'sultra': ['Sulawesi Tenggara'],
+  // nama bahasa Inggris (dari Gemini)
+  'central java': ['Jawa Tengah'], 'west java': ['Jawa Barat'], 'east java': ['Jawa Timur'], 'special region of yogyakarta': ['Yogyakarta'], 'jakarta special capital region': ['Jakarta Raya'],
+  'north sumatra': ['Sumatera Utara'], 'west sumatra': ['Sumatera Barat'], 'south sumatra': ['Sumatera Selatan'], 'riau islands': ['Kepulauan Riau'], 'bangka belitung islands': ['Bangka-Belitung'],
+  'west nusa tenggara': ['Nusa Tenggara Barat'], 'east nusa tenggara': ['Nusa Tenggara Timur'], 'west kalimantan': ['Kalimantan Barat'], 'central kalimantan': ['Kalimantan Tengah'], 'south kalimantan': ['Kalimantan Selatan'], 'east kalimantan': ['Kalimantan Timur'], 'north kalimantan': ['Kalimantan Timur'],
+  'north sulawesi': ['Sulawesi Utara'], 'central sulawesi': ['Sulawesi Tengah'], 'west sulawesi': ['Sulawesi Barat'], 'south sulawesi': ['Sulawesi Selatan'], 'southeast sulawesi': ['Sulawesi Tenggara'], 'north maluku': ['Maluku Utara'], 'west papua': ['Papua Barat'],
+  'java': ['Banten', 'Jakarta Raya', 'Jawa Barat', 'Jawa Tengah', 'Yogyakarta', 'Jawa Timur'], 'celebes': ['Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara'], 'moluccas': ['Maluku', 'Maluku Utara'], 'borneo': ['Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur'],
   'maluku utara': ['Maluku Utara'], 'malut': ['Maluku Utara'], 'papua barat': ['Papua Barat'], 'papua barat daya': ['Papua Barat'], 'papua tengah': ['Papua'], 'papua pegunungan': ['Papua'], 'papua selatan': ['Papua'],
   // pulau / kepulauan besar (bagian Indonesia)
   'jawa': ['Banten', 'Jakarta Raya', 'Jawa Barat', 'Jawa Tengah', 'Yogyakarta', 'Jawa Timur'], 'pulau jawa': ['Banten', 'Jakarta Raya', 'Jawa Barat', 'Jawa Tengah', 'Yogyakarta', 'Jawa Timur'],
@@ -104,15 +162,48 @@ const PROV_GROUP: Record<string, string[]> = {
   'maluku': ['Maluku', 'Maluku Utara'], 'papua': ['Papua', 'Papua Barat'], 'irian': ['Papua', 'Papua Barat'], 'irian jaya': ['Papua', 'Papua Barat'], 'irian barat': ['Papua', 'Papua Barat'], 'nusa tenggara': ['Nusa Tenggara Barat', 'Nusa Tenggara Timur'],
 };
 export const PROV_NAMES = Object.keys(PROV_GROUP);
+/** kunci kanonik kelompok provinsi (untuk membuang sebutan ganda: "Yogyakarta" = "DI Yogyakarta") */
+export const provKey = (n: string) => (PROV_GROUP[n.toLowerCase()] ?? [n.toLowerCase()]).join('+');
+const PROV_EN_LABEL: Record<string, string> = { java: 'Jawa', celebes: 'Sulawesi', moluccas: 'Maluku', borneo: 'Kalimantan' };
+/** label Indonesia untuk nama provinsi berbahasa Inggris ("Central Java" → "Jawa Tengah") */
+export function provLabel(n: string): string | undefined { n = n.toLowerCase(); if (PROV_EN_LABEL[n]) return PROV_EN_LABEL[n]; const g = PROV_GROUP[n]; return g && g.length === 1 && /^(central|west|east|north|south|southeast|special|jakarta special|riau islands|bangka)/.test(n) ? g[0] : undefined; }
+/** nama yang tidak dicari otomatis di kalimat (rancu: "Perang Jawa di Yogyakarta"; nama Inggris) */
+export const PROV_NOSCAN = new Set(['di yogyakarta', 'java', 'celebes', 'moluccas', 'borneo']);
 /** nama provinsi/pulau → daftar provinsi */
 export function findProvince(name?: string): Country[] | undefined {
   if (!name) return; const n = name.toLowerCase().replace(/^(provinsi|prov\.?)\s+/, '').trim(); const ps = getProvinces();
   const g = PROV_GROUP[n] ?? (ps.some(p => p.name.toLowerCase() === n) ? [ps.find(p => p.name.toLowerCase() === n)!.name] : undefined); if (!g) return;
   const out = g.map(x => ps.find(p => p.name === x)).filter(Boolean) as Country[]; return out.length ? out : undefined;
 }
+// ---------- kabupaten/kota (geoBoundaries IDN ADM2, CC BY 3.0 IGO; batas dimuat saat dibutuhkan) ----------
+const KI = kabIndex as unknown as Record<string, [number, number, number]>;
+/** ejaan tanpa spasi ("gunungkidul", "banyuasin") → kunci */
+const KNS: Record<string, string> = {}; for (const k of Object.keys(KI)) if (k.includes(' ') && !k.startsWith('kota ')) KNS[k.replace(/ /g, '')] = k;
+/** "Kabupaten Bantul" / "Kab. Bantul" / "Bantul" / "Kota Bandung" / "kab:bantul" → kunci indeks */
+export function kabKey(n?: string): string | undefined {
+  if (!n) return; n = n.toLowerCase().trim().replace(/^kab:/, '').replace(/\s+/g, ' '); if (KI[n]) return n; if (KNS[n]) return KNS[n];
+  const m = /^(kabupaten|kab\.?)\s+(.+)$/.exec(n); if (m && (KI[m[2]] || KNS[m[2]])) return KI[m[2]] ? m[2] : KNS[m[2]];
+  const k = /^kotamadya\s+(.+)$/.exec(n); if (k && KI['kota ' + k[1]]) return 'kota ' + k[1];
+}
+/** sebutan yang dicari di kalimat: "kabupaten x", "kota x" (nama polos tidak, agar tidak salah tangkap) */
+export const KAB_SCAN = [...Object.keys(KI).map(k => k.startsWith('kota ') ? k : 'kabupaten ' + k), ...Object.keys(KNS).map(k => 'kabupaten ' + k)];
+export const kabInfo = (k: string) => KI[k];
+let kabTopo: any = null, kabP: Promise<void> | null = null, kabList: Country[] | null = null;
+export function loadKab(): Promise<void> {
+  return kabP ??= fetch(assetUrl('data/idn-kab.json')).then(r => r.ok ? r.json() : null).then(j => { if (j?.objects?.k) { kabTopo = j; kabList = null; for (const k of [...pathCache.keys()]) if (k.startsWith('p:kab:')) pathCache.delete(k); } }).catch(() => { /* lewati */ });
+}
+export const kabLoaded = () => !!kabTopo;
+function getKabs(): Country[] { return kabList ??= kabTopo ? toCountries(feature(kabTopo, kabTopo.objects.k)).map(c => ({ ...c, name: c.name.toLowerCase() })) : []; }
 /** satu jalur gabungan untuk kelompok provinsi */
 export function provincePath(name: string): { path: Path2D; bbox: [number, number, number, number] } | undefined {
-  const k = 'p:' + name.toLowerCase(); const L = findProvince(name); if (!L) return;
+  const k = 'p:' + name.toLowerCase();
+  if (k.startsWith('p:kab:')) { // kabupaten/kota: bentuk asli bila data sudah termuat, sementara elips
+    const key = kabKey(name); if (!key) return; const [lo, la, sp] = KI[key]; const [cx, cy] = proj(lo, la); const r = sp * U / 2;
+    const c = kabTopo ? getKabs().find(q => q.name === key) : undefined; if (!kabTopo) loadKab();
+    let p = pathCache.get(k); if (!p) { if (c) { p = c.path; pathCache.set(k, p); } else { p = new Path2D(); p.ellipse(cx, cy, r * .8, r * .7, 0, 0, Math.PI * 2); } }
+    return { path: p, bbox: c?.bbox ?? [cx - r, cy - r, cx + r, cy + r] };
+  }
+  const L = findProvince(name); if (!L) return;
   let p = pathCache.get(k); if (!p) { p = new Path2D(); for (const c of L) p.addPath(c.path); pathCache.set(k, p); }
   return { path: p, bbox: [Math.min(...L.map(c => c.bbox[0])), Math.min(...L.map(c => c.bbox[1])), Math.max(...L.map(c => c.bbox[2])), Math.max(...L.map(c => c.bbox[3]))] };
 }
@@ -166,16 +257,29 @@ export const COUNTRY_ALIAS: Record<string, string> = {
   'usa': 'united states of america', 'united states': 'united states of america', 'amerika serikat': 'united states of america', 'amerika': 'united states of america',
   'inggris': 'united kingdom', 'britania raya': 'united kingdom', 'uk': 'united kingdom', 'belanda': 'netherlands', 'jepang': 'japan', 'tiongkok': 'china', 'cina': 'china', 'mesir': 'egypt',
   'arab saudi': 'saudi arabia', 'perancis': 'france', 'prancis': 'france', 'jerman': 'germany', 'turki': 'turkey', 'portugis': 'portugal', 'spanyol': 'spain', 'filipina': 'philippines',
-  'rusia': 'russia', 'uni soviet': 'russia', 'italia': 'italy', 'yunani': 'greece', 'korea selatan': 'south korea', 'korea utara': 'north korea', 'korea': 'south korea',
+  'rusia': 'russia', 'italia': 'italy', 'yunani': 'greece', 'korea selatan': 'south korea', 'korea utara': 'north korea', 'korea': 'south korea',
   'kamboja': 'cambodia', 'irak': 'iraq', 'suriah': 'syria', 'palestina': 'palestine', 'yordania': 'jordan', 'afganistan': 'afghanistan', 'yaman': 'yemen',
   'meksiko': 'mexico', 'brasil': 'brazil', 'kanada': 'canada', 'ukraina': 'ukraine', 'polandia': 'poland', 'belgia': 'belgium', 'swiss': 'switzerland', 'swedia': 'sweden', 'norwegia': 'norway',
   'finlandia': 'finland', 'denmark': 'denmark', 'irlandia': 'ireland', 'selandia baru': 'new zealand', 'papua nugini': 'papua new guinea', 'timor leste': 'timor-leste', 'aljazair': 'algeria',
-  'maroko': 'morocco', 'etiopia': 'ethiopia', 'afrika selatan': 'south africa', 'kongo': 'dem. rep. congo', 'kolombia': 'colombia', 'kuba': 'cuba', 'burma': 'myanmar', 'libanon': 'lebanon', 'lebanon': 'lebanon',
-  'uni emirat arab': 'united arab emirates', 'persia': 'iran', 'hindia belanda': 'indonesia',
+  'maroko': 'morocco', 'etiopia': 'ethiopia', 'afrika selatan': 'south africa', 'kongo': 'dem. rep. congo', 'kolombia': 'colombia', 'kuba': 'cuba', 'libanon': 'lebanon', 'lebanon': 'lebanon',
+  'uni emirat arab': 'united arab emirates',
+  'hongaria': 'hungary', 'hungaria': 'hungary', 'ceko': 'czechia', 'republik ceko': 'czechia', 'slowakia': 'slovakia', 'kroasia': 'croatia', 'bosnia': 'bosnia and herz.', 'bosnia herzegovina': 'bosnia and herz.', 'bosnia dan herzegovina': 'bosnia and herz.', 'makedonia': 'macedonia', 'makedonia utara': 'macedonia', 'belarusia': 'belarus', 'lituania': 'lithuania', 'latvia': 'latvia', 'estonia': 'estonia', 'rumania': 'romania', 'bulgaria': 'bulgaria', 'albania': 'albania', 'georgia': 'georgia', 'armenia': 'armenia', 'azerbaijan': 'azerbaijan', 'kazakhstan': 'kazakhstan', 'uzbekistan': 'uzbekistan', 'sudan selatan': 's. sudan', 'eritrea': 'eritrea', 'bangladesh': 'bangladesh',
+  // sebutan Inggris/lama dari Gemini
+  'holland': 'netherlands', 'the netherlands': 'netherlands', 'dutch east indies': 'indonesia', 'netherlands east indies': 'indonesia', 'east indies': 'indonesia', 'great britain': 'united kingdom', 'england': 'united kingdom', 'britain': 'united kingdom',
+   'czech republic': 'czechia', 'ivory coast': "côte d'ivoire", 'america': 'united states of america', 'us': 'united states of america', 'prc': 'china', 'east timor': 'timor-leste',
 };
+const ID_SKIP = new Set(['usa', 'united states', 'uk', 'uni soviet', 'hindia belanda', 'persia', 'portugis', 'perancis', 'burma', 'korea', 'amerika', 'lebanon', 'cina', 'denmark', 'holland', 'the netherlands', 'dutch east indies', 'netherlands east indies', 'east indies', 'great britain', 'england', 'britain', 'soviet union', 'ussr', 'siam', 'ceylon', 'formosa', 'czech republic', 'ivory coast', 'zaire', 'america', 'us', 'prc', 'east timor']);
+let idNames: Map<string, string> | null = null;
+/** nama negara Natural Earth → nama bahasa Indonesia untuk label ("Netherlands" → "Belanda") */
+export function idName(country: string): string | undefined {
+  if (!idNames) { idNames = new Map(); for (const [k, v] of Object.entries(COUNTRY_ALIAS)) if (!ID_SKIP.has(k) && !idNames.has(v)) idNames.set(v, k.replace(/\b\w/g, c => c.toUpperCase())); idNames.set('portugal', 'Portugal'); }
+  return idNames.get(country.toLowerCase());
+}
 export function findCountry(name?: string, imaginary = false): Country | undefined {
   if (imaginary) return findIsland(name);
   if (!name) return; const n = name.toLowerCase().trim(); const all = getCountries();
+  const er = eraByName(n); if (er) return eraCountry(er, false);
+  const pt = ERA_POINT[n]; if (pt) return all.find(c => c.name === pt);
   const alias = COUNTRY_ALIAS;
   const key = alias[n] ?? n;
   return all.find(c => c.name.toLowerCase() === key) ?? all.find(c => c.name.toLowerCase().includes(key));
@@ -200,7 +304,26 @@ export function smoothPath(pts: [number, number][], n = 80): [number, number][] 
 }
 
 /** gambar dasar peta (laut, graticule, daratan) dengan transformasi kamera yang sudah aktif */
-export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, number], imaginary = false) {
+let baseC: { c: any; key: string; z: number; r: [number, number, number, number]; uses: number } | null = null; let baseSkip = 0;
+/** peta dasar lewat cache gambar: digambar ulang hanya bila zoom berubah >10% atau pandangan keluar area cache (±100 → ±10 ms/bingkai) */
+export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, number], imaginary = false, year?: number) {
+  const [vx0, vy0, vx1, vy1] = view; const w = vx1 - vx0, h = vy1 - vy0;
+  const detailed = !imaginary && w / U < DETAIL_SPAN; const eras = imaginary ? [] : activeEras(year); const key = [MAPC.sea, MAPC.land, MAPC.ink2, imaginary, detailed, !!w50, w / U < 7 && !!kabTopo, eras.map(e => e.key)].join();
+  const ok = baseC && baseC.key === key && z / baseC.z > .9 && z / baseC.z < 1.1 && vx0 >= baseC.r[0] && vy0 >= baseC.r[1] && vx1 <= baseC.r[2] && vy1 <= baseC.r[3];
+  if (!ok && baseSkip > 0) { baseSkip--; drawBaseMapRaw(ctx, z, view, imaginary, eras); return; } // kamera bergerak cepat: gambar langsung
+  if (!ok) {
+    if (baseC && baseC.uses < 3) { baseSkip = 6; baseC.uses = 99; drawBaseMapRaw(ctx, z, view, imaginary, eras); return; }
+    const r: [number, number, number, number] = [vx0 - w * .14, vy0 - h * .14, vx1 + w * .14, vy1 + h * .14];
+    const cw = Math.min(4800, Math.ceil((r[2] - r[0]) * z)), ch = Math.min(4800, Math.ceil((r[3] - r[1]) * z));
+    let c = baseC?.c; if (!c || c.width < cw || c.height < ch) c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cw, ch) : Object.assign(document.createElement('canvas'), { width: cw, height: ch });
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    const zz = Math.min(cw / (r[2] - r[0]), ch / (r[3] - r[1])); g.setTransform(zz, 0, 0, zz, -r[0] * zz, -r[1] * zz); drawBaseMapRaw(g, zz, r, imaginary, eras);
+    baseC = { c, key, z: zz, r, uses: 0 };
+  }
+  const B = baseC!; B.uses++; const sw = (B.r[2] - B.r[0]) * B.z, sh = (B.r[3] - B.r[1]) * B.z;
+  ctx.drawImage(B.c, 0, 0, sw, sh, B.r[0], B.r[1], B.r[2] - B.r[0], B.r[3] - B.r[1]);
+}
+function drawBaseMapRaw(ctx: Ctx, z: number, view: [number, number, number, number], imaginary = false, eras: EraDef[] = []) {
   const [vx0, vy0, vx1, vy1] = view;
   ctx.fillStyle = MAPC.sea; ctx.fillRect(vx0 - 10, vy0 - 10, vx1 - vx0 + 20, vy1 - vy0 + 20);
   // garis lintang-bujur
@@ -208,7 +331,7 @@ export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, 
   for (let lon = -180; lon <= 180; lon += 10) { const x = (lon + 180) * U; if (x >= vx0 && x <= vx1) { ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); } }
   for (let lat = -80; lat <= 80; lat += 10) { const y = (90 - lat) * U; if (y >= vy0 && y <= vy1) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); } }
   ctx.stroke();
-  const inV = (c: Country) => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1;
+  const inV = (c: Country) => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1; const w0 = (vx1 - vx0) / U;
   const detailed = !imaginary && (vx1 - vx0) / U < DETAIL_SPAN;
   let vis = (imaginary ? getIslands() : detailed ? getDetail() : getCountries()).filter(inV);
   const pv = detailed ? getProvinces().filter(inV) : [];
@@ -217,7 +340,14 @@ export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, 
   ctx.strokeStyle = MAPC.coast; ctx.lineWidth = 16 / z; for (const c of vis) ctx.stroke(c.path); // garis pantai bercahaya
   ctx.strokeStyle = MAPC.sea2; ctx.lineWidth = 30 / z; ctx.globalAlpha *= .35; for (const c of vis) ctx.stroke(c.path); ctx.globalAlpha /= .35;
   ctx.fillStyle = MAPC.land; for (const c of vis) ctx.fill(c.path);
-  ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 1.6 / z; for (const c of vis) if (!pv.includes(c)) ctx.stroke(c.path);
+  // batas negara; anggota gabungan zaman (Uni Soviet, Yugoslavia, ...) tanpa batas dalam
+  const skip = new Set(eras.filter(e => !(e.key === 'tt' && pv.length)).flatMap(e => e.members)); const de = eras.some(e => e.de);
+  if (de) skip.add('Germany');
+  ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 1.6 / z; for (const c of vis) if (!pv.includes(c) && !skip.has(c.name)) ctx.stroke(c.path);
+  for (const e of eras) { if (e.key === 'tt' && pv.length) continue; const ec = eraCountry(e, detailed); if (ec && ec.bbox[2] >= vx0 && ec.bbox[0] <= vx1 && ec.bbox[3] >= vy0 && ec.bbox[1] <= vy1) ctx.stroke(ec.path); }
+  if (pv.length && w0 < 7) { // zoom sangat dekat: batas kabupaten/kota titik-titik halus
+    if (!kabTopo) loadKab(); else { ctx.save(); ctx.globalAlpha *= .32; ctx.lineWidth = 1 / z; ctx.setLineDash([2.5 / z, 4 / z]); for (const c of getKabs()) if (inV(c)) ctx.stroke(c.path); ctx.restore(); }
+  }
   if (pv.length) { // batas provinsi: garis tipis putus-putus, pantai tetap garis penuh
     ctx.save(); ctx.globalAlpha *= .55; ctx.lineWidth = 1.2 / z; ctx.setLineDash([7 / z, 5 / z]); for (const c of pv) ctx.stroke(c.path); ctx.restore();
   }
@@ -278,6 +408,13 @@ let hitCtx: any = null;
 export function countryAt(lon: number, lat: number): string | undefined {
   if (!hitCtx) { const c: any = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(2, 2) : Object.assign(document.createElement('canvas'), { width: 2, height: 2 }); hitCtx = c.getContext('2d'); }
   const [x, y] = proj(lon, lat); for (const c of getCountries()) { const b = c.bbox; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (hitCtx.isPointInPath(c.path, x, y)) return c.name; }
+}
+
+/** titik [bujur, lintang] berada di negara itu? (termasuk negara zaman "@ussr": salah satu anggotanya) */
+export function inCountry(name: string | undefined, lon: number, lat: number): boolean {
+  if (!name) return false; const c = countryAt(lon, lat); if (!c) return false; if (c === name) return true;
+  const e = name[0] === '@' ? ERAS.find(x => '@' + x.key === name) : undefined; if (!e) return false;
+  return e.members.includes(c) || (!!e.de && c === 'Germany') || (!!e.core && e.core.includes(c));
 }
 
 /** ikon mini rombongan (prajurit, kapal, tank, kuda) — digambar ±60 px, menghadap kanan */

@@ -98,6 +98,47 @@ export function choroLegend(ctx: Ctx, c: ChoroSpec, W: number, H: number, u: num
   ctx.restore();
 }
 
+// ===================================================================== keterangan pihak (adegan perang)
+/** kotak keterangan "■ Jerman  ■ Polandia" — warna pihak sama sepanjang video */
+export function sideLegend(ctx: Ctx, L: { text: string; color: string }[], W: number, H: number, u: number, vert: boolean, k: number, hl: (c?: string) => string) {
+  if (k <= 0 || !L.length) return; ctx.save(); ctx.globalAlpha *= k;
+  const fs = (vert ? 30 : 26) * u; ctx.font = `700 ${fs}px ${MT.font}`; const pad = 18 * u, sq = fs * .8, gap = 14 * u;
+  const rows = L.map(l => ({ ...l, w: ctx.measureText(l.text.toUpperCase()).width }));
+  const w = pad * 2 + sq + gap + Math.max(...rows.map(r => r.w)), rh = fs * 1.45, h = pad * 1.4 + rh * rows.length;
+  const x = vert ? 48 * u : 50 * u, y = vert ? H * .1 : 110 * u; const dx = (1 - easeIO(k)) * -60 * u;
+  ctx.translate(dx, 0);
+  ctx.fillStyle = MT.theme === 'tactical' ? 'rgba(4,16,22,.88)' : MT.theme === 'modern' ? 'rgba(255,255,255,.94)' : 'rgba(242,230,200,.94)';
+  ctx.beginPath(); (ctx as any).roundRect(x, y, w, h, 12 * u); ctx.fill(); ctx.strokeStyle = MT.theme === 'tactical' ? '#9FF3D6' : MAPC.ink; ctx.lineWidth = 2.5 * u; ctx.stroke();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  rows.forEach((r, i) => { const cy = y + pad * .7 + rh * (i + .5); ctx.fillStyle = hl(r.color); ctx.fillRect(x + pad, cy - sq / 2, sq, sq); ctx.strokeRect(x + pad, cy - sq / 2, sq, sq);
+    ctx.fillStyle = MT.theme === 'vintage' ? '#3B2A1A' : MT.text; ctx.fillText(r.text.toUpperCase(), x + pad + sq + gap, cy + fs * .04); });
+  ctx.restore();
+}
+
+// ===================================================================== garis waktu (≥3 tahun berbeda)
+/** pita garis waktu: titik tahun berjarak sama, yang sudah lewat terisi, titik bercahaya bergerak */
+export function timelineBar(ctx: Ctx, years: number[], cur: number, W: number, H: number, u: number, vert: boolean, k: number, t: number) {
+  if (k <= 0 || years.length < 3) return; const n = years.length;
+  const w = vert ? W * .8 : W * .56, x0 = (W - w) / 2, y = vert ? H * .755 : H * .765; const step = w / (n - 1);
+  // posisi titik: antara dua tahun bertetangga
+  let pos = 0; if (cur <= years[0]) pos = 0; else if (cur >= years[n - 1]) pos = n - 1; else for (let i = 0; i < n - 1; i++) if (cur >= years[i] && cur <= years[i + 1]) { pos = i + (cur - years[i]) / Math.max(1, years[i + 1] - years[i]); break; }
+  const ink = MT.theme === 'tactical' ? '#9FF3D6' : MT.theme === 'modern' ? '#E5484D' : '#7A4A22';
+  const base = MT.theme === 'tactical' ? 'rgba(159,243,214,.3)' : MT.theme === 'modern' ? 'rgba(30,40,60,.28)' : 'rgba(94,66,36,.35)';
+  const halo = MT.theme === 'tactical' ? 'rgba(4,16,22,.75)' : MT.theme === 'modern' ? 'rgba(255,255,255,.85)' : 'rgba(242,230,200,.85)';
+  ctx.save(); ctx.globalAlpha *= k; ctx.lineCap = 'round';
+  ctx.fillStyle = halo; ctx.beginPath(); (ctx as any).roundRect(x0 - 34 * u, y - 26 * u, w + 68 * u, 78 * u, 39 * u); ctx.fill();
+  ctx.strokeStyle = base; ctx.lineWidth = 6 * u; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke();
+  ctx.strokeStyle = ink; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + step * pos * easeIO(Math.min(1, k * 1.2)), y); ctx.stroke();
+  const fs = (n > 7 ? 19 : 23) * u; ctx.font = `700 ${fs}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  years.forEach((yr, i) => { const x = x0 + step * i, past = i <= pos + .01; ctx.fillStyle = past ? ink : halo; ctx.strokeStyle = past ? ink : base; ctx.lineWidth = 3.5 * u;
+    ctx.beginPath(); ctx.arc(x, y, 9 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (n <= 9 || i === 0 || i === n - 1 || Math.abs(i - pos) < .6) { ctx.fillStyle = past ? (MT.theme === 'vintage' ? '#3B2A1A' : MT.text) : base; ctx.fillText(String(yr), x, y + 16 * u); } });
+  const dx = x0 + step * pos, gl = .6 + .4 * Math.sin(t * 5);
+  ctx.fillStyle = ink; ctx.globalAlpha *= .35 * gl; ctx.beginPath(); ctx.arc(dx, y, 24 * u, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha /= .35 * gl;
+  ctx.beginPath(); ctx.arc(dx, y, 13 * u, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(dx, y, 5 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 // ===================================================================== sorot fokus (ruang dunia)
 /** gelapkan semua kecuali bentuk yang disorot */
 export function spotlight(ctx: Ctx, paths: Path2D[], view: [number, number, number, number], k: number) {

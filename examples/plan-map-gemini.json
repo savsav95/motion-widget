@@ -1,0 +1,25 @@
+{
+  "orientation": "vertical", "duration": 36, "style": "map", "showSubtitles": true,
+  "subtitles": [
+    {"start": 0.1, "end": 5.9, "text": "Tahun 1825, Pangeran Diponegoro mengobarkan Perang Jawa di Yogyakarta."},
+    {"start": 6.1, "end": 11.9, "text": "Belanda mendatangkan pasukan dari Batavia menuju Magelang."},
+    {"start": 12.1, "end": 17.9, "text": "Perang ini menelan korban 200.000 jiwa di Jawa Tengah."},
+    {"start": 18.1, "end": 23.9, "text": "Di Eropa, Belanda sendiri sedang kesulitan keuangan setelah perang melawan Belgia."},
+    {"start": 24.1, "end": 29.9, "text": "Tahun 1830, Diponegoro ditangkap di Magelang lalu dibuang ke Makassar."},
+    {"start": 30.1, "end": 35.9, "text": "Apakah perlawanan ini sia-sia, atau justru awal kebangkitan Indonesia?"}
+  ],
+  "scenes": [
+    {"start": 0, "end": 6, "text": "Tahun 1825, Pangeran Diponegoro mengobarkan Perang Jawa di Yogyakarta.", "bg": "plain", "actors": [{"kind": "person", "character": "king", "slot": "bottom-left"}],
+     "map": {"center": [-7.8, 110.4], "span": "12", "year": 1825, "focus": ["Yogyakarta"], "highlights": [{"prov": "Yogyakarta", "color": "#c0392b"}], "events": [{"kind": "war", "at": [-7.8, 110.4]}], "markers": [{"at": [110.4, -7.8], "icon": "keris", "label": "Markas Pangeran Diponegoro di Tegalrejo"}]}},
+    {"start": 6, "end": 12, "text": "Belanda mendatangkan pasukan dari Batavia menuju Magelang.", "bg": "plain", "actors": [],
+     "map": {"focus": ["Batavia", "Magelang"], "center": [108.5, -7], "span": 10, "routes": [{"path": [[-6.2, 106.8], [-7.5, 110.2]], "icon": "sword", "color": "blue"}], "highlights": [{"country": "Netherlands"}, {"country": "Dutch East Indies"}]}},
+    {"start": 12, "end": 18, "text": "Perang ini menelan korban 200.000 jiwa di Jawa Tengah.", "bg": "plain", "actors": [],
+     "map": {"focus": ["Central Java"], "highlights": [{"prov": "Central Java", "color": "red"}], "info": [{"value": 200000, "label": "Korban jiwa"}]}},
+    {"start": 18, "end": 24, "text": "Di Eropa, Belanda sendiri sedang kesulitan keuangan setelah perang melawan Belgia.", "bg": "plain", "actors": [],
+     "map": {"center": [52.1, 5.3], "span": 15, "focus": ["Holland", "Belgium"], "highlights": [{"country": "Holland", "color": "orange"}, {"country": "Belgium", "color": "gold"}]}},
+    {"start": 24, "end": 30, "text": "Tahun 1830, Diponegoro ditangkap di Magelang lalu dibuang ke Makassar.", "bg": "plain", "actors": [],
+     "map": {"year": "1830", "focus": ["Magelang", "Makassar"], "routes": [{"path": [[110.2, -7.5], [119.4, -5.1]], "icon": "sail-ship"}]}},
+    {"start": 30, "end": 36, "text": "Apakah perlawanan ini sia-sia, atau justru awal kebangkitan Indonesia?", "bg": "plain", "actors": [],
+     "map": {"center": [110.4, -7.8], "span": 8, "focus": ["Indonesia"], "highlights": [{"country": "Indonesia", "color": "red"}]}}
+  ]
+}

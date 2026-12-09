@@ -1,0 +1,88 @@
+{
+ "orientation": "vertical",
+ "duration": 33.0,
+ "style": "map",
+ "showSubtitles": true,
+ "subtitles": [
+  {
+   "start": 0.1,
+   "end": 5.4,
+   "text": "Tahun 1939, pasukan Jerman menyerbu Polandia."
+  },
+  {
+   "start": 5.6,
+   "end": 10.9,
+   "text": "Dua minggu kemudian, Uni Soviet menyerang Polandia dari timur."
+  },
+  {
+   "start": 11.1,
+   "end": 16.4,
+   "text": "Tahun 1940, Jerman menyerang Prancis melalui Belgia."
+  },
+  {
+   "start": 16.6,
+   "end": 21.9,
+   "text": "Tahun 1941, Jerman menyerbu Uni Soviet dengan tiga juta tentara."
+  },
+  {
+   "start": 22.1,
+   "end": 27.4,
+   "text": "Tahun 1944, pasukan Sekutu dari Inggris mendarat di Normandia."
+  },
+  {
+   "start": 27.6,
+   "end": 32.9,
+   "text": "Tahun 1945, Jerman akhirnya menyerah dan perang di Eropa berakhir."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5.5,
+   "text": "Tahun 1939, pasukan Jerman menyerbu Polandia.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 5.5,
+   "end": 11.0,
+   "text": "Dua minggu kemudian, Uni Soviet menyerang Polandia dari timur.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 11.0,
+   "end": 16.5,
+   "text": "Tahun 1940, Jerman menyerang Prancis melalui Belgia.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 16.5,
+   "end": 22.0,
+   "text": "Tahun 1941, Jerman menyerbu Uni Soviet dengan tiga juta tentara.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 22.0,
+   "end": 27.5,
+   "text": "Tahun 1944, pasukan Sekutu dari Inggris mendarat di Normandia.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 27.5,
+   "end": 33.0,
+   "text": "Tahun 1945, Jerman akhirnya menyerah dan perang di Eropa berakhir.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}

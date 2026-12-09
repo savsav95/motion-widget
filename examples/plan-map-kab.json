@@ -1,0 +1,62 @@
+{
+ "orientation": "vertical",
+ "duration": 20,
+ "style": "map",
+ "showSubtitles": true,
+ "subtitles": [
+  {
+   "start": 0.1,
+   "end": 4.9,
+   "text": "Gempa besar mengguncang Kabupaten Bantul pada tahun 2006."
+  },
+  {
+   "start": 5.1,
+   "end": 9.9,
+   "text": "Kerusakan parah juga terjadi di Kabupaten Klaten dan Kota Yogyakarta."
+  },
+  {
+   "start": 10.1,
+   "end": 14.9,
+   "text": "Bantuan dikirim dari Kota Surabaya ke Kabupaten Bantul."
+  },
+  {
+   "start": 15.1,
+   "end": 19.9,
+   "text": "Kini Kabupaten Sleman dan Kabupaten Gunungkidul tumbuh pesat."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5,
+   "text": "Gempa besar mengguncang Kabupaten Bantul pada tahun 2006.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 5,
+   "end": 10,
+   "text": "Kerusakan parah juga terjadi di Kabupaten Klaten dan Kota Yogyakarta.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 10,
+   "end": 15,
+   "text": "Bantuan dikirim dari Kota Surabaya ke Kabupaten Bantul.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 15,
+   "end": 20,
+   "text": "Kini Kabupaten Sleman dan Kabupaten Gunungkidul tumbuh pesat.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}

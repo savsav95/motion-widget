@@ -119,8 +119,16 @@ export function globeBackdrop(ctx: Ctx, W: number, H: number, t: number) {
 }
 
 // ===================================================================== label & pin (ruang layar)
+const easeIO = (k: number) => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+/** kotak label yang sudah digambar di bingkai ini (agar label tidak saling menimpa) */
+let placed: [number, number, number, number][] = [];
+export function resetLabels() { placed = []; }
 export function labelS(ctx: Ctx, text: string, X: number, Y: number, s: number, big: boolean, k: number, W: number) {
   if (k <= 0) return; const size = (big ? 62 : 42) * s; const [main, sub] = text.split('|'); const tx = main.toUpperCase();
+  // cari tempat kosong: tetap, turun, naik, turun lagi
+  { ctx.save(); ctx.font = `700 ${size}px ${MT.font}`; const w0 = Math.min(ctx.measureText(tx).width, W - 60) + size * .9; ctx.restore(); const h0 = size * 1.35 + (sub ? size * .7 : 0); const xc = Math.min(Math.max(X, w0 / 2 + 30), W - w0 / 2 - 30);
+    const hit = (y: number) => placed.some(b => xc - w0 / 2 < b[2] && xc + w0 / 2 > b[0] && y - h0 / 2 < b[3] && y + h0 / 2 > b[1]);
+    const dy = [0, size * 1.25, -size * 1.25, size * 2.5].find(d => !hit(Y + d)) ?? 0; Y += dy; placed.push([xc - w0 / 2, Y - h0 / 2, xc + w0 / 2, Y + h0 / 2]); }
   if (sub) { // baris kedua kecil, mis. "(kini Jakarta)"
     ctx.save(); ctx.globalAlpha *= Math.min(1, k) * .9; ctx.font = `italic 700 ${size * .62}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const sy = Y + size * .82;
     const w2 = ctx.measureText(sub).width; const X2 = Math.min(Math.max(X, w2 / 2 + 30), W - w2 / 2 - 30);
@@ -128,8 +136,10 @@ export function labelS(ctx: Ctx, text: string, X: number, Y: number, s: number, 
   }
   ctx.save(); ctx.globalAlpha *= Math.min(1, k); ctx.font = `700 ${size}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   let w = ctx.measureText(tx).width; const pad = 30; if (w > W - pad * 2) { const f = (W - pad * 2) / w; ctx.font = `700 ${size * f}px ${MT.font}`; w *= f; }
-  X = Math.min(Math.max(X, w / 2 + pad), W - w / 2 - pad); const y = Y + (1 - Math.min(1, k)) * 14 * s;
-  if (MT.theme === 'vintage') { ctx.lineJoin = 'round'; ctx.lineWidth = 10 * s; ctx.strokeStyle = MT.labelBg; ctx.strokeText(tx, X, y); ctx.fillStyle = MAPC.ink; ctx.fillText(tx, X, y); }
+  X = Math.min(Math.max(X, w / 2 + pad), W - w / 2 - pad); const y = MT.theme === 'vintage' ? Y : Y + (1 - Math.min(1, k)) * 14 * s;
+  if (MT.theme === 'vintage') { // tinta: nama tertulis dari kiri ke kanan
+    if (k < 1) { ctx.globalAlpha /= Math.min(1, k); ctx.globalAlpha *= Math.min(1, k * 3); const wx = X - w / 2 - 12 * s; ctx.beginPath(); ctx.rect(wx, y - size, (w + 24 * s) * easeIO(k), size * 2); ctx.clip(); }
+    ctx.lineJoin = 'round'; ctx.lineWidth = 10 * s; ctx.strokeStyle = MT.labelBg; ctx.strokeText(tx, X, y); ctx.fillStyle = MAPC.ink; ctx.fillText(tx, X, y); }
   else { const h = size * 1.35, bw = w + size * .9; ctx.fillStyle = MT.labelBg; ctx.beginPath(); (ctx as any).roundRect(X - bw / 2, y - h / 2, bw, h, MT.theme === 'tactical' ? 2 : h / 2); ctx.fill();
     if (MT.theme === 'tactical') { ctx.strokeStyle = MAPC.ink; ctx.lineWidth = 2 * s; ctx.stroke(); }
     ctx.fillStyle = MT.text; ctx.fillText(tx, X, y + size * .04); }
