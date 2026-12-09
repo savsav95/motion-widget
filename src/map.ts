@@ -20,11 +20,11 @@ export interface MapSpec {
   /** lebar pandangan dalam derajat bujur (kecil = dekat). Default 40 */ span?: number;
   /** teks tahun di pita atas, mis. "1293" */ year?: string;
   /** tahun akhir: angka tahun berputar dari year ke yearTo selama adegan */ yearTo?: string;
-  highlights?: { country?: string; /** provinsi / pulau Indonesia, mis. "Jawa Tengah", "Sumatera" */ prov?: string; region?: [number, number][]; color?: string; at?: number; /** wilayah meluas dari titik benih */ grow?: boolean; seed?: [number, number] }[];
+  highlights?: { country?: string; /** provinsi / pulau Indonesia, mis. "Jawa Tengah", "Sumatera" */ prov?: string; region?: [number, number][]; color?: string; at?: number; /** wilayah meluas dari titik benih */ grow?: boolean; seed?: [number, number]; /** dicaplok/dikuasai: warna penguasa menjalar dari arah `from` mulai waktu `takeAt` */ by?: string; from?: [number, number]; takeAt?: number }[];
   /** pandangan tenang: lebar, tanpa zoom per nama, kamera mundur pelan (kalimat tanya / penutup) */ calm?: boolean;
   /** garis depan perang yang bergerak dari "from" ke "to" */ front?: { from: [number, number][]; to: [number, number][]; at?: number; dur?: number; color?: string };
   /** arus perpindahan: titik-titik mengalir dari satu tempat ke banyak tujuan */ flows?: { from: [number, number]; to: [number, number][]; kind?: 'people' | 'trade' | 'spread'; color?: string; at?: number }[];
-  /** peta warna data: negara/provinsi diwarnai menurut angka */ choro?: { items: { name: string; value: number; text?: string }[]; unit?: string; title?: string; at?: number };
+  /** peta warna data: negara/provinsi diwarnai menurut angka */ choro?: { items: { name: string; value: number; text?: string }[]; unit?: string; title?: string; at?: number; bars?: boolean };
   /** sorot fokus: wilayah lain digelapkan (default otomatis) */ spot?: boolean;
   /** cuaca di atas peta */ weather?: 'rain' | 'snow' | 'drought' | 'haze';
   /** malam: bayangan malam bergerak + lampu kota */ night?: boolean;
@@ -36,6 +36,7 @@ export interface MapSpec {
   labels?: { at: [number, number]; text: string; t?: number; big?: boolean }[];
   /** kejadian di peta: perang, ledakan, tsunami, gempa, badai, kebakaran, radar, gunung meletus */
   events?: { kind: 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano' | 'siege'; at: [number, number]; t?: number }[];
+  /** peta sebelum-sesudah: batas tahun a bergeser (garis menyapu kiri→kanan) menjadi batas tahun b */ swipe?: { a: number; b: number; at?: number; dur?: number; era?: string };
   /** keterangan warna pihak (adegan perang), mis. [{text:"Jerman",color:"red"}] */ legend?: { text: string; color: string }[];
   /** kartu angka (maks. 2), mis. {"value":"150.000","label":"Pasukan"} */ info?: { value: string; label: string }[];
   /** layar dibagi dua: bandingkan dua negara (+ angka masing-masing) */ compare?: { a: string; b: string; stats?: (string | undefined)[] };
@@ -304,17 +305,21 @@ export function smoothPath(pts: [number, number][], n = 80): [number, number][] 
 }
 
 /** gambar dasar peta (laut, graticule, daratan) dengan transformasi kamera yang sudah aktif */
-let baseC: { c: any; key: string; z: number; r: [number, number, number, number]; uses: number } | null = null; let baseSkip = 0;
+type BaseC = { c: any; key: string; z: number; r: [number, number, number, number]; uses: number }; let baseC: BaseC | null = null; let baseAlt: BaseC | null = null; let baseSkip = 0;
 /** peta dasar lewat cache gambar: digambar ulang hanya bila zoom berubah >10% atau pandangan keluar area cache (±100 → ±10 ms/bingkai) */
 export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, number], imaginary = false, year?: number) {
   const [vx0, vy0, vx1, vy1] = view; const w = vx1 - vx0, h = vy1 - vy0;
   const detailed = !imaginary && w / U < DETAIL_SPAN; const eras = imaginary ? [] : activeEras(year); const key = [MAPC.sea, MAPC.land, MAPC.ink2, imaginary, detailed, !!w50, w / U < 7 && !!kabTopo, eras.map(e => e.key)].join();
+  const fits = (b: BaseC | null) => !!b && b.key === key && z / b.z > .9 && z / b.z < 1.1 && vx0 >= b.r[0] && vy0 >= b.r[1] && vx1 <= b.r[2] && vy1 <= b.r[3];
+  if (!fits(baseC) && fits(baseAlt)) { const x = baseC; baseC = baseAlt; baseAlt = x; } // dua tahun bergantian (peta sebelum-sesudah)
   const ok = baseC && baseC.key === key && z / baseC.z > .9 && z / baseC.z < 1.1 && vx0 >= baseC.r[0] && vy0 >= baseC.r[1] && vx1 <= baseC.r[2] && vy1 <= baseC.r[3];
   if (!ok && baseSkip > 0) { baseSkip--; drawBaseMapRaw(ctx, z, view, imaginary, eras); return; } // kamera bergerak cepat: gambar langsung
   if (!ok) {
     if (baseC && baseC.uses < 3) { baseSkip = 6; baseC.uses = 99; drawBaseMapRaw(ctx, z, view, imaginary, eras); return; }
     const r: [number, number, number, number] = [vx0 - w * .14, vy0 - h * .14, vx1 + w * .14, vy1 + h * .14];
     const cw = Math.min(4800, Math.ceil((r[2] - r[0]) * z)), ch = Math.min(4800, Math.ceil((r[3] - r[1]) * z));
+    const keep = baseC && baseC.key !== key && baseC.key.split(',').slice(0, 7).join() === key.split(',').slice(0, 7).join(); // beda tahun saja: simpan sebagai cadangan
+    if (keep) { const x = baseAlt; baseAlt = baseC; baseC = x; }
     let c = baseC?.c; if (!c || c.width < cw || c.height < ch) c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cw, ch) : Object.assign(document.createElement('canvas'), { width: cw, height: ch });
     const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
     const zz = Math.min(cw / (r[2] - r[0]), ch / (r[3] - r[1])); g.setTransform(zz, 0, 0, zz, -r[0] * zz, -r[1] * zz); drawBaseMapRaw(g, zz, r, imaginary, eras);
@@ -340,6 +345,8 @@ function drawBaseMapRaw(ctx: Ctx, z: number, view: [number, number, number, numb
   ctx.strokeStyle = MAPC.coast; ctx.lineWidth = 16 / z; for (const c of vis) ctx.stroke(c.path); // garis pantai bercahaya
   ctx.strokeStyle = MAPC.sea2; ctx.lineWidth = 30 / z; ctx.globalAlpha *= .35; for (const c of vis) ctx.stroke(c.path); ctx.globalAlpha /= .35;
   ctx.fillStyle = MAPC.land; for (const c of vis) ctx.fill(c.path);
+  if (!imaginary) drawRelief(ctx, z, view, vis);
+  if (!imaginary && w0 < 1.6) drawCityPlan(ctx, z, view, vis);
   // batas negara; anggota gabungan zaman (Uni Soviet, Yugoslavia, ...) tanpa batas dalam
   const skip = new Set(eras.filter(e => !(e.key === 'tt' && pv.length)).flatMap(e => e.members)); const de = eras.some(e => e.de);
   if (de) skip.add('Germany');
@@ -352,6 +359,68 @@ function drawBaseMapRaw(ctx: Ctx, z: number, view: [number, number, number, numb
     ctx.save(); ctx.globalAlpha *= .55; ctx.lineWidth = 1.2 / z; ctx.setLineDash([7 / z, 5 / z]); for (const c of pv) ctx.stroke(c.path); ctx.restore();
   }
   if (imaginary) drawIslandDecor(ctx, z);
+}
+
+/** relief pegunungan: punggung bukit berbayang (cahaya dari barat laut), hanya di daratan */
+const RELIEF: [number, [number, number][]][] = [
+  [3.5, [[73, 35.5], [77, 33], [81, 30], [85, 28.2], [88, 27.8], [92, 28], [95.5, 29]]], [6, [[80, 34], [86, 33], [92, 33], [97, 32]]], [2.5, [[67, 35], [71, 36], [75, 36], [77.5, 35.2]]],
+  [2, [[76, 37], [84, 36], [92, 36], [98, 35.5]]], [2.5, [[69, 41], [75, 41.5], [80, 42], [86, 43], [92, 43.5]]], [2, [[85, 50], [88, 49], [92, 48], [97, 46.5]]], [2, [[98, 30], [99.5, 26], [101, 24]]],
+  [2.5, [[45, 36.5], [48, 34], [51, 31], [54, 29], [57, 27.5]]], [2, [[38, 44], [42, 43], [46, 42], [49, 41]]], [2, [[30, 37], [34, 37], [38, 38], [42, 38.5]]], [1.6, [[50, 36.3], [53, 36.5], [56, 37.3]]],
+  [1.8, [[6, 44.2], [7, 45.8], [9, 46.4], [11, 46.8], [13.5, 47.2], [16, 47.5]]], [1, [[-1.5, 43], [0.5, 42.7], [2.5, 42.5]]], [1.5, [[18, 49.3], [21, 49.3], [24, 48], [25.5, 46.5], [24, 45.5], [22, 45]]],
+  [1, [[8, 44.3], [11, 43.8], [13, 42.5], [15.5, 40.5], [16, 38.5]]], [1, [[19.5, 42.5], [21, 40.5], [22, 38.5]]],
+  [2.5, [[6, 59], [8, 61.5], [12, 63.5], [15, 66.5], [18, 68.5], [21, 69.5]]], [1.5, [[59, 51], [59, 55], [59.5, 59], [60, 63], [62, 66], [65, 68]]],
+  [2, [[-9, 30.5], [-6, 32], [-3, 33], [0, 34], [3, 35], [7, 35.8]]], [3.5, [[37, 8], [38, 10], [39, 12], [39.5, 14]]], [2, [[29.5, -1], [30, -4], [34, -8], [35, -11]]], [1.5, [[27, -31], [29, -29.5], [31, -27]]],
+  [1.4, [[36, 28], [39, 23], [42, 18], [44, 14.5]]], [1.2, [[49, -14], [47.5, -19], [46.5, -23]]], [.9, [[73.5, 20], [74.5, 15], [76.5, 10]]], [1.3, [[94, 22], [94.5, 19], [97, 16]]],
+  [4, [[-123, 55], [-118, 51], [-114, 47], [-111, 43], [-107, 39], [-106, 35], [-108, 32]]], [1.6, [[-121.5, 48], [-122, 44], [-120, 39], [-118.5, 36]]], [2.5, [[-106, 28], [-104, 24], [-101, 20], [-97, 17.5]]],
+  [1.8, [[-85, 34], [-82, 36.5], [-79, 38.5], [-76, 40.8], [-73, 42.5], [-70, 45]]], [2, [[-140, 61], [-148, 62.5], [-152, 61]]],
+  [3, [[-73, 11], [-74, 7], [-77, 2], [-78.5, -2], [-77, -8], [-74, -13], [-70, -17], [-68.5, -22], [-69, -27], [-70, -33], [-71, -38], [-72, -44], [-73, -50]]],
+  [1.6, [[145, -15], [146, -20], [149, -25], [151, -30], [149, -35], [147, -37]]], [1, [[167, -46], [169.5, -44], [172, -42]]],
+  [1.1, [[95.5, 5], [98, 2.5], [100.5, -0.5], [102, -3], [104, -5.2]]], [.6, [[106.5, -6.8], [108, -7.1], [110, -7.4], [112.5, -7.8], [114, -8]]], [1.8, [[134.5, -3.5], [137, -4], [140, -4.6], [143, -5.8], [146, -6.8]]],
+  [1.4, [[110.5, 1], [113, 1.5], [115, 2.5], [116.5, 4.5]]], [.8, [[119.8, -3.5], [120.5, -2], [121.5, -1.2]]], [.8, [[121, 17.5], [121.3, 15]]], [1.2, [[131, 33], [135, 34.5], [138, 36], [140, 38.5], [140.5, 40.5]]],
+];
+function drawRelief(ctx: Ctx, z: number, view: [number, number, number, number], vis: Country[]) {
+  const [vx0, vy0, vx1, vy1] = view; const lp = new Path2D(); for (const c of vis) lp.addPath(c.path);
+  const dark = MAPC.sea === '#E8D7B0' ? 'rgba(70,42,16,' : MAPC.land.toLowerCase() < '#5' ? 'rgba(0,0,0,' : 'rgba(96,74,44,';
+  const lite = MAPC.land.toLowerCase() < '#5' ? 'rgba(159,243,214,' : 'rgba(255,255,255,';
+  ctx.save(); ctx.clip(lp); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, pts] of RELIEF) { const W = w * U; const P = smoothPath(pts.map(q => proj(q[0], q[1])), 30); if (!P.some(p => p[0] > vx0 - W && p[0] < vx1 + W && p[1] > vy0 - W && p[1] < vy1 + W)) continue;
+    const line = (dx: number, dy: number) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0] + dx, p[1] + dy) : ctx.moveTo(p[0] + dx, p[1] + dy)); ctx.stroke(); };
+    for (const k of [1, .72, .48, .28]) { ctx.lineWidth = W * k; ctx.strokeStyle = dark + '.07)'; line(W * .16, W * .12); ctx.strokeStyle = lite + '.07)'; line(-W * .14, -W * .1); }
+    ctx.lineWidth = Math.max(1.2 / z, W * .06); ctx.strokeStyle = dark + '.18)'; line(W * .03, W * .03); }
+  ctx.restore();
+}
+
+/** denah kota (zoom sangat dekat): blok jalan bergaya, jalan utama, sungai; hanya di daratan */
+const CITY_PLANS: { c: [number, number]; r: number; a: number; rivers?: [number, number][][]; coast?: number }[] = [
+  { c: [106.83, -6.19], r: .16, a: 0, rivers: [[[106.84, -6.3], [106.86, -6.24], [106.845, -6.2], [106.83, -6.16], [106.81, -6.125]], [[106.79, -6.3], [106.78, -6.22], [106.79, -6.15], [106.8, -6.12]]] },
+  { c: [112.74, -7.27], r: .12, a: .05, rivers: [[[112.7353, -7.32], [112.74, -7.28], [112.7378, -7.25], [112.737, -7.235], [112.732, -7.205]]] },
+  { c: [107.61, -6.91], r: .09, a: -.08, rivers: [[[107.62, -6.83], [107.612, -6.88], [107.609, -6.92], [107.605, -6.95]]] },
+  { c: [110.367, -7.795], r: .07, a: 0, rivers: [[[110.375, -7.73], [110.372, -7.78], [110.371, -7.81], [110.37, -7.84]], [[110.355, -7.73], [110.357, -7.79], [110.352, -7.84]]] },
+  { c: [110.42, -6.99], r: .09, a: .12, rivers: [[[110.4, -7.05], [110.405, -7.0], [110.4, -6.96]]] }, { c: [119.42, -5.15], r: .08, a: -.1 },
+  { c: [95.32, 5.55], r: .06, a: .2, rivers: [[[95.36, 5.48], [95.33, 5.53], [95.315, 5.56], [95.31, 5.58]]] }, { c: [98.68, 3.59], r: .09, a: .15, rivers: [[[98.68, 3.52], [98.684, 3.57], [98.69, 3.62], [98.7, 3.68]]] },
+  { c: [110.825, -7.57], r: .06, a: 0, rivers: [[[110.86, -7.62], [110.855, -7.57], [110.86, -7.53]]] }, { c: [13.39, 52.515], r: .14, a: .3, rivers: [[[13.29, 52.53], [13.35, 52.52], [13.4, 52.515], [13.45, 52.5], [13.5, 52.48]]] },
+  { c: [132.46, 34.39], r: .06, a: .1, rivers: [[[132.45, 34.45], [132.455, 34.4], [132.45, 34.36]], [[132.47, 34.45], [132.47, 34.4], [132.475, 34.35]]] }, { c: [28.97, 41.01], r: .08, a: .25 }, { c: [-157.95, 21.36], r: .05, a: .4 },
+];
+function drawCityPlan(ctx: Ctx, z: number, view: [number, number, number, number], vis: Country[]) {
+  const [vx0, vy0, vx1, vy1] = view; const lp = new Path2D(); for (const c of vis) lp.addPath(c.path); const k = Math.min(1, (1.6 - (vx1 - vx0) / U) / .6);
+  const road = MAPC.land.toLowerCase() < '#5' ? 'rgba(159,243,214,' : MAPC.sea === '#E8D7B0' ? 'rgba(94,66,36,' : 'rgba(255,255,255,';
+  ctx.save(); ctx.clip(lp); ctx.lineCap = 'round';
+  for (const P of CITY_PLANS) { const [cx, cy] = proj(P.c[0], P.c[1]); const R = P.r * U * 1.5; if (cx + R < vx0 || cx - R > vx1 || cy + R < vy0 || cy - R > vy1) continue;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(P.a);
+    // blok jalan kecil (makin jarang ke pinggir)
+    const st = .0065 * U; ctx.lineWidth = 1.2 / z; ctx.strokeStyle = road + (.28 * k) + ')'; ctx.beginPath();
+    for (let x = -R; x <= R; x += st) { const j = Math.sin(x * 12.9898 / U * 100) * st * .2; const L = Math.sqrt(Math.max(0, R * R - x * x)) * (.75 + .25 * Math.sin(x * 7.1 / U * 100)); ctx.moveTo(x + j, -L); ctx.lineTo(x + j, L); }
+    for (let y = -R; y <= R; y += st) { const j = Math.sin(y * 78.233 / U * 100) * st * .2; const L = Math.sqrt(Math.max(0, R * R - y * y)) * (.75 + .25 * Math.cos(y * 5.3 / U * 100)); ctx.moveTo(-L, y + j); ctx.lineTo(L, y + j); }
+    ctx.stroke();
+    // jalan utama: memancar + lingkar
+    ctx.lineWidth = Math.max(3 / z, .0018 * U); ctx.strokeStyle = road + (.42 * k) + ')'; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4 + .35 * Math.sin(i * 2.3); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * R * 1.4, Math.sin(an) * R * 1.4); }
+    ctx.stroke(); ctx.restore();
+  }
+  ctx.lineJoin = 'round'; ctx.strokeStyle = MAPC.sea; ctx.globalAlpha *= k;
+  for (const P of CITY_PLANS) for (const rv of P.rivers ?? []) { const pts = smoothPath(rv.map(q => proj(q[0], q[1])), 40); if (!pts.some(p => p[0] > vx0 && p[0] < vx1 && p[1] > vy0 && p[1] < vy1)) continue;
+    ctx.lineWidth = Math.max(5 / z, .0035 * U); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
+  ctx.restore();
 }
 
 /** mawar kompas (ruang layar) */

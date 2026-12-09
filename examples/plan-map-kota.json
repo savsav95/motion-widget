@@ -1,0 +1,32 @@
+{
+ "orientation": "vertical",
+ "duration": 17,
+ "style": "map",
+ "mapTheme": "vintage",
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5.5,
+   "text": "Tahun 1945, arek-arek Surabaya berkumpul di Tugu Pahlawan.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 5.5,
+   "end": 11,
+   "text": "Mereka menyerbu Hotel Yamato dan merobek bendera Belanda.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 11,
+   "end": 17,
+   "text": "Di Jakarta, proklamasi dibacakan di Pegangsaan Timur.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}

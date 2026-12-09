@@ -1,0 +1,32 @@
+{
+ "orientation": "vertical",
+ "duration": 17,
+ "style": "map",
+ "mapTheme": "vintage",
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5.5,
+   "text": "Tahun 1938, Jerman mencaplok Austria tanpa satu tembakan pun.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 5.5,
+   "end": 11,
+   "text": "Tahun 1904, Aceh akhirnya dikuasai oleh Belanda.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 11,
+   "end": 17,
+   "text": "Tahun 1975, Indonesia menduduki Timor Timur.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}

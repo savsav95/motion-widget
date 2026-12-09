@@ -122,7 +122,7 @@ export function globeBackdrop(ctx: Ctx, W: number, H: number, t: number) {
 const easeIO = (k: number) => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
 /** kotak label yang sudah digambar di bingkai ini (agar label tidak saling menimpa) */
 let placed: [number, number, number, number][] = [];
-export function resetLabels() { placed = []; }
+export function resetLabels(keep: [number, number, number, number][] = []) { placed = keep.slice(); }
 export function labelS(ctx: Ctx, text: string, X: number, Y: number, s: number, big: boolean, k: number, W: number) {
   if (k <= 0) return; const size = (big ? 62 : 42) * s; const [main, sub] = text.split('|'); const tx = main.toUpperCase();
   // cari tempat kosong: tetap, turun, naik, turun lagi

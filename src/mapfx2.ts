@@ -67,7 +67,7 @@ export function frontFor(a: LL, b: LL, back: boolean): { from: LL[]; to: LL[] } 
 
 // ===================================================================== peta warna data (choropleth)
 export interface ChoroItem { name: string; value: number; text?: string }
-export interface ChoroSpec { items: ChoroItem[]; unit?: string; title?: string; at?: number }
+export interface ChoroSpec { items: ChoroItem[]; unit?: string; title?: string; at?: number; /** tiang 3D (default ya, ≤9 tempat) */ bars?: boolean }
 export function choroShape(name: string, detailed: boolean): { path: Path2D; bbox: [number, number, number, number] } | undefined {
   const pr = provincePath(name); if (pr) return pr;
   const c = findCountry(name); if (!c) return; const p = countryPath(c.name, detailed) ?? c.path; return { path: p, bbox: c.core ?? c.bbox };
@@ -268,3 +268,40 @@ export function siegeSprite(ctx: Ctx, X: number, Y: number, s: number, age: numb
   ctx.restore();
 }
 export { DETAIL_SPAN };
+
+/** garis sapu peta sebelum-sesudah: kiri = sesudah (tahun b), kanan = sebelum (tahun a) */
+export function swipeBar(ctx: Ctx, x: number, W: number, H: number, u: number, vert: boolean, a: string, b: string, k: number) {
+  if (k <= 0) return; const ink = MT.theme === 'tactical' ? '#9FF3D6' : MT.theme === 'modern' ? '#E5484D' : '#7A4A22';
+  const halo = MT.theme === 'tactical' ? 'rgba(4,16,22,.82)' : MT.theme === 'modern' ? 'rgba(255,255,255,.9)' : 'rgba(242,230,200,.92)';
+  ctx.save(); ctx.globalAlpha *= k;
+  const g = ctx.createLinearGradient(x - 40 * u, 0, x + 40 * u, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, MT.theme === 'tactical' ? 'rgba(159,243,214,.35)' : 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 40 * u, 0, 80 * u, H);
+  ctx.strokeStyle = ink; ctx.lineWidth = 5 * u; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  const y = vert ? H * .2 : H * .26; const fs = 34 * u; ctx.font = `700 ${fs}px ${MT.font}`; ctx.textBaseline = 'middle';
+  const tag = (tx: string, right: boolean) => { const w = ctx.measureText(tx).width + 30 * u; const x0 = right ? x + 14 * u : x - 14 * u - w;
+    ctx.fillStyle = halo; ctx.beginPath(); (ctx as any).roundRect(x0, y - fs * .8, w, fs * 1.6, 10 * u); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 2.5 * u; ctx.stroke();
+    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.fillText(tx, x0 + w / 2, y + 1 * u); };
+  if (x > 160 * u) tag(b, false); if (x < W - 160 * u) tag(a, true);
+  ctx.beginPath(); ctx.arc(x, y + fs * 1.6, 14 * u, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.moveTo(x - 7 * u, y + fs * 1.6 - 6 * u); ctx.lineTo(x - 7 * u, y + fs * 1.6 + 6 * u); ctx.lineTo(x - 13 * u, y + fs * 1.6); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + 7 * u, y + fs * 1.6 - 6 * u); ctx.lineTo(x + 7 * u, y + fs * 1.6 + 6 * u); ctx.lineTo(x + 13 * u, y + fs * 1.6); ctx.fill();
+  ctx.restore();
+}
+
+/** tiang data 3D berdiri di atas peta (dari titik dasar x,y); tinggi h, warna col, angka di puncak */
+export function dataBar(ctx: Ctx, x: number, y: number, h: number, w: number, col: string, text: string, u: number, k: number) {
+  if (k <= 0 || h <= 0) return; const d = w * .45; // kedalaman sisi
+  const shade = (c: string, f: number) => mix(c, f < 0 ? '#000000' : '#ffffff', Math.abs(f));
+  ctx.save(); ctx.globalAlpha *= Math.min(1, k * 2); ctx.lineJoin = 'round';
+  // bayangan di peta
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(x + d * .6, y, w * .9, w * .32, 0, 0, Math.PI * 2); ctx.fill();
+  const x0 = x - w / 2, top = y - h; const edge = MT.theme === 'tactical' ? 'rgba(159,243,214,.9)' : 'rgba(40,28,16,.55)';
+  ctx.lineWidth = 1.6 * u; ctx.strokeStyle = edge;
+  ctx.fillStyle = shade(col, -.28); ctx.beginPath(); ctx.moveTo(x0 + w, y); ctx.lineTo(x0 + w + d, y - d * .55); ctx.lineTo(x0 + w + d, top - d * .55); ctx.lineTo(x0 + w, top); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const gr = ctx.createLinearGradient(x0, 0, x0 + w, 0); gr.addColorStop(0, shade(col, .12)); gr.addColorStop(1, col); ctx.fillStyle = gr; ctx.fillRect(x0, top, w, h); ctx.strokeRect(x0, top, w, h);
+  ctx.fillStyle = shade(col, .3); ctx.beginPath(); ctx.moveTo(x0, top); ctx.lineTo(x0 + d, top - d * .55); ctx.lineTo(x0 + w + d, top - d * .55); ctx.lineTo(x0 + w, top); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (text) { const fs = 26 * u; ctx.font = `700 ${fs}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; const tw = ctx.measureText(text).width + 16 * u;
+    const ty = top - d * .55 - 8 * u; ctx.fillStyle = MT.theme === 'tactical' ? 'rgba(4,16,22,.85)' : 'rgba(255,255,255,.92)'; ctx.beginPath(); (ctx as any).roundRect(x + d / 2 - tw / 2, ty - fs * 1.15, tw, fs * 1.25, 6 * u); ctx.fill();
+    ctx.fillStyle = MT.theme === 'tactical' ? '#9FF3D6' : '#1d1a16'; ctx.fillText(text, x + d / 2, ty); }
+  ctx.restore();
+}

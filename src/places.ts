@@ -4,10 +4,18 @@
  * Nama bertanda '!' tidak dicari otomatis di naskah karena juga kata umum (mis. "malang", "medan", "padang", "lima"),
  * tetapi tetap bisa dipakai lewat "focus".
  */
-import { COUNTRY_ALIAS, getCountries, findCountry, U, PROV_NAMES, PROV_NOSCAN, provincePath, ERA_NAMES, kabKey, kabInfo, KAB_SCAN } from './map';
+import { COUNTRY_ALIAS, getCountries, findCountry, U, PROV_NAMES, PROV_NOSCAN, provincePath, ERA_NAMES, kabKey, kabInfo, KAB_SCAN, findEra } from './map';
 type P = [number, number, number];
 const RAW: Record<string, P> = {
   // ---------- Indonesia: kota ----------
+  // ---------- tempat penting di dalam kota (zoom sangat dekat → denah kota) ----------
+  'hotel yamato': [112.739, -7.2608, .3], 'hotel oranje': [112.739, -7.2608, .3], 'hotel majapahit': [112.739, -7.2608, .3], 'jembatan merah': [112.7376, -7.2365, .3], 'tugu pahlawan': [112.7378, -7.2459, .3], 'tanjung perak': [112.7299, -7.2005, .35],
+  'monas': [106.8272, -6.1754, .3], 'monumen nasional': [106.8272, -6.1754, .3], 'kota tua': [106.8133, -6.1352, .3], 'tanjung priok': [106.8805, -6.104, .35], 'istana merdeka': [106.8243, -6.1701, .3], 'pegangsaan timur': [106.8445, -6.2032, .3], 'tugu proklamasi': [106.8445, -6.2032, .3], 'lapangan ikada': [106.8272, -6.1754, .3], 'senayan': [106.8022, -6.2186, .3],
+  'gedung sate': [107.6186, -6.9025, .3], 'gedung merdeka': [107.61, -6.921, .3], 'alun-alun bandung': [107.6073, -6.9218, .3],
+  'keraton yogyakarta': [110.3644, -7.8053, .25], 'kraton yogyakarta': [110.3644, -7.8053, .25], 'malioboro': [110.3654, -7.7926, .25], 'tugu jogja': [110.3671, -7.7829, .25], 'benteng vredeburg': [110.3663, -7.8003, .25],
+  'lawang sewu': [110.4106, -6.9839, .3], 'tugu muda': [110.4093, -6.9842, .3], 'fort rotterdam': [119.4054, -5.134, .3], 'benteng rotterdam': [119.4054, -5.134, .3], 'pantai losari': [119.4078, -5.1435, .3],
+  'masjid raya baiturrahman': [95.3176, 5.5536, .3], 'masjid baiturrahman': [95.3176, 5.5536, .3], 'istana maimun': [98.6837, 3.5752, .3], 'keraton surakarta': [110.8277, -7.5778, .25], 'rengasdengklok': [107.2967, -6.1594, .4],
+  'reichstag': [13.3761, 52.5186, .3], 'gerbang brandenburg': [13.3777, 52.5163, .3], 'brandenburg gate': [13.3777, 52.5163, .3], 'tembok berlin': [13.39, 52.51, .4], 'hagia sophia': [28.98, 41.0086, .3], 'kubah genbaku': [132.4536, 34.3955, .3],
   'jakarta': [106.85, -6.2, 8], 'batavia': [106.81, -6.13, 8], 'sunda kelapa': [106.81, -6.12, 6], 'jayakarta': [106.81, -6.13, 8],
   'bandung': [107.61, -6.91, 8], 'bogor': [106.8, -6.6, 8], 'pakuan': [106.8, -6.6, 8], 'banten': [106.15, -6.03, 8], 'cirebon': [108.55, -6.71, 8],
   'semarang': [110.42, -6.97, 8], 'yogyakarta': [110.37, -7.8, 8], 'jogja': [110.37, -7.8, 8], 'surakarta': [110.82, -7.57, 8], '!solo': [110.82, -7.57, 8],
@@ -117,6 +125,11 @@ export function resolvePlace(name: string, aspect: number): Resolved | undefined
   if (p) return { name: p.name, center: p.center, span: p.span, area: p.span >= 25 };
   const n = norm(name); if (n.length < 3) return;
   const c = findCountry(COUNTRY_ALIAS[n] || ERA_NAMES.includes(n) ? n : name); if (!c) return;
+  const er = c.name[0] === '@' ? findEra(c.name) : undefined;
+  if (er && er.members.length) { // negara zaman: pandangan = gabungan pandangan negara anggotanya
+    const vs = er.members.map(mb => resolvePlace(mb, aspect)).filter((v): v is Resolved => !!v); if (vs.length) {
+      const x0 = Math.min(...vs.map(v => v.center[0] - v.span / 3)), x1 = Math.max(...vs.map(v => v.center[0] + v.span / 3)), y0 = Math.min(...vs.map(v => v.center[1] - v.span / 3 / aspect)), y1 = Math.max(...vs.map(v => v.center[1] + v.span / 3 / aspect));
+      return { name: n, center: [(x0 + x1) / 2, (y0 + y1) / 2], span: Math.min(150, Math.max(8, Math.max(x1 - x0, (y1 - y0) * aspect) * 1.1)), country: c.name, area: true }; } }
   const ov = COUNTRY_VIEW[c.name]; if (ov) return { name: n, center: [ov[0], ov[1]], span: ov[2], country: c.name, area: true };
   const b = c.core ?? c.bbox; const w = (b[2] - b[0]) / U, h = (b[3] - b[1]) / U;
   return { name: n, center: [(b[0] + b[2]) / 2 / U - 180, 90 - (b[1] + b[3]) / 2 / U], span: Math.min(120, Math.max(6, Math.max(w, h * aspect) * 1.5)), country: c.name, area: true };

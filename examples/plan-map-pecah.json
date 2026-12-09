@@ -1,0 +1,32 @@
+{
+ "orientation": "vertical",
+ "duration": 17,
+ "style": "map",
+ "mapTheme": "modern",
+ "scenes": [
+  {
+   "start": 0,
+   "end": 5.5,
+   "text": "Tahun 1985, Uni Soviet adalah negara terbesar di dunia.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 5.5,
+   "end": 11,
+   "text": "Tahun 1991, Uni Soviet bubar dan pecah menjadi lima belas negara.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 11,
+   "end": 17,
+   "text": "Dulu Yugoslavia satu negara, kini menjadi tujuh negara.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}
