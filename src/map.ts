@@ -4,6 +4,7 @@
  */
 import { feature } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
+import detail from './map-detail.json';
 import { Ctx } from './core';
 
 export const U = 20; // satuan dunia per derajat
@@ -17,24 +18,29 @@ export interface MapSpec {
   /** lebar pandangan dalam derajat bujur (kecil = dekat). Default 40 */ span?: number;
   /** teks tahun di pita atas, mis. "1293" */ year?: string;
   /** tahun akhir: angka tahun berputar dari year ke yearTo selama adegan */ yearTo?: string;
-  highlights?: { country?: string; region?: [number, number][]; color?: string; at?: number; /** wilayah meluas dari titik benih */ grow?: boolean; seed?: [number, number] }[];
+  highlights?: { country?: string; /** provinsi / pulau Indonesia, mis. "Jawa Tengah", "Sumatera" */ prov?: string; region?: [number, number][]; color?: string; at?: number; /** wilayah meluas dari titik benih */ grow?: boolean; seed?: [number, number] }[];
+  /** pandangan tenang: lebar, tanpa zoom per nama, kamera mundur pelan (kalimat tanya / penutup) */ calm?: boolean;
+  /** garis depan perang yang bergerak dari "from" ke "to" */ front?: { from: [number, number][]; to: [number, number][]; at?: number; dur?: number; color?: string };
+  /** arus perpindahan: titik-titik mengalir dari satu tempat ke banyak tujuan */ flows?: { from: [number, number]; to: [number, number][]; kind?: 'people' | 'trade' | 'spread'; color?: string; at?: number }[];
+  /** peta warna data: negara/provinsi diwarnai menurut angka */ choro?: { items: { name: string; value: number; text?: string }[]; unit?: string; title?: string; at?: number };
+  /** sorot fokus: wilayah lain digelapkan (default otomatis) */ spot?: boolean;
+  /** cuaca di atas peta */ weather?: 'rain' | 'snow' | 'drought' | 'haze';
+  /** malam: bayangan malam bergerak + lampu kota */ night?: boolean;
   routes?: { path: [number, number][]; color?: string; icon?: string; at?: number; dur?: number;
     /** rombongan kecil berjajar di sepanjang rute (pesawat: satu ikon) */ convoy?: 'soldier' | 'ship' | 'tank' | 'horse' | 'plane';
-    /** gaya garis; 'attack' = panah serangan tebal */ style?: 'dash' | 'solid' | 'dots' | 'double' | 'attack' }[];
+    /** gaya garis; 'attack' = panah serangan tebal */ style?: 'dash' | 'solid' | 'dots' | 'double' | 'attack';
+    /** hitungan perjalanan di ujung rute, mis. 40 + "Hari" → "Hari ke-1 … 40" */ days?: number; dayUnit?: string; /** false = tanpa tag jarak */ km?: boolean }[];
   markers?: { at: [number, number]; icon: string; label?: string; t?: number; size?: number }[];
   labels?: { at: [number, number]; text: string; t?: number; big?: boolean }[];
   /** kejadian di peta: perang, ledakan, tsunami, gempa, badai, kebakaran, radar, gunung meletus */
-  events?: { kind: 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano'; at: [number, number]; t?: number }[];
+  events?: { kind: 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano' | 'siege'; at: [number, number]; t?: number }[];
   /** kartu angka (maks. 2), mis. {"value":"150.000","label":"Pasukan"} */ info?: { value: string; label: string }[];
   /** layar dibagi dua: bandingkan dua negara (+ angka masing-masing) */ compare?: { a: string; b: string; stats?: (string | undefined)[] };
 }
 
 export interface Country { name: string; path: Path2D; bbox: [number, number, number, number]; /** kotak daratan utama (poligon terbesar) */ core?: [number, number, number, number]; }
-let countries: Country[] | null = null;
-export function getCountries(): Country[] {
-  if (countries) return countries;
-  const fc: any = feature(world as any, (world as any).objects.countries);
-  countries = [];
+function toCountries(fc: any): Country[] {
+  const out: Country[] = [];
   for (const f of fc.features) {
     if (!f.geometry || f.properties.name === 'Antarctica') continue;
     const polys: number[][][][] = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
@@ -53,9 +59,62 @@ export function getCountries(): Country[] {
       });
       p.closePath();
     }
-    countries.push({ name: f.properties.name, path: p, bbox: [x0, y0, x1, y1], core: best > 0 ? core : [x0, y0, x1, y1] });
+    out.push({ name: f.properties.name, path: p, bbox: [x0, y0, x1, y1], core: best > 0 ? core : [x0, y0, x1, y1] });
   }
-  return countries;
+  return out;
+}
+let countries: Country[] | null = null;
+export function getCountries(): Country[] {
+  return countries ??= toCountries(feature(world as any, (world as any).objects.countries));
+}
+// ---------- data rinci untuk zoom dekat: negara 50m + provinsi Indonesia 10m ----------
+let det: Country[] | null = null, provs: Country[] | null = null;
+export function getDetail(): Country[] { return det ??= toCountries(feature((detail as any).w, (detail as any).w.objects.c)); }
+export function getProvinces(): Country[] { return provs ??= toCountries(feature((detail as any).p, (detail as any).p.objects.p)); }
+/** zoom dekat (lebar pandangan < DETAIL_SPAN derajat) memakai data rinci */
+export const DETAIL_SPAN = 55;
+const pathCache = new Map<string, Path2D>();
+/** jalur negara; rinci = 50m (Indonesia = gabungan provinsi 10m) */
+export function countryPath(name: string, detailed: boolean): Path2D | undefined {
+  if (!detailed) return getCountries().find(c => c.name === name)?.path;
+  const k = 'd:' + name; if (pathCache.has(k)) return pathCache.get(k);
+  let p: Path2D | undefined;
+  if (name === 'Indonesia') { p = new Path2D(); for (const c of getProvinces()) p.addPath(c.path); }
+  else p = getDetail().find(c => c.name === name)?.path ?? getCountries().find(c => c.name === name)?.path;
+  if (p) pathCache.set(k, p); return p;
+}
+/** nama provinsi (Indonesia) & sebutan populer → nama Natural Earth; pulau besar = beberapa provinsi */
+const PROV_GROUP: Record<string, string[]> = {
+  'aceh': ['Aceh'], 'nanggroe aceh darussalam': ['Aceh'], 'sumatera utara': ['Sumatera Utara'], 'sumatra utara': ['Sumatera Utara'], 'sumut': ['Sumatera Utara'],
+  'sumatera barat': ['Sumatera Barat'], 'sumatra barat': ['Sumatera Barat'], 'sumbar': ['Sumatera Barat'], 'riau': ['Riau'], 'kepulauan riau': ['Kepulauan Riau'], 'kepri': ['Kepulauan Riau'],
+  'jambi': ['Jambi'], 'sumatera selatan': ['Sumatera Selatan'], 'sumatra selatan': ['Sumatera Selatan'], 'sumsel': ['Sumatera Selatan'], 'bengkulu': ['Bengkulu'], 'lampung': ['Lampung'],
+  'bangka belitung': ['Bangka-Belitung'], 'kepulauan bangka belitung': ['Bangka-Belitung'], 'babel': ['Bangka-Belitung'],
+  'banten': ['Banten'], 'dki jakarta': ['Jakarta Raya'], 'jakarta raya': ['Jakarta Raya'], 'jawa barat': ['Jawa Barat'], 'jabar': ['Jawa Barat'], 'jawa tengah': ['Jawa Tengah'], 'jateng': ['Jawa Tengah'],
+  'di yogyakarta': ['Yogyakarta'], 'diy': ['Yogyakarta'], 'daerah istimewa yogyakarta': ['Yogyakarta'], 'jawa timur': ['Jawa Timur'], 'jatim': ['Jawa Timur'],
+  'bali': ['Bali'], 'nusa tenggara barat': ['Nusa Tenggara Barat'], 'ntb': ['Nusa Tenggara Barat'], 'nusa tenggara timur': ['Nusa Tenggara Timur'], 'ntt': ['Nusa Tenggara Timur'],
+  'kalimantan barat': ['Kalimantan Barat'], 'kalbar': ['Kalimantan Barat'], 'kalimantan tengah': ['Kalimantan Tengah'], 'kalteng': ['Kalimantan Tengah'], 'kalimantan selatan': ['Kalimantan Selatan'], 'kalsel': ['Kalimantan Selatan'],
+  'kalimantan timur': ['Kalimantan Timur'], 'kaltim': ['Kalimantan Timur'], 'kalimantan utara': ['Kalimantan Timur'], 'kaltara': ['Kalimantan Timur'],
+  'sulawesi utara': ['Sulawesi Utara'], 'sulut': ['Sulawesi Utara'], 'gorontalo': ['Gorontalo'], 'sulawesi tengah': ['Sulawesi Tengah'], 'sulteng': ['Sulawesi Tengah'], 'sulawesi barat': ['Sulawesi Barat'], 'sulbar': ['Sulawesi Barat'],
+  'sulawesi selatan': ['Sulawesi Selatan'], 'sulsel': ['Sulawesi Selatan'], 'sulawesi tenggara': ['Sulawesi Tenggara'], 'sultra': ['Sulawesi Tenggara'],
+  'maluku utara': ['Maluku Utara'], 'malut': ['Maluku Utara'], 'papua barat': ['Papua Barat'], 'papua barat daya': ['Papua Barat'], 'papua tengah': ['Papua'], 'papua pegunungan': ['Papua'], 'papua selatan': ['Papua'],
+  // pulau / kepulauan besar (bagian Indonesia)
+  'jawa': ['Banten', 'Jakarta Raya', 'Jawa Barat', 'Jawa Tengah', 'Yogyakarta', 'Jawa Timur'], 'pulau jawa': ['Banten', 'Jakarta Raya', 'Jawa Barat', 'Jawa Tengah', 'Yogyakarta', 'Jawa Timur'],
+  'sumatera': ['Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Jambi', 'Sumatera Selatan', 'Bengkulu', 'Lampung'], 'sumatra': ['Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Jambi', 'Sumatera Selatan', 'Bengkulu', 'Lampung'],
+  'kalimantan': ['Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur'], 'sulawesi': ['Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara'],
+  'maluku': ['Maluku', 'Maluku Utara'], 'papua': ['Papua', 'Papua Barat'], 'irian': ['Papua', 'Papua Barat'], 'irian jaya': ['Papua', 'Papua Barat'], 'irian barat': ['Papua', 'Papua Barat'], 'nusa tenggara': ['Nusa Tenggara Barat', 'Nusa Tenggara Timur'],
+};
+export const PROV_NAMES = Object.keys(PROV_GROUP);
+/** nama provinsi/pulau → daftar provinsi */
+export function findProvince(name?: string): Country[] | undefined {
+  if (!name) return; const n = name.toLowerCase().replace(/^(provinsi|prov\.?)\s+/, '').trim(); const ps = getProvinces();
+  const g = PROV_GROUP[n] ?? (ps.some(p => p.name.toLowerCase() === n) ? [ps.find(p => p.name.toLowerCase() === n)!.name] : undefined); if (!g) return;
+  const out = g.map(x => ps.find(p => p.name === x)).filter(Boolean) as Country[]; return out.length ? out : undefined;
+}
+/** satu jalur gabungan untuk kelompok provinsi */
+export function provincePath(name: string): { path: Path2D; bbox: [number, number, number, number] } | undefined {
+  const k = 'p:' + name.toLowerCase(); const L = findProvince(name); if (!L) return;
+  let p = pathCache.get(k); if (!p) { p = new Path2D(); for (const c of L) p.addPath(c.path); pathCache.set(k, p); }
+  return { path: p, bbox: [Math.min(...L.map(c => c.bbox[0])), Math.min(...L.map(c => c.bbox[1])), Math.max(...L.map(c => c.bbox[2])), Math.max(...L.map(c => c.bbox[3]))] };
 }
 export const COUNTRY_NAMES = () => getCountries().map(c => c.name);
 
@@ -149,12 +208,19 @@ export function drawBaseMap(ctx: Ctx, z: number, view: [number, number, number, 
   for (let lon = -180; lon <= 180; lon += 10) { const x = (lon + 180) * U; if (x >= vx0 && x <= vx1) { ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); } }
   for (let lat = -80; lat <= 80; lat += 10) { const y = (90 - lat) * U; if (y >= vy0 && y <= vy1) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); } }
   ctx.stroke();
-  const vis = (imaginary ? getIslands() : getCountries()).filter(c => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1);
+  const inV = (c: Country) => c.bbox[2] >= vx0 && c.bbox[0] <= vx1 && c.bbox[3] >= vy0 && c.bbox[1] <= vy1;
+  const detailed = !imaginary && (vx1 - vx0) / U < DETAIL_SPAN;
+  let vis = (imaginary ? getIslands() : detailed ? getDetail() : getCountries()).filter(inV);
+  const pv = detailed ? getProvinces().filter(inV) : [];
+  if (pv.length) vis = [...vis.filter(c => c.name !== 'Indonesia'), ...pv];
   ctx.lineJoin = 'round';
   ctx.strokeStyle = MAPC.coast; ctx.lineWidth = 16 / z; for (const c of vis) ctx.stroke(c.path); // garis pantai bercahaya
   ctx.strokeStyle = MAPC.sea2; ctx.lineWidth = 30 / z; ctx.globalAlpha *= .35; for (const c of vis) ctx.stroke(c.path); ctx.globalAlpha /= .35;
   ctx.fillStyle = MAPC.land; for (const c of vis) ctx.fill(c.path);
-  ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 1.6 / z; for (const c of vis) ctx.stroke(c.path);
+  ctx.strokeStyle = MAPC.ink2; ctx.lineWidth = 1.6 / z; for (const c of vis) if (!pv.includes(c)) ctx.stroke(c.path);
+  if (pv.length) { // batas provinsi: garis tipis putus-putus, pantai tetap garis penuh
+    ctx.save(); ctx.globalAlpha *= .55; ctx.lineWidth = 1.2 / z; ctx.setLineDash([7 / z, 5 / z]); for (const c of pv) ctx.stroke(c.path); ctx.restore();
+  }
   if (imaginary) drawIslandDecor(ctx, z);
 }
 

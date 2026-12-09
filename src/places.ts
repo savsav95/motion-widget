@@ -4,7 +4,7 @@
  * Nama bertanda '!' tidak dicari otomatis di naskah karena juga kata umum (mis. "malang", "medan", "padang", "lima"),
  * tetapi tetap bisa dipakai lewat "focus".
  */
-import { COUNTRY_ALIAS, getCountries, findCountry, U } from './map';
+import { COUNTRY_ALIAS, getCountries, findCountry, U, PROV_NAMES, provincePath } from './map';
 type P = [number, number, number];
 const RAW: Record<string, P> = {
   // ---------- Indonesia: kota ----------
@@ -102,9 +102,12 @@ function countryNames(): string[] {
 /** negara kepulauan / berwilayah terpisah: pandangan khusus */
 const COUNTRY_VIEW: Record<string, P> = { 'Indonesia': [118, -2.5, 48], 'Malaysia': [109, 3.5, 22], 'Philippines': [122, 12, 20], 'Japan': [137, 37, 22], 'United States of America': [-98, 39, 60],
   'Russia': [95, 62, 120], 'New Zealand': [172, -41, 22], 'Papua New Guinea': [147, -6.5, 18], 'Chile': [-71, -35, 40], 'Norway': [14, 64, 30], 'Canada': [-96, 58, 70] };
-export interface Resolved { name: string; center: [number, number]; span: number; country?: string; area: boolean; }
+export interface Resolved { name: string; center: [number, number]; span: number; country?: string; /** provinsi / pulau Indonesia (disorot bentuknya) */ prov?: string; area: boolean; }
 /** nama → titik & lebar pandangan. aspect = lebar/tinggi layar */
 export function resolvePlace(name: string, aspect: number): Resolved | undefined {
+  const pr = PROV_NAMES.includes(norm(name)) ? provincePath(norm(name)) : undefined;
+  if (pr) { const b = pr.bbox; const w = (b[2] - b[0]) / U, h = (b[3] - b[1]) / U; const pt = findPlace(name);
+    return { name: norm(name), center: pt && pt.span >= 10 ? pt.center : [(b[0] + b[2]) / 2 / U - 180, 90 - (b[1] + b[3]) / 2 / U], span: Math.min(50, Math.max(4.5, Math.max(w, h * aspect) * 1.45)), prov: norm(name), area: true }; }
   const p = findPlace(name);
   if (p) return { name: p.name, center: p.center, span: p.span, area: p.span >= 25 };
   const n = norm(name); if (n.length < 3) return;
@@ -114,4 +117,7 @@ export function resolvePlace(name: string, aspect: number): Resolved | undefined
   return { name: n, center: [(b[0] + b[2]) / 2 / U - 180, 90 - (b[1] + b[3]) / 2 / U], span: Math.min(120, Math.max(6, Math.max(w, h * aspect) * 1.5)), country: c.name, area: true };
 }
 /** cari tempat & negara di kalimat */
-export function scanAll(text: string) { try { return scanPlaces(text, countryNames()); } catch { return scanPlaces(text); } }
+export function scanAll(text: string) { try { return scanPlaces(text, [...countryNames(), ...PROV_NAMES.filter(n => !TABLE.has(n))]); } catch { return scanPlaces(text); } }
+
+/** titik kota (untuk lampu kota di sisi malam) */
+export function cityPoints(): [number, number][] { return [...TABLE.values()].filter(p => p.span <= 14).map(p => p.center); }

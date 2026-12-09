@@ -6,7 +6,7 @@
 import { feature } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
 import { Ctx } from './core';
-import { MAPC, HL_COLORS, U, proj, smoothPath, findCountry, getCountries } from './map';
+import { MAPC, HL_COLORS, U, proj, smoothPath, findCountry, getCountries, getDetail, getProvinces } from './map';
 
 // ===================================================================== tema
 export type MapTheme = 'vintage' | 'tactical' | 'modern';
@@ -120,7 +120,12 @@ export function globeBackdrop(ctx: Ctx, W: number, H: number, t: number) {
 
 // ===================================================================== label & pin (ruang layar)
 export function labelS(ctx: Ctx, text: string, X: number, Y: number, s: number, big: boolean, k: number, W: number) {
-  if (k <= 0) return; const size = (big ? 62 : 42) * s; const tx = text.toUpperCase();
+  if (k <= 0) return; const size = (big ? 62 : 42) * s; const [main, sub] = text.split('|'); const tx = main.toUpperCase();
+  if (sub) { // baris kedua kecil, mis. "(kini Jakarta)"
+    ctx.save(); ctx.globalAlpha *= Math.min(1, k) * .9; ctx.font = `italic 700 ${size * .62}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const sy = Y + size * .82;
+    const w2 = ctx.measureText(sub).width; const X2 = Math.min(Math.max(X, w2 / 2 + 30), W - w2 / 2 - 30);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 7 * s; ctx.strokeStyle = MT.theme === 'vintage' ? MT.labelBg : 'rgba(0,0,0,.55)'; ctx.strokeText(sub, X2, sy); ctx.fillStyle = MT.theme === 'vintage' ? MAPC.ink : '#FFFFFF'; ctx.fillText(sub, X2, sy); ctx.restore();
+  }
   ctx.save(); ctx.globalAlpha *= Math.min(1, k); ctx.font = `700 ${size}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   let w = ctx.measureText(tx).width; const pad = 30; if (w > W - pad * 2) { const f = (W - pad * 2) / w; ctx.font = `700 ${size * f}px ${MT.font}`; w *= f; }
   X = Math.min(Math.max(X, w / 2 + pad), W - w / 2 - pad); const y = Y + (1 - Math.min(1, k)) * 14 * s;
@@ -174,19 +179,37 @@ export function attackArrow(ctx: Ctx, pts: [number, number][], kk: number, col: 
 }
 
 // ===================================================================== wilayah kerajaan (perkiraan kasar, untuk animasi meluas)
-export const EMPIRES: Record<string, { name: string; region: [number, number][] }> = {
+export interface Empire { name: string; region?: [number, number][]; /** kerajaan kolonial: daftar negara jajahan (meluas satu per satu dari benih) */ countries?: string[]; seed?: [number, number] }
+export const EMPIRES: Record<string, Empire> = {
   majapahit: { name: 'Majapahit', region: [[95, 5.5], [100, 6.5], [104, 2], [109, 2], [114, 7], [119, 6], [125, 2], [131, -1], [134, -4], [131, -8.5], [124, -10.5], [116, -9.2], [106, -7.6], [101, -4], [95, 2]] },
   sriwijaya: { name: 'Sriwijaya', region: [[95.5, 5.5], [99, 7.5], [101, 13], [104, 9], [104.5, 1.5], [107, -3], [107, -7], [104, -6], [101, -3.5], [97, 0.5]] },
   mongol: { name: 'Kekaisaran Mongol', region: [[28, 50], [40, 56], [60, 58], [90, 56], [110, 54], [130, 50], [130, 40], [122, 30], [118, 22], [105, 22], [95, 28], [80, 32], [68, 30], [58, 26], [48, 30], [40, 36], [36, 40], [30, 46]] },
   romawi: { name: 'Kekaisaran Romawi', region: [[-9, 43], [-5, 50], [0, 55], [2, 51], [7, 50], [15, 48], [22, 46], [30, 46], [40, 42], [44, 38], [40, 32], [35, 29], [32, 24], [25, 31], [15, 32], [10, 35], [0, 35], [-8, 34], [-10, 37]] },
   utsmani: { name: 'Kesultanan Utsmani', region: [[14, 45], [22, 48], [30, 47], [37, 45], [42, 42], [47, 38], [48, 30], [44, 23], [42, 14], [38, 18], [33, 28], [27, 31], [20, 31], [11, 32], [8, 36], [12, 38], [18, 40]] },
   mataram: { name: 'Mataram', region: [[106.5, -6], [109, -6.6], [112, -6.6], [114.5, -7.6], [114.4, -8.6], [111, -8.3], [108, -7.9], [106, -7.3]] },
+  demak: { name: 'Kesultanan Demak', region: [[105.8, -5.8], [108.5, -6.2], [111, -6.3], [113.5, -6.8], [114.6, -7.8], [113, -8.3], [110.5, -8], [108, -7.5], [106, -6.8], [104.5, -5.5], [105, -4.5], [106.3, -2.5], [107, -3.2]] },
+  pasai: { name: 'Samudera Pasai', region: [[96.3, 5.4], [97.6, 5.3], [98.4, 4.4], [97.8, 3.5], [96.8, 4.2], [95.8, 4.6]] },
+  aceh: { name: 'Kesultanan Aceh', region: [[95, 5.8], [97.5, 5.3], [99.5, 3.8], [101.5, 2.2], [103.3, 1.4], [104, 2.4], [102.8, 4.5], [100.4, 6.5], [99.6, 4.6], [98.4, 3], [96.5, 3.4], [95, 4.8]] },
+  gowa: { name: 'Kesultanan Gowa', region: [[118.8, -2.8], [120.5, -2.6], [121.6, -4], [123.5, -5.5], [123, -6.5], [120.6, -6.2], [119.3, -5.6], [118.6, -4.2]] },
+  ternate: { name: 'Kesultanan Ternate', region: [[124.5, 1.8], [126.5, 2.4], [128.5, 2.2], [129, 0], [128.5, -2.5], [127, -3.8], [125, -2.5], [124, -1], [123.3, .5]] },
+  voc: { name: 'VOC / Hindia Belanda', countries: ['Indonesia', 'Sri Lanka', 'South Africa', 'Malaysia'], seed: [5, 52.2] },
+  inggris: { name: 'Kerajaan Britania Raya', countries: ['United Kingdom', 'Ireland', 'Canada', 'India', 'Pakistan', 'Bangladesh', 'Myanmar', 'Sri Lanka', 'Malaysia', 'Australia', 'New Zealand', 'South Africa', 'Egypt', 'Sudan', 'Kenya', 'Uganda', 'Tanzania', 'Nigeria', 'Ghana', 'Zimbabwe', 'Zambia', 'Iraq', 'Jordan', 'Israel'], seed: [-1, 52] },
+  spanyol: { name: 'Kekaisaran Spanyol', countries: ['Spain', 'Mexico', 'Guatemala', 'Honduras', 'Nicaragua', 'Cuba', 'Venezuela', 'Colombia', 'Ecuador', 'Peru', 'Bolivia', 'Chile', 'Argentina', 'Paraguay', 'Uruguay', 'Philippines'], seed: [-3.7, 40.4] },
+  portugis: { name: 'Kekaisaran Portugis', countries: ['Portugal', 'Brazil', 'Angola', 'Mozambique', 'Guinea-Bissau', 'Timor-Leste'], seed: [-9.1, 38.7] },
+  prancis: { name: 'Kolonial Prancis', countries: ['France', 'Algeria', 'Morocco', 'Tunisia', 'Mauritania', 'Senegal', 'Mali', 'Niger', 'Chad', 'Guinea', "Côte d'Ivoire", 'Burkina Faso', 'Central African Rep.', 'Congo', 'Gabon', 'Cameroon', 'Madagascar', 'Vietnam', 'Laos', 'Cambodia'], seed: [2.35, 48.85] },
 };
-export const EMPIRE_RE = /\b(majapahit|sriwijaya|mongol|romawi|roma kuno|utsmani|ottoman|turki usmani|mataram)\b/i;
-export function empireKey(text: string): string | undefined { const m = EMPIRE_RE.exec(text); if (!m) return; const s = m[1].toLowerCase(); return s === 'roma kuno' ? 'romawi' : /ottoman|usmani/.test(s) ? 'utsmani' : s; }
-let landPath: Path2D | null = null;
+export const EMPIRE_RE = /\b(majapahit|sriwijaya|mongol|romawi|roma kuno|utsmani|ottoman|turki usmani|mataram|demak|samudera pasai|samudra pasai|kesultanan aceh|gowa|ternate|voc|hindia belanda|kolonial belanda|penjajahan belanda|penjajah belanda|britania raya|imperium britania|kekaisaran inggris|kolonial inggris|penjajahan inggris|jajahan inggris|kekaisaran spanyol|kolonial spanyol|penjajahan spanyol|jajahan spanyol|kekaisaran portugis|kolonial portugis|penjajahan portugis|jajahan portugis|kolonial prancis|penjajahan prancis|jajahan prancis)\b/i;
+export function empireKey(text: string): string | undefined {
+  const m = EMPIRE_RE.exec(text); if (!m) return; const s = m[1].toLowerCase();
+  if (s === 'roma kuno') return 'romawi'; if (/ottoman|usmani/.test(s)) return 'utsmani'; if (/pasai/.test(s)) return 'pasai'; if (/aceh/.test(s)) return 'aceh';
+  if (/voc|belanda/.test(s)) return 'voc'; if (/inggris|britania/.test(s)) return 'inggris'; if (/spanyol/.test(s)) return 'spanyol'; if (/portugis/.test(s)) return 'portugis'; if (/prancis/.test(s)) return 'prancis';
+  return s;
+}
+let landPath: Path2D | null = null, landPathD: Path2D | null = null;
 /** seluruh daratan (untuk memotong wilayah kerajaan agar hanya di darat) */
-export function landClip(): Path2D { if (landPath) return landPath; const p = new Path2D(); for (const c of getCountries()) p.addPath(c.path); return landPath = p; }
+export function landClip(detailed = false): Path2D {
+  if (detailed) { if (landPathD) return landPathD; const p = new Path2D(); for (const c of getDetail()) if (c.name !== 'Indonesia') p.addPath(c.path); for (const c of getProvinces()) p.addPath(c.path); return landPathD = p; }
+  if (landPath) return landPath; const p = new Path2D(); for (const c of getCountries()) p.addPath(c.path); return landPath = p; }
 /** lingkaran bergerigi yang membesar dari titik benih (ruang dunia) */
 export function growPath(seed: [number, number], r: number, t: number): Path2D {
   const p = new Path2D(); const N = 48;
@@ -195,14 +218,15 @@ export function growPath(seed: [number, number], r: number, t: number): Path2D {
 }
 
 // ===================================================================== efek kejadian
-export type MapEventKind = 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano';
-export const MAP_EVENTS: MapEventKind[] = ['battle', 'explosion', 'tsunami', 'quake', 'storm', 'fire', 'radar', 'volcano'];
+export type MapEventKind = 'battle' | 'explosion' | 'tsunami' | 'quake' | 'storm' | 'fire' | 'radar' | 'volcano' | 'siege';
+export const MAP_EVENTS: MapEventKind[] = ['battle', 'explosion', 'tsunami', 'quake', 'storm', 'fire', 'radar', 'volcano', 'siege'];
 export const EVENT_RULES: [RegExp, MapEventKind][] = [
   [/(tsunami)/i, 'tsunami'], [/(gempa|lindu)/i, 'quake'], [/(meletus|letusan|erupsi|gunung berapi|lahar)/i, 'volcano'],
   [/(badai|topan|siklon|angin puting|hurikan|taifun)/i, 'storm'], [/(hilang dari radar|lenyap dari radar|sinyal hilang|kontak terputus|radar)/i, 'radar'],
   [/(\bbom\b|ledakan|meledak|nuklir|dibom|pengeboman|rudal|misil|serangan udara)/i, 'explosion'],
   [/(kebakaran|terbakar|membakar|dibakar|api melalap|hangus)/i, 'fire'],
-  [/(pertempuran|bertempur|perang|berperang|menggempur|bentrok|pengepungan|dikepung|menyerang|menyerbu|pertarungan)/i, 'battle'],
+  [/(mengepung|dikepung|pengepungan|terkepung)/i, 'siege'],
+  [/(pertempuran|bertempur|perang|berperang|menggempur|bentrok|menyerang|menyerbu|pertarungan)/i, 'battle'],
 ];
 /** bagian efek yang menempel di permukaan peta (ruang dunia; ikut miring) */
 export function eventGround(ctx: Ctx, kind: MapEventKind, x: number, y: number, z: number, age: number, k: number) {
@@ -271,14 +295,14 @@ export function drawDecor(ctx: Ctx, z: number, view: [number, number, number, nu
   // sungai
   ctx.strokeStyle = MT.river; ctx.lineWidth = Math.max(3 / z, 2.2 * U / 10);
   for (const r of RIVERS) { const P = smoothPath(r.map(q => proj(q[0], q[1])), 40); if (!P.some(p => inV(p[0], p[1], 0))) continue; ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
-  // deret gunung (ukuran tetap di layar)
+  // deret gunung (ukuran tetap di layar); pandangan sangat jauh: tanpa gunung agar tidak ramai
   const ms = 26 / z; ctx.strokeStyle = MT.mount; ctx.lineWidth = 2.6 / z;
-  for (const [lo, la, len] of MOUNTAINS) { const n = Math.max(2, Math.min(7, Math.round(len * z * U / 120))); for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) - .5 : 0; const [x, y] = proj(lo + u * len * .8, la + Math.sin(i * 1.7) * len * .08); if (!inV(x, y, ms * 2)) continue; const h = ms * (1 + .35 * Math.sin(i * 2.9));
+  if (span < 110) for (const [lo, la, len] of MOUNTAINS) { const n = Math.max(2, Math.min(7, Math.round(len * z * U / 120))); for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) - .5 : 0; const [x, y] = proj(lo + u * len * .8, la + Math.sin(i * 1.7) * len * .08); if (!inV(x, y, ms * 2)) continue; const h = ms * (1 + .35 * Math.sin(i * 2.9));
     ctx.fillStyle = MAPC.land2; ctx.beginPath(); ctx.moveTo(x - h, y + h * .4); ctx.lineTo(x, y - h); ctx.lineTo(x + h, y + h * .4); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = MT.theme === 'tactical' ? '#9FF3D6' : '#FFFFFF'; ctx.globalAlpha = .75; ctx.beginPath(); ctx.moveTo(x - h * .3, y - h * .55); ctx.lineTo(x, y - h); ctx.lineTo(x + h * .3, y - h * .55); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; } }
   // nama laut (huruf miring)
   if (span > 14) { ctx.font = `italic 600 ${34 / z}px ${MT.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MT.theme === 'tactical' ? 'rgba(159,243,214,.45)' : MT.theme === 'modern' ? 'rgba(30,80,120,.55)' : 'rgba(94,66,36,.5)';
-    const sp = 6 / z; for (const [lo, la, nm] of SEAS) { const [x, y] = proj(lo, la); if (!inV(x, y, 0)) continue; const tx = nm.toUpperCase().split('').join(String.fromCharCode(8202)); ctx.fillText(tx, x, y); void sp; } }
+    const sp = 6 / z; for (const [lo, la, nm] of SEAS) { const [x, y] = proj(lo, la); if (!inV(x, y, 0)) continue; if (span > 90 && !/^Samudra/.test(nm)) continue; const tx = nm.toUpperCase().split('').join(String.fromCharCode(8202)); ctx.fillText(tx, x, y); void sp; } }
   ctx.restore();
 }
 

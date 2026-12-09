@@ -1,0 +1,140 @@
+{
+ "orientation": "vertical",
+ "duration": 48.5,
+ "style": "map",
+ "showSubtitles": true,
+ "subtitles": [
+  {
+   "start": 0.1,
+   "end": 4.4,
+   "text": "Pada tahun 1800, Jakarta adalah pusat kekuasaan Belanda di Nusantara."
+  },
+  {
+   "start": 4.6,
+   "end": 8.9,
+   "text": "Pasukan Diponegoro bertempur di Jawa Tengah dan Yogyakarta."
+  },
+  {
+   "start": 9.1,
+   "end": 13.9,
+   "text": "VOC menguasai jalur rempah dari Maluku ke Belanda selama 200 tahun."
+  },
+  {
+   "start": 14.1,
+   "end": 19.4,
+   "text": "Pada malam hari, armada Belanda berlayar dari Batavia menuju Makassar selama 40 hari."
+  },
+  {
+   "start": 19.6,
+   "end": 23.4,
+   "text": "Benteng Makassar dikepung pasukan Belanda."
+  },
+  {
+   "start": 23.6,
+   "end": 28.4,
+   "text": "Pasukan Jerman menyerang dari dua arah dan terus maju ke Polandia."
+  },
+  {
+   "start": 28.6,
+   "end": 32.9,
+   "text": "Musim hujan melanda Kalimantan, banjir di mana-mana."
+  },
+  {
+   "start": 33.1,
+   "end": 38.9,
+   "text": "Utang Jepang 260 persen, Yunani 180 persen, Italia 140 persen, dan Amerika Serikat 120 persen."
+  },
+  {
+   "start": 39.1,
+   "end": 43.4,
+   "text": "Wabah itu menyebar dari China ke seluruh dunia."
+  },
+  {
+   "start": 43.6,
+   "end": 48.4,
+   "text": "Lalu, apakah Belanda atau VOC yang sebenarnya menjajah Indonesia?"
+  }
+ ],
+ "scenes": [
+  {
+   "start": 0,
+   "end": 4.5,
+   "text": "Pada tahun 1800, Jakarta adalah pusat kekuasaan Belanda di Nusantara.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 4.5,
+   "end": 9.0,
+   "text": "Pasukan Diponegoro bertempur di Jawa Tengah dan Yogyakarta.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 9.0,
+   "end": 14.0,
+   "text": "VOC menguasai jalur rempah dari Maluku ke Belanda selama 200 tahun.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 14.0,
+   "end": 19.5,
+   "text": "Pada malam hari, armada Belanda berlayar dari Batavia menuju Makassar selama 40 hari.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 19.5,
+   "end": 23.5,
+   "text": "Benteng Makassar dikepung pasukan Belanda.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 23.5,
+   "end": 28.5,
+   "text": "Pasukan Jerman menyerang dari dua arah dan terus maju ke Polandia.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 28.5,
+   "end": 33.0,
+   "text": "Musim hujan melanda Kalimantan, banjir di mana-mana.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 33.0,
+   "end": 39.0,
+   "text": "Utang Jepang 260 persen, Yunani 180 persen, Italia 140 persen, dan Amerika Serikat 120 persen.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 39.0,
+   "end": 43.5,
+   "text": "Wabah itu menyebar dari China ke seluruh dunia.",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  },
+  {
+   "start": 43.5,
+   "end": 48.5,
+   "text": "Lalu, apakah Belanda atau VOC yang sebenarnya menjajah Indonesia?",
+   "bg": "plain",
+   "actors": [],
+   "map": {}
+  }
+ ]
+}
