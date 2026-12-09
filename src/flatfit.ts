@@ -23,6 +23,8 @@ const PLACE: [RegExp, BgName][] = [
   [/(\bdapur\b|memasak|\bmasak\b|menggoreng|membuat kopi|bikin kopi|menyeduh|\bkulkas\b|cuci piring|mencuci piring)/i, 'kitchen'],
   [/(kamar tidur|\bkamar\b|begadang|\btidur\b|tertidur|\bkasur\b|mengantuk|ngantuk|insomnia|bangun pagi|terbangun|ranjang)/i, 'bedroom'],
   [/(ruang tamu|\bsofa\b|nonton tv|menonton tv|televisi|ruang keluarga)/i, 'livingroom'],
+  [/(panggilan darurat|\bradar\b|menara kontrol|pengatur lalu lintas udara|kontak (radio )?(terputus|hilang)|sinyal (terakhir|hilang)|transponder|ruang kendali|ruang kontrol)/i, 'control-room'],
+  [/(bandara|terminal keberangkatan|\bpenumpang\b|check-in|\bboarding\b|ruang tunggu)/i, 'airport'],
   [/(\bkantor\b|\brapat\b|meeting|atasan|\bbos\b|rekan kerja|ruang kerja kantor)/i, 'office'],
   [/(\bbank\b|\batm\b|teller)/i, 'bank'],
   [/(\bpasar\b|pedagang pasar|lapak)/i, 'market'],
@@ -39,8 +41,8 @@ const PLACE: [RegExp, BgName][] = [
   [/(\bdesa\b|\bkampung\b)/i, 'village'],
 ];
 /** latar sehari-hari yang boleh diganti mengikuti kalimat (latar dramatis seperti laut/angkasa dibiarkan) */
-const EVERYDAY = new Set<string>(['plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom', 'warung', 'kos', 'sekolah', 'gang', 'city-day', 'masjid', 'village', 'sawah', 'pangkalan-ojek']);
-export const INDOOR = new Set<string>(['kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'hospital', 'classroom', 'kos', 'dark-room', 'haunted-house']);
+const EVERYDAY = new Set<string>(['airport', 'control-room', 'plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom', 'warung', 'kos', 'sekolah', 'gang', 'city-day', 'masjid', 'village', 'sawah', 'pangkalan-ojek']);
+export const INDOOR = new Set<string>(['airport', 'control-room', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'hospital', 'classroom', 'kos', 'dark-room', 'haunted-house']);
 const HOME_ROOMS = new Set<string>(['kitchen', 'livingroom', 'bedroom', 'kos']);
 export const HOME_RE = /(dari rumah|di rumah|dalam rumah|di dalam rumah|\bwfh\b|rumahnya sendiri|seisi rumah|rumah berantakan|rumah (jadi |menjadi )?(kotor|bersih|rapi|sepi|ramai))/i;
 
@@ -106,6 +108,9 @@ const TOPIC: { props: string[]; re: RegExp }[] = [
 ];
 /** kata di kalimat → benda (untuk mengisi adegan / mengganti benda yang salah) */
 const NOUNS: [RegExp, string][] = [
+  [/(serpihan|puing|bangkai|reruntuhan|terdampar)/i, 'debris'], [/(kapal selam|bawah laut|dasar laut|kedalaman laut)/i, 'submarine'], [/satelit/i, 'satellite'], [/(\bradar\b|sinyal|transponder|kontak radio)/i, 'radar'],
+  [/((pencarian|mencari|tim sar|evakuasi)[^.]*(laut|samudra|perairan)|(laut|samudra|perairan)[^.]*(pencarian|mencari))/i, 'search-ship'], [/(wawancara|konferensi pers|pernyataan resmi|juru bicara)/i, 'microphone'],
+  [/(berita|wartawan|\bmedia\b|dilaporkan|kabar)/i, 'newspaper'], [/(teropong|mengamati|mengintai)/i, 'binoculars'], [/(pelampung|tenggelam|penyelamatan)/i, 'life-buoy'], [/(bandara|menara kontrol)/i, 'control-tower'],
   [/(kopi|teh|minum|secangkir)/i, 'cup'], [/(laptop|komputer|mengetik)/i, 'laptop'], [/(\bhp\b|ponsel|handphone|telepon|pesan|chat)/i, 'phone'], [/(buku|membaca|belajar)/i, 'book'],
   [/(\bjam\b|waktu|terlambat|menit)/i, 'clock'], [/(kalender|tanggal|tahun|dekade|bulan)/i, 'calendar'], [/(\bide\b|gagasan|solusi|rahasia|tips|cara)/i, 'bulb'], [/(cari|mencari|pencarian|selidik|teori|menyelidiki)/i, 'magnifier'],
   [/(bajak|pembajakan|bahaya|darurat|waspada|ancaman|peringatan)/i, 'warning'], [/(pesawat|terbang|penerbangan)/i, 'plane'], [/(kapal|laut|samudra|pelayaran)/i, 'ship'], [/(rumah sakit|obat|sakit)/i, 'pills'],
@@ -133,11 +138,11 @@ function freeTop(sc: Scene): SlotName {
   return pref.find(s => !taken.has(s)) ?? 'top';
 }
 function numberProp(tx: string): string | undefined {
-  if (!/\d|persen|setengah|separuh|dua kali|lipat/i.test(tx)) return;
+  if (!/\d|persen|setengah|separuh|dua kali|lipat|dekade|abad|bertahun|berbulan/i.test(tx)) return;
   if (/(\d+\s*(%|persen)|persen)/i.test(tx)) return /(naik|meningkat|bertambah|tumbuh|melonjak|lebih banyak)/i.test(tx) ? 'chart-up' : /(turun|anjlok|berkurang|merosot|menyusut|hilang)/i.test(tx) ? 'chart-down' : 'percent';
   if (/(\brp\b|rupiah|juta|ribu|miliar|triliun|dolar|gaji|uang|harga|biaya)/i.test(tx)) return 'money-stack';
   if (/\d+\s*(jam|menit|detik)/i.test(tx)) return 'clock';
-  if (/(\d+\s*(hari|minggu|bulan|tahun|dekade|abad))|tahun \d{3,4}|\b(19|20)\d\d\b/i.test(tx)) return 'calendar';
+  if (/(\d+\s*(hari|minggu|bulan|tahun|dekade|abad))|tahun \d{3,4}|\b(19|20)\d\d\b|dekade|abad|bertahun|berbulan/i.test(tx)) return 'calendar';
   return;
 }
 
@@ -184,7 +189,23 @@ export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
       if (rest.length) sc.actors = rest;
       for (const a of sc.actors) if (a.kind === 'prop' && BUBBLE.has(canon(a)) && a.inside && HAPPY_PROP.has(matchProp(a.inside) ?? a.inside)) a.inside = 'question';
     }
+    // ---- B2. dua tokoh saling berinteraksi (saling menghadap, yang diajak bicara bereaksi) ----
+    const ps = persons(sc).filter(p => !['baby', 'toddler', 'ghost'].includes(p.character ?? '') && (p.shot ?? 'full') === 'full');
+    const lis = L && ps.find(p => p !== L && !p.chore && !p.carry);
+    if (L && lis && !sc.stage && !sc.set) {
+      const col = (x: string) => x.includes('left') ? 0 : x.includes('right') ? 2 : 1; const lc = col(L.slot), mc = col(lis.slot);
+      if (lc !== mc) { if (!L.chore) L.flip = lc > mc; lis.flip = mc > lc; delete L.gaze; delete lis.gaze; }
+      const at = (d: number) => +Math.min(sc.end - .5, t0 + d).toFixed(2);
+      const talk = /(berkata|bilang|bertanya|menjelaskan|menegur|memarahi|mengomel|mengobrol|ngobrol|bercerita|menasihati|membentak|berbicara|mengatakan|meminta|menyuruh|memberi tahu|curhat|berdebat|bertengkar)/i.test(tx);
+      if (talk && L.expr !== 'angry' && !L.chore && (!L.expr || L.expr === 'neutral')) L.expr = 'talk';
+      if (L.expr === 'angry' || /(marah|memarahi|membentak|mengomel|kesal|menegur)/i.test(tx)) { lis.expr = 'worry'; lis.events = [{ t: at(.9), pose: 'scratch' }, { t: at(2.4), pose: 'sad' }]; }
+      else if (L.expr === 'sad' || /(menangis|sedih|kehilangan)/i.test(tx)) { lis.expr = 'worry'; lis.events = [{ t: at(1), pose: 'present' }]; }
+      else if (Q_RE.test(tx)) { lis.expr = 'think'; lis.events = [{ t: at(1.6), pose: 'shrug' }]; }
+      else if (POS_RE.test(tx) && !darkPlan) { lis.expr = 'happy'; lis.events = (lis.events ?? []).length ? lis.events : [{ t: at(1.2), pose: 'clap' }]; }
+      else if (talk) { lis.expr = 'neutral'; lis.events = [{ t: at(1.4), pose: 'hips' }]; }
+    }
     // ---- D. benda cocok kalimat ----
+    if (sc.bg === 'underwater' || sc.bg === 'ocean') for (const a of sc.actors) if (a.kind === 'prop' && (canon(a) === 'plane' || canon(a) === 'plane-top') && (sc.bg === 'underwater' || /(jatuh|tenggelam|hilang|serpihan|puing)/i.test(tx))) a.name = 'debris';
     const bad = sc.actors.filter(a => a.kind === 'prop' && !BUBBLE.has(canon(a)) && !relevant(canon(a), tx));
     for (const b of bad) { const np = nounProp(tx, sc); if (np) { b.name = np; b.alive = b.alive ?? true; } else if (sc.actors.length > 1) sc.actors.splice(sc.actors.indexOf(b), 1); }
     for (const a of sc.actors) if (a.kind === 'prop' && BUBBLE.has(canon(a)) && a.inside) {
@@ -204,6 +225,28 @@ export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
       const prevL = i > 0 ? leadOf(S[i - 1]) : undefined;
       if (prevL && EVERYDAY.has(sc.bg) && !prevL.chore) sc.actors.unshift({ ...prevL, events: [], pose: 'idle', anim: 'none', enterAt: undefined, exitAt: undefined, exit: undefined, emote: undefined, emoteAt: undefined, holds: undefined });
       else { const np = nounProp(tx, sc) ?? 'question'; sc.actors.push({ kind: 'prop', name: np, slot: 'center', size: 1, anim: 'pop', alive: true, enterAt: sc.start + .3 }); }
+    }
+    // adegan sepi (hanya satu benda di latar polos/sehari-hari) → tokoh cerita ikut bereaksi
+    if (flat && !persons(sc).length && !sc.stage && !sc.crowd && (EVERYDAY.has(sc.bg)) && sc.actors.filter(a => a.kind === 'prop' && !BUBBLE.has(canon(a))).length <= 1) {
+      const cast = S.map(leadOf).find(Boolean);
+      if (cast) { const pr = sc.actors.find(a => a.kind === 'prop'); const side: SlotName = pr && /right/.test(pr.slot) ? 'left' : pr && /left/.test(pr.slot) ? 'right' : 'left';
+        if (pr && (pr.slot === 'center' || pr.slot === 'mid')) pr.slot = side === 'left' ? 'mid-right' : 'mid-left';
+        const neg2 = NEG_RE.test(tx) || darkPlan;
+        sc.actors.unshift({ kind: 'person', character: cast.character, look: cast.look, who: (cast as any).who, slot: side, shot: 'full', pose: Q_RE.test(tx) ? 'think' : neg2 ? 'sad' : 'idle', expr: Q_RE.test(tx) ? 'think' : neg2 ? 'worry' : 'neutral', flip: side === 'right', anim: 'none' } as Actor); }
+    }
+    // ---- waktu & cuaca (flat): malam/senja/hujan terlihat ----
+    if (flat) {
+      const night = /(malam|larut|dini hari|begadang|gelap gulita|tengah malam)/i.test(tx) && !/(semalam suntuk tidak|tadi malam)/i.test(tx), dusk = /(\bsore\b|senja|petang|magrib|maghrib|matahari terbenam)/i.test(tx);
+      const NIGHT_BG: Partial<Record<string, BgName>> = { 'city-day': 'city-night', gang: 'gang-night', forest: 'forest-night', 'sky-day': 'sky-night' };
+      if (night && !sc.set) { if (NIGHT_BG[sc.bg]) sc.bg = NIGHT_BG[sc.bg]!; else if (EVERYDAY.has(sc.bg) || sc.bg === 'plain') sc.tod = 'night'; }
+      else if (dusk && !sc.set && (EVERYDAY.has(sc.bg) || sc.bg === 'beach')) sc.tod = 'dusk';
+      if (/(hujan|gerimis|badai|banjir)/i.test(tx) && !/hujan (uang|pujian|kritik|hadiah)/i.test(tx)) { sc.rain = INDOOR.has(sc.bg) ? 'in' : 'out';
+        for (let tt = sc.start + .2; tt < sc.end - .5; tt += 3) plan.sfx!.push({ t: +tt.toFixed(2), name: 'ocean' as any, gain: .3 }); }
+    }
+    // perabot latar tidak dobel dengan perabot kegiatan
+    if (flat && L?.chore) {
+      if (sc.bg === 'kitchen' && /^(cook|dishes|washer|eat|feed)$/.test(L.chore)) sc.bare = true;
+      if ((sc.bg === 'bedroom' || sc.bg === 'livingroom' || sc.bg === 'kos') && /^(laptop|study|eat|feed|iron)$/.test(L.chore)) sc.bare = true;
     }
     // isi pertama tidak terlambat muncul (adegan tidak kosong lama)
     const first = Math.min(...sc.actors.map(a => a.enterAt ?? sc.start));

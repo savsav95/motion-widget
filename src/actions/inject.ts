@@ -33,8 +33,8 @@ export const inject: ActionDef = {
   desc: 'jarum suntik masuk ke lengan (suntik, vaksin, imunisasi, infus, ambil darah). Lengan tembus pandang (kulit, lemak, pembuluh darah), obat mengalir; setelah dicabut keluar setetes darah.',
   trigger: /(suntik|jarum|vaksin|injeksi|imunisasi|infus|ambil darah|diambil darahnya)/i,
   event: /(menembus|menusuk|ditusuk|masuk ke|menyuntikkan|disuntikkan|menancap|mengalir)/i,
-  after: /(darah keluar|berdarah|bekas|dicabut|memar|perih|nyeri|bengkak|plester)/i,
-  join: /(darah keluar|berdarah|bekas suntik|dicabut|memar|plester)/i,
+  after: /(darah keluar|berdarah|bekas|dicabut|memar\b|perih|nyeri|bengkak|plester)/i,
+  join: /(darah keluar|berdarah|bekas suntik|dicabut|memar\b|plester)/i,
   calls: [
     [/\b(jarum suntik|jarum|suntikan)\b/i, 'tool', ['before', 'during', 'all', 'through']],
     [/\b(kulit|lengan|tangan)\b/i, 'target', ['during', 'all', 'through']],

@@ -156,6 +156,8 @@ export interface Scene {
   /** perabot besar latar (sofa/kasur) disembunyikan — tokoh memakai perabotnya sendiri */ bare?: boolean;
   /** (flat) variasi latar (warna dinding/perabot) supaya ruang yang sama tidak kembar */ bgVar?: number;
   /** (flat) lantai berantakan (pakaian, kertas, mainan berserakan) */ mess?: boolean;
+  /** (flat) waktu: malam (gelap + lampu) / senja (jingga) */ tod?: 'night' | 'dusk';
+  /** (flat) hujan: 'out' = butir hujan di layar, 'in' = di dalam ruangan (redup + suara) */ rain?: 'in' | 'out';
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
   /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
   /** tokoh pendukung: orang-orang berjalan beriringan (walk) atau berdiri di latar (stand) */ crowd?: CrowdSpec;
@@ -565,7 +567,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); if (sc.mess && !RS.wayang) drawMess(ctx, F, t); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
+  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); if (sc.mess && !RS.wayang) drawMess(ctx, F, t); if (sc.tod || sc.rain) todTint(ctx, F, sc, true); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
   if (RS.layer === 1) return;
   ctx.save(); applyCam(ctx, F, cam, 1);
   if (RS.wayang && sc.kayon && LY(3)) drawKayonFx(ctx, F, sc.kayon, t, Math.min(easeOut(seg(t, sc.start, sc.start + .8)), 1 - easeIO(seg(t, sc.end - .5, sc.end))), drawGunungan);
@@ -596,12 +598,33 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
     if (a.kind === 'person') drawPerson(ctx, F, a, t, sc); else if (LY(bubble(a) ? 4 : 3)) drawProp(ctx, F, a, t, sc);
   }
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
+  if (sc.tod && LY(2)) todTint(ctx, F, sc, false);
   if ((sc.fg === 'desk' || sc.fg === 'counter') && LY(4)) FG[sc.fg](ctx, F, t);
   if (sc.duel && RS.wayang && LY(5)) drawDuelClash(ctx, F, sc, t);
   ctx.restore();
   if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter' && LY(4)) { ctx.save(); applyCam(ctx, F, cam, 1.6); RS.bg = true; try { FG[sc.fg]?.(ctx, F, t); } finally { RS.bg = false; } ctx.restore(); }
+  if (sc.rain === 'out' && LY(5)) drawRain(ctx, F, t);
 }
 
+/** suasana waktu (flat): malam = latar biru gelap + cahaya lampu hangat; senja = jingga. bg=true untuk lapisan latar, false = tokoh sedikit ikut gelap */
+function todTint(ctx: Ctx, F: Frame, sc: Scene, bg: boolean) {
+  const big = (fill: string) => { ctx.fillStyle = fill; ctx.fillRect(-F.W * 2, -F.H * 2, F.W * 5, F.H * 5); };
+  ctx.save(); ctx.globalCompositeOperation = 'multiply';
+  if (sc.tod === 'night') { ctx.globalAlpha = bg ? .62 : .22; big('#3B437E'); }
+  else if (sc.tod === 'dusk') { ctx.globalAlpha = bg ? .38 : .12; big('#F29A5C'); }
+  else if (sc.rain && bg) { ctx.globalAlpha = sc.rain === 'in' ? .28 : .32; big('#7F8DB0'); }
+  ctx.restore();
+  if (sc.tod === 'night' && bg) { // lampu ruangan menyala
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; const x = F.W * .5, y = F.floor - 700 * F.u, r = 900 * F.u;
+    const g = ctx.createRadialGradient(x, y, 10, x, y, r); g.addColorStop(0, 'rgba(255,200,120,.45)'); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
+  }
+}
+/** butir hujan di layar (koordinat layar) */
+function drawRain(ctx: Ctx, F: Frame, t: number) {
+  ctx.save(); ctx.strokeStyle = 'rgba(220,235,255,.7)'; ctx.lineWidth = 3 * F.u; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let i = 0; i < 90; i++) { const x = ((i * 137.5) % F.W + t * 60) % F.W, y = ((i * 263.1) % F.H + t * 1500) % (F.H + 80) - 40; ctx.moveTo(x, y); ctx.lineTo(x - 10 * F.u, y + 46 * F.u); }
+  ctx.stroke(); ctx.restore();
+}
 /** latar luas: ruang-ruang berjejer; kamera bergeser dari ruang from → to */
 function drawWideBg(ctx: Ctx, F: Frame, sc: Scene, t: number, col?: string) {
   const S = sc.set!; const px = lerp(S.from, S.to, easeIO(seg(t, sc.start, sc.start + SET_PAN)));

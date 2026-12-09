@@ -8,7 +8,7 @@ export interface Frame { W: number; H: number; floor: number; u: number; v: bool
 export const BACKGROUNDS = ['plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom',
   'palace', 'temple', 'desert', 'village', 'battlefield', 'forest', 'enchanted', 'forest-night', 'mountain', 'volcano', 'river',
   'beach', 'ocean', 'underwater', 'sky-day', 'sky-night', 'space', 'graveyard', 'haunted-house', 'dark-room', 'city-day', 'city-night', 'map', 'cave', 'prehistoric',
-  'gang', 'gang-night', 'warung', 'pangkalan-ojek', 'kos', 'sawah', 'masjid', 'sekolah'] as const;
+  'gang', 'gang-night', 'warung', 'pangkalan-ojek', 'kos', 'sawah', 'masjid', 'sekolah', 'airport', 'control-room'] as const;
 export type BgName = typeof BACKGROUNDS[number];
 
 export const FOREGROUNDS = ['none', 'plant', 'books', 'desk', 'counter', 'clouds', 'palm', 'grass', 'fog', 'leaves', 'curtain', 'cobweb', 'bars'] as const;
@@ -99,6 +99,8 @@ function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) 
 
 /** true = perabot besar latar (sofa/kasur) tidak digambar, karena tokoh sedang memakai perabotnya sendiri */
 export const BGX = { bare: false, variant: 0 };
+/** pesawat tampak samping (latar bandara) */
+function planeSide(ctx: Ctx) { sh(ctx, 'M-300,-26 L-345,-140 L-285,-140 L-215,-26 Z', C.white); sh(ctx, 'M-310,-28 L250,-28 Q330,-28 345,8 Q330,40 250,40 L-270,40 Q-320,40 -320,6 Q-320,-28 -310,-28 Z', C.white); sh(ctx, 'M-300,14 L330,14 Q328,24 318,28 L-290,28 Z', C.coral, false); sh(ctx, 'M-60,18 L-200,110 L-140,110 L40,18Z', C.grey); for (let i = 0; i < 10; i++) circ(ctx, -150 + i * 34, -6, 7, C.window, false); }
 const pick = <T,>(a: T[]) => a[((BGX.variant % a.length) + a.length) % a.length];
 /** lantai berantakan: pakaian, kertas, mainan, kaleng, buku berserakan (lapisan latar, di belakang tokoh) */
 export function drawMess(ctx: Ctx, F: Frame, t: number) {
@@ -133,12 +135,46 @@ export const BG: Record<BgName, BgFn> = {
     sh(ctx, `M${-W},${top} L${W * 2},${top} L${W * 2},${top + 40 * u} L${-W},${top + 40 * u}Z`, C.steel);
     band(ctx, F, top + 40 * u, cab); for (let i = -6; i < 16; i++) { const x = i * 190 * u; line(ctx, `M${x},${top + 40 * u} L${x},${fl_}`, 4, shade(cab, -.25)); rect(ctx, x + 70 * u, top + 90 * u, 50 * u, 10 * u, 4, C.steel2); }
     // kompor + wajan berasap
-    withT(ctx, W * .16, top, 0, u, () => { rect(ctx, -120, -26, 240, 26, 6, C.dark); circ(ctx, -55, -30, 6, C.orange, false); sh(ctx, 'M-110,-40 Q-60,-6 -10,-40Z', C.dark); line(ctx, 'M-10,-38 L60,-60', 10, C.dark); rect(ctx, 40, -110, 80, 80, 14, C.silver); rect(ctx, 30, -120, 100, 16, 6, C.steel2);
+    if (!BGX.bare) withT(ctx, W * .16, top, 0, u, () => { rect(ctx, -120, -26, 240, 26, 6, C.dark); circ(ctx, -55, -30, 6, C.orange, false); sh(ctx, 'M-110,-40 Q-60,-6 -10,-40Z', C.dark); line(ctx, 'M-10,-38 L60,-60', 10, C.dark); rect(ctx, 40, -110, 80, 80, 14, C.silver); rect(ctx, 30, -120, 100, 16, 6, C.steel2);
       ctx.save(); ctx.globalAlpha *= .5; for (let k = 0; k < 3; k++) { const ph = (t * .6 + k / 3) % 1; circ(ctx, 80 + Math.sin(t * 2 + k) * 14, -140 - ph * 140, 14 + ph * 16, C.white, false); } ctx.restore(); });
     // kulkas
     if (!BGX.bare) withT(ctx, W * .9, fl_, 0, u, () => { rect(ctx, -130, -1000, 260, 1000, 24, C.silver); line(ctx, 'M-130,-620 L130,-620', 5); rect(ctx, -110, -760, 16, 90, 6, C.steel2); rect(ctx, -110, -560, 16, 140, 6, C.steel2); circ(ctx, 40, -860, 22, C.coral); rect(ctx, 10, -800, 70, 50, 6, C.yellow); });
     band(ctx, F, fl_, pick(['#E9D2B0', '#CFC6E8', '#D8E3D0']), true);
     for (let i = -8; i < 20; i++) line(ctx, `M${i * 160 * u},${fl_} L${i * 160 * u - 60 * u},${F.H}`, 3, '#00000012');
+  },
+  airport: (ctx, F, t, col) => {
+    // ruang tunggu bandara: jendela kaca besar, landasan & pesawat lewat, papan jadwal (tanpa tulisan), kursi tunggu
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#E6EEF7');
+    const top = fl_ - 1250 * u, wh = 900 * u;
+    ctx.fillStyle = C.sky; ctx.fillRect(-W, top, W * 3, wh); cloud(ctx, W * .2, top + 160 * u, .8 * u); cloud(ctx, W * .8, top + 260 * u, .6 * u);
+    ctx.fillStyle = '#9FB7C9'; ctx.fillRect(-W, top + wh - 160 * u, W * 3, 160 * u); line(ctx, `M${-W},${top + wh - 80 * u} L${W * 2},${top + wh - 80 * u}`, 6, C.white);
+    const px = ((t * 120 * u) % (W * 1.8)) - W * .4; withT(ctx, px, top + wh - 220 * u - Math.max(0, px - W * .4) * .25, -Math.min(12, Math.max(0, px - W * .4) * .03), .55 * u, () => planeSide(ctx));
+    for (let i = -6; i < 16; i++) rect(ctx, i * 260 * u, top - 10 * u, 22 * u, wh + 20 * u, 4, C.steel2);
+    rect(ctx, -W, top - 40 * u, W * 3, 40 * u, 0, C.steel2); rect(ctx, -W, top + wh, W * 3, 30 * u, 0, C.steel2);
+    // papan jadwal
+    withT(ctx, W * .5, top - 160 * u, 0, u, () => { rect(ctx, -260, -90, 520, 150, 14, C.dark); for (let i = 0; i < 4; i++) { rect(ctx, -230, -70 + i * 32, 140, 18, 4, C.yellow, false); rect(ctx, -70, -70 + i * 32, 200, 18, 4, '#7CF5B8', false); circ(ctx, 200, -61 + i * 32, 8, i === 1 ? C.red : '#7CF5B8', false); } });
+    band(ctx, F, fl_, '#CBD5E1', true); for (let i = -8; i < 20; i++) line(ctx, `M${i * 200 * u},${fl_} L${i * 200 * u - 80 * u},${F.H}`, 3, '#00000010');
+    // kursi tunggu
+    if (!BGX.bare) for (const cx of [W * .12, W * .88]) withT(ctx, cx, fl_, 0, u * .9, () => { for (let k = -1; k <= 1; k++) { rect(ctx, k * 110 - 48, -230, 96, 120, 20, C.blue2); rect(ctx, k * 110 - 50, -120, 100, 36, 12, C.blue); } line(ctx, 'M-150,-84 L150,-84 M-120,-84 L-120,0 M120,-84 L120,0', 8, C.dark); });
+  },
+  'control-room': (ctx, F, t, col) => {
+    // ruang kontrol / radar: gelap, layar radar & peta, meja konsol berlampu
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#24304F');
+    for (let i = -6; i < 16; i++) line(ctx, `M${i * 220 * u},${-F.H} L${i * 220 * u},${fl_}`, 3, '#2E3B5E');
+    // dinding layar
+    withT(ctx, W * .5, fl_ - 1050 * u, 0, u, () => {
+      rect(ctx, -440, -220, 880, 430, 18, '#0E1A2E'); circ(ctx, -220, 0, 160, '#123A2E'); for (const r of [55, 110, 160]) circ(ctx, -220, 0, r, null, '#3FCF8E', 3);
+      const a = t * 2; ctx.save(); ctx.beginPath(); ctx.moveTo(-220, 0); ctx.arc(-220, 0, 156, a - .8, a); ctx.closePath(); ctx.fillStyle = 'rgba(63,207,142,.35)'; ctx.fill(); ctx.restore(); line(ctx, `M-220,0 L${-220 + Math.cos(a) * 156},${Math.sin(a) * 156}`, 4, '#7CF5B8');
+      ctx.save(); ctx.globalAlpha *= .5 + .5 * Math.sin(t * 4); circ(ctx, -160, -60, 9, '#FFE066', false); ctx.restore();
+      rect(ctx, 0, -170, 380, 330, 10, '#16355A'); sh(ctx, 'M40,-120 Q120,-150 180,-90 Q150,-40 90,-50 Q40,-70 40,-120Z M220,10 Q300,-20 340,40 Q300,110 230,80Z', '#3E6E8E', false);
+      line(ctx, 'M60,90 Q160,-20 300,-100', 4, C.yellow); circ(ctx, 300, -100, 10, C.red, false);
+    });
+    withT(ctx, W * .5, fl_ - 1350 * u, 0, u, () => { for (let i = 0; i < 6; i++) { ctx.save(); ctx.globalAlpha *= .6 + .4 * Math.sin(t * 3 + i); circ(ctx, -250 + i * 100, 0, 10, i % 2 ? C.red : '#7CF5B8', false); ctx.restore(); } });
+    // meja konsol
+    if (!BGX.bare) { rect(ctx, -W, fl_ - 380 * u, W * 3, 70 * u, 0, '#3B4A6E'); rect(ctx, -W, fl_ - 310 * u, W * 3, 310 * u, 0, '#2B385A');
+      for (let i = -4; i < 14; i++) { const x = i * 200 * u; rect(ctx, x + 20 * u, fl_ - 520 * u, 150 * u, 120 * u, 10, '#0E1A2E'); line(ctx, `M${x + 40 * u},${fl_ - 450 * u} L${x + 80 * u},${fl_ - 480 * u} L${x + 120 * u},${fl_ - 440 * u} L${x + 150 * u},${fl_ - 470 * u}`, 4, '#7CF5B8');
+        for (let k = 0; k < 4; k++) { ctx.save(); ctx.globalAlpha *= .5 + .5 * Math.sin(t * 2.5 + i + k); circ(ctx, x + 40 * u + k * 34 * u, fl_ - 345 * u, 7 * u, [C.red, C.yellow, '#7CF5B8', C.blue][k], false); ctx.restore(); } } }
+    band(ctx, F, fl_, '#1B2440', true);
   },
   livingroom: (ctx, F, t, col) => {
     // 4 variasi ruang tamu (warna dinding, sofa, perabot) supaya adegan berurutan tidak kembar
@@ -429,7 +465,7 @@ export const BG: Record<BgName, BgFn> = {
 // ---------- lapisan depan ----------
 export const FG: Record<FgName, (ctx: Ctx, F: Frame, t: number) => void> = {
   none: () => { },
-  plant: (ctx, F, t) => { const u = F.u; withT(ctx, F.W * .02, F.H + 40 * u, Math.sin(t) * 2, 1.6 * u, () => { for (let i = 0; i < 5; i++) withT(ctx, 0, 0, -50 + i * 25, 1, () => { sh(ctx, 'M0,0 Q-70,-200 0,-400 Q70,-200 0,0Z', i % 2 ? C.green : C.green2); line(ctx, 'M0,-20 Q-6,-200 0,-380', 4, shade(C.green2, -.2)); }); }); },
+  plant: (ctx, F, t) => { const u = F.u; withT(ctx, -F.W * .01, F.H + 30 * u, Math.sin(t) * 2, 1.05 * u, () => { for (let i = 0; i < 5; i++) withT(ctx, 0, 0, -62 + i * 15, 1, () => { sh(ctx, 'M0,0 Q-70,-200 0,-400 Q70,-200 0,0Z', i % 2 ? C.green : C.green2); line(ctx, 'M0,-20 Q-6,-200 0,-380', 4, shade(C.green2, -.2)); }); }); },
   books: (ctx, F, t) => { const u = F.u; for (let i = 0; i < 4; i++) { const y = F.H - (110 + i * 90) * u; rect(ctx, F.W - 400 * u + (i % 2) * 24 * u, y, 480 * u, 90 * u, 14, [C.coral, C.blue, C.yellow, C.mint][i]); fl(ctx, rr(F.W - 400 * u + (i % 2) * 24 * u, y + 60 * u, 480 * u, 16 * u, 6), C.white, .8); } },
   desk: (ctx, F, t) => { const u = F.u; band(ctx, F, F.floor - 300 * u, C.wood, true); fl(ctx, rr(-F.W, F.floor - 300 * u, F.W * 3, 30 * u, 0), shade(C.wood, -.15)); },
   counter: (ctx, F, t) => { const u = F.u; sh(ctx, `M${-F.W},${F.floor - 200 * u} L${F.W * 2},${F.floor - 360 * u} L${F.W * 2},${F.H * 3} L${-F.W},${F.H * 3}Z`, C.counter); },

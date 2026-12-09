@@ -18,10 +18,10 @@ function fist(ctx: CanvasRenderingContext2D, x: number, y: number) {
 export const hit: ActionDef = {
   id: 'hit',
   desc: 'kepalan tangan memukul/meninju lengan (dipukul, terbentur, ditendang). Kulit melesak, tembus pandang: pembuluh darah kecil pecah; sesudahnya memar kebiruan dan bengkak berdenyut.',
-  trigger: /(dipukul|memukul|pukulan|ditinju|meninju|terbentur|benturan|ditendang|menendang|memar|lebam|benjol)/i,
+  trigger: /(dipukul|memukul|pukulan|ditinju|meninju|terbentur|benturan|ditendang|menendang|memar\b|lebam|benjol)/i,
   event: /(dipukul|memukul|menghantam|ditinju|meninju|terbentur|ditendang|menendang|pukulan|benturan)/i,
-  after: /(memar|lebam|bengkak|kebiruan|biru|nyeri|sakit|benjol|berdenyut)/i,
-  join: /(memar|lebam|bengkak|kebiruan|benjol|berdenyut)/i,
+  after: /(memar\b|lebam|bengkak|kebiruan|biru|nyeri|sakit|benjol|berdenyut)/i,
+  join: /(memar\b|lebam|bengkak|kebiruan|benjol|berdenyut)/i,
   calls: [
     [/\b(pukulan|tinju|kepalan|tendangan|tangan)\b/i, 'tool', ['before', 'during', 'all', 'through']],
     [/\b(lengan|kulit|tubuh|badan)\b/i, 'target', ['during', 'all', 'through']],

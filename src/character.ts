@@ -286,9 +286,11 @@ function drawHead(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string)
     case 'smirk': line(ctx, 'M-6,52 Q14,58 30,44', 4.5); break;
     case 'think': line(ctx, 'M-4,54 L22,50', 4.5); break;
     case 'sleepy': ell(ctx, 8, 54, 7, 9, C.O, true, 0, 4); break;
-    default: line(ctx, 'M-8,50 Q8,58 24,50', 4.5);
+    default: line(ctx, 'M-6,53 Q8,55.5 22,53', 4.5);
   }
-  if (e !== 'scared' && L.skin !== 'pale') { ctx.save(); ctx.globalAlpha *= (.55); ell(ctx, -50, 34, 14, 8, C.coral, false); ell(ctx, 66, 32, 12, 7, C.coral, false); ctx.restore(); }
+  // pipi merah hanya saat senang/bicara; wajah datar & sedih tanpa rona (tidak terlihat tersenyum)
+  const blush = e === 'happy' || e === 'wink' || e === 'smirk' ? .55 : e === 'talk' ? .4 : e === 'neutral' ? .22 : 0;
+  if (blush && L.skin !== 'pale') { ctx.save(); ctx.globalAlpha *= blush; ell(ctx, -50, 34, 14, 8, C.coral, false); ell(ctx, 66, 32, 12, 7, C.coral, false); ctx.restore(); }
   if (L.skin === 'pale') { ctx.save(); ctx.globalAlpha *= (.5); ell(ctx, -26, 22, 16, 8, C.fog, false); ell(ctx, 36, 22, 16, 8, C.fog, false); ctx.restore(); }
   if (L.beard) sh(ctx, 'M-74,50 Q-60,110 8,116 Q70,110 80,50 Q60,70 40,64 Q8,82 -24,64 Q-50,70 -74,50Z', L.hairColor ?? C.O);
   if (L.glasses) { circ(ctx, -26, 6, 22, null, true, 4.5); circ(ctx, 36, 6, 22, null, true, 4.5); line(ctx, 'M-4,4 L14,4 M-48,2 L-80,-4', 4.5); }
