@@ -658,6 +658,10 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
 /** gaya yang disembunyikan dari menu (gambarnya potongan film contoh, jarang cocok dengan naskah). Kodenya tetap ada; untuk memunculkan lagi: hapus dari sini, kembalikan ke STYLE_GROUPS, build dengan --define:__ALL_STYLES__=true */
 export const HIDDEN_STYLES = new Set<string>(['neon', 'blueprint', 'ukiyoe', 'stained-glass', 'risograph', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'stick-explainer', 'engraving']);
 export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
+/** gaya yang sudah dirapikan & boleh dipakai; gaya lain di menu dikunci (ikon roda gigi "sedang diperbaiki") */
+export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet']);
+export const isLocked = (id: string) => !OPEN_STYLES.has(id);
+export const OPEN_STYLE_IDS = VISIBLE_STYLE_IDS.filter(id => OPEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
   const used = new Set(STYLE_GROUPS.flatMap(g => g.ids));
   const out = STYLE_GROUPS.map(g => ({ name: g.name, items: g.ids.filter(id => (STYLE_IDS as readonly string[]).includes(id)).map(id => STYLES[id as StyleId]) })).filter(g => g.items.length);

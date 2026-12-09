@@ -9,7 +9,7 @@ import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
-  groupedStyles, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
+  groupedStyles, isLocked, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
   MOODS, MOOD_LABEL, Mood, musicFor, voiceEnvelope, sceneReport,
 } from './index';
@@ -246,14 +246,14 @@ export default function MotionFeature(props: MotionFeatureProps) {
           <span style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: K.cyan }}>▾</span>
         </button>
         {isOpen && <div style={st.styleGrid}>
-          {gr.items.map(d => (
-            <button key={d.id} style={{ ...st.styleCard, ...(d.ready ? {} : st.styleCardOff) }} disabled={!d.ready} onClick={() => setStyle(d.id)} title={d.desc}>
-              <div style={st.thumb}><StyleThumb def={d} />{!d.ready && <span style={st.soonBadge}>Segera</span>}
-                {STYLE_GUIDE[d.id] && <span role="button" tabIndex={0} aria-label={'Cocok untuk konten apa? ' + d.name} style={st.infoBtn} onClick={e => { e.stopPropagation(); setInfo(d.id); }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setInfo(d.id); } }}>i</span>}</div>
+            {gr.items.map(d => { const lock = isLocked(d.id); return (
+            <button key={d.id} style={{ ...st.styleCard, ...(d.ready && !lock ? {} : st.styleCardOff) }} disabled={!d.ready || lock} onClick={() => setStyle(d.id)} title={lock ? d.name + ' — sedang diperbaiki' : d.desc} aria-label={lock ? d.name + ', terkunci, sedang diperbaiki' : undefined}>
+              <div style={st.thumb}><StyleThumb def={d} />{!d.ready && !lock && <span style={st.soonBadge}>Segera</span>}
+                {lock && <span style={st.lockCover}><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="#fff" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span style={{ fontSize: 9.5, fontWeight: 700, marginTop: 2 }}>Diperbaiki</span></span>}
+                {STYLE_GUIDE[d.id] && !lock && <span role="button" tabIndex={0} aria-label={'Cocok untuk konten apa? ' + d.name} style={st.infoBtn} onClick={e => { e.stopPropagation(); setInfo(d.id); }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setInfo(d.id); } }}>i</span>}</div>
               <div style={st.styleName}>{d.name}</div>
-              <div style={st.styleTag}>{d.tagline}</div>
-            </button>
-          ))}
+              <div style={st.styleTag}>{lock ? 'Sedang diperbaiki' : d.tagline}</div>
+            </button>); })}
         </div>}</div>); })}
         <p style={{ ...st.small, marginTop: 10 }}>Bingung memilih? Ketuk tombol <b style={{ color: K.cyan }}>i</b> di pojok kartu untuk melihat konten yang cocok dan contoh judul.</p>
         {info && STYLE_GUIDE[info] && (() => { const g = STYLE_GUIDE[info]; const d = STYLES[info]; return (
@@ -407,7 +407,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
               {fit.reason && <div>{fit.reason}</div>}
               <div>Disarankan:</div>
               <div style={st.row}>
-                {fit.suggest.map(id => (
+                {fit.suggest.filter(id => !isLocked(id)).map(id => (
                   <button key={id} style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy}
                     onClick={() => { stopPreview(); setStyle(id); setPlan(null); onGenerate(id); }}>Ganti ke {STYLES[id].name}</button>
                 ))}
@@ -459,6 +459,7 @@ const st: Record<string, React.CSSProperties> = {
   thumb: { position: 'relative', width: '100%', aspectRatio: '3 / 4', borderRadius: 8, overflow: 'hidden', background: K.card2 },
   thumbCanvas: { width: '100%', height: '100%', display: 'block', objectFit: 'cover' },
   thumbSoon: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: K.muted, fontSize: 13 },
+  lockCover: { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(10,16,34,.62)', color: '#fff', borderRadius: 'inherit' },
   soonBadge: { position: 'absolute', top: 4, left: 4, background: K.blue, color: '#fff', fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 8 },
   infoBtn: { position: 'absolute', top: 5, right: 5, width: 22, height: 22, borderRadius: 11, background: 'rgba(7,18,41,.82)', border: `1.5px solid ${K.cyan}`, color: K.cyan, fontWeight: 800, fontSize: 13, fontStyle: 'italic', fontFamily: 'Georgia, serif', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.4)' },
   modalBg: { position: 'fixed', inset: 0, background: 'rgba(2,6,18,.72)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 14 },
