@@ -21,6 +21,7 @@ import { findPlace } from './places';
 import { WB_SET_HAS, type WbSetName } from './wbart';
 import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
 import { flatPlace, flatAct, outdoorFor, HOME_RE, dropInFrame } from './flatfit';
+import { enlivenEditorial } from './edfit';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -628,70 +629,6 @@ export function sceneReport(plan: Plan): SceneIssue[] {
   });
   if (S.length && plan.duration > S[S.length - 1].end + .5) out.push({ i: S.length - 1, start: S[S.length - 1].end, level: 'warn', msg: `${(plan.duration - S[S.length - 1].end).toFixed(1)} dtk terakhir tanpa adegan` });
   return out;
-}
-
-// ---------- editorial: lengkapi tata letak, butir, ikon; satu aksen untuk seluruh video ----------
-const ED_TRANS = ['wipe', 'circle', 'whip', 'scale', 'bars'] as const;
-const ED_STOP = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'akan', 'juga', 'ada', 'tidak', 'bisa', 'kita', 'kamu', 'anda', 'saya', 'karena', 'jadi', 'atau', 'pada', 'dalam', 'lebih', 'sudah', 'masih', 'agar', 'supaya', 'kalau', 'jika', 'bahwa', 'adalah', 'para', 'saat', 'tapi', 'namun', 'sangat', 'banyak', 'hanya', 'begitu', 'semua', 'mereka', 'kami', 'dia', 'ia', 'lagi', 'pun', 'nya']);
-const shortItem = (x: string, n = 6) => x.trim().replace(/^(dan|lalu|kemudian|setelah itu|pertama|kedua|ketiga|terakhir|yaitu|yakni)[,:]?\s+/i, '').replace(/[.,!?;:]+$/, '').split(/\s+/).slice(0, n).join(' ');
-/** tebak tata letak dari isi kalimat */
-function edLayoutFor(tx: string, i: number, n: number): string | null {
-  const years = tx.match(/\b(1[5-9]\d\d|20\d\d)\b/g) ?? [];
-  if (new Set(years).size >= 2) return 'timeline';
-  if (/\b(mitos|katanya|banyak yang (mengira|percaya|bilang)|anggapan)\b/i.test(tx) && /\b(padahal|faktanya|fakta|ternyata|sebenarnya|nyatanya)\b/i.test(tx)) return 'myth';
-  if (/\b(karena|sebab|akibat(nya)?|sehingga|menyebabkan|membuat|berdampak|dampaknya)\b/i.test(tx) && tx.split(/\s+/).length >= 7) return 'cause';
-  if (/\b(langkah|pertama|lalu|kemudian|setelah itu|terakhir)\b/i.test(tx) && tx.split(/,|\blalu\b|\bkemudian\b|\bsetelah itu\b/i).length >= 3) return 'steps';
-  if (/\?\s*$/.test(tx) || (i === 0 && /^(apa|kenapa|mengapa|bagaimana|pernah(kah)?|siapa|benarkah)\b/i.test(tx))) return 'question';
-  if (/(rp\s?)?\d/i.test(tx) && /\d/.test(tx)) return 'number';
-  if (/\b(vs|versus|dibanding(kan)?|daripada|dulu|sekarang)\b/i.test(tx)) return 'compare';
-  if (/\b(pertama|kedua|ketiga|cara|tips|yaitu|antara lain)\b/i.test(tx)) return 'list';
-  if (i === n - 1) return 'quote';
-  return null;
-}
-function edItems(lay: string, tx: string): string[] | null {
-  const clean = tx.replace(/[.!?]+$/, '');
-  if (lay === 'timeline') { const out: string[] = []; const re = /\b(1[5-9]\d\d|20\d\d)\b([^,;.]*)/g; let m; while ((m = re.exec(clean)) && out.length < 4) { const rest = m[2].replace(/^\s*(,|—|-|:)?\s*/, ''); out.push((m[1] + ' ' + shortItem(rest.replace(/^(saat|ketika|lalu|kemudian)\s+/i, ''), 3)).trim()); } return out.length >= 2 ? out : null; }
-  if (lay === 'myth') { const m = clean.split(/\b(?:padahal|faktanya|ternyata|sebenarnya|nyatanya)\b,?/i); if (m.length >= 2) return [shortItem(m[0].replace(/\b(mitos|katanya|banyak yang (mengira|percaya|bilang)|anggapan)\b:?/i, ''), 7), shortItem(m[1], 7)]; return null; }
-  if (lay === 'cause') { const m = clean.match(/^(.*?)\b(sehingga|menyebabkan|akibatnya|berdampak|dampaknya|membuat)\b(.*)$/i); if (m && m[1].trim() && m[3].trim()) return [shortItem(m[1], 6), shortItem(m[3], 6)];
-    const c = clean.match(/^(.*?)\b(karena|sebab)\b(.*)$/i); if (c && c[1].trim() && c[3].trim()) return [shortItem(c[3], 6), shortItem(c[1], 6)]; return null; }
-  if (lay === 'steps') { const parts = clean.replace(/^[^:]{0,40}:\s*/, '').split(/,|;|\blalu\b|\bkemudian\b|\bsetelah itu\b|\bdan terakhir\b/i).map(x => shortItem(x, 5)).filter(x => x.length > 2); return parts.length >= 2 ? parts.slice(-3) : null; }
-  if (lay === 'list') { const parts = clean.replace(/^.*?(yaitu|yakni|antara lain|:)\s*/i, '').split(/,|\bdan\b|;/).map(x => shortItem(x, 5)).filter(x => x.length > 2); return parts.length >= 2 ? parts.slice(0, 3) : null; }
-  if (lay === 'compare') { const parts = clean.split(/\b(?:vs|versus|dibanding(?:kan)?|daripada|sekarang|bukan)\b|,/i).map(x => shortItem(x, 6)).filter(Boolean); return parts.length >= 2 ? parts.slice(0, 2) : null; }
-  return [];
-}
-function enlivenEditorial(plan: Plan, r: R) {
-  const S = plan.scenes; let prevLay = '', prevBg = '';
-  const accent = S[0]?.editorial?.accent ?? pickOf(r, ['yellow', 'yellow', 'orange', 'lime', 'cyan', 'pink'] as const);
-  S.forEach((sc, i) => {
-    const e = sc.editorial ?? (sc.editorial = {}); const tx = textOf(plan, sc); const words = tx.split(/\s+/).filter(Boolean);
-    const num = tx.match(/(Rp\s?)?\d+(?:[.,]\d+)*\s?(%|persen|x\b|kali|juta|ribu|miliar|triliun|tahun|jam|menit|detik|hari|kg|km)?/i);
-    const autoHead = !e.head;
-    if (!e.head) { const key = words.filter(w => !ED_STOP.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))); e.head = (key.length >= 2 ? key : words).slice(0, words.length <= 6 ? 6 : 5).join(' ').replace(/[.,!?;:]+$/, ''); }
-    const needItems = (l?: string) => ['list', 'compare', 'steps', 'timeline', 'cause', 'myth'].includes(l ?? '');
-    if (!e.layout || (e.layout === prevLay && !needItems(e.layout))) {
-      let want = edLayoutFor(tx, i, S.length) ?? (i % 2 ? 'split' : 'headline');
-      if (want === 'number' && !num) want = 'headline';
-      if (want === prevLay && !needItems(want)) want = want === 'split' ? 'headline' : 'split';
-      e.layout = want as any;
-    }
-    if (e.layout === 'number' && !e.number) { if (num) e.number = num[0].replace(/\s?persen/i, '%').replace(/\s+kali$/i, 'x').trim(); else e.layout = 'headline'; }
-    if (needItems(e.layout) && !((e.items?.length ?? 0) >= 2)) { const it = edItems(e.layout!, tx); if (it && it.length >= 2) e.items = it; else e.layout = (prevLay === 'split' ? 'headline' : 'split') as any; }
-    // judul singkat untuk tata letak berbutir yang dipilih otomatis (agar tidak mengulang isi butir)
-    if (autoHead && e.items?.length) { const pre = tx.match(/^([^:]{3,40}):/);
-      if (e.layout === 'myth') { e.head = 'Mitos atau fakta?'; e.emph = 'fakta?'; }
-      else if (e.layout === 'cause') { e.head = 'Sebab dan akibat'; e.emph = 'akibat'; }
-      else if ((e.layout === 'steps' || e.layout === 'list') && pre) { e.head = pre[1].trim(); e.emph = undefined; } }
-    // ikon hanya bila bendanya disebut (tanpa ikon umum pengisi)
-    if (e.icon && !matchProp(e.icon)) e.icon = undefined;
-    if (!e.icon) { for (const w of tx.toLowerCase().split(/[^a-z0-9-]+/)) { if (w.length < 4) continue; const m = matchProp(w); if (m && m !== 'question') { e.icon = m; break; } } }
-    e.accent = accent;
-    if (!e.bg || e.bg === prevBg && e.bg !== 'white') e.bg = i === 0 ? (r() < .5 ? 'black' : 'accent') : r() < .15 ? 'black' : r() < .1 ? 'accent' : r() < .55 ? 'white' : 'gray';
-    if (!e.transition) e.transition = ED_TRANS[(i + Math.floor(r() * 2)) % ED_TRANS.length];
-    prevLay = e.layout!; prevBg = e.bg!;
-  });
-  if (!plan.title && S[0]) plan.title = (S[0].editorial?.head ?? '').split(/\s+/).slice(0, 4).join(' ');
-  if (!plan.outro && S.length) plan.outro = (S[S.length - 1].editorial?.head ?? '').split(/\s+/).slice(0, 5).join(' ');
-  return plan;
 }
 
 // ---------- pixel-rpg: pilih shot dari isi kalimat bila Gemini tidak mengisi, cegah shot kembar beruntun ----------

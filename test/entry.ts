@@ -1,7 +1,8 @@
 (globalThis as any).__MW_BASE = '/';
 import * as M0 from '../src/motionlib';
 import { loadKab, loadMapDetail } from '../src/map';
-(window as any).mapData = () => Promise.all([loadKab(), loadMapDetail()]);
+import { loadEdIcons } from '../src/ed-icons';
+(window as any).mapData = () => Promise.all([loadKab(), loadMapDetail(), loadEdIcons()]);
 import { enliven, sceneReport } from '../src/enliven';
 import * as X from '../src/exporter';
 import * as D from '../src/director';

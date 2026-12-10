@@ -7,6 +7,7 @@ import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
 import { SFX_DATA } from './sfx-data';
 import { ensureFonts } from './styles';
 import { loadMapDetail, loadKab } from './map';
+import { loadEdIcons } from './ed-icons';
 import { musicFor, loadMusic, playMusic, voiceEnvelope, trackFor, warWeight } from './music';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
@@ -66,7 +67,7 @@ export interface ExportOptions { fps?: number; audio?: AudioBuffer | null; onPro
 
 /** Ekspor Plan menjadi video. Hasil: { blob, mime, ext } */
 export async function exportVideo(plan: Plan, opts: ExportOptions = {}): Promise<{ blob: Blob; mime: string; ext: string }> {
-  await ensureFonts(); if (plan.style === 'map') await Promise.race([Promise.all([loadMapDetail(), plan.scenes.some(s => s.map?.highlights?.some(h => h.prov?.startsWith('kab:')) || (s.map?.span ?? 99) < 8) ? loadKab() : null]), new Promise(r => setTimeout(r, 8000))]);
+  await ensureFonts(); if (plan.style === 'editorial') await Promise.race([loadEdIcons(), new Promise(r => setTimeout(r, 8000))]); if (plan.style === 'map') await Promise.race([Promise.all([loadMapDetail(), plan.scenes.some(s => s.map?.highlights?.some(h => h.prov?.startsWith('kab:')) || (s.map?.span ?? 99) < 8) ? loadKab() : null]), new Promise(r => setTimeout(r, 8000))]);
   const fps = opts.fps ?? 30; const { width, height } = canvasSize(plan.orientation);
   const canvas: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;

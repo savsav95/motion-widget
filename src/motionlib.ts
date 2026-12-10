@@ -13,7 +13,7 @@ import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
 import { KineticSpec, renderKinetic, kineticCues, K_ANIMS, K_THEMES, K_TRANS, K_FONTS } from './kinetic';
 import { setVoice } from './wordsync';
-import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial } from './editorial';
+import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial, E_ACCENTS, E_TEXTURES } from './editorial';
 import { NeonSpec, renderNeon, cleanNeon, neonCues } from './lemo/neon/index';
 import { BlueprintSpec, renderBlueprint, cleanBlueprint, blueprintCues } from './lemo/blueprint/index';
 import { DatavizSpec, renderDataviz, cleanDataviz, datavizCues } from './lemo/dataviz/index';
@@ -177,6 +177,7 @@ export interface Plan {
   /** whiteboard: 'dark' (papan kapur hijau gelap) atau 'white' (papan putih) */ board?: 'dark' | 'white';
   /** whiteboard: kamera menjauh di akhir (default ya) */ wbZoomOut?: boolean;
   /** editorial: judul kartu pembuka & kalimat kartu penutup */ title?: string; outro?: string;
+  /** editorial: caption kalimat di bawah (default ya), nama kanal, warna aksen & tekstur latar pilihan pengguna */ edCaption?: boolean; brand?: string; edAccent?: string; edTexture?: string;
   /** dataviz: anak judul tulisan tangan */ dvSub?: string;
   /** film bisu: anak judul kartu pembuka */ silentSub?: string;
   /** ukiyo-e: anak judul lembar judul */ ukSub?: string;
@@ -919,7 +920,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) && (__ALL_STYLES__ || !HIDDEN_STYLES.has(input.style)) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, ukSub: typeof input?.ukSub === 'string' && input.ukSub.trim() ? input.ukSub.trim().slice(0, 50) : undefined, silentSub: typeof input?.silentSub === 'string' && input.silentSub.trim() ? input.silentSub.trim().slice(0, 60) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined,
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, edCaption: input?.edCaption === false ? false : undefined, brand: typeof input?.brand === 'string' && input.brand.trim() ? input.brand.trim().slice(0, 24) : undefined, edAccent: typeof input?.edAccent === 'string' ? input.edAccent : undefined, edTexture: typeof input?.edTexture === 'string' ? input.edTexture : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, ukSub: typeof input?.ukSub === 'string' && input.ukSub.trim() ? input.ukSub.trim().slice(0, 50) : undefined, silentSub: typeof input?.silentSub === 'string' && input.silentSub.trim() ? input.silentSub.trim().slice(0, 60) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined,
     music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
@@ -1023,7 +1024,9 @@ function mapCues(plan: Plan): SfxEvent[] {
 /** waktu kartu judul & penutup Editorial (dipakai gambar dan SFX agar sama) */
 function edInfo(plan: Plan) {
   return { title: plan.title, outro: plan.outro, duration: plan.duration, introEnd: plan.title ? (plan.voOffset ?? 1) : 0,
-    outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration };
+    outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration,
+    caption: plan.edCaption, brand: plan.brand, accent: (E_ACCENTS as readonly string[]).includes(plan.edAccent ?? '') ? plan.edAccent as any : undefined,
+    texture: (E_TEXTURES as readonly string[]).includes(plan.edTexture ?? '') ? plan.edTexture as any : undefined };
 }
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];

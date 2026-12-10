@@ -158,16 +158,19 @@ export const STYLES: Record<StyleId, StyleDef> = {
     promptRules: `- Video ini MOTION GRAPHIC EDITORIAL (gaya majalah modern, minimalis, premium). Tidak ada tokoh/latar kartun (actors kosong, bg "plain").
 - Isi di tingkat atas JSON: "title" = judul pembuka 2–5 kata yang memancing (tampil sebelum suara mulai), "outro" = kalimat penutup 2–6 kata yang menancap (ringkasan/ajakan).
 - Buat 1 adegan per kalimat naskah (start/end sama dengan kalimatnya). Setiap adegan WAJIB punya objek "editorial":
-  {"layout":"headline|number|split|list|quote|compare|question|timeline|steps|cause|myth", "head":"2–6 kata INTI yang diambil dari kalimat (ejaan persis, jangan paragraf)", "emph":"1 kata dari head yang disorot warna aksen",
-   "sub":"teks pendukung pendek ≤10 kata (opsional)", "number":"angka besar, mis. 70%, 3x, Rp2 juta (wajib untuk layout number)", "items":["butir pendek dari kalimat, lihat di bawah"],
-   "icon":"nama benda dari pustaka yang DISEBUT di kalimat (kosongkan bila tidak ada)", "accent":"yellow|orange|lime|cyan|pink", "bg":"white|gray|black|accent", "transition":"wipe|circle|whip|scale|bars|cut"}
+  {"layout":"headline|number|split|list|quote|compare|question|timeline|steps|cause|myth|beat|giant|stack", "head":"2–6 kata INTI yang diambil dari kalimat (ejaan persis, jangan paragraf)", "emph":"1 kata dari head yang disorot warna aksen",
+   "sub":"teks pendukung pendek ≤10 kata (opsional)", "number":"angka besar dalam DIGIT, mis. 70%, 3x, Rp2 juta, 7 dari 10 (wajib untuk layout number; ubah angka yang diucapkan dengan kata menjadi digit)",
+   "viz":"bar|donut|people|line|pair|times|rise (grafik angka)", "number2":"angka awal untuk viz pair", "of":"jumlah total untuk viz people", "trend":"up|down untuk viz line",
+   "source":"sumber data HANYA bila disebut di naskah, mis. BPS 2024", "items":["butir pendek dari kalimat, lihat di bawah"],
+   "icon":"nama ikon Phosphor dalam bahasa Inggris (mis. piggy-bank, house, car, money, users, heart, brain, lightbulb, hospital, graduation-cap) yang DISEBUT/tersirat di kalimat; kosongkan bila ragu", "accent":"yellow|orange|lime|cyan|pink", "bg":"white|gray|black|accent", "transition":"grow|wipe|circle|whip|scale|bars|cut"}
 - Pilih layout sesuai isi:
-  number = ada angka/persen/data (angka dihitung naik + grafik kecil: % → batang, "3x" → dua batang); question = kalimat tanya/pembuka penasaran;
-  timeline = ≥2 tahun/tanggal, items 2–4 "TAHUN kejadian singkat" (mis. "1998 Krisis moneter"); steps = urutan langkah, items 2–3 langkah ≤4 kata;
+  number = ada angka/persen/data, pilih viz: % → donut atau bar; "X dari Y orang" → people (number "7 dari 10", of 10); dari A menjadi B → pair (number2 = A, number = B); "3 kali lipat" → times; naik/turun tanpa persen → line + trend;
+  question = kalimat tanya/pembuka penasaran; timeline = ≥2 tahun/tanggal, items 2–4 "TAHUN kejadian singkat"; steps = urutan langkah, items 2–3 langkah ≤4 kata;
   cause = sebab–akibat, items tepat 2 ["sebab","akibat"]; myth = mitos dibantah fakta, items tepat 2 ["mitos","fakta"];
-  list = beberapa poin, items ≤3; compare = perbandingan/dulu vs sekarang, items tepat 2; quote = pesan kuat; split = benda/konsep utama; selain itu headline.
-- Butir & kata judul muncul saat diucapkan, jadi tulis butir dengan kata-kata yang ADA di kalimat.
-- VARIASI: jangan pakai layout yang sama dua kali berturut-turut; ganti bg sesekali (kebanyakan white/gray, sesekali black atau accent untuk penekanan); "accent" SATU warna untuk seluruh video (isi di adegan pertama); variasikan transition.
+  list = beberapa poin, items ≤3; compare = perbandingan/dulu vs sekarang, items tepat 2; quote = pesan kuat;
+  beat = kalimat pendek tegas ≤6 kata (kata demi kata memenuhi layar, maks. 1 dari 3 adegan); giant = satu kata kunci raksasa (emph); stack = 3–6 kata ditumpuk besar-kecil; split = benda/konsep utama; selain itu headline.
+- Butir & kata judul muncul saat diucapkan, jadi tulis butir dengan kata-kata yang ADA di kalimat. Tiap butir otomatis diberi ikon.
+- VARIASI: jangan pakai layout yang sama dua kali berturut-turut (kecuali number dengan grafik berbeda); ganti bg sesekali (kebanyakan white/gray, sesekali black atau accent); "accent" SATU warna untuk seluruh video (isi di adegan pertama); "grow" = blok aksen melebar jadi latar adegan berikutnya (bagus untuk penekanan), variasikan transition.
 - Hook di adegan pertama: question/number/headline dengan bg black atau accent. Adegan terakhir sebelum penutup: quote atau headline. Kartu penutup otomatis memberi ajakan "Simpan · Bagikan".
 - JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
     sample: { orientation: 'vertical', duration: 4, style: 'editorial', scenes: [{ start: 0, end: 4, text: '70 persen orang gagal menabung karena hal ini.', bg: 'plain', actors: [], editorial: { layout: 'number', number: '70%', head: 'gagal menabung', emph: 'gagal', sub: 'karena satu kebiasaan kecil', icon: 'piggy', accent: 'yellow', bg: 'white' } }] }, sampleT: 3.2,

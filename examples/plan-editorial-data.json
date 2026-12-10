@@ -1,0 +1,74 @@
+{
+ "orientation": "vertical",
+ "duration": 34.0,
+ "voOffset": 1,
+ "style": "editorial",
+ "title": "Dana Darurat Itu Penting",
+ "outro": "Mulai Menabung Hari Ini",
+ "showSubtitles": false,
+ "subtitles": [
+  {
+   "start": 1.0,
+   "end": 6.26,
+   "text": "Menurut BPS, tujuh dari sepuluh orang Indonesia belum punya dana darurat."
+  },
+  {
+   "start": 6.26,
+   "end": 11.88,
+   "text": "Harga rumah naik dari 300 juta menjadi 500 juta dalam lima tahun."
+  },
+  {
+   "start": 11.88,
+   "end": 16.42,
+   "text": "Tujuh puluh persen gaji habis untuk makan dan transportasi."
+  },
+  {
+   "start": 16.42,
+   "end": 18.8,
+   "text": "Jangan tunda lagi!"
+  },
+  {
+   "start": 18.8,
+   "end": 27.3,
+   "text": "Banyak keluarga muda merasa gajinya cukup, tetapi setiap akhir bulan mereka selalu kehabisan uang karena tidak pernah mencatat pengeluaran kecil."
+  },
+  {
+   "start": 27.3,
+   "end": 32.2,
+   "text": "Tiga cara hemat: masak sendiri, naik kereta, dan matikan listrik."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 1.0,
+   "end": 6.26,
+   "text": "Menurut BPS, tujuh dari sepuluh orang Indonesia belum punya dana darurat."
+  },
+  {
+   "start": 6.26,
+   "end": 11.88,
+   "text": "Harga rumah naik dari 300 juta menjadi 500 juta dalam lima tahun."
+  },
+  {
+   "start": 11.88,
+   "end": 16.42,
+   "text": "Tujuh puluh persen gaji habis untuk makan dan transportasi."
+  },
+  {
+   "start": 16.42,
+   "end": 18.8,
+   "text": "Jangan tunda lagi!"
+  },
+  {
+   "start": 18.8,
+   "end": 27.3,
+   "text": "Banyak keluarga muda merasa gajinya cukup, tetapi setiap akhir bulan mereka selalu kehabisan uang karena tidak pernah mencatat pengeluaran kecil."
+  },
+  {
+   "start": 27.3,
+   "end": 32.2,
+   "text": "Tiga cara hemat: masak sendiri, naik kereta, dan matikan listrik."
+  }
+ ],
+ "brand": "kanalhemat"
+}

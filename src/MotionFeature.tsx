@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STYLE_GUIDE } from './style-guide';
+import { loadEdIcons } from './ed-icons';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
@@ -95,6 +96,12 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [part, setPart] = useState('');
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
   const [mapTh, setMapTh] = useState<'auto' | 'vintage' | 'tactical' | 'modern'>('auto');
+  // Editorial: caption kalimat, nama kanal (diingat), warna aksen & tekstur latar
+  const [edCap, setEdCap] = useState(true);
+  const [brand, setBrand] = useState(lsGet('motion.brand'));
+  const [edAcc, setEdAcc] = useState<string>('auto');
+  const [edTex, setEdTex] = useState<string>('auto');
+  const [iconsReady, setIconsReady] = useState(0);
   const [music, setMusic] = useState<'auto' | 'none' | Mood>('auto');
   const [voEnv, setVoEnv] = useState<number[] | null>(null);
   const [notes, setNotes] = useState('');
@@ -117,10 +124,12 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const sdef = style ? STYLES[style] : null;
   useEffect(() => { if (!props.apiKey && !hostGen) lsSet(KEY_STORE, apiKey); }, [apiKey, props.apiKey, hostGen]);
   useEffect(() => { lsSet(MODEL_STORE, model); }, [model]);
+  useEffect(() => { lsSet('motion.brand', brand); }, [brand]);
+  useEffect(() => { if (style === 'editorial' || plan?.style === 'editorial') loadEdIcons().then(() => setIconsReady(x => x + 1)); }, [style, plan?.style]);
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}) } : null, [plan, subOn, sdef, board, mapTh, music, voEnv]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
@@ -369,6 +378,30 @@ export default function MotionFeature(props: MotionFeatureProps) {
               </select>
             </label>
           )}
+          {style === 'editorial' && (<>
+            <div style={st.row}>
+              <label style={{ ...st.label, flex: 1 }}>Teks kalimat di bawah
+                <select style={st.input} value={edCap ? 'on' : 'off'} onChange={e => setEdCap(e.target.value === 'on')}>
+                  <option value="on">Tampilkan (enak ditonton tanpa suara)</option><option value="off">Sembunyikan</option>
+                </select>
+              </label>
+              <label style={{ ...st.label, flex: 1 }}>Nama kanal (opsional)
+                <input style={st.input} value={brand} maxLength={24} placeholder="mis. kanalku" onChange={e => setBrand(e.target.value)} />
+              </label>
+            </div>
+            <div style={st.row}>
+              <label style={{ ...st.label, flex: 1 }}>Warna aksen
+                <select style={st.input} value={edAcc} onChange={e => setEdAcc(e.target.value)}>
+                  <option value="auto">Otomatis</option><option value="yellow">Kuning</option><option value="orange">Oranye</option><option value="lime">Hijau limau</option><option value="cyan">Biru muda</option><option value="pink">Merah muda</option>
+                </select>
+              </label>
+              <label style={{ ...st.label, flex: 1 }}>Latar
+                <select style={st.input} value={edTex} onChange={e => setEdTex(e.target.value)}>
+                  <option value="auto">Otomatis</option><option value="none">Polos</option><option value="paper">Kertas</option><option value="grain">Butiran halus</option><option value="gradient">Gradasi cahaya</option>
+                </select>
+              </label>
+            </div>
+          </>)}
           <label style={st.label}>Musik latar (otomatis mengecil saat narasi bicara)
             <select style={st.input} value={music} onChange={e => { stopPreview(); setMusic(e.target.value as any); }}>
               <option value="auto">Otomatis sesuai cerita{autoMood ? ` (${MOOD_LABEL[autoMood]})` : ''}</option>
