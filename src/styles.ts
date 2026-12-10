@@ -143,12 +143,13 @@ export const STYLES: Record<StyleId, StyleDef> = {
     subtitle: { font: SANS, size: 52, color: '#FFFFFF', stroke: '#000000', strokeW: 10, y: .8 },
     promptRules: `- Video ini TEKS BERGERAK: setiap kalimat tampil sebagai teks besar, muncul kata demi kata sesuai suara. Tidak ada tokoh/benda/latar (actors kosong, bg "plain").
 - Buat 1 adegan per kalimat naskah (start/end sama dengan kalimatnya). Setiap adegan WAJIB punya objek "kinetic":
-  {"emphasis":[1–2 kata TERPENTING persis seperti di kalimat], "anim":"pop|slide|type|stamp|wave", "theme":"dark|yellow|pink|blue|green|cream|red|purple", "transition":"zoom|slide|rotate|cut"}
-- Pilih emphasis = kata inti yang memberi emosi/makna (angka, kata sifat kuat, kata kunci).
-- Variasikan theme antar adegan berurutan (jangan sama dua kali berturut-turut). "stamp" untuk kalimat tegas/mengejutkan, "type" untuk fakta, "wave" untuk santai, "pop"/"slide" umum.
+  {"emphasis":[1–2 kata TERPENTING persis seperti di kalimat], "anim":"pop|slide|type|stamp|wave", "transition":"zoom|slide|rotate|cut"}
+- SATU TAMPILAN untuk seluruh video: isi "theme" ("dark|yellow|pink|blue|green|cream|red|purple") dan "font" ("bold|condensed|round|marker|script") HANYA di adegan pertama; adegan lain mengikuti. dark/bold = aman; condensed = berita/tegas; round = santai; marker/script = personal/puisi.
+- Pilih emphasis = kata inti yang memberi emosi/makna (angka, kata sifat kuat, kata kunci). Angka di naskah ditulis dengan digit ("37 kali", "70%") agar dihitung naik di layar.
+- Kata muncul saat diucapkan; kalimat panjang otomatis bergulir. "stamp" untuk kalimat tegas/mengejutkan, "type" untuk fakta, "wave" untuk santai, "pop"/"slide" umum.
 - "cut" untuk ketukan cepat, "zoom" untuk penekanan, "rotate"/"slide" untuk variasi.
-- Tambahkan "icons": 0–2 nama benda dari pustaka yang mendukung makna kalimat (mis. kalimat tentang uang → ["coins"], waktu → ["clock"], ide → ["bulb"], target → ["chart-up","check"], hati/perasaan → ["heart","brain"], usaha → ["dumbbell"]). Minimal 2 dari 3 adegan punya ikon agar visual tidak hanya teks. Jangan pakai ikon yang tidak relevan.`,
-    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'yellow', icons: ['clock', 'check'] } }] }, sampleT: 4.2,
+- "icons": 0–1 nama benda HANYA bila benda itu benar-benar disebut di kalimat (uang → ["coins"], jam/waktu → ["clock"], otak → ["brain"]). Kosongkan bila tidak ada; JANGAN ikon pengisi (hadiah, roket, hati) yang tidak disebut.`,
+    sample: { orientation: 'vertical', duration: 5, style: 'kinetic', scenes: [{ start: 0, end: 5, text: 'Mulai sekarang, jangan menunda lagi!', bg: 'plain', actors: [], kinetic: { emphasis: ['jangan', 'menunda'], anim: 'pop', theme: 'yellow', icons: ['clock'] } }] }, sampleT: 4.2,
   },
   editorial: {
     id: 'editorial', name: 'Editorial Explainer', tagline: 'Motion graphic modern & premium', ready: true, subtitles: false,
@@ -157,12 +158,17 @@ export const STYLES: Record<StyleId, StyleDef> = {
     promptRules: `- Video ini MOTION GRAPHIC EDITORIAL (gaya majalah modern, minimalis, premium). Tidak ada tokoh/latar kartun (actors kosong, bg "plain").
 - Isi di tingkat atas JSON: "title" = judul pembuka 2–5 kata yang memancing (tampil sebelum suara mulai), "outro" = kalimat penutup 2–6 kata yang menancap (ringkasan/ajakan).
 - Buat 1 adegan per kalimat naskah (start/end sama dengan kalimatnya). Setiap adegan WAJIB punya objek "editorial":
-  {"layout":"headline|number|split|list|quote|compare", "head":"2–6 kata INTI yang diambil dari kalimat (ejaan persis, jangan paragraf)", "emph":"1 kata dari head yang disorot warna aksen",
-   "sub":"teks pendukung pendek ≤10 kata (opsional)", "number":"angka besar, mis. 70%, 3x, Rp2 juta (wajib untuk layout number)", "items":["≤3 butir pendek untuk list; tepat 2 sisi untuk compare"],
-   "icon":"nama benda dari pustaka yang mewakili makna", "accent":"yellow|orange|lime|cyan|pink", "bg":"white|gray|black|accent", "transition":"wipe|circle|whip|scale|bars|cut"}
-- Pilih layout sesuai isi: ada angka/persen/data → number; ada beberapa poin/langkah → list; perbandingan/dulu vs sekarang → compare; kutipan/pesan kuat → quote; benda/konsep utama → split; selain itu headline.
-- VARIASI: jangan pakai layout yang sama dua kali berturut-turut; ganti bg sesekali (kebanyakan white/gray, sesekali black atau accent untuk penekanan); accent tetap satu keluarga warna (boleh berganti tiap 2–3 adegan); variasikan transition.
-- Hook di adegan pertama: layout headline/number dengan bg black atau accent. Adegan terakhir sebelum penutup: quote atau headline.
+  {"layout":"headline|number|split|list|quote|compare|question|timeline|steps|cause|myth", "head":"2–6 kata INTI yang diambil dari kalimat (ejaan persis, jangan paragraf)", "emph":"1 kata dari head yang disorot warna aksen",
+   "sub":"teks pendukung pendek ≤10 kata (opsional)", "number":"angka besar, mis. 70%, 3x, Rp2 juta (wajib untuk layout number)", "items":["butir pendek dari kalimat, lihat di bawah"],
+   "icon":"nama benda dari pustaka yang DISEBUT di kalimat (kosongkan bila tidak ada)", "accent":"yellow|orange|lime|cyan|pink", "bg":"white|gray|black|accent", "transition":"wipe|circle|whip|scale|bars|cut"}
+- Pilih layout sesuai isi:
+  number = ada angka/persen/data (angka dihitung naik + grafik kecil: % → batang, "3x" → dua batang); question = kalimat tanya/pembuka penasaran;
+  timeline = ≥2 tahun/tanggal, items 2–4 "TAHUN kejadian singkat" (mis. "1998 Krisis moneter"); steps = urutan langkah, items 2–3 langkah ≤4 kata;
+  cause = sebab–akibat, items tepat 2 ["sebab","akibat"]; myth = mitos dibantah fakta, items tepat 2 ["mitos","fakta"];
+  list = beberapa poin, items ≤3; compare = perbandingan/dulu vs sekarang, items tepat 2; quote = pesan kuat; split = benda/konsep utama; selain itu headline.
+- Butir & kata judul muncul saat diucapkan, jadi tulis butir dengan kata-kata yang ADA di kalimat.
+- VARIASI: jangan pakai layout yang sama dua kali berturut-turut; ganti bg sesekali (kebanyakan white/gray, sesekali black atau accent untuk penekanan); "accent" SATU warna untuk seluruh video (isi di adegan pertama); variasikan transition.
+- Hook di adegan pertama: question/number/headline dengan bg black atau accent. Adegan terakhir sebelum penutup: quote atau headline. Kartu penutup otomatis memberi ajakan "Simpan · Bagikan".
 - JANGAN mengarang angka/fakta yang tidak ada di naskah.`,
     sample: { orientation: 'vertical', duration: 4, style: 'editorial', scenes: [{ start: 0, end: 4, text: '70 persen orang gagal menabung karena hal ini.', bg: 'plain', actors: [], editorial: { layout: 'number', number: '70%', head: 'gagal menabung', emph: 'gagal', sub: 'karena satu kebiasaan kecil', icon: 'piggy', accent: 'yellow', bg: 'white' } }] }, sampleT: 3.2,
   },
@@ -643,7 +649,7 @@ const EXTRA: Partial<Record<StyleId, string>> = {
   whiteboard: `- Boleh isi "wbFx" di beberapa adegan (bukan semua, maks. 1 dari 3): "erase" = papan dihapus dulu sebelum adegan ini, "line" = goresan spidol menyapu layar saat pindah adegan.`,
   map: `- Benda layar & medali tokoh di slot "mid-left"/"mid-right" (JANGAN bottom, tertutup subtitle). Beri "label" = nama yang tertulis di bawahnya (mis. benda crown → "label":"MAJAPAHIT", tokoh raja → "label":"HAYAM WURUK").
 - Isi "keyword" (1–3 kata penting, mis. "SUMPAH PALAPA") di ±separuh adegan; tampil sebagai papan nama di atas peta.\n- PERGERAKAN PASUKAN/ARMADA: bila pasukan/kapal/tentara bergerak dari satu wilayah ke wilayah lain (mis. "pasukan Rusia menyisir ke Kyiv"), tambahkan pada route: "convoy":"soldier"|"ship"|"tank"|"horse" (ikon kecil berbaris di sepanjang jalur) dan "style":"dash"|"solid"|"dots"|"double" (variasikan antar adegan). Titik awal di DALAM wilayah asal dekat perbatasan, titik akhir di kota tujuan. Bendera negara muncul otomatis; untuk Eropa pakai bendera Uni Eropa, jangan bendera negara lain.`,
-  kinetic: `- Isi "icons" 3–6 nama benda yang BERHUBUNGAN dengan kalimat (2 pertama tampil besar, sisanya kecil di sudut). Boleh "hatch": true di sebagian adegan (kata penting bergaya arsiran).`,
+  kinetic: `- Boleh "hatch": true di adegan pertama (bayangan arsiran di belakang kata penting) untuk seluruh video.`,
 };
 for (const [id, txt] of Object.entries(EXTRA)) STYLES[id as StyleId].promptRules += '\n' + txt;
 
@@ -659,7 +665,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
 export const HIDDEN_STYLES = new Set<string>(['neon', 'blueprint', 'ukiyoe', 'stained-glass', 'risograph', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'stick-explainer', 'engraving']);
 export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
 /** gaya yang sudah dirapikan & boleh dipakai; gaya lain di menu dikunci (ikon roda gigi "sedang diperbaiki") */
-export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet']);
+export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial']);
 export const isLocked = (id: string) => !OPEN_STYLES.has(id);
 export const OPEN_STYLE_IDS = VISIBLE_STYLE_IDS.filter(id => OPEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {

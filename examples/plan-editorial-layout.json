@@ -1,0 +1,73 @@
+{
+ "orientation": "vertical",
+ "duration": 32.24,
+ "voOffset": 1,
+ "style": "editorial",
+ "title": "Harga Beras Naik",
+ "outro": "Belanja Lebih Cerdas",
+ "showSubtitles": false,
+ "subtitles": [
+  {
+   "start": 1.0,
+   "end": 4.51,
+   "text": "Kenapa harga beras terus naik setiap tahun?"
+  },
+  {
+   "start": 4.51,
+   "end": 10.33,
+   "text": "Tahun 1998 harga beras melonjak, lalu tahun 2008 naik lagi, dan 2024 mencapai rekor."
+  },
+  {
+   "start": 10.33,
+   "end": 16.48,
+   "text": "Banyak yang mengira beras mahal karena petani serakah, padahal biaya pupuk naik tiga kali lipat."
+  },
+  {
+   "start": 16.48,
+   "end": 20.65,
+   "text": "Cuaca buruk membuat panen gagal sehingga stok beras menipis."
+  },
+  {
+   "start": 20.65,
+   "end": 25.81,
+   "text": "Langkahnya: cek harga di pasar, beli secukupnya, lalu simpan di wadah tertutup."
+  },
+  {
+   "start": 25.81,
+   "end": 30.64,
+   "text": "Sekarang harga beras dua kali lebih mahal dibanding sepuluh tahun lalu."
+  }
+ ],
+ "scenes": [
+  {
+   "start": 1.0,
+   "end": 4.51,
+   "text": "Kenapa harga beras terus naik setiap tahun?"
+  },
+  {
+   "start": 4.51,
+   "end": 10.33,
+   "text": "Tahun 1998 harga beras melonjak, lalu tahun 2008 naik lagi, dan 2024 mencapai rekor."
+  },
+  {
+   "start": 10.33,
+   "end": 16.48,
+   "text": "Banyak yang mengira beras mahal karena petani serakah, padahal biaya pupuk naik tiga kali lipat."
+  },
+  {
+   "start": 16.48,
+   "end": 20.65,
+   "text": "Cuaca buruk membuat panen gagal sehingga stok beras menipis."
+  },
+  {
+   "start": 20.65,
+   "end": 25.81,
+   "text": "Langkahnya: cek harga di pasar, beli secukupnya, lalu simpan di wadah tertutup."
+  },
+  {
+   "start": 25.81,
+   "end": 30.64,
+   "text": "Sekarang harga beras dua kali lebih mahal dibanding sepuluh tahun lalu."
+  }
+ ]
+}

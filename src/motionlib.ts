@@ -11,7 +11,8 @@ import { drawSketchPerson, drawChalkEmote, drawWbSet, WB_PROPS, WBT, WB_SETS, Wb
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
-import { KineticSpec, renderKinetic, K_ANIMS, K_THEMES, K_TRANS } from './kinetic';
+import { KineticSpec, renderKinetic, kineticCues, K_ANIMS, K_THEMES, K_TRANS, K_FONTS } from './kinetic';
+import { setVoice } from './wordsync';
 import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial } from './editorial';
 import { NeonSpec, renderNeon, cleanNeon, neonCues } from './lemo/neon/index';
 import { BlueprintSpec, renderBlueprint, cleanBlueprint, blueprintCues } from './lemo/blueprint/index';
@@ -837,7 +838,7 @@ function mouthAt(t: number): number {
   return Math.pow(Math.sin(Math.PI * k), .8) * (.65 + .35 * Math.abs(Math.sin(Math.floor(ph) * 2.3)));
 }
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
-  setTalk(plan.subtitles, plan.voiceEnv);
+  setTalk(plan.subtitles, plan.voiceEnv); setVoice(plan.voiceEnv);
   RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : (plan.style === 'papercut' || plan.style === 'shadow-puppet') ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman'; RS.wayang = plan.style === 'shadow-puppet'; RS.layer = 0;
   if (RS.mode === 'paper' && !RS.wayang) { // stop-motion 12 fps: frame kembar tidak digambar ulang
     t = Math.floor(t * 12) / 12;
@@ -875,7 +876,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   if (__ALL_STYLES__ && plan.style === 'stick-explainer') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderStickEx(ctx, plan, t, F.W, F.H); const sty = STYLES['stick-explainer']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'engraving') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderEngrave(ctx, plan, t, F.W, F.H); const sty = STYLES['engraving']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'pixel-rpg') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderPixelRpg(ctx, plan, t, F.W, F.H); }
-  if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, { title: plan.title, outro: plan.outro, duration: plan.duration, introEnd: plan.title ? (plan.voOffset ?? 1) : 0, outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration }, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
+  if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, edInfo(plan), (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (RS.mode === 'whiteboard') { setBoard(plan.board); return renderWhiteboard(ctx, plan, t); }
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
@@ -1019,6 +1020,11 @@ function mapCues(plan: Plan): SfxEvent[] {
   });
   return out.sort((a, b) => a.t - b.t);
 }
+/** waktu kartu judul & penutup Editorial (dipakai gambar dan SFX agar sama) */
+function edInfo(plan: Plan) {
+  return { title: plan.title, outro: plan.outro, duration: plan.duration, introEnd: plan.title ? (plan.voOffset ?? 1) : 0,
+    outroStart: plan.outro ? Math.min(plan.duration - 1, Math.max(...(plan.subtitles ?? []).map(c => c.end), 0) + .35) : plan.duration };
+}
 export function autoSfx(plan: Plan): SfxEvent[] {
   const out: SfxEvent[] = [];
   if (plan.style === 'shadow-puppet') { // gong pembuka & penutup, keprak dalang saat gunungan melintas
@@ -1056,8 +1062,8 @@ export function autoSfx(plan: Plan): SfxEvent[] {
   if (__ALL_STYLES__ && plan.style === 'stick-explainer') return stickExCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'engraving') return engraveCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'pixel-rpg') return pixelCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.kind === 'typing' ? .35 : c.kind === 'tick' ? .5 : .8 } as SfxEvent));
-  if (plan.style === 'editorial') return editorialCues(plan.scenes, plan).map(c => ({ t: c.t, name: c.kind === 'pop' ? 'pop' : 'whoosh-soft', gain: c.kind === 'pop' ? .5 : .8 } as SfxEvent));
-  if (plan.style === 'kinetic') { plan.scenes.forEach((s, i) => { if (i < plan.scenes.length - 1 && s.kinetic?.transition !== 'cut') out.push({ t: s.end - .3, name: 'whoosh-soft' }); if (s.kinetic?.anim === 'stamp') out.push({ t: s.start + .1, name: 'hit', gain: .6 }); }); return out; }
+  if (plan.style === 'editorial') { setVoice(plan.voiceEnv); return editorialCues(plan.scenes, edInfo(plan)).filter(c => c.t >= 0 && c.t < plan.duration - .2).map(c => ({ t: c.t, name: c.kind === 'pop' ? 'pop' : c.kind === 'tick' ? 'tick' : 'whoosh-soft', gain: c.kind === 'pop' ? .45 : c.kind === 'tick' ? .4 : .75 } as SfxEvent)); }
+  if (plan.style === 'kinetic') { setVoice(plan.voiceEnv); return kineticCues(plan.scenes).map(c => ({ t: c.t, name: c.kind === 'whoosh' ? 'whoosh-soft' : c.kind, gain: c.kind === 'hit' ? .5 : c.kind === 'pop' ? .4 : c.kind === 'tick' ? .35 : .75 } as SfxEvent)); }
   if (plan.style === 'whiteboard') { // goresan spidol tiap gambar & kata kunci, desis saat kamera bergeser
     plan.scenes.forEach((s, i) => { const { times, kw } = wbTimeline(s); if (i > 0) out.push({ t: s.start - .15, name: 'whoosh-soft', gain: .6 });
       for (const tt of times.values()) out.push({ t: tt, name: 'scribble', gain: .8 }); if (s.keyword) out.push({ t: kw, name: 'scribble' }); });
@@ -1876,7 +1882,8 @@ function cleanKinetic(k: any): KineticSpec | undefined {
   return { emphasis: Array.isArray(k.emphasis) ? k.emphasis.filter((x: any) => typeof x === 'string').slice(0, 4) : undefined,
     anim: (K_ANIMS as readonly string[]).includes(k.anim) ? k.anim : undefined, theme: (K_THEMES as readonly string[]).includes(k.theme) ? k.theme : undefined,
     transition: (K_TRANS as readonly string[]).includes(k.transition) ? k.transition : undefined,
-    icons: Array.isArray(k.icons) ? k.icons.filter((x: any) => typeof x === 'string' && PROPS_ALL[x]).slice(0, 6) : undefined, hatch: !!k.hatch || undefined };
+    icons: Array.isArray(k.icons) ? k.icons.filter((x: any) => typeof x === 'string' && PROPS_ALL[x]).slice(0, 2) : undefined, hatch: !!k.hatch || undefined,
+    font: (K_FONTS as readonly string[]).includes(k.font) ? k.font : undefined };
 }
 
 // ---- papan kapur: bekas hapusan, debu kapur, coretan hiasan ----
