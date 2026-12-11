@@ -53,10 +53,10 @@ export function drawInfo(g: Ctx, W: number, H: number, t: number, sp: InfoSpec, 
       else { const ls = wrap(g, it, px, bw - rowH * 1.1, '700'); ls.slice(0, 2).forEach((l, j) => text(g, l, tx, iy + px * .35 + (j - (ls.length > 1 ? .5 : 0)) * px * 1.15, px, PL.cardInk, 'left', '700')); }
       g.restore(); });
   } else if (sp.kind === 'dodont') {
-    const ok = items, no = sp.no ?? []; const colW = W * (vert ? .44 : .36), gap = W * .03; const xs = [cx - colW - gap / 2, cx + gap / 2];
-    [[ok, true], [no, false]].forEach(([list, good], c) => { const L = list as string[]; const x = xs[c]; const hdr = good ? 'LAKUKAN' : 'HINDARI'; const hy = top + U * .02;
-      card(g, x, hy, colW, U * .1, 1, good ? PL.good : PL.bad); text(g, hdr, x + colW / 2, hy + U * .068, U * .05, '#fff', 'center');
-      L.forEach((it, i) => { const at = itemT(times, c ? ok.length + i : i, ok.length + L.length, dur), u = easeOut(clamp((lt - at) / .4)); if (u <= 0) return; const y = hy + U * .13 + i * U * .12; g.save(); g.globalAlpha *= u; card(g, x, y, colW, U * .1); tick(g, x + U * .055, y + U * .05, U * .028, good as boolean, clamp((lt - at) / .5)); const ls = wrap(g, it, U * .036, colW - U * .1, '700'); ls.slice(0, 2).forEach((l, j) => text(g, l, x + U * .1, y + U * .062 + (j - (ls.length > 1 ? .5 : 0)) * U * .04, U * .036, PL.cardInk, 'left', '700')); g.restore(); }); });
+    const Q = vert ? U * 1.3 : U; const ok = items, no = sp.no ?? []; const colW = W * (vert ? .45 : .36), gap = W * .03; const xs = [cx - colW - gap / 2, cx + gap / 2];
+    [[ok, true], [no, false]].forEach(([list, good], c) => { const L = list as string[]; const x = xs[c]; const hdr = good ? 'LAKUKAN' : 'HINDARI'; const hy = vert ? Math.max(top + Q * .02, H * .3) : top + Q * .02;
+      card(g, x, hy, colW, Q * .1, 1, good ? PL.good : PL.bad); text(g, hdr, x + colW / 2, hy + Q * .068, Q * .05, '#fff', 'center');
+      L.forEach((it, i) => { const at = itemT(times, c ? ok.length + i : i, ok.length + L.length, dur), u = easeOut(clamp((lt - at) / .4)); if (u <= 0) return; const y = hy + Q * .13 + i * Q * .12; g.save(); g.globalAlpha *= u; card(g, x, y, colW, Q * .1); tick(g, x + Q * .055, y + Q * .05, Q * .028, good as boolean, clamp((lt - at) / .5)); const ls = wrap(g, it, Q * .036, colW - Q * .1, '700'); ls.slice(0, 2).forEach((l, j) => text(g, l, x + Q * .1, y + Q * .062 + (j - (ls.length > 1 ? .5 : 0)) * Q * .04, Q * .036, PL.cardInk, 'left', '700')); g.restore(); }); });
   } else if (sp.kind === 'compare') {
     const va = sp.va ?? 1, vb = sp.vb ?? 2, mx = Math.max(va, vb, 1e-6); const bh = H * (vert ? .4 : .46), baseY = Math.min(H * .86, top + bh + U * .06), bw = W * (vert ? .22 : .14);
     [[sp.a ?? 'A', va, PL.good], [sp.b ?? 'B', vb, PL.bad]].forEach(([lab, v, col], i) => { const x = cx + (i ? 1 : -1) * W * (vert ? .16 : .12) - bw / 2; const at = .3 + i * .5, u = easeOut(clamp((lt - at) / 1)); const h = bh * (v as number) / mx * u;

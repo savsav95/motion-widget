@@ -464,6 +464,25 @@ def ding():  # bunyi benar
 NEW.update({'lighter': lighter, 'cough': cough, 'gulp': gulp, 'chime': chime, 'scan': scan, 'bubble': bubble, 'alarm': alarm, 'buzz': buzz, 'ding': ding})
 PEAK.update({'scan': .45, 'alarm': .5, 'buzz': .55, 'chime': .6, 'ding': .6, 'bubble': .7})
 
+
+def siren():  # sirene ambulans: nada naik-turun
+    d = 2.4; t = t_(d); f = 760 + 340 * np.sin(2 * np.pi * .9 * t)
+    ph = 2 * np.pi * np.cumsum(f) / SR; x = np.sin(ph) * .7 + np.sign(np.sin(ph)) * .15
+    return band(x, 300, 3500) * env(len(t), .15, .4)
+
+
+def sigh():  # hela napas panjang
+    d = 1.4; t = t_(d); n = np.random.randn(len(t)); a = np.sin(np.pi * np.clip(t / d, 0, 1)) ** 1.5
+    return band(n, 250, 1800) * a * .8
+
+
+def click():  # klik alat medis
+    d = .12; t = t_(d); return np.sin(2 * np.pi * 2400 * t) * np.exp(-t / .012) + band(np.random.randn(len(t)), 2000, 6000) * np.exp(-t / .008) * .4
+
+
+NEW.update({'siren': siren, 'sigh': sigh, 'click': click})
+PEAK.update({'siren': .45, 'sigh': .5, 'click': .5})
+
 if __name__ == '__main__':
     COMP = {'thunder': 2.5, 'slam': 3, 'heartbeat': 2, 'growl': 2, 'sizzle': 4, 'crunch': 3, 'glass': 2.5, 'boom': 2.5, 'wardrum': 2}  # tekan puncak supaya tidak terlalu pelan
     import sys

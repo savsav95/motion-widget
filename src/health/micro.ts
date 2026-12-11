@@ -116,6 +116,6 @@ export function drawMicro(g: Ctx, W: number, H: number, t: number, sp: MicroSpec
     if (story === 'virus') { const nv = Math.floor(1 + ease(k) * 18); for (let i = 0; i < nv; i++) { const a = i * 2.4 + t * .2, d = U * (.05 + i * .022); drawGerm(g, 'virus', W * .45 + Math.cos(a) * d, H * .5 + Math.sin(a) * d * .7, U * .035, t + i); } }
     if (story === 'dehydrate') for (let i = 0; i < 10 * (1 - dry); i++) drawSub(g, 'water', W * hash(i * 2), H * hash(i * 7), U * .03, t, 1, i);
   }
-  if (sp.label !== false && MICRO_LABEL[sc]) { const px = U * .035; g.save(); g.font = `800 ${px}px ${PL.font}`; const w = g.measureText(MICRO_LABEL[sc]).width + px * 1.4; paint(g, R(U * .05, U * .05, w, px * 1.8, px * .9), alpha(PL.card === '#ffffff' ? '#000000' : PL.card, .5), { noStroke: true }); g.restore(); text(g, MICRO_LABEL[sc], U * .05 + w / 2, U * .05 + px * 1.3, px, '#ffffff', 'center', '800'); }
+  if (sp.label !== false && MICRO_LABEL[sc]) { const px = U * .052; g.save(); g.font = `800 ${px}px ${PL.font}`; const w = g.measureText(MICRO_LABEL[sc]).width + px * 1.6; const lx = W / 2 - w / 2, ly = H > W ? H * .09 : U * .06; const la = clamp(k * 6); g.globalAlpha *= la; paint(g, R(lx, ly, w, px * 1.9, px * .95), alpha('#0b1424', .72), { noStroke: true }); paint(g, E(lx + px * .75, ly + px * .95, px * .22, px * .22), '#7ae0ff', { noStroke: true }); text(g, MICRO_LABEL[sc], W / 2 + px * .15, ly + px * 1.32, px, '#ffffff', 'center', '800'); g.restore(); }
   g.restore();
 }

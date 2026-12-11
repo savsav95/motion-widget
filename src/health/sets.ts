@@ -43,7 +43,7 @@ export const SET_IDS = Object.keys(SETS);
 export const SET_RULES: [RegExp, string][] = [
   [/rumah sakit|dirawat|rawat inap|opname|icu|ugd|igd/, 'rs'], [/lorong rumah sakit|antre|antri/, 'lorong-rs'], [/dokter|klinik|puskesmas|konsultasi|periksa/, 'klinik'], [/laboratorium|\blab\b|peneliti|penelitian|studi|ilmuwan/, 'lab'], [/apotek|apotik|resep/, 'apotek'],
   [/gym|fitnes|angkat beban/, 'gym'], [/lari|jogging|olahraga|bersepeda|sepak bola|lapangan|senam/, 'lapangan'], [/taman|udara segar|jalan kaki|berjemur|\balam\b|di luar ruangan/, 'taman'], [/polusi|asap kendaraan|knalpot|jalan raya|macet/, 'jalan'],
-  [/warung|gorengan|jajan|pedagang/, 'warung'], [/kafe|nongkrong|tongkrongan|ngopi/, 'kafe'], [/kamar mandi|mandi|toilet|cuci tangan|sikat gigi|gosok gigi/, 'kamar-mandi'], [/sekolah|murid|siswa|anak-anak/, 'sekolah'], [/kelas|belajar/, 'kelas'], [/pasar|sayur(an)? segar/, 'pasar'],
+  [/warung|gorengan|jajan|pedagang/, 'warung'], [/kafe|nongkrong|tongkrongan|ngopi/, 'kafe'], [/kamar mandi|mandi|toilet|cuci tangan|sikat gigi|gosok gigi/, 'kamar-mandi'], [/sekolah|murid|siswa/, 'sekolah'], [/kelas|belajar/, 'kelas'], [/pasar|sayur(an)? segar/, 'pasar'],
   [/begadang|tengah malam|insomnia|susah tidur|malam hari/, 'kamar-malam'], [/tidur|kamar|bangun/, 'kamar'], [/dapur|memasak|masak/, 'dapur'], [/makan malam|makan siang|sarapan|meja makan|makan bersama/, 'ruang-makan'], [/kantor|di tempat kerja|karyawan|lembur|laptop|komputer|duduk lama|pekerja kantoran/, 'kantor'], [/rumah|keluarga|sofa|rebahan|nonton/, 'ruang-tamu'],
 ];
 export function setFor(s: string): string | undefined { return SET_RULES.find(([re]) => re.test(s))?.[1]; }

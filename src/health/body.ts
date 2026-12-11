@@ -33,7 +33,7 @@ export const WHO_DEF: Record<Who, WhoDef> = {
 const SKINS = ['#f6d0b0', '#eab48e', '#d49a72', '#a86e4a'];
 const HAIRC = ['#2a1d17', '#3a2618', '#1d1a1a', '#4a3020'];
 
-export const ACTS = ['stand', 'idle', 'talk', 'smoke', 'vape', 'eat', 'drink', 'cough', 'sneeze', 'yawn', 'phone', 'laptop', 'sit', 'walk', 'run', 'jump', 'lift', 'stretch', 'pain', 'stress', 'dizzy', 'cheer', 'wave', 'point', 'wash', 'brush', 'fever', 'tired', 'sleep', 'meditate', 'weigh', 'scratch', 'breathe', 'hold', 'faint', 'hot', 'cold', 'inject', 'pray', 'cry', 'thumbs', 'measure', 'pill'] as const;
+export const ACTS = ['stand', 'idle', 'talk', 'smoke', 'vape', 'eat', 'drink', 'cough', 'sneeze', 'yawn', 'phone', 'laptop', 'sit', 'walk', 'run', 'jump', 'lift', 'stretch', 'pain', 'stress', 'dizzy', 'cheer', 'wave', 'point', 'wash', 'brush', 'fever', 'tired', 'sleep', 'meditate', 'weigh', 'scratch', 'breathe', 'hold', 'faint', 'hot', 'cold', 'inject', 'pray', 'cry', 'thumbs', 'measure', 'pill', 'sad', 'insomnia', 'listen', 'stagger', 'clutch', 'collapse', 'senam', 'look', 'stetho', 'tensi', 'syringe', 'give', 'receive', 'usg', 'dentist', 'ahh', 'comfort', 'push', 'stretcher', 'nod'] as const;
 export type Act = typeof ACTS[number];
 const SEATED = new Set(['laptop', 'sit', 'meditate']);
 export const isSeated = (a: string) => SEATED.has(a);
@@ -228,7 +228,7 @@ export function along(pts: number[], u: number): [number, number] {
 export interface FlowSpec { sub: string; organ: string; at: number; dur?: number }
 export interface FigSpec {
   who: string; act: string; x: number; y: number; h: number; t: number; k?: number; face?: number; seed?: number;
-  /** 0..1 tembus pandang */ xray?: number; organ?: string; state?: OState; sk?: number; organs?: string[]; flow?: FlowSpec | null; mood?: string; hold?: string; walkDx?: number; mask?: boolean; lie?: boolean; tAbs?: number;
+  /** 0..1 tembus pandang */ xray?: number; organ?: string; state?: OState; sk?: number; organs?: string[]; flow?: FlowSpec | null; mood?: string; hold?: string; walkDx?: number; mask?: boolean; lie?: boolean; tAbs?: number; /** sasaran tangan (satuan badan, relatif kaki, arah hadap) untuk interaksi */ reach?: [number, number];
   /** penggambar benda pegangan dari luar (props) */ drawHeld?: (g: Ctx, id: string, x: number, y: number, s: number, ang: number) => void;
 }
 export interface FigOut { head: [number, number]; mouth: [number, number]; hand: [number, number]; organ?: [number, number, number]; organs: Record<string, [number, number, number]>; top: number; puffs: { x: number; y: number; t0: number }[] }
@@ -240,12 +240,30 @@ function ik(sx: number, sy: number, tx: number, ty: number, L1: number, L2: numb
 interface Pose { hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; knees?: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; mouth: number; eyes: string; brow: number; heldAt?: number; held?: string; heldAng?: number; dx?: number; sway?: number }
 
 /** pose per gerak; satuan badan, kaki di 0, hasil relatif pusat badan */
-function poseOf(act: string, t: number, k: number, organ?: string, seed = 0): Pose {
+function poseOf(act: string, t: number, k: number, organ?: string, seed = 0, reach?: [number, number]): Pose {
   const P: Pose = { hands: [[-.16, -.42], [.16, -.42]], feet: [[-.07, 0], [.07, 0]], lean: 0, bob: 0, headTilt: 0, seat: 0, mouth: 0, eyes: 'open', brow: 0 };
   const sw = Math.sin(t * 1.6 + seed) * .006; P.hands[0][1] += sw; P.hands[1][1] -= sw;
   const cyc = (per: number, off = 0) => ((t + off) % per) / per;
   const org = ANAT[organ ?? ''] ?? ANAT.heart;
+  const RC = reach ?? [.3, -.6]; const reachTo = (tx: number, ty: number): [number, number] => { const sx = .12, sy = -.68; const dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy), m = .315; return d > m ? [sx + dx * m / d, sy + dy * m / d] : [tx, ty]; };
   switch (act) {
+    case 'stetho': P.hands[1] = reachTo(RC[0], RC[1]); P.hands[0] = [-.1, -.5]; P.eyes = 'down'; P.headTilt = .1; P.lean = .05; break;
+    case 'tensi': P.hands[1] = reachTo(RC[0], RC[1]); P.hands[0] = [.05, -.5 - Math.max(0, Math.sin(t * 5)) * .02]; P.eyes = 'down'; P.headTilt = .08; break;
+    case 'syringe': case 'usg': case 'dentist': P.hands[1] = reachTo(RC[0], RC[1]); P.hands[0] = [-.08, -.48]; P.eyes = 'down'; P.headTilt = .06; P.lean = .04; break;
+    case 'give': { const g2 = ease(clamp(k * 2.2)); const hh = reachTo(RC[0], RC[1]); P.hands[1] = [lerp(.14, hh[0], g2), lerp(-.5, hh[1], g2)]; P.held = 'obat'; P.mouth = Math.abs(Math.sin(t * 8)) * .4; break; }
+    case 'receive': { const g2 = ease(clamp(k * 2.2 - .2)); P.hands[1] = [lerp(.14, .27, g2), lerp(-.44, -.52, g2)]; P.mouth = .2; break; }
+    case 'comfort': P.hands[1] = reachTo(RC[0], RC[1]); P.headTilt = .1 + Math.sin(t * 1.5) * .03; P.mouth = Math.abs(Math.sin(t * 7)) * .35; break;
+    case 'push': { const h1 = reachTo(RC[0], RC[1]); P.hands = [[h1[0] - .04, h1[1] + .01], h1]; P.lean = .1; const a = Math.sin(t * 4.2 + seed); P.feet = [[-.07, -Math.max(0, a) * .03], [.07, -Math.max(0, -a) * .03]]; P.knees = [[-.07, -.21 - Math.max(0, a) * .035], [.07, -.21 - Math.max(0, -a) * .035]]; P.brow = .6; break; }
+    case 'ahh': P.seat = 1; P.mouth = .95; P.headTilt = -.14; P.hands = [[-.11, -.32], [.11, -.32]]; P.eyes = 'half'; break;
+    case 'look': P.hands[1] = [.07, -.9]; P.headTilt = -.04; P.eyes = 'open'; P.lean = -.02; break;
+    case 'senam': { const c = Math.sin(t * 3.2 + seed); P.hands = [[-.22, -.62 - .38 * Math.max(0, c)], [.22, -.62 - .38 * Math.max(0, -c)]]; P.feet = [[-.1 - Math.max(0, c) * .04, 0], [.1 + Math.max(0, -c) * .04, 0]]; P.bob = Math.abs(c) * .012; P.mouth = .3; P.eyes = 'happy'; break; }
+    case 'stagger': { const a = Math.sin(t * 3 + seed); P.feet = [[-.08, -Math.max(0, a) * .025], [.08, -Math.max(0, -a) * .025]]; P.sway = Math.sin(t * 1.7) * .11; P.hands = [[-.22, -.5 + a * .05], [.22, -.5 - a * .05]]; P.eyes = 'spiral'; P.mouth = .25; break; }
+    case 'clutch': P.hands = [[.03, -.6], [-.02, -.62]]; P.lean = .12; P.brow = 1; P.eyes = 'squint'; P.mouth = .45; P.sway = Math.sin(t * 3) * .02; break;
+    case 'collapse': { const f1 = ease(clamp((k - .3) / .22)); P.hands = [[.03, -.6], [-.02, -.62]]; P.brow = 1; P.mouth = .45; P.lean = .12 * (1 - f1); P.eyes = f1 > .9 ? 'shut' : f1 > 0 ? 'spiral' : 'squint'; P.sway = -f1 * 1.5 + (f1 === 0 ? Math.sin(t * 3) * .02 : 0); if (f1 > .5) P.hands = [[-.13, -.36], [.13, -.36]]; break; }
+    case 'sad': P.hands = [[-.12, -.38], [.12, -.38]]; P.headTilt = .24; P.eyes = 'down'; P.lean = .05; P.brow = .5; P.bob = Math.sin(t * .9) * .003; break;
+    case 'insomnia': { P.hands = [[-.13, -.36], [.13, -.36]]; const bl = ((t + seed) % 3.1) < .14; P.eyes = bl ? 'shut' : 'open'; P.brow = .7; break; }
+    case 'stretcher': P.hands = [[-.13, -.36], [.13, -.36]]; P.eyes = 'shut'; P.brow = .6; break;
+    case 'listen': case 'nod': P.hands = [[-.05, -.5], [.05, -.5]]; P.headTilt = .05 + Math.max(0, Math.sin(t * 2.4)) * .08; break;
     case 'talk': { const g2 = Math.sin(t * 3.1); P.hands[1] = [.17 + g2 * .02, -.52 - Math.abs(g2) * .05]; P.mouth = Math.abs(Math.sin(t * 9)) * .7; break; }
     case 'smoke': case 'vape': { const c = cyc(4.2, seed); const up = c < .32 ? ease(c / .12) : c < .42 ? 1 - ease((c - .32) / .1) : 0; P.hands[1] = [lerp(.16, .03, up), lerp(-.5, -.795, up)]; P.held = act === 'vape' ? 'vape' : 'rokok'; P.heldAng = lerp(.3, -1.2, up); P.mouth = c > .42 && c < .62 ? .5 : 0; P.eyes = up > .5 ? 'half' : 'open'; break; }
     case 'eat': { const c = cyc(2.2, seed); const up = c < .4 ? ease(c / .2) : 1 - ease((c - .4) / .25); P.hands[1] = [lerp(.13, .02, up), lerp(-.5, -.8, up)]; P.hands[0] = [-.1, -.5]; P.held = 'sendok'; P.mouth = up > .7 ? .6 : Math.abs(Math.sin(t * 8)) * .3 * (c > .6 ? 1 : 0); break; }
@@ -256,7 +274,7 @@ function poseOf(act: string, t: number, k: number, organ?: string, seed = 0): Po
     case 'phone': P.hands = [[-.035, -.56], [.035, -.56]]; P.held = 'hp'; P.headTilt = .16; P.eyes = 'down'; break;
     case 'laptop': P.seat = 1; P.hands = [[-.07 + Math.sin(t * 14) * .005, -.42], [.07 + Math.sin(t * 13 + 1) * .005, -.42]]; P.eyes = 'down'; P.headTilt = .06; break;
     case 'sit': P.seat = 1; P.hands = [[-.11, -.32], [.11, -.32]]; break;
-    case 'sleep': P.hands = [[-.12, -.43], [.12, -.43]]; P.eyes = 'shut'; P.bob = 0; break;
+    case 'sleep': P.hands = [[-.13, -.36], [.13, -.36]]; P.eyes = 'shut'; P.bob = 0; break;
     case 'meditate': P.seat = 2; P.hands = [[-.14, -.26], [.14, -.26]]; P.eyes = 'shut'; break;
     case 'walk': case 'run': { const f = act === 'run' ? 7 : 4.2; const a = Math.sin(t * f + seed); const amp = act === 'run' ? .055 : .03; P.feet = [[-.07, -Math.max(0, a) * amp], [.07, -Math.max(0, -a) * amp]]; P.knees = [[-.07, -.21 - Math.max(0, a) * amp * 1.2], [.07, -.21 - Math.max(0, -a) * amp * 1.2]]; P.hands = [[-.17, -.44 - a * (act === 'run' ? .1 : .04)], [.17, -.44 + a * (act === 'run' ? .1 : .04)]]; P.bob = Math.abs(Math.sin(t * f + seed)) * (act === 'run' ? .02 : .01); if (act === 'run') { P.hands = [[-.18, -.5 - a * .1], [.18, -.5 + a * .1]]; P.mouth = .4; } break; }
     case 'jump': { const c = cyc(1, seed); const up = Math.sin(c * Math.PI); P.bob = up * .06; P.hands = [[lerp(-.16, -.22, up), lerp(-.42, -.95, up)], [lerp(.16, .22, up), lerp(-.42, -.95, up)]]; P.feet = [[lerp(-.07, -.15, up), 0], [lerp(.07, .15, up), 0]]; P.mouth = .3; break; }
@@ -294,19 +312,35 @@ function poseOf(act: string, t: number, k: number, organ?: string, seed = 0): Po
 export let TALK = 0;
 export function setTalk(v: number) { TALK = v; }
 
+/** janin meringkuk di dalam kantung ketuban (ibu hamil, tembus pandang) */
+function drawFetus(g: Ctx, x: number, y: number, s: number, t: number) {
+  paint(g, E(x, y, s, s * .9), '#ffe3d6', { lw: .6, a: .95 }); paint(g, E(x, y, s * .86, s * .76), '#ffd0bf', { lw: 0, noStroke: true, a: .6 });
+  const b = Math.sin(t * 1.3) * s * .02; g.save(); g.translate(x, y + b);
+  paint(g, q => { q.beginPath(); q.moveTo(-s * .05, -s * .2); q.quadraticCurveTo(s * .55, -s * .25, s * .45, s * .3); q.quadraticCurveTo(s * .2, s * .62, -s * .25, s * .45); q.quadraticCurveTo(-s * .45, s * .2, -s * .05, -s * .2); q.closePath(); }, '#ffb39c', { lw: .6 });
+  paint(g, E(-s * .18, -s * .32, s * .3, s * .28), '#ffb39c', { lw: .6 }); dot(g, -s * .27, -s * .33, s * .03, '#8a4a3a');
+  stroke(g, q => { q.beginPath(); q.moveTo(s * .05, s * .05); q.quadraticCurveTo(-s * .12, s * .12, -s * .1, -s * .05); q.moveTo(s * .3, s * .38); q.quadraticCurveTo(s * .05, s * .5, -s * .1, s * .35); }, '#e8937a', s * .07);
+  stroke(g, q => { q.beginPath(); q.moveTo(s * .15, s * .2); q.quadraticCurveTo(s * .6, s * .5, s * .7, s * .85); }, '#e07a8a', s * .05, .8); g.restore();
+  const hb = (t * 2.3) % 1; if (hb < .2) dot(g, x + s * .1, y + s * .02, s * .05 * (1 + hb * 3), '#ff4d6a', .8 - hb * 3);
+}
+const HEADORG = new Set(['brain', 'eye', 'teeth', 'mouth', 'nose', 'ear']);
 export function drawFigure(g: Ctx, f: FigSpec): FigOut {
   const W = (WHO_DEF as any)[f.who] ? WHO_DEF[f.who as Who] : WHO_DEF.man; const h = f.h; const t = f.t; const k = f.k ?? 1; const sd = f.seed ?? 0;
-  const P = poseOf(f.act, t, k, f.organ, sd); if (TALK > 0 && (f.act === 'talk' || f.act === 'point' || f.act === 'stand' || f.act === 'idle')) P.mouth = Math.max(P.mouth, TALK);
+  const P = poseOf(f.act, t, k, f.organ, sd, f.reach); if (TALK > 0 && (f.act === 'talk' || f.act === 'point' || f.act === 'stand' || f.act === 'idle')) P.mouth = Math.max(P.mouth, TALK);
   const u = h; const hd = W.head; const wide = W.wide ?? 1; const hunch = W.hunch ?? 0;
   const skin = SKINS[(W.skin + sd) % 4] ?? SKINS[1]; const hairC = W.hairCol ?? HAIRC[sd % 4]; const xr = clamp(f.xray ?? 0); const holo = LK === 'holo';
   const out: FigOut = { head: [0, 0], mouth: [0, 0], hand: [0, 0], organs: {}, top: 0, puffs: [] };
   g.save(); g.translate(f.x, f.y); if (f.face && f.face < 0) g.scale(-1, 1);
-  if (P.sway) { g.translate(0, 0); g.rotate(P.sway * (f.act === 'faint' ? 1 : 1)); }
+  if (P.sway) { if (f.act === 'collapse' || f.act === 'faint') g.translate(0, -u * .13 * clamp(Math.abs(P.sway) / 1.4)); g.rotate(P.sway); }
   if (f.lie) g.rotate(-Math.PI / 2);
   const seatDrop = P.seat === 1 ? .2 : P.seat === 2 ? .3 : 0; const by = -P.bob * u + seatDrop * u;
   // koordinat badan → layar lokal
   const X = (v: number) => v * u, Y = (v: number) => v * u + by;
-  const xa = holo ? 1 : 1 - xr * .72; // tembus pandang
+  const xa = holo ? 1 : 1 - xr * .9; // tembus pandang: baju memudar, tubuh jadi kaca bercahaya
+  const ghost = (pts: number[], w: number, inner = .7, rim = 1) => { if (xr <= .01 || holo) return; const sk2 = LK === 'sketch'; g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    const path = () => { g.beginPath(); g.moveTo(pts[0], pts[1]); if (pts.length === 6) g.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]); else for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); };
+    path(); g.strokeStyle = sk2 ? `rgba(214,64,47,${.8 * xr * rim})` : `rgba(110,215,255,${.9 * xr * rim})`; g.lineWidth = w + u * .01; g.stroke();
+    path(); g.strokeStyle = sk2 ? `rgba(255,250,240,${inner * xr})` : `rgba(222,243,255,${inner * xr})`; g.lineWidth = w; g.stroke();
+    path(); g.strokeStyle = sk2 ? `rgba(120,110,90,${.7 * xr * rim})` : `rgba(255,255,255,${.95 * xr * rim})`; g.lineWidth = w * .26; g.stroke(); g.restore(); };
   const hip: [number, number] = [0, -.43], neck = -.735 + hunch * .3; const shY = -.705 + hunch * .5; const shX = .12 * (wide > 1 ? 1.15 : 1);
   const lean = P.lean + hunch; const leanX = (y: number) => (y - hip[1]) * -lean * .0 + (hip[1] - y) * lean * .45; // condong ke depan = turun sedikit (tampak depan)
   const legW = u * .06 * Math.min(1.4, wide), armW = u * .048 * Math.min(1.3, wide * .9 + .1);
@@ -314,13 +348,14 @@ export function drawFigure(g: Ctx, f: FigSpec): FigOut {
   g.save(); g.globalAlpha *= xa;
   const pants = W.bottom; const shoe = W.shoe ?? '#2b2b33';
   if (P.seat === 2) { // bersila
-    paint(g, E(X(0), Y(-.24), X(.2 * wide), Y(-.06) - Y(0) + u * .04), pants); }
-  else if (P.seat === 1) { for (const s of [-1, 1]) { const hx = s * .06 * wide; paint(g, E(X(hx), Y(-.25), u * .055 * wide, u * .06), pants); limb(g, [X(hx), Y(-.22), X(hx * 1.05), Y(-.02) - seatDrop * u], pants, legW); paint(g, E(X(hx * 1.05), -u * .01 + 0, u * .045, u * .022), shoe); } }
+    paint(g, E(X(0), Y(-.24), X(.2 * wide), Y(-.06) - Y(0) + u * .04), pants); g.restore(); g.save(); ghost([X(-.15 * wide), Y(-.24), X(.15 * wide), Y(-.24)], u * .09); }
+  else if (P.seat === 1) { for (const s of [-1, 1]) { const hx = s * .06 * wide; paint(g, E(X(hx), Y(-.25), u * .055 * wide, u * .06), pants); limb(g, [X(hx), Y(-.22), X(hx * 1.05), Y(-.02) - seatDrop * u], pants, legW); paint(g, E(X(hx * 1.05), -u * .01 + 0, u * .045, u * .022), shoe); } g.restore(); g.save(); for (const s of [-1, 1]) { const hx = s * .06 * wide; ghost([X(hx), Y(-.22), X(hx * 1.05), Y(-.02) - seatDrop * u], legW); } }
   else for (const s of [0, 1]) { const sx = s ? 1 : -1; const fx = P.feet[s][0] * (wide > 1 ? 1.2 : 1), fy = P.feet[s][1]; const kn = P.knees?.[s] ?? [sx * .066 * (wide > 1 ? 1.2 : 1), -.21];
       limb(g, [X(sx * .06 * wide), Y(-.42), X(kn[0]), Y(kn[1]), X(fx), Y(fy - .03)], pants, legW);
       if (f.who === 'athlete' || W.sleeve === 'short' && f.who.match(/boy|girl/)) limb(g, [X(kn[0]), Y(kn[1] + .03), X(fx), Y(fy - .03)], skin, legW * .9);
       paint(g, E(X(fx + sx * .012), Y(fy - .015), u * .045, u * .022), shoe); }
   g.restore();
+  if (P.seat !== 1 && P.seat !== 2) for (const s of [0, 1]) { const sx = s ? 1 : -1; const fx = P.feet[s][0] * (wide > 1 ? 1.2 : 1), fy = P.feet[s][1]; const kn = P.knees?.[s] ?? [sx * .066 * (wide > 1 ? 1.2 : 1), -.21]; ghost([X(sx * .06 * wide), Y(-.42), X(kn[0]), Y(kn[1]), X(fx), Y(fy - .03)], legW); }
   // ---------- badan
   const torso = (q: Ctx) => { const w0 = shX * wide, w1 = .1 * wide + (W.belly ?? 0) * .4; q.beginPath(); q.moveTo(X(-w0 * .85), Y(shY)); q.quadraticCurveTo(X(-w0), Y(shY), X(-w0 * 1.02), Y(shY + .05));
     q.lineTo(X(-w1), Y(-.44)); q.quadraticCurveTo(X(0), Y(-.4), X(w1), Y(-.44)); q.lineTo(X(w0 * 1.02), Y(shY + .05)); q.quadraticCurveTo(X(w0), Y(shY), X(w0 * .85), Y(shY)); q.closePath(); };
@@ -338,7 +373,7 @@ export function drawFigure(g: Ctx, f: FigSpec): FigOut {
   if (showIn > .01) {
     g.save(); g.globalAlpha *= showIn;
     // siluet dalam
-    if (!holo) { g.save(); torso(g); g.fillStyle = LK === 'sketch' ? 'rgba(255,240,230,.85)' : 'rgba(205,232,255,.88)'; g.fill(); g.restore(); }
+    if (!holo) { g.save(); torso(g); const gr = g.createLinearGradient(0, Y(shY), 0, Y(-.42)); if (LK === 'sketch') { gr.addColorStop(0, 'rgba(255,246,236,.92)'); gr.addColorStop(1, 'rgba(255,240,228,.92)'); } else { gr.addColorStop(0, 'rgba(214,240,255,.93)'); gr.addColorStop(1, 'rgba(190,226,252,.93)'); } g.fillStyle = gr; g.fill(); torso(g); g.strokeStyle = LK === 'sketch' ? 'rgba(214,64,47,.8)' : 'rgba(110,215,255,.95)'; g.lineWidth = u * .012; g.stroke(); g.restore(); }
     const S = (id: string) => (f.organs?.includes(id) || id === f.organ);
     // kerangka (iga & tulang belakang)
     stroke(g, q => { q.beginPath(); q.moveTo(X(0), Y(neck)); q.lineTo(X(0), Y(-.43)); for (let i = 0; i < 6; i++) { const yy = -.67 + i * .028; q.moveTo(X(0), Y(yy)); q.quadraticCurveTo(X(.1 * wide), Y(yy - .01), X(.095 * wide), Y(yy + .03)); q.moveTo(X(0), Y(yy)); q.quadraticCurveTo(X(-.1 * wide), Y(yy - .01), X(-.095 * wide), Y(yy + .03)); } }, LK === 'sketch' ? '#b0a890' : '#e8eef5', u * .007, .55);
@@ -346,12 +381,12 @@ export function drawFigure(g: Ctx, f: FigSpec): FigOut {
     stroke(g, q => { q.beginPath(); q.moveTo(X(.016), Y(-.63)); q.quadraticCurveTo(X(.03), Y(-.7), X(0), Y(-.66)); q.lineTo(X(0), Y(-.42)); q.lineTo(X(-.05), Y(-.3)); q.moveTo(X(0), Y(-.42)); q.lineTo(X(.05), Y(-.3)); q.moveTo(X(.01), Y(-.68)); q.lineTo(X(.012), Y(-.8)); }, '#e0344c', u * .006, .5);
     const order = ['kidney', 'spine', 'intestine', 'bladder', 'liver', 'gall', 'stomach', 'pancreas', 'lungs', 'heart', 'brain', 'throat'];
     if (W.belly && f.who === 'pregnant') order.push('uterus');
-    for (const id of order) { const [ox, oy, os] = out.organs[id]; const on = S(id); if (id === 'spine' && !on) continue; if (id === 'throat' && !on) continue; if (id === 'gall' && !on) continue;
+    for (const id of order) { if (HEADORG.has(id)) continue; const [ox, oy, os] = out.organs[id]; const on = S(id); if (id === 'spine' && !on) continue; if (id === 'throat' && !on) continue; if (id === 'gall' && !on) continue;
       const st: OrganSt = { t: f.tAbs ?? t, state: on ? f.state ?? 'normal' : 'normal', k: on ? f.sk ?? 0 : 0, face: LK === 'toon' && on && showIn > .5, hi: on, a: on ? 1 : .55, seed: sd + id.length };
       if (id === 'lungs') drawOrgan(g, id, ox, oy, os * .7, st); else if (id === 'kidney') drawOrgan(g, id, ox, oy, os * .55, st); else drawOrgan(g, id, ox, oy, os * (on ? 1.05 : 1), st);
-      if (id === 'uterus') { const [bx, bby] = [ox, oy]; paint(g, E(bx, bby, os * .6, os * .55), '#ffd0b0', { lw: .5 }); } }
+      if (id === 'uterus') drawFetus(g, ox, oy, os * .62, f.tAbs ?? t); }
     // organ di luar batang badan (mata, gigi, sendi, tulang, otot, kulit, pembuluh) bila disorot
-    for (const id of ['eye', 'teeth', 'joint', 'bone', 'muscle', 'skin', 'vessel', 'blood', 'nose', 'ear', 'thyroid']) if (S(id)) { const [ox, oy, os] = out.organs[id]; drawOrgan(g, id, ox, oy, os, { t: f.tAbs ?? t, state: f.state ?? 'normal', k: f.sk ?? 0, hi: true, face: LK === 'toon' && ['joint', 'bone', 'muscle'].includes(id), seed: sd }); }
+    for (const id of ['joint', 'bone', 'muscle', 'skin', 'vessel', 'blood', 'thyroid']) if (S(id)) { const [ox, oy, os] = out.organs[id]; drawOrgan(g, id, ox, oy, os, { t: f.tAbs ?? t, state: f.state ?? 'normal', k: f.sk ?? 0, hi: true, face: LK === 'toon' && ['joint', 'bone', 'muscle'].includes(id), seed: sd }); }
     // aliran zat
     if (f.flow) { const fl = f.flow; const pts = routeOf(fl.sub, fl.organ); const tt = (f.tAbs ?? t) - fl.at; const dur = fl.dur ?? 2.4; const N = 14;
       for (let i = 0; i < N; i++) { const u0 = tt / dur - i / N * .9; if (u0 < 0 || u0 > 1.25) continue; const [px, py] = along(pts, Math.min(1, u0)); const a = u0 > 1 ? 1 - (u0 - 1) / .25 : 1; drawSub(g, fl.sub, X(px) + Math.sin(i * 7 + tt * 3) * u * .006, Y(py), u * (fl.sub === 'smoke' || fl.sub === 'vapor' ? .028 : .02), f.tAbs ?? t, a * clamp(tt * 3), i); } }
@@ -365,12 +400,12 @@ export function drawFigure(g: Ctx, f: FigSpec): FigOut {
     if ((W.sleeve as any) === 'none') limb(g, [X(sh[0]), Y(sh[1]), X(el[0]), Y(el[1]), X(hand[0]), Y(hand[1])], skin, armW);
     else if (longSl) limb(g, [X(sh[0]), Y(sh[1]), X(el[0]), Y(el[1]), X(hand[0]), Y(hand[1])], sleeve, armW);
     else { limb(g, [X(el[0]), Y(el[1]), X(hand[0]), Y(hand[1])], skin, armW * .9); limb(g, [X(sh[0]), Y(sh[1]), X(lerp(sh[0], el[0], .7)), Y(lerp(sh[1], el[1], .7))], sleeve, armW * 1.12); limb(g, [X(lerp(sh[0], el[0], .6)), Y(lerp(sh[1], el[1], .6)), X(el[0]), Y(el[1])], skin, armW * .9); }
-    paint(g, E(X(hand[0]), Y(hand[1]), u * .03, u * .03), skin); g.restore(); };
+    paint(g, E(X(hand[0]), Y(hand[1]), u * .03, u * .03), skin); g.restore(); ghost([X(sh[0]), Y(sh[1]), X(el[0]), Y(el[1]), X(hand[0]), Y(hand[1])], armW, .22, .55); };
   arm(shL, P.hands[0], -1);
   // ---------- kepala
   const hx = X(leanX(-.86)), hy = Y(-.86 + (hd - 1) * .02);
   const hr = u * .1 * hd; out.head = [hx, hy - hr]; out.top = hy - hr * 1.3;
-  g.save(); g.translate(hx, hy); g.rotate(P.headTilt * .6); g.globalAlpha *= holo ? 1 : 1 - xr * .5;
+  g.save(); g.translate(hx, hy); g.rotate(P.headTilt * .6); g.globalAlpha *= holo ? 1 : 1 - xr * (HEADORG.has(f.organ ?? '') ? .6 : .12);
   // leher
   limb(g, [0, hr * .7, 0, hr * 1.25], skin, u * .045);
   // rambut belakang
@@ -408,11 +443,22 @@ export function drawFigure(g: Ctx, f: FigSpec): FigOut {
   else stroke(g, q => { q.beginPath(); q.moveTo(-hr * .12, my); q.quadraticCurveTo(0, my + hr * .05, hr * .12, my); }, ink, hr * .06);
   if (f.mood === 'sick') { paint(g, E(-hr * .55, hr * .05, hr * .2, hr * .1), '#b8e0a0', { lw: 0, noStroke: true, a: .5 }); }
   g.restore();
+  // organ di kepala (otak, mata, gigi…) digambar di atas wajah saat tembus pandang
+  if (showIn > .01) { g.save(); g.globalAlpha *= showIn; const S2 = (id: string) => (f.organs?.includes(id) || id === f.organ);
+    for (const id of ['brain', 'eye', 'teeth', 'mouth', 'nose', 'ear']) { const on = S2(id); if (!on && id !== 'brain') continue; const [ox, oy, os] = out.organs[id]; drawOrgan(g, id, ox, oy, os * (on ? 1.05 : 1), { t: f.tAbs ?? t, state: on ? f.state ?? 'normal' : 'normal', k: on ? f.sk ?? 0 : 0, face: LK === 'toon' && on && id === 'brain' && showIn > .5, hi: on, a: on ? 1 : .28, seed: sd + id.length }); }
+    g.restore(); }
   // keringat (sakit/panas/kerja keras)
-  if (['fever', 'hot', 'run', 'lift', 'pain', 'stress', 'jump'].includes(f.act) && !holo) for (let i = 0; i < 2; i++) { const p = ((t * .8 + i * .5) % 1); paint(g, q => { const xx = hx + (i ? 1 : -1) * hr * 1.05, yy = hy - hr * .5 + p * hr; q.beginPath(); q.moveTo(xx, yy - hr * .15); q.quadraticCurveTo(xx + hr * .1, yy, xx, yy + hr * .05); q.quadraticCurveTo(xx - hr * .1, yy, xx, yy - hr * .15); }, '#8fd8ff', { lw: .4, a: 1 - p }); }
+  if (['fever', 'hot', 'run', 'lift', 'pain', 'stress', 'jump', 'clutch', 'collapse', 'push', 'senam'].includes(f.act) && !holo) for (let i = 0; i < 2; i++) { const p = ((t * .8 + i * .5) % 1); paint(g, q => { const xx = hx + (i ? 1 : -1) * hr * 1.05, yy = hy - hr * .5 + p * hr; q.beginPath(); q.moveTo(xx, yy - hr * .15); q.quadraticCurveTo(xx + hr * .1, yy, xx, yy + hr * .05); q.quadraticCurveTo(xx - hr * .1, yy, xx, yy - hr * .15); }, '#8fd8ff', { lw: .4, a: 1 - p }); }
   // ---------- lengan depan + pegangan
   arm(shR, P.hands[1], 1);
   const hand: [number, number] = [X(P.hands[1][0]), Y(P.hands[1][1])]; out.hand = hand;
+  if (W.coat === 'doctor' || W.coat === 'nurse') { if (f.act === 'stetho') { stroke(g, q => { q.beginPath(); q.moveTo(X(-.05), Y(neck + .02)); q.quadraticCurveTo(X(-.06), Y(-.55), X(0), Y(-.56)); q.quadraticCurveTo(X(.1), Y(-.57), hand[0], hand[1]); }, '#2c3e50', u * .008); paint(g, E(hand[0] + u * .012, hand[1], u * .02, u * .02), '#c8d0d8', { lw: .6 }); }
+    else if (W.coat === 'doctor') stroke(g, q => { q.beginPath(); q.moveTo(X(-.05), Y(neck + .02)); q.quadraticCurveTo(X(-.06), Y(-.58), X(-.02), Y(-.6)); q.moveTo(X(.05), Y(neck + .02)); q.quadraticCurveTo(X(.06), Y(-.58), X(.02), Y(-.6)); }, '#2c3e50', u * .007); }
+  if (f.act === 'tensi') { const hb: [number, number] = [X(P.hands[0][0]), Y(P.hands[0][1])]; paint(g, E(hb[0], hb[1], u * .022, u * .03), '#3a4658'); }
+  if (f.act === 'syringe') { g.save(); g.translate(hand[0], hand[1]); g.rotate(.35); g.scale(1.7, 1.7); g.translate(-u * .05, 0); paint(g, R(0, -u * .012, u * .075, u * .024, 2), '#eaf6ff'); paint(g, R(u * .01, -u * .008, u * .055 * (1 - clamp(k * 1.6 - .5) * .7), u * .016, 1), '#7ad0ff', { lw: .3 }); stroke(g, q => { q.beginPath(); q.moveTo(u * .075, 0); q.lineTo(u * .11, 0); }, '#9aa4ae', u * .004); stroke(g, q => { q.beginPath(); q.moveTo(-u * .02, 0); q.lineTo(0, 0); q.moveTo(-u * .02, -u * .014); q.lineTo(-u * .02, u * .014); }, '#9aa4ae', u * .006); g.restore(); }
+  if (f.act === 'give' && k > .05) { g.save(); g.translate(hand[0] + u * .02, hand[1] - u * .02); paint(g, R(-u * .04, -u * .03, u * .08, u * .055, u * .008), '#ffffff'); paint(g, R(-u * .04, -u * .03, u * .08, u * .016, u * .006), '#2bb673', { lw: .5 }); paint(g, R(-u * .008, -u * .005, u * .016, u * .03, 1), '#ff4d6a', { lw: 0, noStroke: true }); paint(g, R(-u * .015, u * .002, u * .03, u * .016, 1), '#ff4d6a', { lw: 0, noStroke: true }); g.restore(); }
+  if (f.act === 'usg') { paint(g, R(hand[0] - u * .01, hand[1] - u * .025, u * .03, u * .045, u * .01), '#dfe6ee'); stroke(g, q => { q.beginPath(); q.moveTo(hand[0], hand[1] - u * .025); q.quadraticCurveTo(hand[0] - u * .1, hand[1] - u * .15, hand[0] - u * .2, hand[1] - u * .1); }, '#4a5568', u * .005); }
+  if (f.act === 'dentist') { stroke(g, q => { q.beginPath(); q.moveTo(hand[0] - u * .02, hand[1] + u * .01); q.lineTo(hand[0] + u * .05, hand[1] - u * .01); }, '#9aa4ae', u * .007); paint(g, E(hand[0] + u * .058, hand[1] - u * .012, u * .012, u * .012), '#e8f6ff', { lw: .5 }); }
   if (P.held && f.drawHeld) { const id = f.hold ?? P.held; if (P.held === 'barbel') { stroke(g, q => { q.beginPath(); q.moveTo(X(P.hands[0][0]) - u * .05, Y(P.hands[0][1])); q.lineTo(hand[0] + u * .05, hand[1]); }, '#555b66', u * .012); for (const xx of [X(P.hands[0][0]) - u * .05, hand[0] + u * .05]) paint(g, R(xx - u * .015, hand[1] - u * .045, u * .03, u * .09, 3), '#3f4a5c'); }
     else if (P.held === 'tunjuk' || P.held === 'jempol' || P.held === 'busa') { if (P.held === 'busa') for (let i = 0; i < 6; i++) paint(g, E(hand[0] + Math.sin(i * 2 + t * 3) * u * .03, hand[1] + Math.cos(i * 3) * u * .02, u * .012, u * .012), '#ffffff', { lw: .4 }); if (P.held === 'jempol') paint(g, R(hand[0] - u * .008, hand[1] - u * .05, u * .016, u * .035, u * .008), skin, { lw: .6 }); }
     else f.drawHeld(g, id, hand[0], hand[1], u * .1, P.heldAng ?? 0); }
@@ -423,9 +469,10 @@ export function drawFigure(g: Ctx, f: FigSpec): FigOut {
     // asap tipis dari ujung rokok
     if (f.act === 'smoke') for (let i = 0; i < 5; i++) { const a = ((t * .6 + i * .2) % 1); drawSub(g, 'smoke', hand[0] + u * .06 + Math.sin(a * 6 + i) * u * .015, hand[1] - u * .03 - a * u * .25, u * (.012 + a * .03), t, (1 - a) * .5, i); } }
   if (f.act === 'cough' || f.act === 'sneeze') { const per = f.act === 'cough' ? 1.6 : 3; const c = ((t + sd) % per) / per; const st0 = f.act === 'cough' ? 0 : .5; if (c > st0 && c < st0 + .35) { const a = (c - st0) / .35; for (let i = 0; i < 10; i++) drawSub(g, f.act === 'sneeze' ? 'water' : 'vapor', mouthW[0] + a * u * (.15 + hash(i) * .2) * (hash(i + 3) > .5 ? 1 : .8), mouthW[1] + (hash(i * 3) - .5) * a * u * .15, u * .012, t, 1 - a, i); } }
+  if (f.act === 'insomnia' && !holo) for (let i = 0; i < 3; i++) { const p = ((t * .5 + i / 3) % 1); g.save(); g.globalAlpha *= (1 - p) * .9; g.fillStyle = PL.ink; g.font = `900 ${Math.round(u * (.035 + p * .02))}px ${PL.font}`; g.fillText('?', hx + u * (.08 + i * .05), hy - u * (.12 + p * .15)); g.restore(); }
   if (f.act === 'sleep' && !holo) for (let i = 0; i < 3; i++) { const p = ((t * .4 + i / 3) % 1); g.save(); g.globalAlpha *= 1 - p; g.fillStyle = PL.ink; g.font = `800 ${Math.round(u * (.04 + p * .03))}px ${PL.font}`; g.fillText('z', hx + u * (.1 + p * .1), hy - u * (.1 + p * .2)); g.restore(); }
   if (f.act === 'stress' && !holo) for (let i = 0; i < 3; i++) { const p = ((t * .7 + i / 3) % 1); drawSub(g, 'vapor', hx + (i - 1) * hr * .6, hy - hr * (1.2 + p * 1.2), u * (.015 + p * .03), t, (1 - p) * .7, i); }
-  if (f.act === 'dizzy' || f.act === 'faint') for (let i = 0; i < 4; i++) { const a = t * 3 + i * 1.57; sparkle(g, hx + Math.cos(a) * hr * 1.3, hy - hr * 1.3 + Math.sin(a) * hr * .3, hr * .2, '#ffd23f'); }
+  if (f.act === 'dizzy' || f.act === 'faint' || f.act === 'stagger' || (f.act === 'collapse' && k > .3)) for (let i = 0; i < 4; i++) { const a = t * 3 + i * 1.57; sparkle(g, hx + Math.cos(a) * hr * 1.3, hy - hr * 1.3 + Math.sin(a) * hr * .3, hr * .2, '#ffd23f'); }
   if (f.act === 'cheer' || f.mood === 'happy') if (!holo) for (let i = 0; i < 3; i++) { const a = t * 1.2 + i * 2.1; sparkle(g, hx + Math.cos(a) * hr * 2.1, hy - hr * .8 + Math.sin(a) * hr * .6, hr * .18 * (.6 + .4 * Math.sin(t * 4 + i)), '#ffd23f'); }
   if (f.act === 'cold') for (let i = 0; i < 3; i++) { const p = ((t * .5 + i / 3) % 1); drawSub(g, 'vapor', mouthW[0] + p * u * .08, mouthW[1] - p * u * .04, u * (.01 + p * .02), t, (1 - p) * .6, i); }
   // posisi organ sasaran (untuk label & kamera)

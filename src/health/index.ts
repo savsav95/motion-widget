@@ -16,14 +16,16 @@ import { phraseOnset } from '../wordsync';
 export const H_LAYOUTS = ['body', 'duo', 'organ', 'micro', 'info'] as const;
 export const H_CAMS = ['still', 'push', 'pull', 'pan', 'rise', 'orbit', 'handheld', 'follow'] as const;
 export const H_TRANS = ['cut', 'fade', 'wipe', 'iris', 'pulse', 'zoom', 'scan', 'dive'] as const;
+export const H_MINDS = ['tangle', 'rain', 'lift', 'spiral', 'weight', 'talk', 'calm', 'idea'] as const;
 export const H_FX = ['ecg', 'alarm', 'sparkle', 'germs', 'smog', 'glow', 'confetti', 'hearts', 'clock', 'warning', 'rain', 'sun'] as const;
-export interface HCastH { who: string; act?: string; x?: number; to?: number; face?: number; size?: number; hold?: string; mood?: string; mask?: boolean }
+export interface HCastH { who: string; act?: string; x?: number; to?: number; face?: number; size?: number; hold?: string; mood?: string; mask?: boolean; target?: number }
 export interface HPropH { id: string; x?: number; size?: number; at?: number; act?: string }
 export interface XraySpec { organ: string; organs?: string[]; state?: OState; sub?: string; at?: number; word?: string; label?: string; note?: string; who?: number; zoom?: boolean; hold?: boolean; dive?: MicroSpec; diveAt?: number }
 export interface HealthSpec {
   look?: HLook; layout?: string; set?: string; cam?: string; cast?: HCastH[]; props?: HPropH[]; xray?: XraySpec; micro?: MicroSpec; info?: InfoSpec;
   organ?: { id: string; state?: OState; sub?: string; label?: string }; duo?: { a?: string; b?: string; good?: OState };
   fx?: string[]; word?: string; wordAt?: number; trans?: string; itemTimes?: number[];
+  /** gambaran pikiran di atas kepala tokoh utama */ mind?: string; /** angka alat ukur (tensi/gula/suhu) */ reading?: string;
 }
 interface SceneLike { start: number; end: number; text?: string; health?: HealthSpec }
 interface PlanLike { scenes: SceneLike[]; duration: number; voOffset?: number; title?: string; outro?: string; hSub?: string; hLook?: string; subtitles?: { start: number; end: number; text: string }[]; voiceEnv?: number[]; orientation?: string }
@@ -36,16 +38,20 @@ const ORGAN_ALIAS: Record<string, string> = { jantung: 'heart', paru: 'lungs', '
 export const organOf = (v: any): string | undefined => { const s = String(v ?? '').toLowerCase().trim(); return (ORGANS as readonly string[]).includes(s) ? s : ORGAN_ALIAS[s]; };
 export function cleanHealth(h: any): HealthSpec | undefined {
   if (!h || typeof h !== 'object') return undefined;
-  const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && (WHOS as readonly string[]).includes(String(c.who))).slice(0, 3).map((c: any) => ({ who: String(c.who), act: pick(ACTS, c.act) ?? 'idle', x: num(c.x) != null ? clamp(+c.x, -.2, 1.2) : undefined, to: num(c.to) != null ? clamp(+c.to, -.3, 1.3) : undefined, face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .4, 1.6) : undefined, hold: str(c.hold, 20), mood: str(c.mood, 10), mask: c.mask ? true : undefined }));
+  const cast = (Array.isArray(h.cast) ? h.cast : []).map((c: any) => c && typeof c === 'object' ? { ...c, who: whoOf(c.who) } : null).filter((c: any) => c && (WHOS as readonly string[]).includes(String(c.who))).slice(0, 3).map((c: any) => ({ who: String(c.who), act: pick(ACTS, c.act) ?? 'idle', x: num(c.x) != null ? clamp(+c.x, -.2, 1.2) : undefined, to: num(c.to) != null ? clamp(+c.to, -.3, 1.3) : undefined, face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .4, 1.6) : undefined, hold: str(c.hold, 20), mood: str(c.mood, 10), mask: c.mask ? true : undefined, target: num(c.target) }));
   const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p?.x) != null ? clamp(+p.x, -.2, 1.2) : undefined, size: num(p?.size) != null ? clamp(+p.size, .3, 3) : undefined, at: num(p?.at), act: str(p?.act, 10) } : null; }).filter(Boolean).slice(0, 6) as HPropH[];
   let xray: XraySpec | undefined; const xo = h.xray && organOf(h.xray.organ);
   if (xo) xray = { organ: xo, organs: (Array.isArray(h.xray.organs) ? h.xray.organs : []).map(organOf).filter(Boolean).slice(0, 3) as string[], state: pick(STATES, h.xray.state), sub: pick(SUBS, h.xray.sub), at: num(h.xray.at), word: str(h.xray.word, 30), label: str(h.xray.label, 24), note: str(h.xray.note, 30), who: num(h.xray.who), zoom: h.xray.zoom === false ? false : undefined, hold: h.xray.hold ? true : undefined, dive: cleanMicro(h.xray.dive), diveAt: num(h.xray.diveAt) };
   const io = h.info && typeof h.info === 'object' && pick(INFO_KINDS, h.info.kind) ? { kind: h.info.kind, title: str(h.info.title, 60), value: num(h.info.value), unit: str(h.info.unit, 14), items: (Array.isArray(h.info.items) ? h.info.items : []).map((s: any) => str(s, 60)).filter(Boolean).slice(0, 5), no: (Array.isArray(h.info.no) ? h.info.no : []).map((s: any) => str(s, 60)).filter(Boolean).slice(0, 4), a: str(h.info.a, 20), b: str(h.info.b, 20), va: num(h.info.va), vb: num(h.info.vb), icon: matchProp(h.info.icon), organ: organOf(h.info.organ), of: Array.isArray(h.info.of) && h.info.of.length === 2 ? h.info.of.map((x: any) => +x || 1) : undefined } as InfoSpec : undefined;
   const og = h.organ && organOf(h.organ.id ?? h.organ) ? { id: organOf(h.organ.id ?? h.organ)!, state: pick(STATES, h.organ.state), sub: pick(SUBS, h.organ.sub), label: str(h.organ.label, 24) } : undefined;
-  return { look: pick(HLOOKS, h.look), layout: pick(H_LAYOUTS, h.layout), set: SETS[h.set] ? h.set : undefined, cam: pick(H_CAMS, h.cam), cast, props, xray, micro: cleanMicro(h.micro), info: io, organ: og,
+  let layout = pick(H_LAYOUTS, h.layout); if ((layout === 'info' && !io) || (layout === 'micro' && !cleanMicro(h.micro)) || (layout === 'organ' && !og)) layout = undefined;
+  return { look: pick(HLOOKS, h.look), layout, set: SETS[h.set] ? h.set : undefined, cam: pick(H_CAMS, h.cam), cast, props, xray, micro: cleanMicro(h.micro), info: io, organ: og,
     duo: h.duo && typeof h.duo === 'object' ? { a: str(h.duo.a, 22), b: str(h.duo.b, 22), good: pick(STATES, h.duo.good) } : undefined,
-    fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 4), word: str(h.word, 22), wordAt: num(h.wordAt), trans: pick(H_TRANS, h.trans), itemTimes: Array.isArray(h.itemTimes) ? h.itemTimes.map((x: any) => +x || 0) : undefined };
+    fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 4), word: str(h.word, 22), wordAt: num(h.wordAt), trans: pick(H_TRANS, h.trans), mind: pick(H_MINDS, h.mind), reading: readingOf(h.reading), itemTimes: Array.isArray(h.itemTimes) ? h.itemTimes.map((x: any) => +x || 0) : undefined };
 }
+const WHO_SYN: [RegExp, string][] = [[/(dokter|doctor)\s*(wanita|perempuan|w\b)/, 'doctor-w'], [/(dokter|doctor|psikolog|konselor)/, 'doctor'], [/(perawat|suster|bidan|nurse)/, 'nurse'], [/(hamil|pregnant)/, 'pregnant'], [/(nenek|granny)/, 'granny'], [/(kakek|lansia|elder)/, 'elder'], [/(bayi|balita|baby)/, 'baby'], [/(anak perempuan|girl)/, 'girl'], [/(anak|boy|kid)/, 'boy'], [/(remaja|pelajar|teen)/, 'teen'], [/(hijab|jilbab)/, 'hijab'], [/(wanita|perempuan|ibu|woman)/, 'woman'], [/(pria|laki|bapak|pasien|\bpak\b|man)/, 'man']];
+function whoOf(w: any): string | undefined { const s = String(w ?? '').toLowerCase().trim(); if ((WHOS as readonly string[]).includes(s)) return s; for (const [re, v] of WHO_SYN) if (re.test(s) && (WHOS as readonly string[]).includes(v)) return v; return undefined; }
+function readingOf(r: any): string | undefined { if (r == null) return undefined; const s = String(r); const m = s.match(/(\d{2,3})\s*\/\s*(\d{2,3})/); if (m) return m[1] + '/' + m[2]; return str(s, 12); }
 function cleanMicro(m: any): MicroSpec | undefined { if (!m || typeof m !== 'object') return undefined; const story = pick(MICRO_STORIES, m.story); const scene = pick(MICRO_SCENES, m.scene); if (!story && !scene) return undefined; return { story: story ?? 'flow', scene: scene ?? STORY_SCENE[story ?? 'flow'] }; }
 
 // ------------------------------------------------------------------ waktu
@@ -84,6 +90,74 @@ function castLayout(h: HealthSpec, W: number, H: number) {
   return { gy, baseH, xs };
 }
 
+// ------------------------------------------------------------------ interaksi
+/** gerak pelaku → [titik sasaran, jarak berdiri (× tinggi sasaran)] */
+const INTER: Record<string, [string, number]> = { stetho: ['chest', .36], tensi: ['arm', .34], syringe: ['arm', .4], give: ['hand', .48], usg: ['belly', .5], dentist: ['mouth', .34], comfort: ['shoulder', .3], push: ['bed', 1] };
+const SEATED = new Set(['sit', 'ahh', 'laptop']); const LIE = new Set(['sleep', 'insomnia', 'stretcher']);
+function stoolAt(g: Ctx, x: number, y: number, h: number) { paint(g, R(x - h * .13, y - h * .25, h * .26, h * .05, h * .02), '#8a9bb0'); paint(g, R(x - h * .02, y - h * .2, h * .04, h * .2), '#6a7a8e'); paint(g, R(x - h * .1, y - h * .02, h * .2, h * .025, h * .01), '#6a7a8e'); }
+function stretcherAt(g: Ctx, x: number, y: number, h: number, t: number, moving: boolean) {
+  const x0 = x - h * .6, x1 = x + h * .52, top = y - h * .4; const rot = moving ? t * 9 : 0;
+  stroke(g, q => { q.beginPath(); q.moveTo(x0 + h * .1, top); q.lineTo(x0 + h * .1, y - h * .06); q.moveTo(x1 - h * .1, top); q.lineTo(x1 - h * .1, y - h * .06); q.moveTo(x0 + h * .1, y - h * .16); q.lineTo(x1 - h * .1, y - h * .16); }, '#8a96a3', h * .018);
+  for (const wx of [x0 + h * .1, x1 - h * .1]) { paint(g, E(wx, y - h * .04, h * .04, h * .04), '#3a4250'); stroke(g, q => { q.beginPath(); q.moveTo(wx, y - h * .04); q.lineTo(wx + Math.cos(rot) * h * .035, y - h * .04 + Math.sin(rot) * h * .035); }, '#9aa4ae', h * .006); }
+  paint(g, R(x0, top - h * .02, x1 - x0, h * .045, h * .015), '#c8d0d8'); paint(g, R(x0 + h * .02, top - h * .065, x1 - x0 - h * .04, h * .05, h * .02), '#ffffff');
+  stroke(g, q => { q.beginPath(); q.moveTo(x0, top); q.lineTo(x0 - h * .1, top - h * .05); }, '#8a96a3', h * .016);
+}
+function tensiGauge(g: Ctx, cuff: [number, number], hand: [number, number], h: number, lt: number, reading: string) {
+  const a = clamp((lt - .3) / .4); if (a <= 0) return; g.save(); g.globalAlpha *= a;
+  g.save(); g.translate(cuff[0], cuff[1]); paint(g, R(-h * .045, -h * .055, h * .09, h * .11, h * .02), '#2f5f9e'); stroke(g, q => { q.beginPath(); q.moveTo(-h * .035, -h * .02); q.lineTo(h * .035, -h * .02); }, '#9fc3ff', h * .006); g.restore();
+  stroke(g, q => { q.beginPath(); q.moveTo(cuff[0], cuff[1] + h * .05); q.quadraticCurveTo((cuff[0] + hand[0]) / 2, cuff[1] + h * .2, hand[0], hand[1]); }, '#3a4658', h * .008);
+  const gx = cuff[0], gy = cuff[1] - h * .42, r = h * .1; paint(g, E(gx, gy, r, r), '#ffffff'); stroke(g, E(gx, gy, r * .82, r * .82), '#cfd6de', h * .004);
+  for (let i = 0; i <= 10; i++) { const an = Math.PI * .75 + i / 10 * Math.PI * 1.5; stroke(g, q => { q.beginPath(); q.moveTo(gx + Math.cos(an) * r * .72, gy + Math.sin(an) * r * .72); q.lineTo(gx + Math.cos(an) * r * .84, gy + Math.sin(an) * r * .84); }, i >= 7 ? '#e0344c' : PL.ink, h * .005); }
+  const sys = parseInt(reading) || 120; const v = clamp((sys - 40) / 200) * clamp((lt - .6) / 1.6) + Math.sin(lt * 9) * .01 * (lt < 2.2 ? 1 : 0); const an = Math.PI * .75 + v * Math.PI * 1.5;
+  stroke(g, q => { q.beginPath(); q.moveTo(gx, gy); q.lineTo(gx + Math.cos(an) * r * .7, gy + Math.sin(an) * r * .7); }, sys >= 140 ? '#e0344c' : '#2a3a4a', h * .009); dot(g, gx, gy, h * .012, '#2a3a4a');
+  stroke(g, q => { q.beginPath(); q.moveTo(gx, gy + r); q.lineTo(cuff[0], cuff[1] - h * .055); }, '#3a4658', h * .006);
+  const ta = clamp((lt - 2) / .4); if (ta > 0) { const px = h * .075; g.globalAlpha *= ta; g.font = `900 ${px}px ${PL.font}`; const w = g.measureText(reading).width + px; paint(g, R(gx - w / 2, gy - r - px * 1.9, w, px * 1.4, px * .4), sys >= 140 ? '#e0344c' : sys < 90 ? '#f0a020' : '#2bb673'); text(g, reading, gx, gy - r - px * 1.18, px, '#fff', 'center', '900'); }
+  g.restore();
+}
+function usgScreen(g: Ctx, x: number, y: number, w: number, t: number, lt: number) {
+  const a = clamp((lt - .2) / .4); if (a <= 0) return; const h = w * .72; g.save(); g.globalAlpha *= a;
+  paint(g, R(x - w / 2, y - h / 2, w, h, w * .05), '#2a3340'); paint(g, R(x - w * .45, y - h * .42, w * .9, h * .84, w * .03), '#0b0f14');
+  g.save(); g.beginPath(); g.moveTo(x, y - h * .38); g.arc(x, y - h * .38, h * .78, Math.PI * .28, Math.PI * .72); g.closePath(); g.clip(); g.fillStyle = '#2c2c2c'; g.fillRect(x - w, y - h, w * 2, h * 2);
+  for (let i = 0; i < 40; i++) dot(g, x + (hash(i) - .5) * w * .8, y - h * .3 + hash(i + 9) * h * .7, w * .006, '#888', .5);
+  const b = Math.sin(t * 1.3) * w * .006; paint(g, E(x, y + h * .08, w * .2, h * .22), '#555', { noStroke: true }); paint(g, E(x - w * .08, y + b, w * .09, w * .085), '#cfcfcf', { noStroke: true }); paint(g, E(x + w * .05, y + h * .12 + b, w * .12, w * .07, .5), '#bdbdbd', { noStroke: true });
+  const hb = (t * 2.3) % 1; dot(g, x + w * .02, y + h * .06 + b, w * .015 * (1 + (hb < .2 ? hb * 3 : 0)), '#fff'); g.restore();
+  stroke(g, q => { q.beginPath(); for (let i = 0; i <= 30; i++) { const xx = x - w * .4 + i / 30 * w * .8; const p = ((i / 30 + t * .8) % 1); q.lineTo(xx, y + h * .36 - (p > .45 && p < .52 ? h * .1 : 0)); } }, '#2bd673', w * .012);
+  g.restore();
+}
+/** gambaran pikiran di atas kepala: kusut, awan hujan, beban, bicara, tenang… */
+function drawMind(g: Ctx, kind: string, figs: Placed[], t: number, lt: number, dur: number, U: number) {
+  const f = figs.find(q => !/doctor|nurse/.test(q.who)) ?? figs[0]; if (!f) return; let [hx, hy] = f.f.head; if (Math.abs(hy - f.y) < f.h * .7) { hx += f.h * .35; hy -= f.h * .05; } const s = f.h * .14; const a = clamp((lt - .25) / .5); if (a <= 0) return;
+  g.save(); g.globalAlpha *= a;
+  const cloud = (cx: number, cy: number, sc: number, col: string) => paint(g, q => { q.beginPath(); q.arc(cx - sc * .7, cy, sc * .55, Math.PI * .5, Math.PI * 1.5); q.arc(cx - sc * .25, cy - sc * .45, sc * .6, Math.PI, Math.PI * 1.9); q.arc(cx + sc * .45, cy - sc * .3, sc * .55, Math.PI * 1.2, Math.PI * .1); q.arc(cx + sc * .75, cy + sc * .05, sc * .45, Math.PI * 1.6, Math.PI * .5); q.closePath(); }, col);
+  if (kind === 'tangle' || kind === 'spiral') {
+    const cx = hx + s * .4, cy = hy - s * 1.9 + Math.sin(t * 1.5) * s * .06;
+    for (let i = 0; i < 2; i++) paint(g, E(hx + s * (.12 + i * .16), hy - s * (.45 + i * .45), s * (.1 + i * .06), s * (.1 + i * .06)), '#f4f6fa');
+    cloud(cx, cy, s * 1.1, '#f4f6fa'); const n = Math.floor(10 + clamp(lt / Math.max(1, dur * .7)) * 50);
+    if (kind === 'tangle') stroke(g, q => { q.beginPath(); for (let i = 0; i < n; i++) { const an = i * 1.7 + t * .6, rr = s * (.25 + hash(i) * .5); q.lineTo(cx + Math.cos(an) * rr * 1.3, cy - s * .1 + Math.sin(an * 1.3) * rr * .7); } }, '#3a3f4a', s * .06);
+    else for (let i = 0; i < 3; i++) stroke(g, q => { q.beginPath(); for (let a2 = 0; a2 < 9; a2 += .3) q.lineTo(cx + (i - 1) * s * .55 + Math.cos(a2 + t * 5) * a2 * s * .035, cy - s * .1 + Math.sin(a2 + t * 5) * a2 * s * .03); }, '#5a4fcf', s * .05);
+  } else if (kind === 'rain' || kind === 'lift') {
+    const lf = kind === 'lift' ? ease(clamp((lt - dur * .35) / (dur * .4))) : 0; const cx = hx, cy = hy - s * 1.7 - lf * s * 1.4;
+    if (lf > 0) { g.save(); g.globalAlpha *= lf; paint(g, E(hx + s * .3, hy - s * 1.6, s * .55, s * .55), '#ffd23f'); for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4 + t * .5; stroke(g, q => { q.beginPath(); q.moveTo(hx + s * .3 + Math.cos(an) * s * .7, hy - s * 1.6 + Math.sin(an) * s * .7); q.lineTo(hx + s * .3 + Math.cos(an) * s * .95, hy - s * 1.6 + Math.sin(an) * s * .95); }, '#ffb020', s * .08); } g.restore(); }
+    g.save(); g.globalAlpha *= 1 - lf; cloud(cx, cy, s * 1.15, '#7d8796');
+    for (let i = 0; i < 12; i++) { const p = ((t * 1.4 + hash(i)) % 1); const x = cx + (hash(i + 4) - .5) * s * 1.8; const y = cy + s * .4 + p * s * 1.3; stroke(g, q => { q.beginPath(); q.moveTo(x, y); q.lineTo(x - s * .04, y + s * .2); }, '#7ab8e8', s * .05, 1 - p); } g.restore();
+  } else if (kind === 'weight') {
+    const sink = Math.sin(t * 2) * s * .05; const cx = hx, cy = hy - s * 1.3 + sink; paint(g, q => { q.beginPath(); q.moveTo(cx - s * 1.1, cy + s * .4); q.lineTo(cx - s * .9, cy - s * .5); q.lineTo(cx - s * .1, cy - s * .8); q.lineTo(cx + s * .9, cy - s * .45); q.lineTo(cx + s * 1.1, cy + s * .4); q.closePath(); }, '#8a8f99');
+    stroke(g, q => { q.beginPath(); q.moveTo(cx - s * .2, cy - s * .5); q.lineTo(cx, cy - s * .1); q.lineTo(cx - s * .15, cy + s * .2); }, '#5a5f69', s * .05);
+    for (const sd of [-1, 1]) stroke(g, q => { q.beginPath(); q.moveTo(cx + sd * s * 1.3, cy - s * .2); q.lineTo(cx + sd * s * 1.3, cy + s * .3); }, PL.ink, s * .05, .5 + .5 * Math.sin(t * 6));
+  } else if (kind === 'talk') {
+    figs.slice(0, 2).forEach((q2, i) => { const ph = ((lt / 1.6) | 0) % 2; if (figs.length > 1 && ph !== i) return; const [x, y] = q2.f.head; const bx = x + (i ? -1 : 1) * s * .9, by = y - s * 1.2; const pa = clamp(((lt % 1.6) / .25));
+      paint(g, q => { q.beginPath(); q.ellipse(bx, by, s * .85 * pa, s * .55 * pa, 0, 0, Math.PI * 2); q.moveTo(bx - (i ? -1 : 1) * s * .2, by + s * .45); q.lineTo(x + (i ? -1 : 1) * s * .2, y - s * .3); q.lineTo(bx, by + s * .5); }, '#ffffff');
+      if (pa > .9) { if (lt > dur * .6 && i === 1) paint(g, q => heartPath(q, bx, by - s * .05, s * .3), '#ff4d6a'); else for (let k2 = 0; k2 < 3; k2++) dot(g, bx + (k2 - 1) * s * .3, by, s * .08, PL.ink, .4 + .6 * (((t * 3 - k2 * .3) % 1 + 1) % 1)); } });
+  } else if (kind === 'calm') {
+    const gr = g.createRadialGradient(hx, hy + s * .4, 0, hx, hy + s * .4, s * 2.6); gr.addColorStop(0, 'rgba(255,220,120,.45)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = gr; g.beginPath(); g.arc(hx, hy + s * .4, s * 2.6, 0, 7); g.fill();
+    for (let i = 0; i < 4; i++) { const p = ((t * .35 + i / 4) % 1); paint(g, q => heartPath(q, hx + Math.sin(i * 2.3 + t) * s * 1.4, hy - s * (.3 + p * 1.8), s * .2), '#ff8fb0', { a: 1 - p }); }
+  } else if (kind === 'idea') {
+    const by = hy - s * 1.3 + Math.sin(t * 2) * s * .05; const on = lt > .8; if (on) { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, hx, by, s * 1.4, '255,230,120', .6); g.restore(); }
+    paint(g, E(hx, by, s * .45, s * .5), on ? '#ffe45a' : '#e8edf2'); paint(g, R(hx - s * .2, by + s * .42, s * .4, s * .25, s * .06), '#9aa4ae');
+  }
+  g.restore();
+}
+
 // ------------------------------------------------------------------ satu adegan
 const TRN = .45;
 function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H: number) {
@@ -98,7 +172,16 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   const xa = xrayTime(sc), da = diveTime(sc); const xr = xa != null ? ease(clamp((t - xa) / .7)) : 0; const sk = xa != null ? ease(clamp((t - xa - .6) / Math.max(1.4, (sc.end - xa) * .62))) : 0;
   const X = h.xray, xw = clamp(X?.who ?? 0, 0, cast.length - 1);
   // posisi tokoh
-  const pos = cast.map((c, i) => { const x0 = (c.x ?? xs[i] ?? .5) * W; const x = c.to != null ? lerp(x0, c.to * W, ease(u)) : x0; const hh = baseH * (c.size ?? 1) * (c.who === 'boy' || c.who === 'girl' ? .72 : c.who === 'baby' ? .4 : c.who === 'teen' ? .9 : 1); const face = c.face ?? (cast.length > 1 ? (i === 0 ? 1 : -1) : x0 > W * .55 ? -1 : 1); return { x, y: gy, h: hh, face }; });
+  const pos = cast.map((c, i) => { const x0 = (c.x ?? (cast.length === 1 && LIE.has(c.act ?? '') ? .56 : xs[i]) ?? .5) * W; const x = c.to != null ? lerp(x0, c.to * W, ease(u)) : x0; const hh = baseH * (c.size ?? (cast.length === 1 && LIE.has(c.act ?? '') && H > W ? .8 : 1)) * (c.who === 'boy' || c.who === 'girl' ? .72 : c.who === 'baby' ? .4 : c.who === 'teen' ? .9 : 1); const face = c.face ?? (LIE.has(c.act ?? '') ? 1 : cast.length > 1 ? (i === 0 ? 1 : -1) : x0 > W * .55 ? -1 : 1); return { x, y: gy, h: hh, face }; });
+  // interaksi: pelaku (dokter/perawat/teman) berdiri pas di samping sasaran, tangannya meraih titik tubuh sasaran
+  const reach: ([number, number] | undefined)[] = cast.map(() => undefined); const tgtW: ([number, number] | undefined)[] = cast.map(() => undefined);
+  cast.forEach((c, i) => { const it = INTER[c.act ?? '']; if (!it || cast.length < 2) return; const q = clamp(c.target ?? cast.findIndex((_, j) => j !== i), 0, cast.length - 1); if (q === i) return; const P = pos[q], me = pos[i];
+    if (c.x == null) { if (c.act === 'push') { const dir = cast[q].to != null && cast[q].to! < (cast[q].x ?? .5) ? -1 : 1; me.x = P.x - dir * P.h * .98; me.face = dir; }
+      else { const side = c.x != null ? Math.sign(me.x - P.x) || -1 : -1; me.x = P.x + side * it[1] * P.h; me.face = -side; if (cast[q].face == null) P.face = side; } }
+    const side = Math.sign(me.x - P.x) || -1; const sd = SEATED.has(cast[q].act ?? '') ? P.h * .2 : 0; let tx = P.x, ty = P.y;
+    if (it[0] === 'chest') { tx = P.x + side * P.h * .05; ty = P.y - P.h * .6 + sd; } else if (it[0] === 'arm') { tx = P.x + side * P.h * .15; ty = P.y - P.h * .6 + sd; } else if (it[0] === 'belly') { tx = P.x + side * P.h * .1; ty = P.y - P.h * .48 + sd; }
+    else if (it[0] === 'mouth') { tx = P.x + side * P.h * .05; ty = P.y - P.h * .8 + sd; } else if (it[0] === 'shoulder') { tx = P.x + side * P.h * .12; ty = P.y - P.h * .7 + sd; } else if (it[0] === 'hand') { tx = (P.x + me.x) / 2; ty = P.y - P.h * .52; } else if (it[0] === 'bed') { tx = P.x - me.face * P.h * .6; ty = P.y - P.h * .42; }
+    tgtW[i] = [tx, ty]; reach[i] = [(tx - me.x) * me.face / me.h, (ty - me.y) / me.h]; });
   // kamera
   let cam: Cam = { x: W / 2, y: H / 2, z: 1, r: 0 }; const cm = h.cam ?? 'push'; const P0 = pos[xw];
   const chest: [number, number] = [P0.x, P0.y - P0.h * .55];
@@ -110,7 +193,7 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   else if (cm === 'handheld') cam = { x: W / 2 + Math.sin(t * 1.3) * U * .006, y: H / 2 + Math.cos(t * 1.7) * U * .005, z: 1.05, r: Math.sin(t * .9) * .004 };
   else if (cm === 'follow') cam = { x: P0.x, y: H / 2, z: 1.12, r: 0 };
   // kamera mendekat ke organ saat tembus pandang
-  const zoomOn = X && X.zoom !== false && lay === 'body' && cast[xw]?.act !== 'sleep';
+  const zoomOn = X && X.zoom !== false && lay === 'body' && !LIE.has(cast[xw]?.act ?? '') && cast[xw]?.act !== 'collapse';
   if (X && zoomOn && xa != null) { const a = ANAT[X.organ] ?? ANAT.heart; const ox = P0.x + a[0] * P0.h * P0.face, oy = P0.y + a[1] * P0.h; const os = Math.max(8, a[2] * P0.h);
     const zT = H > W ? clamp(U * .1 / os, 1.3, 2.05) : clamp(U * .07 / os, 1.15, 1.55); const k = X.hold ? 1 : ease(clamp((t - xa - .35) / 1.3)); const tgtY = oy + (H > W ? H * .06 : -H * .1) / zT;
     cam = { x: lerp(cam.x, ox, k), y: lerp(cam.y, tgtY, k), z: lerp(cam.z, zT * (1 + .04 * clamp((t - xa) / dur)), k), r: cam.r * (1 - k) };
@@ -139,12 +222,19 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   const figs: Placed[] = [];
   cast.forEach((c, i) => { const p = pos[i]; const isX = X && (i === xw || lay === 'duo'); const good = lay === 'duo' && i === 0;
     const state: OState | undefined = isX ? (good ? h.duo?.good ?? 'normal' : X!.state ?? 'strain') : undefined;
-    const act = c.act === 'walk' && c.to == null ? 'walk' : c.act ?? 'idle'; const lie = act === 'sleep';
-    if (lie) drawProp(g, 'kasur', p.x, p.y, p.h * .6, { t });
-    const fo = drawFigure(g, { who: c.who, act, x: lie ? p.x + p.h * .46 : p.x, y: lie ? p.y - p.h * .3 : p.y, h: p.h, t, k: u, face: p.face, seed: i, xray: isX ? xr : 0, organ: isX ? X!.organ : undefined, organs: isX ? X!.organs : undefined, state, sk: isX ? sk : 0,
+    const act = c.act === 'walk' && c.to == null ? 'walk' : c.act ?? 'idle'; const lie = LIE.has(act); const str = act === 'stretcher';
+    if (lie && !str) drawProp(g, 'kasur', p.x, p.y, p.h * .6, { t }); if (str) stretcherAt(g, p.x, p.y, p.h, t, c.to != null);
+    if (SEATED.has(act) && !(SETS[h.set ?? '']?.inside === false && act === 'laptop')) stoolAt(g, p.x, p.y, p.h);
+    const fo = drawFigure(g, { who: c.who, act, reach: reach[i], x: lie ? p.x + p.h * .46 : p.x, y: lie ? p.y - p.h * (str ? .58 : .3) : p.y, h: p.h, t, k: u, face: p.face, seed: i, xray: isX ? xr : 0, organ: isX ? X!.organ : undefined, organs: isX ? X!.organs : undefined, state, sk: isX ? sk : 0,
       flow: isX && X!.sub && !(lay === 'duo' && good) ? { sub: X!.sub, organ: X!.organ, at: (xa ?? sc.start) + .15, dur: 2.2 } : null, mood: c.mood ?? (isX && !good && sk > .4 ? moodOf(state ?? 'strain', sk) === 'happy' ? undefined : 'sick' : undefined), hold: c.hold, mask: c.mask, lie, tAbs: t, drawHeld: (q, id, x, y, s, ang) => drawHeld(q, id, x, y, s, ang, t) });
-    if (lie) paint(g, R(p.x - p.h * .29, p.y - p.h * .46, p.h * .88, p.h * .23, p.h * .06), '#8fb8ff', { a: 1 - (isX ? xr : 0) * .85 });
+    if (lie) paint(g, str ? R(p.x - p.h * .18, p.y - p.h * .69, p.h * .7, p.h * .2, p.h * .06) : R(p.x - p.h * .29, p.y - p.h * .46, p.h * .88, p.h * .23, p.h * .06), str ? '#e8f1f8' : act === 'insomnia' ? '#b89fe8' : '#8fb8ff', { a: 1 - (isX ? xr : 0) * .85 });
     figs.push({ f: fo, x: p.x, y: p.y, h: p.h, face: p.face, who: c.who }); });
+  // alat interaksi & gambaran pikiran
+  cast.forEach((c, i) => { const tw = tgtW[i]; if (!tw) return; const me = pos[i];
+    if (c.act === 'tensi') tensiGauge(g, tw, figs[i].f.hand, me.h, lt, h.reading ?? '120/80');
+    if (c.act === 'usg') usgScreen(g, (me.x + tw[0]) / 2 - me.face * me.h * .12, me.y - me.h * 1.08, me.h * .34, t, lt);
+    if (c.act === 'syringe' && lt > .8) { const a = clamp((lt - .8) / .5); dot(g, tw[0], tw[1], me.h * .02 * a, '#ff4d6a', .5 * (1 - clamp((lt - 2) / 1))); } });
+  if (h.mind) drawMind(g, h.mind, figs, t, lt, dur, U);
   // garis pindai saat mulai tembus pandang
   if (X && xa != null && t > xa && t < xa + .9 && !X.hold) { const f = figs[xw]; const k = (t - xa) / .9; const y = lerp(f.y - f.h * 1.02, f.y, k); g.save(); g.globalCompositeOperation = look === 'sketch' ? 'source-over' : 'lighter'; const gr = g.createLinearGradient(0, y - U * .03, 0, y + U * .03); gr.addColorStop(0, 'rgba(80,220,255,0)'); gr.addColorStop(.5, look === 'sketch' ? 'rgba(214,64,47,.5)' : 'rgba(120,230,255,.75)'); gr.addColorStop(1, 'rgba(80,220,255,0)'); g.fillStyle = gr; g.fillRect(f.x - f.h * .3, y - U * .03, f.h * .6, U * .06); g.restore(); }
   // denyut bahaya di organ
@@ -255,20 +345,23 @@ export function renderHealth(ctx: Ctx, plan: PlanLike, t: number, W: number, H: 
 
 // ------------------------------------------------------------------ SFX
 export interface HCue { t: number; name: string; gain: number }
-const ACT_SFX: Record<string, [string, number, number]> = { smoke: ['lighter', .5, 0], vape: ['steam', .35, .3], cough: ['cough', .6, .4], sneeze: ['cough', .55, .5], drink: ['gulp', .5, .5], eat: ['crunch', .45, .4], run: ['steps', .35, 0], walk: ['steps', .25, 0], sleep: ['snore', .3, .3], brush: ['brush', .4, .2], wash: ['water', .35, .2], lift: ['hit', .35, .8], cheer: ['chime', .45, .3], phone: ['ring', .25, .2], jump: ['whoosh', .35, .3], faint: ['hit', .5, 1.2] };
+const ACT_SFX: Record<string, [string, number, number]> = { smoke: ['lighter', .5, 0], vape: ['steam', .35, .3], cough: ['cough', .6, .4], sneeze: ['cough', .55, .5], drink: ['gulp', .5, .5], eat: ['crunch', .45, .4], run: ['steps', .35, 0], walk: ['steps', .25, 0], sleep: ['snore', .3, .3], brush: ['brush', .4, .2], wash: ['water', .35, .2], lift: ['hit', .35, .8], cheer: ['chime', .45, .3], phone: ['ring', .25, .2], jump: ['whoosh', .35, .3], faint: ['hit', .5, 1.2], collapse: ['hit', .55, -1], stagger: ['steps', .25, 0], stetho: ['heartbeat', .4, .8], tensi: ['click', .4, .5], syringe: ['click', .35, .9], give: ['pop', .35, .8], stretcher: ['siren', .35, 0], push: ['steps', .25, 0], sad: ['sigh', .4, .5], insomnia: ['tick', .3, .2], senam: ['steps', .3, 0], usg: ['heartbeat', .35, .6], dentist: ['click', .3, .6], comfort: ['chime', .25, 1.2] };
 export function healthCues(plan: PlanLike): HCue[] {
   const out: HCue[] = []; const add = (t: number, name: string, gain = .5) => { if (t >= 0 && t < plan.duration) out.push({ t, name, gain }); };
-  const { titleEnd, outroStart } = healthTimes(plan); if (plan.title) { add(.05, 'heartbeat', .55); add(.6, 'chime', .4); }
+  const { titleEnd, outroStart } = healthTimes(plan);
   plan.scenes.forEach((sc, i) => { const h = sc.health ?? {}; const lay = layoutOf(h); if (sc.end < titleEnd - .1) return;
     if (i > 0) { const tr = plan.scenes[i - 1].health?.trans ?? 'fade'; if (tr === 'wipe' || tr === 'zoom' || tr === 'dive') add(sc.start - .25, 'whoosh', .35); else if (tr === 'pulse') add(sc.start - .2, 'beep', .4); else if (tr === 'scan') add(sc.start - .3, 'scan', .4); }
-    for (const c of h.cast ?? []) { const s = ACT_SFX[c.act ?? '']; if (s) add(sc.start + s[2], s[0], s[1]); if ((c.act === 'smoke' || c.act === 'cough') && sc.end - sc.start > 5) add(sc.start + 4.3, c.act === 'smoke' ? 'lighter' : 'cough', .3); }
+    for (const c of h.cast ?? []) { const s = ACT_SFX[c.act ?? '']; if (s) add(s[2] < 0 ? sc.start + (sc.end - sc.start) * .45 : sc.start + s[2], s[0], s[1]); if (c.act === 'tensi') add(sc.start + 2.05, 'ding', .35); if ((c.act === 'smoke' || c.act === 'cough') && sc.end - sc.start > 5) add(sc.start + 4.3, c.act === 'smoke' ? 'lighter' : 'cough', .3); }
     const xa = xrayTime(sc); if (h.xray && xa != null && !h.xray.hold) { add(xa, 'scan', .5); add(xa + .55, 'pop', .35); const st = h.xray.state; if (h.xray.organ === 'heart') { for (let k = 0; k < Math.min(6, (sc.end - xa) / .7); k++) add(xa + .6 + k * .7, 'heartbeat', .3 + k * .05); } if (st === 'damage' || st === 'block' || st === 'infect') add(xa + 1.6, 'alarm', .3); if (st === 'heal' || st === 'strong') add(xa + 1.4, 'chime', .4); if (h.xray.sub === 'smoke') add(xa + .2, 'breath', .35); const da = diveTime(sc); if (da != null) { add(da, 'whoosh', .5); add(da + .6, 'bubble', .4); } }
     if (lay === 'micro') { add(sc.start + .1, 'bubble', .4); const st = h.micro?.story; if (st === 'immune' || st === 'vaccine') add(sc.start + (sc.end - sc.start) * .75, 'pop', .5); if (st === 'plaque' || st === 'tar') add(sc.start + (sc.end - sc.start) * .7, 'alarm', .25); }
     if (lay === 'organ') { if (h.organ?.id === 'heart') for (let k = 0; k < (sc.end - sc.start) / .8; k++) add(sc.start + .3 + k * .8, 'heartbeat', .3); else add(sc.start + .3, 'pop', .3); }
     if (lay === 'info' && h.info) { const n = Math.max(1, h.info.items?.length ?? 0) + (h.info.no?.length ?? 0); const isList = ['check', 'steps', 'timeline', 'dodont'].includes(h.info.kind); if (isList) for (let k = 0; k < n; k++) add(sc.start + (h.itemTimes?.[k] ?? lerp(.5, Math.max(.8, (sc.end - sc.start) * .7), n <= 1 ? 0 : k / (n - 1))), h.info.kind === 'dodont' && k >= (h.info.items?.length ?? 0) ? 'buzz' : 'ding', .35); else if (h.info.kind === 'number' || h.info.kind === 'percent') { for (let k = 0; k < 6; k++) add(sc.start + .3 + k * .22, 'tick', .25); add(sc.start + 1.7, 'ding', .45); } else add(sc.start + .3, 'pop', .4); }
+    if (h.mind === 'rain') add(sc.start + .3, 'rain', .2); if (h.mind === 'tangle' || h.mind === 'spiral') add(sc.start + .3, 'scribble', .3); if (h.mind === 'lift' || h.mind === 'calm') add(sc.start + (sc.end - sc.start) * .5, 'chime', .35); if (h.mind === 'idea') add(sc.start + .8, 'ding', .4); if (h.mind === 'talk') add(sc.start + .2, 'pop', .25);
     const wt = wordTime(sc); if (h.word && wt != null) add(wt, 'pop', .45);
     if (h.fx?.includes('confetti')) add(sc.start + .2, 'chime', .45); if (h.fx?.includes('alarm')) add(sc.start + .3, 'alarm', .3);
   });
+  const kept = out.filter(e => e.t >= titleEnd - .05 && e.t < outroStart - .05); out.length = 0; out.push(...kept);
+  if (plan.title) { add(.05, 'heartbeat', .55); add(.6, 'chime', .4); }
   add(outroStart, 'chime', .5);
   return out.sort((a, b) => a.t - b.t);
 }

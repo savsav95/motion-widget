@@ -63,7 +63,7 @@ export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimme
   'sweep', 'water', 'sizzle', 'washer', 'snore', 'tv', 'glass', 'steam', 'brush', 'motor', 'beep', 'ring', 'crunch', 'page', 'gong', 'keprak',
   'pin', 'march', 'gallop', 'jet', 'horn', 'wardrum', 'boom', 'rumble', 'radar', 'ocean', 'wind', 'hum',
   'sting', 'thunder', 'rain', 'drip', 'steps', 'laugh', 'bell', 'owl', 'crow', 'howl', 'cat', 'breath', 'growl', 'creak', 'slam', 'musicbox', 'knock', 'heartbeat', 'whisper',
-  'lighter', 'cough', 'gulp', 'chime', 'scan', 'bubble', 'alarm', 'buzz', 'ding'] as const;
+  'lighter', 'cough', 'gulp', 'chime', 'scan', 'bubble', 'alarm', 'buzz', 'ding', 'siren', 'sigh', 'click'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
 export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; emote?: EmoteName | 'none'; }
