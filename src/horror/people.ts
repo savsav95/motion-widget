@@ -10,7 +10,7 @@ export const GHOSTS = ['kuntilanak', 'pocong', 'genderuwo', 'tuyul', 'shadow', '
 export const ANIMALS = ['cat', 'dog', 'crow', 'owl', 'bat', 'bats', 'snake', 'rat', 'spider', 'moth', 'frog', 'crows'] as const;
 export type Who = typeof HUMANS[number] | typeof GHOSTS[number] | typeof ANIMALS[number];
 export const WHO: readonly string[] = [...HUMANS, ...GHOSTS, ...ANIMALS];
-export const ACTS = ['stand', 'walk', 'run', 'sit', 'cower', 'look', 'torch', 'lantern', 'kneel', 'pray', 'fall', 'lie', 'point', 'peek', 'ride', 'scream', 'hide', 'dig', 'phone',
+export const ACTS = ['stand', 'walk', 'run', 'sit', 'cower', 'look', 'torch', 'lantern', 'kneel', 'pray', 'fall', 'lie', 'point', 'peek', 'ride', 'walkf', 'runf', 'scream', 'hide', 'dig', 'phone',
   'float', 'fly', 'hop', 'crawl', 'laugh', 'rise', 'perch', 'howl', 'still', 'approach', 'appear', 'vanish', 'chase', 'turn', 'sleep'] as const;
 export type Act = typeof ACTS[number];
 export const isGhost = (w: string) => (GHOSTS as readonly string[]).includes(w);
@@ -33,6 +33,8 @@ function poseOf(act: string, t: number, k: number, seed: number): Pose {
   const p = base(); const br = Math.sin(t * 2.1 + seed) * .015;
   switch (act) {
     case 'walk': case 'chase': { const ph = t * 5.2 + seed, s = Math.sin(ph); p.legs = [[s * .42, Math.max(0, -Math.cos(ph)) * .55 + .05], [-s * .42, Math.max(0, Math.cos(ph)) * .55 + .05]]; p.arms = [[-s * .32, .18], [s * .32, .18]]; p.bob = Math.abs(Math.cos(ph)) * .012; p.lean = .04; break; }
+    case 'walkf': case 'runf': { const fast = act === 'runf', ph = t * (fast ? 8.5 : 5.2) + seed, s = Math.sin(ph); // berjalan menghadap/membelakangi kamera
+      p.legs = [[.07, Math.max(0, s) * (fast ? .5 : .3)], [-.07, Math.max(0, -s) * (fast ? .5 : .3)]]; p.arms = [[.12 + s * (fast ? .25 : .1), fast ? 1 : .15], [-.12 + s * (fast ? .25 : .1), fast ? 1 : .15]]; p.bob = Math.abs(s) * (fast ? .03 : .012); p.head = -.6; p.lean = Math.sin(ph) * .03; break; }
     case 'run': { const ph = t * 9 + seed, s = Math.sin(ph); p.legs = [[s * .8, .4 + Math.max(0, -Math.cos(ph)) * 1.1], [-s * .8, .4 + Math.max(0, Math.cos(ph)) * 1.1]]; p.arms = [[-s * .8, 1.5], [s * .8, 1.5]]; p.lean = .26; p.bob = Math.abs(Math.cos(ph)) * .03; break; }
     case 'sit': p.drop = .2; p.legs = [[1.45, 1.5], [1.4, 1.45]]; p.arms = [[.5, .6], [.4, .7]]; p.lean = -.02 + br; break;
     case 'cower': { const tr = Math.sin(t * 38) * .012; p.drop = .3; p.legs = [[.9, 2.2], [.7, 2.1]]; p.arms = [[.6, 2.4], [.4, 2.5]]; p.lean = .55 + tr; p.head = .25; break; }

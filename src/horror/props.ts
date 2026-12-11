@@ -5,6 +5,8 @@
  */
 import { Ctx, P, clamp, hash, noise1, glow, rgba, tree as drawTree, LOOK, easeOut } from './kit';
 import { shade } from './people';
+import { drawVehicle, VEH_KINDS } from './vehicles';
+import { BUILDINGS, BUILDING_SYN } from './buildings';
 
 export interface PropOpt { act?: string; k: number; t: number; wind: number; seed: number; text?: string; face: number; }
 export interface PropOut { light?: { x: number; y: number; r: number; rgb: string; a: number }[]; beam?: { x: number; y: number; a: number; len: number }; }
@@ -182,6 +184,8 @@ const kunang: Fn = (g, s, o) => { for (let i = 0; i < 12; i++) { const x = Math.
 const bulan: Fn = (g, s, o) => { const r = s * .3; glow(g, 0, -r, r * 5, P.moonGlow, .5); ell(g, 0, -r, r, r, P.moon); for (let i = 0; i < 6; i++) ell(g, (hash(i) - .5) * r, -r + (hash(i * 2) - .5) * r, r * (.1 + hash(i * 3) * .15), r * (.1 + hash(i * 3) * .15), 'rgba(0,0,0,.07)'); if (o.act === 'cloud') { const x = ((o.t * .08) % 1) * r * 6 - r * 3; ell(g, x, -r * .9, r * 1.6, r * .35, rgba(P.fog, .6)); } };
 
 /** ukuran relatif (×tinggi orang) & sifat (back = di belakang tokoh, sky = melayang di langit, wall = menempel di dinding) */
+/** kendaraan tampak samping; o.text = pengendara (who), o.face = arah */
+const veh = (kind: string): Fn => (g, s, o, out) => drawVehicle(g, kind, s, 'side', { t: o.t, moving: o.act === 'drive' || o.act === 'walk', rider: o.text && !/\s/.test(o.text) ? o.text : undefined, face: o.face, off: o.act === 'off' }, out as any);
 export const PROPS: Record<string, { f: Fn; s: number; tag?: 'back' | 'sky' | 'wall' | 'front' | 'hang' }> = {
   nisan: { f: nisan(0), s: 1 }, 'nisan-salib': { f: nisan(1), s: 1 }, 'nisan-bulat': { f: nisan(2), s: 1 }, 'nisan-kayu': { f: nisan(3), s: 1 }, 'nisan-miring': { f: nisan(4), s: 1 },
   makam: { f: makam, s: 1 }, cungkup: { f: cungkup, s: 1, tag: 'back' }, gundukan: { f: gundukan, s: 1 }, liang: { f: liang, s: 1 }, keranda: { f: keranda, s: 1 }, kafan: { f: kafan, s: 1 }, peti: { f: peti, s: 1 },
@@ -198,10 +202,12 @@ export const PROPS: Record<string, { f: Fn; s: number; tag?: 'back' | 'sky' | 'w
   rantai: { f: rantai, s: 1, tag: 'hang' }, sumur: { f: sumur, s: 1 },
   beringin: { f: beringin, s: 1, tag: 'back' }, 'pohon-mati': { f: pohonMati, s: 1, tag: 'back' }, pohon: { f: pohonDaun, s: 1, tag: 'back' }, kelapa: { f: kelapa, s: 1, tag: 'back' }, bambu: { f: bambu, s: 1, tag: 'back' }, pisang: { f: pisang, s: 1, tag: 'back' },
   semak: { f: semak, s: 1, tag: 'front' }, ilalang: { f: ilalang, s: 1, tag: 'front' }, batu: { f: batu, s: 1 }, 'pagar-kayu': { f: pagarKayu, s: 1 }, 'pagar-besi': { f: pagarBesi, s: 1, tag: 'back' }, jembatan: { f: jembatan, s: 1 }, rel: { f: rel, s: 1 },
-  'tiang-listrik': { f: tiang, s: 1, tag: 'back' }, motor: { f: motor, s: 1 }, mobil: { f: mobil, s: 1 }, truk: { f: truk, s: 1 }, bus: { f: bus, s: 1 }, sepeda: { f: sepeda, s: 1 }, gerobak: { f: gerobak, s: 1 }, 'pos-ronda': { f: posRonda, s: 1, tag: 'back' }, kentongan: { f: kentongan, s: 1, tag: 'hang' },
+  'tiang-listrik': { f: tiang, s: 1, tag: 'back' }, motor: { f: veh('motor'), s: 1 }, mobil: { f: veh('mobil'), s: 1 }, truk: { f: veh('truk'), s: 1 }, bus: { f: veh('bus'), s: 1 }, sepeda: { f: veh('sepeda'), s: 1 }, gerobak: { f: veh('gerobak'), s: 1 }, 'pos-ronda': { f: posRonda, s: 1, tag: 'back' }, kentongan: { f: kentongan, s: 1, tag: 'hang' },
   gubuk: { f: gubuk, s: 1, tag: 'back' }, 'rumah-panggung': { f: rumahPanggung, s: 1, tag: 'back' }, 'rumah-tua': { f: rumahTua, s: 1, tag: 'back' }, masjid: { f: masjid, s: 1, tag: 'back' }, candi: { f: candi, s: 1, tag: 'back' }, gapura: { f: gapura, s: 1, tag: 'back' },
-  'papan-nama': { f: papan, s: 1 }, rambu: { f: rambu, s: 1 }, ambulans: { f: ambulans, s: 1 }, kereta: { f: kereta, s: 1, tag: 'back' }, perahu: { f: perahu, s: 1 }, asap: { f: asap, s: 1 }, api: { f: api, s: 1 }, 'daun-gugur': { f: daun, s: 1, tag: 'front' },
+  'papan-nama': { f: papan, s: 1 }, rambu: { f: rambu, s: 1 }, ambulans: { f: veh('ambulans'), s: 1 }, kereta: { f: veh('kereta'), s: 1 }, perahu: { f: perahu, s: 1 }, asap: { f: asap, s: 1 }, api: { f: api, s: 1 }, 'daun-gugur': { f: daun, s: 1, tag: 'front' },
   kunang: { f: kunang, s: 1, tag: 'front' }, bulan: { f: bulan, s: 1, tag: 'sky' },
+  ojek: { f: veh('ojek'), s: 1 }, becak: { f: veh('becak'), s: 1 }, taksi: { f: veh('taksi'), s: 1 }, angkot: { f: veh('angkot'), s: 1 }, pickup: { f: veh('pickup'), s: 1 }, delman: { f: veh('delman'), s: 1 }, pesawat: { f: veh('pesawat'), s: 1, tag: 'sky' },
+  ...BUILDINGS,
 };
 export const PROP_IDS = Object.keys(PROPS);
 /** gerak yang dikenal tiap benda (untuk Gemini & sutradara otomatis) */
@@ -209,6 +215,7 @@ export const PROP_ACTS = ['open', 'close', 'slam', 'creak', 'bang', 'swing', 'st
 
 /** sinonim Indonesia → id benda */
 export const PROP_SYN: [RegExp, string][] = [
+  ...BUILDING_SYN,
   [/\bnisan|batu nisan/, 'nisan'], [/\bsalib/, 'nisan-salib'], [/\bmakam keramat|cungkup|petilasan/, 'cungkup'], [/\bmakam|kuburan|pusara|kubur\b/, 'makam'], [/\bliang lahat|lubang kubur/, 'liang'], [/\bkeranda/, 'keranda'], [/\bkafan|jenazah|mayat|jasad/, 'kafan'], [/\bpeti( mati| jenazah)?\b/, 'peti'],
   [/\bkamboja/, 'kamboja'], [/\bgerbang makam|gerbang pemakaman/, 'gerbang-makam'], [/\bkendi/, 'kendi'], [/\bpayung (jenazah|hijau)/, 'payung-jenazah'], [/\bbunga tabur|taburan bunga/, 'bunga-tabur'],
   [/\blilin/, 'lilin'], [/\blentera|lampion/, 'lentera'], [/\bpetromaks|petromak/, 'petromaks'], [/\bobor/, 'obor'], [/\bpelita|lampu minyak|lampu teplok|sentir/, 'pelita'], [/\bbohlam|lampu gantung|lampu kamar|lampu padam|lampu mati|lampu berkedip/, 'bohlam'], [/\blampu jalan/, 'lampu-jalan'], [/\bneon\b/, 'neon'], [/\bapi unggun/, 'api-unggun'], [/\bsenter/, 'senter'],
@@ -218,7 +225,7 @@ export const PROP_SYN: [RegExp, string][] = [
   [/\bpintu/, 'pintu'], [/\bjendela/, 'jendela'], [/\bgorden|tirai|hordeng/, 'gorden'], [/\bkursi goyang/, 'kursi-goyang'], [/\bkursi roda/, 'kursi-roda'], [/\bkursi\b/, 'kursi'], [/\bmeja\b/, 'meja'], [/\blemari/, 'lemari'], [/\bkelambu/, 'kelambu'], [/\branjang rumah sakit|brankar/, 'ranjang-rs'], [/\branjang|kasur|tempat tidur/, 'ranjang'],
   [/\blukisan/, 'lukisan'], [/\bjam dinding|pukul \d|jam (dua|tiga|dua belas)/, 'jam-dinding'], [/\bjam (antik|besar|berdiri)|jam bandul/, 'jam-berdiri'], [/\bkotak musik/, 'kotak-musik'], [/\btelevisi|\btv\b/, 'tv'], [/\bradio/, 'radio'], [/\btelepon|telpon/, 'telepon'], [/\btangga/, 'tangga'], [/\bember/, 'ember'], [/\bgentong|tempayan/, 'gentong'], [/\bkipas/, 'kipas'], [/\bayunan/, 'ayunan'], [/\bsepatu|sandal/, 'sepatu'], [/\bpiano/, 'piano'], [/\binfus/, 'infus'], [/\brak buku|perpustakaan/, 'rak-buku'], [/\bguci/, 'guci'], [/\btopeng/, 'topeng'], [/\brantai|gembok|pasung/, 'rantai'], [/\bsumur/, 'sumur'],
   [/\bberingin/, 'beringin'], [/\bpohon (mati|tua|kering)|ranting/, 'pohon-mati'], [/\bkelapa/, 'kelapa'], [/\bbambu|barongan/, 'bambu'], [/\bpisang/, 'pisang'], [/\bpohon/, 'pohon'], [/\bsemak|belukar/, 'semak'], [/\bilalang|rumput tinggi|alang-alang/, 'ilalang'], [/\bbatu besar|batu\b/, 'batu'], [/\bpagar besi/, 'pagar-besi'], [/\bpagar/, 'pagar-kayu'], [/\bjembatan/, 'jembatan'], [/\brel\b|perlintasan/, 'rel'], [/\btiang listrik/, 'tiang-listrik'],
-  [/\bmotor/, 'motor'], [/\bmobil|taksi/, 'mobil'], [/\btruk|truck/, 'truk'], [/\bbus\b|bis\b/, 'bus'], [/\bsepeda\b/, 'sepeda'], [/\bgerobak/, 'gerobak'], [/\bpos ronda|ronda|siskamling/, 'pos-ronda'], [/\bkentongan/, 'kentongan'], [/\bgubuk|pondok/, 'gubuk'], [/\brumah panggung/, 'rumah-panggung'], [/\brumah (tua|kosong|angker|belanda)/, 'rumah-tua'], [/\bmasjid|musala|mushola|surau/, 'masjid'], [/\bcandi/, 'candi'], [/\bgapura/, 'gapura'],
+  [/\bojek|dibonceng|membonceng|berboncengan/, 'ojek'], [/\bmotor/, 'motor'], [/\btaksi|taxi/, 'taksi'], [/\bangkot|angkutan (umum|kota)|mikrolet/, 'angkot'], [/\bpick ?up|mobil bak/, 'pickup'], [/\bmobil/, 'mobil'], [/\btruk|truck/, 'truk'], [/\bbus\b|bis\b/, 'bus'], [/\bbecak/, 'becak'], [/\bdelman|andong|dokar|kereta kuda/, 'delman'], [/\bpesawat/, 'pesawat'], [/\bsepeda\b|onthel|ontel/, 'sepeda'], [/\bgerobak/, 'gerobak'], [/\bpos ronda|ronda|siskamling/, 'pos-ronda'], [/\bkentongan/, 'kentongan'], [/\bgubuk|pondok/, 'gubuk'], [/\brumah panggung/, 'rumah-panggung'], [/\brumah (tua|kosong|angker|belanda)/, 'rumah-tua'], [/\bmasjid|musala|mushola|surau/, 'masjid'], [/\bcandi/, 'candi'], [/\bgapura/, 'gapura'],
   [/\bpapan|plang/, 'papan-nama'], [/\btikungan|rambu/, 'rambu'], [/\bambulans/, 'ambulans'], [/\bkereta/, 'kereta'], [/\bperahu|sampan/, 'perahu'], [/\basap/, 'asap'], [/\bkebakaran|terbakar|api\b/, 'api'], [/\bdaun/, 'daun-gugur'], [/\bkunang/, 'kunang'], [/\bbulan purnama|bulan\b/, 'bulan'],
 ];
 export function matchHProp(word: string): string | undefined { const w = (word || '').toLowerCase().trim(); if (!w) return; if (PROPS[w]) return w; const w2 = w.replace(/\s+/g, '-'); if (PROPS[w2]) return w2; for (const [re, id] of PROP_SYN) if (re.test(w)) return id; return undefined; }

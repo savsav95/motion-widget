@@ -6,7 +6,8 @@
 import { Ctx, AnyCanvas, LOOKS, Look, setLook, P, LOOK, clamp, ease, easeOut, easeIn, lerp, noise1, hash, grain, vignette, fog, glow, mkCanvas, ctxOf, rgba, rnd } from './kit';
 import { drawFig, FigOut, ACTS, WHO, isGhost, isHuman, HEIGHT } from './people';
 import { PROPS, PropOut, matchHProp } from './props';
-import { SETS, LAYER_DEPTH, Layer } from './sets';
+import { SETS, LAYER_DEPTH, Layer, zYOf, yRefOf, U_OF as UOF } from './sets';
+import { drawVehicle, isVehicle, VEH_SPEED, OPEN_RIDE, roadGeo, roadAt, View, VehOut } from './vehicles';
 import { drawTitle, drawChapter, drawWord, drawOutro, H_FONTS, CHAPTER_FX, ChapterFx } from './text';
 import { phraseOnset } from '../wordsync';
 
@@ -16,8 +17,10 @@ export const H_TRANS = ['cut', 'black', 'flicker', 'glitch', 'flash', 'smoke', '
 export type HTrans = typeof H_TRANS[number];
 export const H_FX = ['wind', 'rain', 'lightning', 'fog', 'leaves', 'flicker', 'heartbeat', 'static', 'dust', 'bats', 'crows', 'fireflies', 'blood-drip', 'whisper', 'shake', 'cold'] as const;
 
-export interface HCast { who: string; act?: string; x?: number; to?: number; z?: number; at?: number; dur?: number; face?: number; size?: number; }
-export interface HProp { id: string; x?: number; to?: number; z?: number; act?: string; at?: number; dur?: number; size?: number; text?: string; }
+export const PATHS = ['toward', 'away', 'along'] as const;
+export type HPath = typeof PATHS[number];
+export interface HCast { who: string; act?: string; x?: number; to?: number; z?: number; at?: number; dur?: number; face?: number; size?: number; /** naik kendaraan */ veh?: string; /** jalur di jalan */ path?: HPath; lane?: number; }
+export interface HProp { id: string; x?: number; to?: number; z?: number; act?: string; at?: number; dur?: number; size?: number; text?: string; path?: HPath; lane?: number; /** pengendara (who) */ rider?: string; }
 export interface HorrorSpec {
   look?: Look; set?: string; cam?: Cam; cast?: HCast[]; props?: HProp[]; noDeco?: boolean; fx?: string[];
   chapter?: string; chapterSub?: string; chapterFx?: ChapterFx; word?: string; wordAt?: number; wordFx?: ChapterFx; scare?: number; trans?: HTrans;
@@ -29,8 +32,8 @@ const num = (v: any) => v != null && isFinite(+v) ? +v : undefined;
 const pick = <T extends string>(arr: readonly T[], v: any): T | undefined => (arr as readonly string[]).includes(v) ? v : undefined;
 export function cleanHorror(h: any): HorrorSpec | undefined {
   if (!h || typeof h !== 'object') return undefined;
-  const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && WHO.includes(String(c.who).toLowerCase())).slice(0, 5).map((c: any) => ({ who: String(c.who).toLowerCase(), act: pick(ACTS, c.act) ?? 'stand', x: num(c.x) != null ? clamp(+c.x, -.3, 1.3) : undefined, to: num(c.to) != null ? clamp(+c.to, -.4, 1.4) : undefined, z: num(c.z) != null ? clamp(+c.z, -.3, 1) : undefined, at: num(c.at), dur: num(c.dur), face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .3, 3) : undefined }));
-  const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchHProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p.x) != null ? clamp(+p.x, -.5, 1.5) : undefined, to: num(p.to) != null ? clamp(+p.to, -.8, 1.8) : undefined, z: num(p.z) != null ? clamp(+p.z, 0, 1) : undefined, act: typeof p.act === 'string' ? p.act : undefined, at: num(p.at), dur: num(p.dur), size: num(p.size) != null ? clamp(+p.size, .3, 3) : undefined, text: typeof p.text === 'string' ? p.text.slice(0, 18) : undefined } : null; }).filter(Boolean).slice(0, 8) as HProp[];
+  const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && WHO.includes(String(c.who).toLowerCase())).slice(0, 5).map((c: any) => ({ who: String(c.who).toLowerCase(), act: pick(ACTS, c.act) ?? 'stand', x: num(c.x) != null ? clamp(+c.x, -.3, 1.3) : undefined, to: num(c.to) != null ? clamp(+c.to, -.4, 1.4) : undefined, z: num(c.z) != null ? clamp(+c.z, -.3, 1) : undefined, at: num(c.at), dur: num(c.dur), face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .3, 3) : undefined, veh: typeof c.veh === 'string' && isVehicle(matchHProp(c.veh) ?? '') ? matchHProp(c.veh) : undefined, path: pick(PATHS, c.path), lane: num(c.lane) != null ? clamp(+c.lane, -1.2, 1.2) : undefined }));
+  const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchHProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p.x) != null ? clamp(+p.x, -.5, 1.5) : undefined, to: num(p.to) != null ? clamp(+p.to, -.8, 1.8) : undefined, z: num(p.z) != null ? clamp(+p.z, 0, 1) : undefined, act: typeof p.act === 'string' ? p.act : undefined, at: num(p.at), dur: num(p.dur), size: num(p.size) != null ? clamp(+p.size, .3, 3) : undefined, text: typeof p.text === 'string' ? p.text.slice(0, 18) : undefined, path: pick(PATHS, p.path), lane: num(p.lane) != null ? clamp(+p.lane, -1.2, 1.2) : undefined, rider: typeof p.rider === 'string' && WHO.includes(p.rider.toLowerCase()) ? p.rider.toLowerCase() : undefined } : null; }).filter(Boolean).slice(0, 8) as HProp[];
   const str = (v: any, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined;
   return { look: pick(LOOKS, h.look), set: SETS[h.set] ? h.set : undefined, cam: pick(CAMS, h.cam), cast, props, noDeco: h.noDeco ? true : undefined, fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 5),
     chapter: str(h.chapter, 28), chapterSub: str(h.chapterSub, 30), chapterFx: pick(CHAPTER_FX, h.chapterFx), word: str(h.word, 22), wordAt: num(h.wordAt), wordFx: pick(CHAPTER_FX, h.wordFx), scare: num(h.scare), trans: pick(H_TRANS, h.trans) };
@@ -84,7 +87,12 @@ function applyCam(g: Ctx, c: CamS, p: number, W: number, H: number, vert = 0) {
 }
 
 // ------------------------------------------------------------------ satu adegan
-const U_OF = (W: number, H: number) => H > W ? H * .25 : H * .42;
+const U_OF = UOF;
+/** panjang kendaraan ke belakang/depan (× tinggi orang) untuk masuk/keluar layar */
+const EXT: Record<string, [number, number]> = { motor: [.6, .6], ojek: [.6, .6], sepeda: [.5, .5], becak: [.7, .7], mobil: [1.2, 1.2], taksi: [1.2, 1.2], angkot: [1.2, 1.2], pickup: [1.3, 1.3], truk: [2.1, 2.1], bus: [2.2, 2.2], ambulans: [1.2, 1.2], delman: [1.6, 1.6], gerobak: [1, 1], kereta: [8, 8], pesawat: [1.2, 1.2] };
+/** pesawat di landasan tampak jauh: diperkecil */
+const VSIZE: Record<string, number> = { pesawat: .38 };
+const BIG_ON_ROAD = new Set(['rambu', 'batu', 'pagar-kayu', 'sumur', 'gentong', 'kursi', 'meja']);
 const HANG_Y: Record<string, number> = { bohlam: -1.0, neon: 0, rantai: 0, kentongan: 0, lentera: -.9 };
 const FX_ON = (h: HorrorSpec, f: string) => !!h.fx?.includes(f);
 let darkC: AnyCanvas | null = null;
@@ -96,8 +104,28 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   // posisi tokoh lebih dulu (fokus kamera & track)
   type Item = { z: number; draw: () => void };
   const items: Item[] = []; const lights: { x: number; y: number; r: number; rgb: string; a: number }[] = []; const beams: { x: number; y: number; a: number; len: number }[] = []; const torches: { x: number; y: number; a: number }[] = [];
-  const zY = (z: number) => gy + H * (vert ? .11 : .14) * (1 - z) - H * .03 * z, zS = (z: number) => 1 - .52 * z;
+  const zY = (z: number) => zYOf(W, H, gy, z), zS = (z: number) => 1 - .52 * z;
+  const zOfY = (y: number) => (gy + H * (vert ? .11 : .14) - y) / (H * ((vert ? .11 : .14) + .03));
+  const road = set.road; const geo = road?.kind === 'persp' ? roadGeo(road, W, H, gy, yRefOf(W, H, gy), U) : null; const side = road?.kind === 'side' ? road : null;
   let focus: [number, number] = [W / 2, gy - U * .6]; let trackX: number | undefined; let ghostAt: [number, number, number] | null = null;
+  /** gerak di jalan: perspektif (D = jarak) atau samping (x melintas); null = tidak di jalan */
+  type Pos = { x: number; y: number; s: number; view: View; face: number; z: number; k: number };
+  const onRoad = (path: string | undefined, kind: 'veh' | 'walk' | 'run', x0: number, x1: number | undefined, laneIn: number | undefined, at: number, dur: number, ext: [number, number] = [.6, .6], vid = '', stop = false, ride = false): Pos | null => {
+    const k = clamp((t - at) / Math.max(.3, dur)); if (!path || !road) return null;
+    if (geo && (path === 'toward' || path === 'away')) {
+      const toward = path === 'toward'; const [dF, dN] = kind === 'veh' ? [ride ? 6 : 8, ride ? 1.05 : .42] : kind === 'run' ? [5, .72] : [3.4, 1.0];
+      const kk = stop ? .7 * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) : kind === 'veh' ? k : ease(k) * .25 + k * .75; const D = toward ? (stop ? lerp(dF * .8, 1.5, Math.sin(Math.min(1, k * 2) * Math.PI / 2)) : lerp(dF, dN, kk)) : lerp(kind === 'veh' ? .55 : .95, kind === 'veh' ? (ride ? 4.5 : 10) : kind === 'run' ? 5 : 3.2, stop ? kk : kind === 'veh' ? (ride ? k * k * .6 + k * .4 : 1 - Math.pow(1 - k, 1.6)) : kk);
+      const bl = road.kind === 'persp' && road.bend ? .45 : 1; const lane = laneIn ?? (kind === 'veh' ? (toward ? .48 * bl : -.48) : (x0 < .5 ? -.62 : .62)); const p = roadAt(geo, D, lane);
+      return { x: p.x, y: p.y, s: p.s, view: toward ? 'front' : 'back', face: 1, z: zOfY(p.y), k };
+    }
+    if (side && path === 'along') {
+      const dir = x1 != null ? Math.sign(x1 - x0) || 1 : (x0 < .5 ? 1 : -1); const z = kind === 'veh' ? (laneIn ?? (dir > 0 ? side.lanes[0] : side.lanes[1])) : (laneIn ?? side.walk); const sc2 = zS(z); const px = U * sc2;
+      let xa = x0 * W, xb = (x1 ?? (dir > 0 ? 1.2 : -.2)) * W; if (kind === 'veh' && x1 == null) { xa = dir > 0 ? -ext[0] * px : W + ext[0] * px; xb = dir > 0 ? W + ext[1] * px : -ext[1] * px; }
+      let y = zY(z); if (vid === 'pesawat' && k > .5) y -= Math.pow((k - .5) / .5, 1.8) * H * .7;
+      return { x: lerp(xa, xb, stop ? .55 * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2) : kind === 'veh' ? k : ease(k) * .2 + k * .8), y, s: sc2, view: 'side', face: dir, z, k };
+    }
+    return null;
+  };
   const cast = (h.cast ?? []).map((c, i) => {
     const at = c.at ?? sc.start + .25, cd = c.dur ?? Math.max(.6, sc.end - at - .1); const k = clamp((t - at) / cd); const moving = ['walk', 'run', 'chase', 'fly', 'crawl', 'hop'].includes(c.act ?? '') && c.to != null;
     const x0 = (c.x ?? (i ? .7 : .35)) * W, x1 = (c.to ?? c.x ?? .5) * W; let x = moving ? lerp(x0, x1, c.act === 'run' || c.act === 'chase' ? k : ease(k) * .3 + k * .7) : x0;
@@ -105,14 +133,21 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
     if (c.act === 'approach') { const a = easeIn(k); z = lerp(z, -.35, a); x = lerp(x0, W / 2, a); }
     if (c.act === 'appear') alpha = t < at ? 0 : t < at + .45 ? (hash(Math.floor(t * 30) + i) > .4 ? 1 : .15) : 1;
     if (c.act === 'vanish') alpha = t < at ? 1 : t < at + .5 ? (hash(Math.floor(t * 30) + i) > .5 ? .8 : 0) : 0;
-    const face = c.face ?? (moving ? Math.sign(x1 - x0) || 1 : x0 < W / 2 ? 1 : -1);
-    let y = zY(z); const hh = U * size * zS(z);
+    let face = c.face ?? (moving ? Math.sign(x1 - x0) || 1 : x0 < W / 2 ? 1 : -1);
+    let y = zY(z); let hh = U * size * zS(z); let act = c.act ?? 'stand'; let veh: { kind: string; view: View } | null = null;
+    // di jalan: berkendara / berjalan mengikuti arah jalan
+    const fast = c.act === 'run' || c.act === 'chase';
+    const rp = c.veh ? onRoad(c.path ?? (geo ? 'toward' : side ? 'along' : undefined), 'veh', c.x ?? .5, c.to, c.lane, at, c.dur ?? Math.max(1.2, (sc.end - at) * (1.05 / (VEH_SPEED[c.veh] ?? 1))), EXT[c.veh] ?? [1.2, 1.2], c.veh, c.act === 'stop', true)
+      : (c.path && ['walk', 'run', 'chase', 'hop', 'crawl', 'stand'].includes(act)) ? onRoad(c.path, fast ? 'run' : 'walk', c.x ?? .5, c.to, c.lane, at, cd) : null;
+    if (c.veh && !rp) { veh = { kind: c.veh, view: 'side' }; if (c.to != null) x = lerp(x0, x1, k); face = Math.sign(x1 - x0) || face; }
+    if (rp) { x = rp.x; y = rp.y; z = rp.z; hh = U * size * rp.s; face = rp.face; if (c.veh) veh = { kind: c.veh, view: rp.view }; else if (rp.view !== 'side' && isHuman(c.who)) act = fast ? 'runf' : 'walkf'; }
+    if (!rp && !veh && geo && c.lane != null && c.act !== 'approach' && c.act !== 'fly') { const yy = zY(z); x = geo.cx(yy) + c.lane * geo.hw(yy); }
     if (c.act === 'fly') y -= U * (.55 + Math.sin(k * Math.PI) * .35) * zS(z); if (c.act === 'perch') y -= U * 1.15 * zS(z); if (c.act === 'float' && isGhost(c.who)) y -= U * .06;
     if (['leak', 'kepala', 'banaspati'].includes(c.who) && c.act !== 'rise') y -= U * (.45 + Math.sin(t * 1.3 + i) * .06);
     if (c.who === 'bats' || c.who === 'crows') y = gy - U * 1.2;
     if (isGhost(c.who) && !ghostAt) ghostAt = [x, y - hh * .7, hh];
-    if (i === 0 || isGhost(c.who)) focus = [x, y - hh * .7]; if (moving && trackX == null) trackX = x;
-    return { c, x, y, z, hh, face, alpha, k, at };
+    if (i === 0 || isGhost(c.who)) focus = [x, y - hh * .7]; if ((moving || rp || veh) && trackX == null && (!rp || rp.view === 'side')) trackX = x;
+    return { c, x, y, z, hh, face, alpha, k, at, act, veh, moving: !!(moving || rp || (veh && c.to != null)) };
   });
   const cam = camera(sc, t, W, H, focus, trackX);
   // langit & lapisan jauh
@@ -121,15 +156,36 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   // benda: hiasan bawaan + benda adegan
   const given = h.props ?? []; const deco = h.noDeco ? [] : set.deco.filter(([id]) => !given.some(p => p.id === id)).map(([id, x, z, act]) => ({ id, x, z, act } as HProp));
   const all = [...deco.map(p => ({ ...p, deco: true })), ...given.map(p => ({ ...p, deco: false }))];
-  all.forEach((p, i) => { const def = PROPS[p.id]; if (!def) return; const tag = def.tag; const z = p.z ?? (tag === 'back' ? .7 : tag === 'wall' ? .95 : tag === 'sky' ? 1 : .25); const s = U * (p.size ?? 1) * zS(Math.min(z, .95)) * (tag === 'sky' ? 1 : 1);
-    const x = (p.to != null ? lerp(p.x ?? .5, p.to, clamp((t - (p.at ?? sc.start)) / (p.dur ?? Math.max(.5, sc.end - (p.at ?? sc.start))))) : (p.x ?? .5)) * W; let y = tag === 'sky' ? gy * .38 : zY(z); if (HANG_Y[p.id] != null) y += HANG_Y[p.id] * s; if (tag === 'wall') y = gy - U * .05;
+  all.forEach((p, i) => { const def = PROPS[p.id]; if (!def) return; const tag = def.tag; let z = p.z ?? (tag === 'back' ? .7 : tag === 'wall' ? .95 : tag === 'sky' ? 1 : .25); let s = U * (p.size ?? 1) * zS(Math.min(z, .95));
     const at = p.at ?? sc.start + .4, pd = p.dur ?? (['open', 'close', 'slam'].includes(p.act ?? '') ? 1.2 : Math.max(.6, sc.end - at)); const k = clamp((t - at) / pd);
+    let x = (p.to != null ? lerp(p.x ?? .5, p.to, k) : (p.x ?? .5)) * W; let y = tag === 'sky' ? gy * .38 : zY(z); if (HANG_Y[p.id] != null) y += HANG_Y[p.id] * s; if (tag === 'wall') y = gy - U * .05;
+    // kendaraan: ikut jalan (maju/menjauh/melintas) dengan pengendara
+    if (isVehicle(p.id)) {
+      const vat = p.at ?? sc.start + .15, mv = p.act === 'drive' || p.act === 'stop' || p.to != null || !!p.path; const vdur = p.dur ?? Math.max(1.2, (sc.end - vat) * (1.05 / (VEH_SPEED[p.id] ?? 1)));
+      const path = p.path ?? (!mv ? undefined : p.id === 'pesawat' && !side ? undefined : geo ? 'toward' : side ? 'along' : undefined);
+      const rp = mv ? onRoad(path, 'veh', p.x ?? .5, p.to, p.lane, vat, vdur, EXT[p.id] ?? [1.2, 1.2], p.id, p.act === 'stop') : null; let view: View = 'side', face = 1;
+      if (rp) { x = rp.x; y = rp.y; z = rp.z; s = U * (p.size ?? 1) * rp.s * (VSIZE[p.id] ?? 1); view = rp.view; face = rp.face; }
+      else { if (p.to != null) face = Math.sign(p.to - (p.x ?? .5)) || 1; else face = (p.x ?? .5) < .5 ? 1 : -1;
+        if (side && !mv && p.z == null) { z = side.lanes[1] - .02; y = zY(z); s = U * (p.size ?? 1) * zS(z); } // parkir di tepi jalan
+        if (geo && !mv) { const ly = zY(z); const sd = (x - geo.cx(ly)) >= 0 ? 1 : -1; x = geo.cx(ly) + sd * geo.hw(ly) * .78; }
+        if (p.id === 'pesawat' && tag === 'sky') { s = U * .5; y = gy * .3; } }
+      const pk = rp?.k ?? k; const vk = p.id;
+      const draw = () => { const out: VehOut = {}; g.save(); g.translate(x, y); if (p.id === 'pesawat' && rp && rp.k > .5) g.rotate(-face * .22 * clamp((rp.k - .5) * 4));
+        drawVehicle(g, vk, s, view, { t: t + i, moving: mv && pk < 1 && t >= (p.at ?? sc.start), rider: p.rider ?? (OPEN_RIDE.has(vk) && mv ? 'man' : undefined), face, off: p.act === 'off' }, out); g.restore();
+        for (const l of out.light ?? []) lights.push({ x: x + l.x, y: y + l.y, r: l.r, rgb: l.rgb, a: l.a }); if (out.beam) beams.push({ x: x + out.beam.x, y: y + out.beam.y, a: out.beam.a, len: out.beam.len }); };
+      if (rp && trackX == null && rp.view === 'side' && !p.deco) trackX = x; if (!cast.length && !p.deco) focus = [x, y - s * .5];
+      items.push({ z: tag === 'sky' && !rp ? 2 : z + .001, draw }); return; }
+    // benda besar tidak boleh berdiri di tengah jalan
+    if (geo && tag !== 'sky' && tag !== 'wall' && tag !== 'hang' && (tag === 'back' || BIG_ON_ROAD.has(p.id))) { const ly = zY(z); const dx = x - geo.cx(ly), hw = geo.hw(ly); if (Math.abs(dx) < hw * 1.1) x = geo.cx(ly) + (dx >= 0 ? 1 : -1) * (hw * 1.15 + s * .25); }
+    if (side && p.z == null && tag === 'back' && z < side.band[0] + .04 && z > side.walk) { z = side.band[0] + .08; y = zY(z); s = U * (p.size ?? 1) * zS(z); }
     const draw = () => { const out: PropOut = {}; g.save(); g.translate(x, y); def.f(g, s, { act: t < at && ['open', 'slam', 'appear', 'rise', 'turn', 'write', 'spread', 'roll'].includes(p.act ?? '') ? 'still' : p.act, k, t, wind, seed: i * 7 + si, text: p.text, face: 1 }, out); g.restore();
       for (const l of out.light ?? []) lights.push({ x: x + l.x, y: y + l.y, r: l.r, rgb: l.rgb, a: l.a }); if (out.beam) beams.push({ x: x + out.beam.x, y: y + out.beam.y, a: out.beam.a, len: out.beam.len }); };
     if (tag === 'front' || (p.id === 'daun-gugur') || p.id === 'kunang') items.push({ z: -1, draw }); else items.push({ z: tag === 'sky' ? 2 : z + .001, draw });
   });
   for (const q of cast) items.push({ z: q.z, draw: () => { if (q.alpha <= 0) return; g.save(); g.globalAlpha = q.alpha * (isGhost(q.c.who) && LOOK === 'cctv' ? .85 + noise1(t * 20) * .15 : 1);
-    const out: FigOut = drawFig(g, { who: q.c.who, act: q.c.act ?? 'stand', x: q.x, y: q.y, h: q.hh, t: t + hash(q.x) * 9, face: q.face, wind, seed: hash(q.x * 3), k: q.k });
+    if (q.veh) { const out: VehOut = {}; g.translate(q.x, q.y); drawVehicle(g, q.veh.kind, q.hh / (HEIGHT[q.c.who] ?? 1), q.veh.view, { t: t + hash(q.x) * 9, moving: q.moving && q.k < 1, rider: q.c.who, face: q.face }, out); g.restore();
+      for (const l of out.light ?? []) lights.push({ x: q.x + l.x, y: q.y + l.y, r: l.r, rgb: l.rgb, a: l.a }); if (out.beam) beams.push({ x: q.x + out.beam.x, y: q.y + out.beam.y, a: out.beam.a, len: out.beam.len }); return; }
+    const out: FigOut = drawFig(g, { who: q.c.who, act: q.act, x: q.x, y: q.y, h: q.hh, t: t + hash(q.x) * 9, face: q.face, wind, seed: hash(q.x * 3), k: q.k });
     g.restore(); if (out.torch) torches.push(out.torch); if (out.light) lights.push(out.light); } });
   items.sort((a, b) => b.z - a.z);
   g.save(); applyCam(g, cam, 1, W, H); for (const it of items) if (it.z >= 0) it.draw();
@@ -243,6 +299,11 @@ export function renderHorror(ctx: Ctx, plan: PlanLike, t: number, W: number, H: 
 // ------------------------------------------------------------------ SFX
 export interface HCue { t: number; name: string; gain: number }
 const OUTDOOR_AMB: Record<string, string> = { pantai: 'ocean', sungai: 'water', rel: 'wind', 'jalan-hutan': 'wind', alas: 'wind', kuburan: 'wind', 'makam-keramat': 'wind', beringin: 'wind', sawah: 'wind', 'rumah-angker': 'wind', kampung: 'wind', 'jalan-desa': 'wind', jembatan: 'water', 'kota-malam': 'hum', sekolah: 'wind' };
+function vehSfx(id: string, at: number, add: (t: number, n: string, g?: number) => void) {
+  if (['motor', 'ojek', 'mobil', 'taksi', 'angkot', 'pickup', 'truk', 'bus'].includes(id)) { add(at, 'motor', .45); if (id === 'truk' || id === 'bus') add(at + .6, 'horn', .3); }
+  else if (id === 'ambulans') { add(at, 'motor', .4); add(at + .2, 'warning', .35); } else if (id === 'kereta') { add(at, 'rumble', .65); add(at + .4, 'horn', .4); }
+  else if (id === 'pesawat') add(at, 'jet', .5); else if (id === 'delman') add(at, 'gallop', .5); else if (id === 'becak' || id === 'sepeda') add(at, 'tick', .25);
+}
 export function horrorCues(plan: PlanLike): HCue[] {
   const out: HCue[] = []; const add = (t: number, name: string, gain = .7) => { if (t >= 0 && t < plan.duration - .1) out.push({ t: +t.toFixed(2), name, gain }); };
   const { titleEnd, outroStart } = horrorTimes(plan);
@@ -258,6 +319,7 @@ export function horrorCues(plan: PlanLike): HCue[] {
     if (FX_ON(h, 'whisper')) add(s0 + d * .3, 'whisper', .55);
     if (FX_ON(h, 'static')) add(s0 + .3, 'tv', .35);
     for (const c of h.cast ?? []) { const at = c.at ?? s0 + .25;
+      if (c.veh) vehSfx(c.veh, at, add);
       if (['walk', 'run', 'chase'].includes(c.act ?? '') && isHuman(c.who)) add(at, 'steps', c.act === 'walk' ? .45 : .6);
       if (c.who === 'pocong' && c.act === 'hop') for (let k = 0; k < 4; k++) add(at + k * .62, 'drop', .3);
       if (c.act === 'laugh' && (c.who === 'kuntilanak' || c.who === 'tuyul' || c.who === 'wewe')) add(at + .2, 'laugh', .6);
@@ -269,7 +331,7 @@ export function horrorCues(plan: PlanLike): HCue[] {
       if (p.act === 'slam') { add(at, 'creak', .5); add(at + .66, 'slam', .85); } if (p.act === 'bang') for (let k = 0; k < d - .5; k += 1.2) add(at + k + .4, 'slam', .4);
       if (p.id === 'kursi-goyang' || (p.id === 'ayunan' && p.act !== 'still')) for (let k = 0; k < d - .5; k += 1.5) add(at + k, 'creak', .3);
       if (p.id === 'telepon' && p.act === 'ring') add(at, 'ring', .6); if (p.id === 'kotak-musik') add(at, 'musicbox', .55); if (p.id === 'tv' && p.act !== 'off') add(at, 'tv', .35); if (p.id === 'kentongan' && p.act === 'ring') add(at, 'knock', .6);
-      if (['truk', 'mobil', 'motor', 'bus'].includes(p.id)) add(at, 'motor', .4); if (p.id === 'kereta') add(at, 'rumble', .6); if (p.id === 'jam-berdiri' || p.id === 'jam-dinding') add(at, 'tick', .35); if (p.id === 'api' || p.id === 'api-unggun' || p.id === 'obor') add(at, 'sizzle', .3); if (p.id === 'tetes-darah') add(at, 'drip', .4); }
+      if (p.act !== 'off') vehSfx(p.id, at, add); if (p.id === 'jam-berdiri' || p.id === 'jam-dinding') add(at, 'tick', .35); if (p.id === 'api' || p.id === 'api-unggun' || p.id === 'obor') add(at, 'sizzle', .3); if (p.id === 'tetes-darah') add(at, 'drip', .4); }
   });
   add(outroStart, 'boom', .7); add(outroStart + .2, 'whisper', .5);
   return out;

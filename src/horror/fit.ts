@@ -7,6 +7,7 @@ import { HorrorSpec, HCast, HProp, CAMS, Cam, HTrans, horrorCues, wordTime } fro
 import { Look } from './kit';
 import { setFor, SETS } from './sets';
 import { PROP_SYN, PROPS } from './props';
+import { isVehicle, OPEN_RIDE } from './vehicles';
 import { isGhost, isHuman } from './people';
 import { ChapterFx } from './text';
 import { phraseOnset } from '../wordsync';
@@ -69,7 +70,6 @@ const PROP_ACT_RULES: [RegExp, string, string][] = [
   [/kentongan/, 'kentongan', 'ring'], [/lukisan.*(menatap|bergerak|melirik)|mata lukisan/, 'lukisan', 'turn'], [/boneka.*(menoleh|bergerak|menatap)/, 'boneka', 'turn'], [/tulisan|coretan/, 'tulisan-darah', 'write'], [/peti.*(terbuka|bergerak)/, 'peti', 'open'],
   [/keranda.*(bergerak|bergoyang|berguncang)/, 'keranda', 'shake'], [/sumur.*(keluar|muncul|naik)|dari (dalam )?sumur/, 'sumur', 'rise'], [/keris.*(melayang|terbang)/, 'keris', 'float'], [/lemari.*(terbuka|berderit)/, 'lemari', 'creak'], [/rumah.*(lampu|menyala)/, 'rumah-tua', 'lit'],
 ];
-const VEHICLE = new Set(['truk', 'mobil', 'motor', 'bus', 'ambulans', 'kereta']);
 const nrm = (s: string) => ' ' + s.toLowerCase().replace(/[“”"']/g, '').replace(/\s+/g, ' ') + ' ';
 
 function titleFrom(plan: PlanL): string {
@@ -90,16 +90,30 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
   let prevSet = topicSet, prevLook: Look = 'moon', prevCam: string = '', lastChapter = -9, lastWord = -9, scares = 0, lastScare = -9;
   const castMemo: Record<string, string> = {}; // makhluk utama cerita (supaya konsisten)
   const mainGhost = GHOST_RULES.find(([re]) => re.test(whole))?.[1];
+  // nama orang: kata berhuruf besar di tengah kalimat (bukan tempat/hari/gelar)
+  const NOT_NAME = /^(Belanda|Jawa|Sunda|Bali|Madura|Sumatra|Sumatera|Kalimantan|Sulawesi|Papua|Indonesia|Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Jogja|Solo|Tuhan|Allah|Nyi|Nyai|Ratu|Roro|Kanjeng|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu|Malam|Jalan|Gunung|Sungai|Desa|Kampung|Alas|Hutan|Rumah|Pak|Bu|Mbah|Mas|Mbak|Kak|Bang|Si|Sang|Jepang|Cina|Tionghoa|Arab|Islam|Kristen|Ramadan|Lebaran|Suro|Syuro|Kliwon|Legi|Pahing|Pon|Wage|KRL|RS|SPBU|Tol)$/;
+  const names: Record<string, string> = {};
+  for (const x of S) { const ws = (x.text ?? '').split(/\s+/); ws.forEach((w0, k) => { const w = w0.replace(/[^A-Za-z'-]/g, ''); if (k === 0 || !/^[A-Z][a-z]{2,}$/.test(w) || NOT_NAME.test(w)) return; const pv = (ws[k - 1] ?? '').toLowerCase(); if (/^(di|ke|dari|kota|desa|kampung|jalan|gunung|alas|hutan|sungai|pulau)$/.test(pv)) return; names[w] = /^(bu|ibu|mbak|nyai|neng|nona|nyonya|kak)$/.test(pv) ? 'woman' : 'man'; }); }
   S.forEach((sc, i) => {
     const s = nrm(sc.text ?? ''); const h: HorrorSpec = sc.horror ?? {}; sc.horror = h; sc.bg = 'plain'; sc.actors = [];
     // --- latar
     let set = h.set && SETS[h.set] ? h.set : setFor(s);
     if (set && !h.set && SETS[topicSet].inside && !SETS[set].inside && !/(keluar|halaman|pekarangan|luar rumah|kabur ke|lari ke)/.test(s) && /(kampung|jalan-desa|kota-malam)/.test(set)) set = undefined;
+    // kendaraan di kalimat → latar harus punya jalan
+    const vehs = PROP_SYN.filter(([re, id]) => isVehicle(id) && re.test(s)).map(([, id]) => id).filter((v, k, a) => a.indexOf(v) === k);
+    if (vehs.includes('ojek')) { const k = vehs.indexOf('motor'); if (k >= 0) vehs.splice(k, 1); }
+    const parked = /(parkir|terparkir|mogok|ditinggal|terbengkalai|bangkai)/.test(s);
+    const driving = vehs.length > 0 && !parked && !(vehs[0] === 'pesawat' && /(terbang|di langit|melintas di atas|jatuh)/.test(s));
+    const wantSet = set;
+    if (driving && !h.set && !(set && SETS[set].road) && !(set && SETS[set].inside && /(di dalam|dalam) (mobil|bus|angkot|kereta|pesawat)/.test(s))) {
+      const v = vehs[0]; set = v === 'kereta' ? (wantSet === 'stasiun' ? 'stasiun' : 'rel') : v === 'pesawat' ? 'bandara' : SETS[prevSet]?.road && !SETS[prevSet].inside ? prevSet : SETS[topicSet]?.road && !SETS[topicSet].inside ? topicSet : (r() < .5 ? 'jalan-raya' : 'jalan-hutan');
+      if (wantSet === 'kampung' || wantSet === 'jalan-desa') set = r() < .5 ? 'jalan-kampung' : 'jalan-desa'; if (wantSet === 'sawah') set = 'jalan-sawah'; if (wantSet === 'alas') set = r() < .5 ? 'jalan-hutan' : 'tikungan'; if (wantSet === 'kota-malam') set = r() < .5 ? 'kota-malam' : 'jalan-raya';
+    }
     if (!set) set = i === 0 ? topicSet : (r() < .75 ? prevSet : topicSet);
-    h.set = set; const inside = !!SETS[set].inside;
+    h.set = set; const inside = !!SETS[set].inside; const road = SETS[set].road;
     // --- tampilan
     if (!h.look) { const hit = LOOK_RULES.find(([re]) => re.test(s)); h.look = hit ? hit[1] : (prevLook === 'old' || prevLook === 'cctv') && r() < .5 ? prevLook : (r() < .18 ? 'mist' : 'moon'); }
-    if (h.look === 'torch' && !inside && !/senter|gelap/.test(s)) h.look = 'moon';
+    if (h.look === 'torch' && !inside && (driving || !/senter|gelap/.test(s))) h.look = 'moon';
     // --- bab
     if (!h.chapter) { const c = CHAPTER_RULES.find(([re]) => re.test(s.trim())); if (c && i - lastChapter >= 3 && !(i === 0)) { h.chapter = c[1]; h.chapterFx = c[2]; } }
     if (h.chapter) { lastChapter = i; if (!h.chapterFx) h.chapterFx = /sejarah|awal|tahun/i.test(h.chapter) ? 'type' : (['blood', 'smoke', 'burn', 'glitch'] as ChapterFx[])[i % 4]; if (h.chapterFx === 'type' && !h.look) h.look = 'old'; }
@@ -108,9 +122,10 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     const want = (who: string) => cast.some(c => c.who === who);
     for (const [re, who] of GHOST_RULES) if (re.test(s) && !cast.some(c => isGhost(c.who))) { const w = who === 'kuntilanak' && mainGhost && /hantu|arwah|sosok|penunggu|makhluk/.test(s) && !/kuntilanak/.test(s) ? mainGhost : who; cast.push({ who: w, act: ghostAct(s, w) }); castMemo.ghost = w; break; }
     for (const [re, who] of HUMAN_RULES) if (re.test(s) && !cast.some(c => isHuman(c.who))) { cast.push({ who: castMemo[who] ?? who, act: humanAct(s) }); break; }
+    if (!cast.some(c => isHuman(c.who))) { const nm = Object.keys(names).find(n => new RegExp('\\b' + n + '\\b').test(sc.text ?? '')); if (nm) cast.push({ who: names[nm], act: humanAct(s) }); }
     for (const [re, who] of ANIMAL_RULES) if (re.test(s) && !want(who)) { cast.push({ who, act: who === 'dog' ? 'howl' : who === 'bats' ? 'fly' : 'stand' }); break; }
     // adegan tanpa tokoh: penghuni latar
-    if (!cast.length) { const amb = inside ? (r() < .5 ? 'eyes' : 'man') : (['owl', 'crow', 'cat', 'man', 'eyes'][Math.floor(r() * 5)]); cast.push({ who: amb, act: amb === 'man' ? (r() < .5 ? 'walk' : 'look') : 'stand' }); }
+    if (!cast.length && !(driving && road && !inside)) { const amb = inside ? (r() < .5 ? 'eyes' : 'man') : road ? (['man', 'man', 'cat', 'dog'][Math.floor(r() * 4)]) : (['owl', 'crow', 'cat', 'man', 'eyes'][Math.floor(r() * 5)]); cast.push({ who: amb, act: amb === 'man' ? (r() < .5 ? 'walk' : 'look') : 'stand' }); }
     // banyak orang (ribuan pekerja, para warga) → tiga sosok
     const hu0 = cast.find(c => isHuman(c.who)); if (hu0 && /(ribuan|ratusan|puluhan|banyak (orang|warga|pekerja)|para |warga desa|rombongan|beramai)/.test(s) && cast.length < 3) { cast.push({ ...hu0, x: undefined, z: .22 }); cast.push({ ...hu0, x: undefined, z: .36 }); }
     // posisi & gerak
@@ -125,16 +140,41 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
       hx += .15; });
     // dikejar → hantu mengejar tokoh
     if (/dikejar|mengejar/.test(s)) { const hu = cast.find(c => isHuman(c.who)), gh = cast.find(c => isGhost(c.who)); if (hu && gh) { hu.act = 'run'; hu.x = .55; hu.to = 1.25; hu.face = 1; gh.act = gh.who === 'pocong' ? 'hop' : 'chase'; gh.x = .05; gh.to = .85; gh.face = 1; gh.z = .2; } }
+    // --- naik kendaraan: tokoh utama jadi pengendara
+    const RIDE_RE = /((motor|mobil|truk|bus|becak|sepeda|angkot|ojek|taksi|pickup|delman)nya|memperlambat|mengerem|menginjak rem|naik|mengendarai|menunggangi|membonceng|dibonceng|berboncengan|menyetir|mengemudi|menumpang|melaju|ngebut|mengayuh|mengendarainya|pulang dengan|pergi dengan)/;
+    let rideV: string | undefined; if (driving && road && !inside) { const v = vehs[0]; const drv = cast.find(c => isHuman(c.who));
+      if ((RIDE_RE.test(s) || (drv && /(sopir|supir|pengemudi|pengendara|driver|tukang becak|kusir)/.test(s))) && v !== 'kereta' && v !== 'pesawat') { rideV = v; const who = drv ?? (cast.unshift({ who: v === 'becak' || v === 'delman' ? 'elder' : 'driver' }), cast[0]); who.veh = v; who.act = /(berhenti|mogok|menepi)/.test(s) ? 'stop' : 'stand'; delete who.to; } }
+    // --- jalan: tokoh & hantu bergerak mengikuti arah jalan
+    if (road) {
+      const AWAY = /(pulang|pergi|menuju|menyusuri|melanjutkan|meninggalkan|menjauh|masuk ke|berjalan ke arah)/, TOWARD = /(dari arah berlawanan|menyorot|dari depan|datang|mendekat|menghampiri|ke arah(nya| kami| saya| kamera)|muncul dari ujung|dari kejauhan)/;
+      const edge = /(pinggir|tepi|sisi|bahu) jalan/.test(s), mid = /tengah jalan/.test(s);
+      let side2 = r() < .5 ? -1 : 1;
+      for (const c of cast) {
+        const mv = ['walk', 'run', 'chase', 'hop', 'crawl'].includes(c.act ?? '');
+        if (c.veh) { c.path = road.kind === 'persp' ? (AWAY.test(s) || cast.some(g => isGhost(g.who)) ? 'away' : TOWARD.test(s) ? 'toward' : r() < .6 ? 'toward' : 'away') : 'along'; if (road.kind === 'side') { if (c.to == null) { c.x = r() < .5 ? .1 : .9; c.to = c.x < .5 ? 1.2 : -.2; } const gh = cast.find(g => isGhost(g.who) && g.act !== 'fly'); if (gh) { c.lane = (road as any).lanes[0]; gh.z = Math.max(-.08, (road as any).walk); gh.x = (c.x ?? .5) < .5 ? .72 : .28; delete gh.to; } } continue; }
+        if (road.kind === 'persp') {
+          if (mv) { c.path = c.act === 'run' || c.act === 'chase' || c.who === 'pocong' ? 'toward' : AWAY.test(s) ? 'away' : TOWARD.test(s) ? 'toward' : r() < .5 ? 'away' : 'toward'; c.lane = c.lane ?? (mid ? 0 : side2 * (.55 + r() * .25)); delete c.to; side2 = -side2; }
+          else if (c.act !== 'fly' && c.act !== 'perch' && c.who !== 'eyes' && c.who !== 'bats' && c.who !== 'owl' && c.who !== 'crow') { c.lane = c.lane ?? (mid ? (isGhost(c.who) ? .05 : -.1) : edge || isGhost(c.who) ? side2 * (1.0 + r() * .15) : side2 * (.5 + r() * .3)); side2 = -side2; }
+        } else if (mv && c.who !== 'pocong') { c.path = 'along'; c.lane = c.lane ?? (road as any).walk; }
+      }
+      if (/dikejar|mengejar|kabur|lari/.test(s) && road.kind === 'persp') { const hu = cast.find(c => isHuman(c.who) && !c.veh), gh = cast.find(c => isGhost(c.who));
+        if (hu) { hu.act = 'run'; hu.path = 'toward'; hu.lane = .1; hu.at = sc.start + .2; } if (gh && hu) { gh.act = gh.who === 'pocong' ? 'hop' : 'chase'; gh.path = 'toward'; gh.lane = .05; gh.at = sc.start + 1.1; delete gh.to; } }
+    }
     h.cast = cast.slice(0, 4);
     // --- benda
     const props: HProp[] = (h.props ?? []).slice(); const ids = new Set(props.map(p => p.id));
     for (const [re, id, act] of PROP_ACT_RULES) if (re.test(s)) { const p = props.find(q => q.id === id); if (p) p.act = p.act ?? act; else if (!ids.has(id)) { props.push({ id, act }); ids.add(id); } }
-    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(s) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; props.push({ id }); ids.add(id); } }
+    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(s) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (SETS[set].deco.some(d => d[0] === id)) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; props.push({ id }); ids.add(id); } }
     let px = .5; for (const p of props) { const def = PROPS[p.id]; if (!def) continue;
-      if (VEHICLE.has(p.id) && p.x == null) { const fromR = r() < .5; p.x = fromR ? 1.5 : -.5; p.to = fromR ? -.6 : 1.6; p.act = p.act ?? 'drive'; p.z = .35; if (p.id === 'motor' && !cast.some(c => c.who === 'driver')) {} }
+      if (isVehicle(p.id)) { if (p.id === rideV || inside) { p.id = ''; continue; }
+        if (parked || !road) { p.act = 'off'; if (p.x == null) p.x = r() < .5 ? .2 : .8; }
+        else if (p.id === 'pesawat' && !/bandara|landasan/.test(set)) { p.x = r() < .5 ? -.3 : 1.3; p.to = p.x < .5 ? 1.3 : -.3; p.act = 'drive'; }
+        else { p.act = /(berhenti|mogok|mati mendadak|menepi)/.test(s) ? 'stop' : 'drive'; if (road.kind === 'persp') p.path = p.act === 'stop' ? 'toward' : /(menyalip|mendahului|di depannya|menjauh|meninggalkan)/.test(s) ? 'away' : /(dari arah berlawanan|datang|mendekat|menyorot)/.test(s) ? 'toward' : (r() < .6 ? 'toward' : 'away'); else { p.path = 'along'; p.x = r() < .5 ? .1 : .9; p.to = p.x < .5 ? 1.2 : -.2; }
+          if (OPEN_RIDE.has(p.id)) p.rider = p.rider ?? (r() < .3 ? 'woman' : 'man'); }
+        continue; }
       if (p.x == null) { p.x = def.tag === 'back' ? (r() < .5 ? .5 : .78) : px; px = px > .5 ? .25 : .6; }
       if (p.z == null && def.tag !== 'sky' && def.tag !== 'wall') p.z = def.tag === 'back' ? .6 : .2; }
-    h.props = props.slice(0, 6);
+    h.props = props.filter(p => p.id).slice(0, 6);
     // --- efek
     const fx = new Set(h.fx ?? []); for (const [re, f] of FX_RULES) if (re.test(s)) fx.add(f);
     if (!inside && !fx.size && r() < .35) fx.add(r() < .5 ? 'wind' : 'fog'); if (h.look === 'red' && r() < .4) fx.add('heartbeat'); if (inside && r() < .25) fx.add('flicker');
