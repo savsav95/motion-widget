@@ -62,40 +62,4 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     avoid: 'Topik teknis, data/angka, berita, teknologi, atau kehidupan kantor modern.',
     tips: ['Susun seperti lakon: istana → masalah → punakawan bercanda → perang → penutup. Gunungan muncul otomatis di tiap babak.', 'Sebut nama Arjuna, Bima, Gatotkaca, Hanoman, Rahwana, Kresna, Semar, Gareng, Petruk, Bagong — bentuk khasnya muncul.', 'Kata "bertarung", "terbang", "ajian", "mimpi/arwah", "badai/kebakaran/banjir" memicu gerak & efek khusus.'],
   },
-  watercolor: {
-    fit: ['Puisi & renungan', 'Kisah cinta', 'Perjalanan & alam', 'Kenangan masa kecil'],
-    topics: ['Surat untuk Ibu', 'Senja Terakhir di Kampung Halaman', 'Perjalanan Mencari Diri Sendiri', 'Hujan Pertama di Bulan Desember'],
-    avoid: 'Data, berita keras, atau aksi cepat.',
-    tips: ['Narasi pelan dan puitis paling cocok.'],
-  },
-  'ink-wash': {
-    fit: ['Filosofi Timur', 'Kata bijak & renungan', 'Kisah legenda Asia', 'Ketenangan & meditasi'],
-    topics: ['Filosofi Air: Lembut tapi Menghancurkan Batu', 'Ajaran Sun Tzu untuk Hidup Modern', 'Legenda Ular Putih', 'Belajar Sabar dari Bambu'],
-    avoid: 'Topik modern yang ramai dan penuh benda.',
-    tips: ['Kalimat pendek bermakna dalam; beri jeda di antara kalimat.'],
-  },
-  'gilded-illumination': {
-    fit: ['Kisah religi & sejarah agama', 'Legenda Eropa abad pertengahan', 'Kisah raja & kerajaan', 'Kebijaksanaan kuno'],
-    topics: ['Kisah Raja Sulaiman yang Bijaksana', 'Perang Salib dalam 1 Menit', 'Legenda Raja Arthur', 'Asal-usul Kalender'],
-    avoid: 'Kehidupan modern dan teknologi.',
-    tips: ['Gaya naskah kuno ("Pada suatu masa...") paling serasi.'],
-  },
-  'silent-film': {
-    fit: ['Sejarah awal abad 20', 'Komedi jadul', 'Kisah penemu', 'Kisah nostalgia'],
-    topics: ['Kisah Pembuatan Film Pertama di Dunia', 'Penemuan Telepon oleh Graham Bell', 'Kehidupan Batavia Tahun 1920', 'Charlie si Pencuri Roti (komedi)'],
-    avoid: 'Topik modern masa kini.',
-    tips: ['Kalimat pendek; teks kartu ala film bisu muncul di antara adegan.'],
-  },
-  'pixel-rpg': {
-    fit: ['Gaming', 'Petualangan & quest', 'Belajar dibuat seperti game', 'Kisah perjuangan "naik level"'],
-    topics: ['Hidupku Seperti Game RPG: Level 1 sampai Sukses', 'Quest Mencari Kerja Pertama', 'Bos Terakhir Bernama Skripsi', 'Sejarah Game Konsol'],
-    avoid: 'Topik serius/duka atau data rinci.',
-    tips: ['Pakai istilah game: level, quest, bos, nyawa, harta.'],
-  },
-  'ascii-crt': {
-    fit: ['Teknologi & internet', 'Hacker & keamanan siber', 'Misteri digital', 'Sejarah komputer'],
-    topics: ['Bagaimana Hacker Mencuri Data?', 'Sejarah Internet dalam 60 Detik', 'Misteri Situs Web Paling Seram', 'Virus Komputer Pertama di Dunia'],
-    avoid: 'Kisah alam, keluarga, atau cerita anak.',
-    tips: ['Nada misterius dan kalimat singkat seperti pesan terminal.'],
-  },
 };
