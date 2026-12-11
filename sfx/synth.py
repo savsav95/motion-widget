@@ -300,8 +300,103 @@ PEAK.update({'ocean': .55, 'wind': .5, 'hum': .45})
 NEW.update({'pin': pin, 'march': march, 'gallop': gallop, 'jet': jet, 'horn': horn, 'wardrum': wardrum, 'boom': boom, 'rumble': rumble, 'radar': radar})
 PEAK.update({'horn': .6, 'rumble': .7, 'radar': .5, 'jet': .7})
 
+
+# ---------------- SFX horor (Cerita Horor)
+def sting():  # hentakan seram: cluster disonan + cakar biola tinggi
+    d = 2.2; t = t_(d); e = np.exp(-t * 1.6) * (1 - np.exp(-t * 60))
+    x = sum(np.sin(2 * np.pi * f * t + 3 * np.sin(2 * np.pi * 5.3 * t)) for f in (196, 207.6, 277.2, 415.3, 830.6)) * e
+    x += .6 * band(noise(d), 2500, 9000) * np.exp(-t * 3) * (1 - np.exp(-t * 80))
+    x += .9 * np.sin(2 * np.pi * 48 * t) * np.exp(-t * 2.5)
+    return x
+def thunder():
+    d = 3.6; t = t_(d); x = band(noise(d), 25, 400) * (np.exp(-t * 1.1) * (1 - np.exp(-t * 30)))
+    x += .5 * band(noise(d), 400, 3000) * np.exp(-t * 6); x *= 1 + .5 * np.sin(2 * np.pi * 3 * t + rng.random() * 6)
+    return x
+def rain():
+    d = 3.2; x = band(noise(d), 1200, 9000) * .6
+    for k in range(120):
+        a = int(rng.random() * (len(x) - 900)); L = 600; u = np.arange(L) / SR; x[a:a + L] += np.sin(2 * np.pi * (2000 + rng.random() * 3000) * u) * np.exp(-u * 160) * rng.random()
+    return x * env(len(x), .3, .3)
+def drip():
+    d = .7; t = t_(d); f = 900 + 1400 * np.exp(-t * 30); return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 14) * (1 - np.exp(-t * 900))
+def steps():
+    d = 2.6; x = np.zeros(int(SR * d))
+    for k, s in enumerate([0, .55, 1.1, 1.65, 2.2]):
+        a = int(SR * s); L = int(SR * .22); u = np.arange(L) / SR
+        x[a:a + L] += (band(noise(.22), 80, 900) * 1.0 + .5 * band(noise(.22), 1500, 5000)) * np.exp(-u * 22) * (.8 + .3 * rng.random())
+    return x
+def laugh():  # tawa melengking kuntilanak: deret "hi" bernada tinggi + gema
+    d = 2.6; x = np.zeros(int(SR * d))
+    for k in range(9):
+        s = .12 + k * .2; a = int(SR * s); L = int(SR * .16); u = np.arange(L) / SR; f0 = 980 - k * 22 + 40 * np.sin(k)
+        v = sum(np.sin(2 * np.pi * f0 * h * u + .6 * np.sin(2 * np.pi * 7 * u)) / h for h in (1, 2, 3, 4)) + .35 * band(noise(.16), 2500, 8000)
+        x[a:a + L] += v * np.sin(np.pi * u / .16) ** 1.5
+    y = x.copy(); D = int(SR * .19)
+    for g in (.45, .25, .12): y[D:] += g * x[:-D]; x = np.concatenate([np.zeros(D), x[:-D]]) if False else x; D += int(SR * .19)
+    return y
+def bell():  # genta kecil kemenyan
+    d = 2.8; t = t_(d); return sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * k) for f, a, k in ((1320, 1, 1.4), (3220, .5, 2.8), (5170, .25, 5), (1328, .7, 1.4)))
+def owl():
+    d = 1.8; x = np.zeros(int(SR * d))
+    for s, L, f in ((.05, .38, 420), (.6, .2, 390), (.9, .6, 380)):
+        a = int(SR * s); n = int(SR * L); u = np.arange(n) / SR; x[a:a + n] += np.sin(2 * np.pi * (f + 25 * np.sin(np.pi * u / L)) * u) * np.sin(np.pi * u / L) ** 2 + .05 * band(noise(L), 300, 900)
+    return x
+def crow():
+    d = 1.6; x = np.zeros(int(SR * d))
+    for s in (.05, .55, 1.0):
+        L = .32; a = int(SR * s); u = t_(L); f = 520 - 120 * u / L
+        v = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * .5 + band(noise(L), 600, 2600)
+        x[a:a + len(u)] += band(v, 300, 3500) * np.sin(np.pi * u / L) ** .7
+    return x
+def howl():
+    d = 3.4; t = t_(d); f = 420 + 240 * np.sin(np.pi * np.clip(t / 2.4, 0, 1)) ** .6 - 120 * np.clip((t - 2.4) / 1, 0, 1)
+    ph = 2 * np.pi * np.cumsum(f + 6 * np.sin(2 * np.pi * 5 * t)) / SR
+    return (np.sin(ph) + .3 * np.sin(2 * ph) + .1 * np.sin(3 * ph)) * env(len(t), .4, 1.0)
+def cat():
+    d = 1.2; t = t_(d); f = 600 + 500 * np.sin(np.pi * t / d) ** 2; ph = 2 * np.pi * np.cumsum(f) / SR
+    return band(sum(np.sin(h * ph) / h for h in (1, 2, 3, 4, 5)), 300, 5000) * np.sin(np.pi * t / d) ** 1.2
+def breath():
+    d = 2.4; t = t_(d); return band(noise(d), 300, 3000) * (strokes(d, [0, 1.2], 1.0, 2) * (1 + .3 * np.sin(2 * np.pi * 9 * t)))
+def growl():
+    d = 2.0; t = t_(d); f = 70 + 15 * np.sin(2 * np.pi * 1.3 * t); ph = 2 * np.pi * np.cumsum(f) / SR
+    v = np.sign(np.sin(ph)) * (1 + .6 * np.sin(2 * np.pi * 23 * t)) + 1.2 * band(noise(d), 60, 600)
+    return band(v, 40, 1500) * env(len(t), .3, .6)
+def creak():  # derit pintu: gesekan stik-slip bernada naik-turun
+    d = 1.6; t = t_(d); f = 9 + 30 * np.sin(np.pi * t / d) ** 2; ph = np.cumsum(f) / SR
+    pulses = (np.sin(2 * np.pi * ph) > .96).astype(float)
+    res = band(pulses * 1.0, 300, 2500) + .4 * band(pulses, 2500, 5000)
+    return res * np.sin(np.pi * t / d) ** .5
+def slam():
+    d = 1.8; t = t_(d); x = band(noise(d), 40, 700) * np.exp(-t * 9) + .8 * np.sin(2 * np.pi * 62 * t) * np.exp(-t * 7)
+    x += .4 * band(noise(d), 1500, 6000) * np.exp(-t * 40); return x * (1 - np.exp(-t * 2000))
+def musicbox():  # kotak musik sumbang (melodi minor turun, sedikit fals)
+    notes = [76, 74, 71, 72, 69, 71, 68, 69, 64]; d = .32 * len(notes) + 1.2; x = np.zeros(int(SR * d))
+    for k, m in enumerate(notes):
+        f = 440 * 2 ** ((m - 69) / 12) * (1 + .006 * np.sin(k)); a = int(SR * k * .32); L = int(SR * 1.2); u = np.arange(L) / SR
+        x[a:a + L] += (np.sin(2 * np.pi * f * u) + .3 * np.sin(2 * np.pi * f * 4.2 * u) * np.exp(-u * 8)) * np.exp(-u * 3.2)
+    return x
+def knock():
+    d = 1.6; x = np.zeros(int(SR * d))
+    for s in (0, .28, .56):
+        a = int(SR * s); L = int(SR * .2); u = np.arange(L) / SR
+        x[a:a + L] += (band(noise(.2), 100, 1400) + .8 * np.sin(2 * np.pi * 180 * u)) * np.exp(-u * 35)
+    return x
+def heartbeat():
+    d = .9; x = np.zeros(int(SR * d))
+    for s, g in ((0, 1), (.2, .7)):
+        a = int(SR * s); L = int(SR * .25); u = np.arange(L) / SR; x[a:a + L] += g * np.sin(2 * np.pi * (55 - 20 * u) * u) * np.exp(-u * 18) * (1 - np.exp(-u * 300))
+    return x
+def whisper():
+    d = 2.6; t = t_(d); sy = strokes(d, [0, .35, .7, 1.1, 1.45, 1.9], .38, 1.5)
+    x = band(noise(d), 1800, 7500) * sy * (1 + .5 * np.sin(2 * np.pi * 4 * t)) + .4 * band(noise(d), 500, 1500) * sy
+    y = x.copy(); D = int(SR * .23); y[D:] += .4 * x[:-D]; return y * env(len(t), .3, .6)
+HORROR = {'sting': sting, 'thunder': thunder, 'rain': rain, 'drip': drip, 'steps': steps, 'laugh': laugh, 'bell': bell, 'owl': owl, 'crow': crow, 'howl': howl, 'cat': cat,
+          'breath': breath, 'growl': growl, 'creak': creak, 'slam': slam, 'musicbox': musicbox, 'knock': knock, 'heartbeat': heartbeat, 'whisper': whisper}
+NEW.update(HORROR)
+PEAK.update({'rain': .5, 'drip': .55, 'steps': .65, 'breath': .5, 'whisper': .55, 'bell': .55, 'musicbox': .55, 'heartbeat': .9, 'creak': .7})
+
 if __name__ == '__main__':
-    COMP = {'sizzle': 4, 'crunch': 3, 'glass': 2.5, 'boom': 2.5, 'wardrum': 2}  # tekan puncak supaya tidak terlalu pelan
+    COMP = {'thunder': 2.5, 'slam': 3, 'heartbeat': 2, 'growl': 2, 'sizzle': 4, 'crunch': 3, 'glass': 2.5, 'boom': 2.5, 'wardrum': 2}  # tekan puncak supaya tidak terlalu pelan
     import sys
     only = set(sys.argv[1:])
     for n, fn in NEW.items():

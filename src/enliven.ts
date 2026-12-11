@@ -23,6 +23,7 @@ import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
 import { flatPlace, flatAct, outdoorFor, HOME_RE, dropInFrame } from './flatfit';
 import { enlivenEditorial } from './edfit';
 import { enlivenDataviz } from './dvfit';
+import { enlivenHorror } from './horror/fit';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -89,6 +90,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'kinetic') return enlivenKinetic(plan, r);
   if (style === 'editorial') return enlivenEditorial(plan, r);
   if (style === 'dataviz') return enlivenDataviz(plan);
+  if (style === 'horror') return enlivenHorror(plan as any, r) as any;
   if (LEMO_RULES[style]) return enlivenLemo(plan, r, style);
   if (style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut') splitActivities(plan);
   if (style === 'whiteboard') enlivenWhiteboard(plan, r);

@@ -228,6 +228,56 @@ def gamelan_sad():  # pelog lirih: sedih, seram, malam
 
 MOODS = {'happy': happy, 'calm': calm, 'sad': sad, 'tense': tense, 'horror': horror, 'epic': epic, 'gamelan': gamelan, 'gamelan-war': gamelan_war, 'gamelan-sad': gamelan_sad}
 
+
+# ---------------- musik khusus Cerita Horor
+def _breath_noise(t, lo, hi, rate, depth=.6, seed=0):
+    x = lowpass(rng.standard_normal(len(t)), hi) - lowpass(rng.standard_normal(len(t)), lo) * 0
+    return x * (1 - depth + depth * (.5 + .5 * np.sin(2 * np.pi * rate * t + seed)))
+
+
+def horror_drone():  # dengung gelap + desis angin + denting piano sumbang + gesekan logam
+    dur = 24.0; T = Track(dur); t = np.arange(int(SR * dur)) / SR; L = 2 * np.pi / dur
+    drone = sum(g * np.sin(2 * np.pi * f * t + 2 * np.sin(L * k * t)) for f, g, k in ((41.2, 1, 1), (43.65, .7, 2), (61.7, .45, 3), (82.4, .25, 1), (87.3, .2, 2)))
+    T.add(0, drone * (.75 + .25 * np.sin(L * 2 * t)), .42)
+    T.add(0, lowpass(rng.standard_normal(len(t)), 380) * (.5 + .5 * np.sin(L * 3 * t + 1)) * 2.6, .24)
+    for at, n in [(1.5, 88), (6.8, 89), (11, 83), (15.2, 94), (19.4, 87)]:
+        T.add(at, piano(hz(n), 4, .5), .16); T.add(at + .03, piano(hz(n + 1), 4, .45), .11); T.add(at + 1.1, piano(hz(n - 12), 4, .4), .07)
+    for at in (4, 13.5, 21):  # gesekan logam (bowed metal)
+        d = 5.0; u = np.arange(int(SR * d)) / SR
+        m = sum(np.sin(2 * np.pi * f * u * (1 + .002 * np.sin(2 * np.pi * .7 * u))) * g for f, g in ((622, 1), (1531, .5), (2789, .25)))
+        T.add(at, m * np.sin(np.pi * u / d) ** 2, .07)
+    for at in (8.5, 20): T.add(at, tom(), .3)
+    return T.buf
+
+
+def horror_jawa():  # mistis Jawa: pelog sumbang lambat, gender berombak lebar, gong jauh, suling lirih
+    beat = 1.25; bal = [0, 6, 0, 5, 0, 0, 4, 0, 0, 2, 0, 1, 0, 0, 2, 0] * 1
+    dur = len(bal) * beat; T = Track(dur); t = np.arange(int(SR * dur)) / SR
+    T.add(0, (np.sin(2 * np.pi * 49 * t) + .5 * np.sin(2 * np.pi * 51.9 * t)) * (.7 + .3 * np.sin(2 * np.pi * t / dur * 2)), .3)
+    T.add(0, lowpass(rng.standard_normal(len(t)), 420) * (.5 + .5 * np.sin(2 * np.pi * t / dur * 3)) * 2.4, .2)
+    for i, nt in enumerate(bal):
+        if nt:
+            f = laras(nt, 196.0, PELOG); T.add(i * beat, bar(f, 3.6, .7, ombak=9), .42); T.add(i * beat + beat * .5, bar(f * 2, 2.4, 1.1, ombak=11), .14)
+    T.add(0, gong(41.0, 8.0), .7); T.add(dur / 2, pencon(laras(5, 196.0, PELOG) * .5, 3, .8), .35)
+    for at, nt, d in [(1.5, 6, 4), (7.5, 4, 3.5), (12.5, 2, 5)]: T.add(at * beat, suling(laras(nt, 392.0, PELOG) * 1.012, d * beat), .16)
+    return T.buf
+
+
+def horror_tension():  # tegang: denyut rendah, detak jantung, senar tremolo naik
+    dur = 16.0; T = Track(dur); t = np.arange(int(SR * dur)) / SR
+    T.add(0, np.sin(2 * np.pi * 36.7 * t) * (.6 + .4 * np.sin(2 * np.pi * 1.1 * t) ** 2), .4)
+    for k in range(int(dur / .8)):
+        T.add(k * .8, kick() * .8, .32); T.add(k * .8 + .2, kick() * .5, .2)
+    trem = (.5 + .5 * np.sin(2 * np.pi * 13 * t))
+    for f, g in ((220, 1), (233.1, .8), (329.6, .5)):
+        ph = 2 * np.pi * np.cumsum(f * (1 + .06 * (t % 8) / 8) * np.ones(len(t))) / SR; v = 2 * ((ph / (2 * np.pi)) % 1) - 1
+        T.add(0, lowpass(v, 1800) * trem * (np.clip((t % 8) / 8, 0, 1) ** 1.5), .09 * g)
+    for at in (3.9, 11.9): T.add(at, tom(), .35)
+    return T.buf
+
+
+MOODS.update({'horror-drone': horror_drone, 'horror-jawa': horror_jawa, 'horror-tension': horror_tension})
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     import sys; only = set(sys.argv[1:])

@@ -1,0 +1,164 @@
+/**
+ * Cerita Horor — sutradara otomatis: membaca kalimat naskah lalu mengisi/merapikan `scene.horror`
+ * (latar, tampilan, kamera, tokoh & hantu bergerak, benda, cuaca, kartu bab, kata penekanan, jump scare, transisi),
+ * judul, dan SFX. Isian Gemini dipakai bila valid; yang kosong diisi dari kata-kata di kalimat.
+ */
+import { HorrorSpec, HCast, HProp, CAMS, Cam, HTrans, horrorCues, wordTime } from './index';
+import { Look } from './kit';
+import { setFor, SETS } from './sets';
+import { PROP_SYN, PROPS } from './props';
+import { isGhost, isHuman } from './people';
+import { ChapterFx } from './text';
+import { phraseOnset } from '../wordsync';
+
+type R = () => number;
+interface SceneL { start: number; end: number; text?: string; horror?: HorrorSpec; bg?: any; actors?: any[] }
+interface PlanL { scenes: SceneL[]; duration: number; voOffset?: number; title?: string; outro?: string; hSub?: string; music?: string; sfx?: any[]; subtitles?: { start: number; end: number; text: string }[] }
+
+const has = (s: string, re: RegExp) => re.test(s);
+// ---------------------------------------------------------------- makhluk & manusia dari kata
+const GHOST_RULES: [RegExp, string][] = [
+  [/kuntilanak|kunti\b|perempuan berbaju putih|wanita berbaju putih|wanita bergaun putih|perempuan bergaun putih|wanita berambut panjang|perempuan berambut panjang/, 'kuntilanak'], [/pocong/, 'pocong'], [/genderuwo|gendruwo|makhluk besar berbulu|sosok besar/, 'genderuwo'], [/tuyul/, 'tuyul'],
+  [/sosok hitam|bayangan hitam|sosok tinggi|makhluk hitam|bayangan/, 'shadow'], [/banaspati|bola api/, 'banaspati'], [/leak|kepala (terbang|melayang)|kepala tanpa badan/, 'kepala'], [/nenek (tua|misterius|bungkuk)|wewe gombel|wewe/, 'nenek'],
+  [/anak kecil (misterius|pucat|berbaju putih)|suara anak|tawa anak|anak kecil tertawa|hantu anak|arwah anak/, 'ghost-kid'], [/noni belanda|noni\b|wanita belanda/, 'noni'], [/suster ngesot|suster\b|perawat (misterius|hantu)/, 'suster'], [/sundel bolong|sundel/, 'sundel'],
+  [/tangan.*(tanah|kubur)|tangan-tangan/, 'hands'], [/mata merah|sepasang mata|mata menyala|mata (yang )?mengawasi/, 'eyes'], [/jenglot/, 'jenglot'], [/babi ngepet|ngepet/, 'babi-ngepet'],
+  [/hantu|arwah|makhluk halus|penunggu|jin\b|setan|sosok|penampakan|siluman|dedemit|lelembut/, 'kuntilanak'],
+];
+const HUMAN_RULES: [RegExp, string][] = [
+  [/sopir|supir|pengemudi|pengendara|driver|ojek/, 'driver'], [/dukun|paranormal|orang pintar|kyai|kiai|ustaz|ustadz|juru kunci|kuncen/, 'dukun'], [/penjaga|satpam|hansip|ronda|petugas/, 'guard'],
+  [/nenek|kakek|orang tua|sesepuh/, 'elder'], [/anak (perempuan|gadis)|gadis kecil/, 'girl'], [/anak|bocah|murid|siswa/, 'kid'], [/ibu|wanita|perempuan|gadis|istri|mahasiswi|kakak perempuan/, 'woman'],
+  [/pekerja|buruh|romusha|tentara|prajurit|serdadu|kuli/, 'man'], [/warga|pria|laki-laki|bapak|lelaki|pemuda|suami|seseorang|orang|saksi|aku\b|saya\b|kami\b|kita\b|dia\b|ia\b|mereka/, 'man'],
+];
+const ANIMAL_RULES: [RegExp, string][] = [[/kucing hitam|kucing/, 'cat'], [/anjing (melolong|menggonggong)|lolongan|anjing/, 'dog'], [/burung gagak|gagak/, 'crow'], [/burung hantu/, 'owl'], [/kelelawar/, 'bats'], [/ular/, 'snake'], [/tikus/, 'rat'], [/laba-laba/, 'spider'], [/ngengat|kupu-kupu/, 'moth'], [/katak|kodok/, 'frog']];
+function ghostAct(s: string, who: string): string {
+  if (who === 'pocong') return /lompat|melompat|loncat/.test(s) ? 'hop' : /terbaring|tergeletak/.test(s) ? 'lie' : /mengejar|kejar/.test(s) ? 'chase' : /muncul|tiba-tiba/.test(s) ? 'appear' : 'stand';
+  if (/tertawa|cekikikan|tawa|terkikik|hihihi/.test(s)) return 'laugh'; if (/terbang|melesat|melintas di udara/.test(s)) return 'fly'; if (/merangkak|menyeret|ngesot/.test(s) || who === 'suster') return 'crawl';
+  if (/duduk di (dahan|pohon|atas)|bertengger|di atas pohon|di dahan/.test(s)) return 'perch'; if (/mendekat|menghampiri|menuju ke arah/.test(s)) return 'approach'; if (/mengejar|dikejar|kejar/.test(s)) return 'chase';
+  if (/menghilang|lenyap|hilang begitu saja/.test(s)) return 'vanish'; if (/muncul|tiba-tiba|penampakan|terlihat/.test(s)) return 'appear'; if (/bangkit|keluar dari (kubur|tanah|sumur)/.test(s)) return 'rise';
+  if (/berjalan|melangkah/.test(s)) return 'walk'; if (/menoleh|berbalik/.test(s)) return 'turn';
+  return ['kuntilanak', 'noni', 'ghost-kid', 'sundel', 'wewe', 'kepala', 'banaspati'].includes(who) ? 'float' : 'stand';
+}
+function humanAct(s: string): string {
+  if (/dikejar|kabur|melarikan diri|berlari|lari\b|lari tunggang/.test(s)) return 'run'; if (/menoleh|ke belakang|berbalik/.test(s)) return 'look'; if (/bersembunyi|sembunyi/.test(s)) return 'hide';
+  if (/senter|menyusuri|mencari|memeriksa|menerangi/.test(s)) return 'torch'; if (/lentera|petromaks|obor/.test(s)) return 'lantern'; if (/berdoa|mengaji|membaca doa|ayat|salat|sholat|wirid|bertapa|semedi/.test(s)) return 'pray';
+  if (/menjerit|berteriak|teriak/.test(s)) return 'scream'; if (/jatuh|terjatuh|pingsan|tersungkur/.test(s)) return 'fall'; if (/membangun|bekerja|kerja paksa|menggali|mencangkul/.test(s)) return 'dig'; if (/meninggal|tewas|mayat|terbaring|tergeletak|tidur|terlelap/.test(s)) return 'lie';
+  if (/gemetar|ketakutan|meringkuk|takut|merinding|terpaku|membeku/.test(s)) return 'cower'; if (/berlutut|bersimpuh/.test(s)) return 'kneel'; if (/duduk/.test(s)) return 'sit'; if (/menunjuk/.test(s)) return 'point';
+  if (/mengintip|mengawasi/.test(s)) return 'peek'; if (/menggali/.test(s)) return 'dig'; if (/ponsel|hp\b|handphone|menelepon|merekam/.test(s)) return 'phone'; if (/naik motor|mengendarai motor|motor/.test(s)) return 'ride';
+  if (/berjalan|melangkah|melewati|melintas|pulang|pergi|menyusuri|menuju|masuk/.test(s)) return 'walk'; return 'stand';
+}
+// ---------------------------------------------------------------- tampilan, kamera, bab, kata
+const LOOK_RULES: [RegExp, Look][] = [
+  [/\b(1[5-9]\d\d|20[0-1]\d)\b|zaman (belanda|penjajahan|dulu|kolonial)|dahulu|sejarah|awal mula|asal[- ]usul|konon|tempo dulu|masa lalu|abad/, 'old'],
+  [/rekaman|cctv|kamera|terekam|video|viral|foto|siaran|live\b|merekam/, 'cctv'],
+  [/senter|gelap gulita|gelap|menyusuri|mencari|lorong|gua\b|goa\b|terowongan|mati lampu|listrik padam|lampu padam/, 'torch'],
+  [/tumbal|darah|tewas|meninggal|mati\b|korban|pembunuhan|dibunuh|kecelakaan|terbunuh|santet|kutukan|terkutuk|pesugihan/, 'red'],
+  [/kabut|misteri|misterius|hilang|lenyap|gaib|raib|tersesat|tidak pernah kembali/, 'mist'],
+];
+const CHAPTER_RULES: [RegExp, string, ChapterFx][] = [
+  [/^(awal ?mula|awalnya|asal[- ]usul)/, 'AWAL MULA', 'type'], [/^(sejarah|dalam sejarah|pada (zaman|masa|tahun)|dahulu|tahun \d{4})/, 'SEJARAH', 'type'], [/^(konon|menurut (legenda|cerita|kepercayaan)|legenda|mitos)/, 'LEGENDA', 'smoke'],
+  [/^(menurut (warga|saksi|penuturan|seorang)|kesaksian|seorang (sopir|warga|pengendara|saksi)|pengalaman|salah satu (warga|saksi|sopir))/, 'KESAKSIAN', 'glitch'], [/^(suatu malam|malam itu|pada suatu|kejadian|peristiwa|beberapa tahun lalu)/, 'KEJADIAN', 'blood'],
+  [/^(anehnya|yang (aneh|janggal)|misteri|misterinya)/, 'MISTERI', 'smoke'], [/^(hingga (kini|sekarang|hari ini)|sampai (kini|sekarang|hari ini)|kini|sekarang)/, 'HINGGA KINI', 'burn'], [/^(faktanya|fakta)/, 'FAKTA', 'glitch'],
+];
+const SCARY = ['tumbal', 'angker', 'terkutuk', 'kutukan', 'pesugihan', 'santet', 'kerasukan', 'tewas', 'hilang', 'lenyap', 'menjerit', 'jeritan', 'darah', 'mayat', 'arwah', 'penunggu', 'gaib', 'mistis', 'teror', 'korban', 'meninggal', 'misterius', 'merinding', 'kematian', 'jenazah', 'kuburan', 'makam', 'hantu', 'sosok', 'penampakan', 'mati'];
+const SCARE_RE = /tiba-tiba|mendadak|seketika|muncul di depan|di belakangnya|di belakangku|di belakang saya|menatap(ku| saya| tajam)|wajahnya|menjerit|berteriak/;
+const FX_RULES: [RegExp, string][] = [[/angin|berhembus|hembusan|bertiup|badai/, 'wind'], [/hujan|gerimis/, 'rain'], [/petir|guntur|kilat|halilintar|badai/, 'lightning'], [/kabut/, 'fog'], [/lampu (berkedip|mati|padam|kedip)|mati lampu|listrik padam|berkedip/, 'flicker'], [/jantung|berdebar|deg-degan/, 'heartbeat'], [/bisik|berbisik|suara (aneh|lirih|perempuan)|memanggil nama/, 'whisper'], [/dingin|merinding|bulu kuduk/, 'cold'], [/kelelawar/, 'bats'], [/gagak/, 'crows'], [/kunang/, 'fireflies'], [/daun|ranting/, 'leaves'], [/televisi|tv|radio|sinyal|gangguan/, 'static']];
+const PROP_ACT_RULES: [RegExp, string, string][] = [
+  [/pintu.*(terbuka sendiri|terbuka perlahan|terbuka)|membuka pintu/, 'pintu', 'open'], [/pintu.*(terbanting|dibanting|tertutup keras|menutup sendiri|tertutup)/, 'pintu', 'slam'], [/pintu.*(berderit|diketuk|ketukan)|ketukan/, 'pintu', 'creak'],
+  [/jendela.*(terbanting|terbuka|terhempas|berderak)/, 'jendela', 'bang'], [/(sosok|wajah|bayangan).*(di )?jendela|jendela.*(sosok|wajah|bayangan)/, 'jendela', 'appear'], [/cermin.*(sosok|wajah|bayangan)|(sosok|wajah|bayangan).*cermin/, 'cermin', 'appear'],
+  [/lampu.*(berkedip|mati|padam)/, 'bohlam', 'flicker'], [/kursi goyang.*(bergoyang|bergerak)|bergoyang sendiri/, 'kursi-goyang', 'swing'], [/ayunan.*(bergerak|berayun)/, 'ayunan', 'swing'], [/telepon.*(berdering|berbunyi)|dering telepon/, 'telepon', 'ring'],
+  [/kentongan/, 'kentongan', 'ring'], [/lukisan.*(menatap|bergerak|melirik)|mata lukisan/, 'lukisan', 'turn'], [/boneka.*(menoleh|bergerak|menatap)/, 'boneka', 'turn'], [/tulisan|coretan/, 'tulisan-darah', 'write'], [/peti.*(terbuka|bergerak)/, 'peti', 'open'],
+  [/keranda.*(bergerak|bergoyang|berguncang)/, 'keranda', 'shake'], [/sumur.*(keluar|muncul|naik)|dari (dalam )?sumur/, 'sumur', 'rise'], [/keris.*(melayang|terbang)/, 'keris', 'float'], [/lemari.*(terbuka|berderit)/, 'lemari', 'creak'], [/rumah.*(lampu|menyala)/, 'rumah-tua', 'lit'],
+];
+const VEHICLE = new Set(['truk', 'mobil', 'motor', 'bus', 'ambulans', 'kereta']);
+const nrm = (s: string) => ' ' + s.toLowerCase().replace(/[“”"']/g, '').replace(/\s+/g, ' ') + ' ';
+
+function titleFrom(plan: PlanL): string {
+  const all = plan.scenes.map(s => s.text ?? '').join(' '); const first = (plan.scenes[0]?.text ?? '').replace(/[.!?…]+$/, '').trim();
+  if (first && first.split(/\s+/).length <= 5) return first.replace(/^(pembahasan|kisah|cerita|misteri)\s+/i, (m) => m).toUpperCase();
+  const caps = all.match(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\b/g)?.filter(c => !/^(Pada|Konon|Menurut|Hingga|Suatu|Saat|Ketika|Namun|Tapi|Dan|Ia|Dia|Mereka|Sejak|Banyak|Warga|Sampai)\b/.test(c));
+  if (caps?.length) return caps[0].toUpperCase();
+  const m = all.toLowerCase().match(/(kuntilanak|pocong|genderuwo|tuyul|rumah (kosong|angker|tua)|sumur tua|jembatan tua|makam keramat|alas \w+|hutan \w+)/); if (m) return m[0].toUpperCase();
+  return 'KISAH SERAM';
+}
+
+export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
+  const S = plan.scenes; if (!S.length) return plan;
+  if (!plan.title) plan.title = titleFrom(plan);
+  plan.music = plan.music || 'horror';
+  const whole = nrm(S.map(s => s.text ?? '').join(' ') + ' ' + (plan.title ?? ''));
+  const topicSet = setFor(nrm(plan.title ?? '')) ?? setFor(nrm(S.slice(0, 3).map(x => x.text ?? '').join(' '))) ?? setFor(whole) ?? 'kuburan';
+  let prevSet = topicSet, prevLook: Look = 'moon', prevCam: string = '', lastChapter = -9, lastWord = -9, scares = 0, lastScare = -9;
+  const castMemo: Record<string, string> = {}; // makhluk utama cerita (supaya konsisten)
+  const mainGhost = GHOST_RULES.find(([re]) => re.test(whole))?.[1];
+  S.forEach((sc, i) => {
+    const s = nrm(sc.text ?? ''); const h: HorrorSpec = sc.horror ?? {}; sc.horror = h; sc.bg = 'plain'; sc.actors = [];
+    // --- latar
+    let set = h.set && SETS[h.set] ? h.set : setFor(s);
+    if (set && !h.set && SETS[topicSet].inside && !SETS[set].inside && !/(keluar|halaman|pekarangan|luar rumah|kabur ke|lari ke)/.test(s) && /(kampung|jalan-desa|kota-malam)/.test(set)) set = undefined;
+    if (!set) set = i === 0 ? topicSet : (r() < .75 ? prevSet : topicSet);
+    h.set = set; const inside = !!SETS[set].inside;
+    // --- tampilan
+    if (!h.look) { const hit = LOOK_RULES.find(([re]) => re.test(s)); h.look = hit ? hit[1] : (prevLook === 'old' || prevLook === 'cctv') && r() < .5 ? prevLook : (r() < .18 ? 'mist' : 'moon'); }
+    if (h.look === 'torch' && !inside && !/senter|gelap/.test(s)) h.look = 'moon';
+    // --- bab
+    if (!h.chapter) { const c = CHAPTER_RULES.find(([re]) => re.test(s.trim())); if (c && i - lastChapter >= 3 && !(i === 0)) { h.chapter = c[1]; h.chapterFx = c[2]; } }
+    if (h.chapter) { lastChapter = i; if (!h.chapterFx) h.chapterFx = /sejarah|awal|tahun/i.test(h.chapter) ? 'type' : (['blood', 'smoke', 'burn', 'glitch'] as ChapterFx[])[i % 4]; if (h.chapterFx === 'type' && !h.look) h.look = 'old'; }
+    // --- tokoh & makhluk
+    const cast: HCast[] = (h.cast ?? []).slice();
+    const want = (who: string) => cast.some(c => c.who === who);
+    for (const [re, who] of GHOST_RULES) if (re.test(s) && !cast.some(c => isGhost(c.who))) { const w = who === 'kuntilanak' && mainGhost && /hantu|arwah|sosok|penunggu|makhluk/.test(s) && !/kuntilanak/.test(s) ? mainGhost : who; cast.push({ who: w, act: ghostAct(s, w) }); castMemo.ghost = w; break; }
+    for (const [re, who] of HUMAN_RULES) if (re.test(s) && !cast.some(c => isHuman(c.who))) { cast.push({ who: castMemo[who] ?? who, act: humanAct(s) }); break; }
+    for (const [re, who] of ANIMAL_RULES) if (re.test(s) && !want(who)) { cast.push({ who, act: who === 'dog' ? 'howl' : who === 'bats' ? 'fly' : 'stand' }); break; }
+    // adegan tanpa tokoh: penghuni latar
+    if (!cast.length) { const amb = inside ? (r() < .5 ? 'eyes' : 'man') : (['owl', 'crow', 'cat', 'man', 'eyes'][Math.floor(r() * 5)]); cast.push({ who: amb, act: amb === 'man' ? (r() < .5 ? 'walk' : 'look') : 'stand' }); }
+    // banyak orang (ribuan pekerja, para warga) → tiga sosok
+    const hu0 = cast.find(c => isHuman(c.who)); if (hu0 && /(ribuan|ratusan|puluhan|banyak (orang|warga|pekerja)|para |warga desa|rombongan|beramai)/.test(s) && cast.length < 3) { cast.push({ ...hu0, x: undefined, z: .22 }); cast.push({ ...hu0, x: undefined, z: .36 }); }
+    // posisi & gerak
+    let hx = .3 + r() * .08; const gx = .68 + r() * .08; const flip = r() < .35;
+    cast.forEach((c, k) => { const ghost = isGhost(c.who);
+      if (c.x == null) c.x = ghost ? (flip ? 1 - gx : gx) : (flip ? 1 - hx : hx);
+      if (c.z == null) c.z = ghost ? (c.act === 'approach' ? .5 : .32 + r() * .2) : (c.who === 'owl' || c.who === 'crow' ? .6 : .08 + k * .05);
+      if (['walk', 'run', 'chase', 'crawl', 'hop'].includes(c.act ?? '') && c.to == null) { const dir = ghost ? -1 : (c.x < .5 ? 1 : -1); c.to = clamp(c.x + dir * (c.act === 'run' || c.act === 'chase' ? .5 : .28), -.2, 1.2); }
+      if (c.act === 'fly' && c.to == null) { c.x = flip ? 1.15 : -.15; c.to = flip ? -.2 : 1.2; }
+      if (c.who === 'owl' || c.who === 'crow') c.act = c.act === 'fly' ? 'fly' : 'perch';
+      if (c.act === 'appear' && c.at == null) { const on = phraseOnset('muncul tiba-tiba terlihat sosok', sc.text ?? '', sc.start, sc.end, sc.start + (sc.end - sc.start) * .35); c.at = Math.max(sc.start + .3, on); }
+      hx += .15; });
+    // dikejar → hantu mengejar tokoh
+    if (/dikejar|mengejar/.test(s)) { const hu = cast.find(c => isHuman(c.who)), gh = cast.find(c => isGhost(c.who)); if (hu && gh) { hu.act = 'run'; hu.x = .55; hu.to = 1.25; hu.face = 1; gh.act = gh.who === 'pocong' ? 'hop' : 'chase'; gh.x = .05; gh.to = .85; gh.face = 1; gh.z = .2; } }
+    h.cast = cast.slice(0, 4);
+    // --- benda
+    const props: HProp[] = (h.props ?? []).slice(); const ids = new Set(props.map(p => p.id));
+    for (const [re, id, act] of PROP_ACT_RULES) if (re.test(s)) { const p = props.find(q => q.id === id); if (p) p.act = p.act ?? act; else if (!ids.has(id)) { props.push({ id, act }); ids.add(id); } }
+    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(s) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; props.push({ id }); ids.add(id); } }
+    let px = .5; for (const p of props) { const def = PROPS[p.id]; if (!def) continue;
+      if (VEHICLE.has(p.id) && p.x == null) { const fromR = r() < .5; p.x = fromR ? 1.5 : -.5; p.to = fromR ? -.6 : 1.6; p.act = p.act ?? 'drive'; p.z = .35; if (p.id === 'motor' && !cast.some(c => c.who === 'driver')) {} }
+      if (p.x == null) { p.x = def.tag === 'back' ? (r() < .5 ? .5 : .78) : px; px = px > .5 ? .25 : .6; }
+      if (p.z == null && def.tag !== 'sky' && def.tag !== 'wall') p.z = def.tag === 'back' ? .6 : .2; }
+    h.props = props.slice(0, 6);
+    // --- efek
+    const fx = new Set(h.fx ?? []); for (const [re, f] of FX_RULES) if (re.test(s)) fx.add(f);
+    if (!inside && !fx.size && r() < .35) fx.add(r() < .5 ? 'wind' : 'fog'); if (h.look === 'red' && r() < .4) fx.add('heartbeat'); if (inside && r() < .25) fx.add('flicker');
+    h.fx = [...fx].slice(0, 4);
+    // --- kata penekanan
+    if (!h.word && !h.chapter && i - lastWord >= 2 && !(i === 0)) { const w = SCARY.find(k => new RegExp('\\b' + k + '\\b').test(s)); if (w && r() < .8) { h.word = w.toUpperCase(); h.wordFx = (['blood', 'glitch', 'burn'] as ChapterFx[])[Math.floor(r() * 3)]; } }
+    if (h.word) lastWord = i;
+    // --- jump scare
+    if (h.scare == null && SCARE_RE.test(s) && scares < 2 && i - lastScare >= 3 && i > 0) { const m = s.match(SCARE_RE)!; h.scare = Math.min(sc.end - .9, Math.max(sc.start + .5, phraseOnset(m[0], sc.text ?? '', sc.start, sc.end, sc.start + (sc.end - sc.start) * .5) + .15)); }
+    if (h.scare != null) { scares++; lastScare = i; h.cam = 'crash'; if (!h.cast!.some(c => isGhost(c.who))) h.cast!.push({ who: mainGhost ?? 'kuntilanak', act: 'appear', x: .7, z: .35, at: h.scare }); if (h.word && Math.abs((wordTime(sc) ?? 0) - h.scare) < 1.5) delete h.word; }
+    // --- kamera
+    if (!h.cam || !(CAMS as readonly string[]).includes(h.cam)) {
+      const moving = h.cast!.find(c => ['walk', 'run', 'chase'].includes(c.act ?? ''));
+      const opts: Cam[] = /kerasukan|pusing|berputar/.test(s) ? ['spin'] : moving ? ['track', 'pov', 'drift'] : /mengintip|mengawasi|diawasi|memperhatikan/.test(s) ? ['peek'] : /pohon|beringin|tinggi|menjulang/.test(s) ? ['rise', 'creep'] : /bulan|langit|malam itu|tengah malam/.test(s) ? ['tilt-down', 'creep'] : /tanah|kubur|makam|bawah/.test(s) ? ['low', 'creep'] : h.chapter ? ['pull', 'drift'] : h.look === 'cctv' ? ['still', 'handheld'] : h.look === 'old' ? ['drift', 'pull', 'orbit'] : /takut|ngeri|tegang|panik|gemetar/.test(s) ? ['handheld', 'dutch', 'shake'] : ['creep', 'orbit', 'dutch', 'vertigo', 'handheld', 'drift', 'pull', 'whip'];
+      const c = opts.filter(o => o !== prevCam); h.cam = (c.length ? c : opts)[Math.floor(r() * (c.length || opts.length))]; }
+    prevCam = h.cam; prevSet = set; prevLook = h.look!;
+    if (i === 0) { h.cam = h.cam === 'track' ? 'track' : 'creep'; if (!h.fx!.includes('fog')) h.fx!.push('fog'); }
+  });
+  // --- transisi
+  S.forEach((sc, i) => { const h = sc.horror!; const nx = S[i + 1]?.horror; if (!nx || h.trans) return;
+    const t: HTrans = nx.chapter ? (nx.chapterFx === 'type' ? 'flicker' : nx.chapterFx === 'blood' ? 'blood' : 'smoke') : h.scare != null ? 'flash' : nx.look === 'cctv' || h.look === 'cctv' ? 'glitch' : nx.fx?.includes('lightning') ? 'flash' : (['black', 'flicker', 'smoke', 'black', 'cut'] as HTrans[])[i % 5];
+    h.trans = t; });
+  plan.sfx = horrorCues(plan as any);
+  return plan;
+}
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+export { CAMS };

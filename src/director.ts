@@ -108,6 +108,7 @@ const FIT_USE: Record<StyleId, string> = {
   editorial: 'explainer, fakta & data, bisnis, keuangan, teknologi, tips, berita, perbandingan',
   'dataviz': "data, statistik, angka, survei, ekonomi, keuangan, perbandingan, tren, laporan, riset, penjelasan sebab-akibat, tips/daftar langkah, mitos vs fakta",
   'shadow-puppet': "dongeng, legenda, cerita rakyat, kisah moral, mitologi, sejarah, filosofi, cerita pahlawan",
+  horror: 'cerita horor, misteri, kisah mistis, tempat angker, urban legend, makhluk halus Nusantara, kisah nyata menyeramkan, kesaksian seram',
   'scifi-toon': "komedi, sains populer, teknologi, eksperimen, mencoba banyak pilihan, perbandingan produk, cerita absurd, kehidupan sehari-hari yang lucu",
 };
 const STYLE_FIT = OPEN_STYLE_IDS.map(id => `  - ${id} (${STYLES[id].name}): ${FIT_USE[id]}`).join('\n');
@@ -365,6 +366,12 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
         const g = Array.isArray(json.scenes) ? json.scenes : []; const n = o.sentences.length;
         json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
           return { start: i === 0 ? Math.max(.4, st.start - .05) : st.start, end: i < n - 1 ? o.sentences[i + 1].start : Math.min(o.duration - .8, st.end + .35), text: st.text, bg: 'plain', actors: [], editorial: src.editorial }; });
+        delete json.sfx;
+      }
+      if (style === 'horror') { // satu adegan per kalimat; isian horor dari Gemini, sisanya oleh enlivenHorror
+        const g = Array.isArray(json.scenes) ? json.scenes : []; const n = o.sentences.length;
+        json.scenes = o.sentences.map((st, i) => { const mid = (st.start + st.end) / 2; const src = g.find((x: any) => +x.start <= mid && +x.end > mid) ?? g[i] ?? {};
+          return { start: i === 0 ? Math.max(.3, st.start - .1) : st.start, end: i < n - 1 ? o.sentences[i + 1].start : Math.min(o.duration - .5, st.end + .6), text: st.text, bg: 'plain', actors: [], horror: src.horror }; });
         delete json.sfx;
       }
       if (style === 'kinetic') { // satu adegan per kalimat; teks dari naskah, gaya dari Gemini

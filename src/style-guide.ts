@@ -56,6 +56,12 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     avoid: 'Cerita panjang dengan banyak tokoh.',
     tips: ['Kalimat pendek dan bertenaga paling bagus untuk teks bergerak.'],
   },
+  horror: {
+    fit: ['Tempat angker & urban legend', 'Kisah mistis Nusantara (kuntilanak, pocong, genderuwo, tuyul)', 'Kesaksian & kisah nyata seram', 'Sejarah kelam suatu tempat', 'Misteri orang hilang', 'Cerita rumah/sekolah/rumah sakit berhantu'],
+    topics: ['Alas Roban: Jalur Paling Angker di Pantura', 'Misteri Rumah Kosong di Ujung Gang', 'Kisah Suster Ngesot di Rumah Sakit Tua', 'Pocong di Pohon Pisang Belakang Rumah', 'Penunggu Sumur Tua Desa Kami', 'Lawang Sewu dan Noni Belanda', 'Tumbal Jembatan Tua', 'Kuntilanak di Pohon Beringin'],
+    avoid: 'Konten anak-anak, tips/data, berita resmi, atau topik ceria.',
+    tips: ['Mulai dengan judul saja ("Alas Roban.") — tampil sebagai judul berdarah.', 'Tulis "Awal mulanya…", "Menurut warga…", "Hingga kini…" untuk memunculkan kartu bab seram.', 'Sebut tempat (hutan, makam, rumah sakit, sumur), sosok (pocong, kuntilanak, sosok hitam) dan suara (jeritan, ketukan, tawa) — semua otomatis tergambar dan berbunyi.', 'Pakai "tiba-tiba…" di puncak cerita untuk jump scare.'],
+  },
   'shadow-puppet': {
     fit: ['Mahabharata & Ramayana', 'Legenda & cerita rakyat Nusantara', 'Fabel (kancil, buaya, gajah)', 'Sejarah kerajaan Jawa', 'Nasihat & filosofi Jawa (punakawan)', 'Kisah mistis Jawa', 'Satire sosial lewat punakawan'],
     topics: ['Gatotkaca: Otot Kawat Tulang Besi', 'Hanoman Membakar Alengka', 'Asal-usul Perang Baratayuda', 'Roro Jonggrang dan 1000 Candi', 'Kancil Menipu Buaya', 'Ken Arok dan Keris Mpu Gandring', 'Nasihat Semar untuk Anak Muda', 'Petruk Jadi Raja', 'Misteri Nyi Roro Kidul', 'Timun Mas Melawan Buto Ijo'],

@@ -31,6 +31,7 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   'dataviz': { voice: "Charon", tone: "tenang, jelas seperti pembawa berita data", write: "Tulis naskah cerita data: sebut angka yang jelas dan nyata (tahun, persen, jumlah), satu fakta per kalimat, bandingkan dan beri makna. Jangan mengarang angka; bila tidak yakin, tulis tanpa angka." },
   'shadow-puppet': { voice: "Orus", tone: "berwibawa seperti dalang bercerita", write: "Tulis naskah seperti dalang bercerita: kalimat pendek dan berirama, ada masalah besar, pahlawan datang, aksi, lalu pelajaran bijak di akhir." },
   'scifi-toon': { voice: "Puck", tone: "jenaka, kering dan cepat seperti narator sitkom kartun", write: "Tulis naskah seperti sitkom kartun fiksi ilmiah: tujuan sepele, rencana berlebihan, beberapa percobaan yang gagal secara absurd, berhasil, lalu kejutan lucu di akhir." },
+  horror: { voice: 'Charon', tone: 'pelan, dalam, berbisik dan mencekam seperti pencerita horor tengah malam; jeda panjang sebelum bagian seram', write: 'Tulis naskah cerita horor: kalimat pertama hanya judul/nama tempat (mis. "Alas Roban."), lalu kalimat pembuka yang membuat penasaran, bagian sejarah/awal mula, kesaksian atau kejadian (sebut tempat, waktu malam, suara, sosok), satu puncak teror ("tiba-tiba…"), dan penutup menggantung. Kalimat pendek-pendek, sebut hantu/benda/tempat dengan jelas. Tanpa adegan sadis.' },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };
 

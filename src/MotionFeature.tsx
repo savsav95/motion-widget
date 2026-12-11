@@ -189,7 +189,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
       if (!hostGen && !apiKey.trim()) throw new Error('Masukkan API key Gemini.');
       setStage('aligning');
       const vo = await decodeVo();
-      const voOffset = 1, duration = Math.ceil(vo.duration + (useStyle === 'dataviz' ? 4 : 2.5));
+      const voOffset = useStyle === 'horror' ? 2.4 : 1, duration = Math.ceil(vo.duration + voOffset - 1 + (useStyle === 'dataviz' ? 4 : useStyle === 'horror' ? 5.5 : 2.5));
       if (duration > MAX_SEC) throw new Error(`Durasi video ${fmtDur(duration)} melebihi batas 3 menit. Perpendek naskah/voiceover.`);
       const sents = alignScript(splitSentences(script), vo, voOffset);
       if (!sents.length) throw new Error('Tidak menemukan suara di file voiceover.');

@@ -33,7 +33,12 @@ export function musicFor(plan: { music?: string; title?: string; scenes: { text?
 }
 
 /** Wayang memakai gamelan sendiri: suasana → gending (lancaran / sampak / pelog lirih) */
-export function trackFor(plan: { style?: string }, mood: Mood): string {
+export function trackFor(plan: { style?: string; title?: string; scenes?: { text?: string }[] }, mood: Mood): string {
+  if (plan.style === 'horror') { // Cerita Horor: musik seram sendiri (dengung / mistis Jawa / tegang)
+    if (mood === 'tense') return 'horror-tension'; if (mood !== 'horror' && mood !== 'sad') return mood;
+    const txt = ((plan.title ?? '') + ' ' + (plan.scenes ?? []).map(s => s.text ?? '').join(' ')).toLowerCase();
+    return /(jawa|keraton|kraton|dukun|santet|pesugihan|kemenyan|sesajen|keramat|petilasan|kuntilanak|pocong|genderuwo|tuyul|wewe|alas|desa|kampung|sendang|pusaka|keris|mbah|nyai|ratu kidul|gaib)/.test(txt) ? 'horror-jawa' : 'horror-drone';
+  }
   if (plan.style !== 'shadow-puppet') return mood;
   return mood === 'sad' || mood === 'horror' ? 'gamelan-sad' : mood === 'tense' ? 'gamelan-war' : 'gamelan';
 }
