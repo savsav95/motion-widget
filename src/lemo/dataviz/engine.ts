@@ -266,7 +266,7 @@ export function dashedCell(g, x0, y0, x1, y1, o = {}) {
 // ---------- the red–blue pencil (the only performer) ----------
 // Screen-space. tip = screen point, s = scale (≈ camera zoom), lift 0..1 (height above paper), flip 0..1 (blue→red end),
 // blur = extra defocus (foreground), ang = direction the body extends from the tip (screen radians, 0.62 = down-right).
-let _pc = null, _pb = null;
+let _pc = null, _pb = null, _ps = null, _pq = null;
 function pencilBody(g, s, end, axisScale) {
   // local frame: tip at (0,0), body along +x
   const Lg = 16, Lw = 58, Wd = 24;
@@ -289,40 +289,48 @@ function pencilBody(g, s, end, axisScale) {
 export function drawPencil(g, o) {
   const { tip, s = 1, lift = 0, flip = 0, blur = 0, ang = 0.62, alpha = 1, focus = 1 } = o;
   if (alpha <= 0) return;
-  if (!_pc) { _pc = new OffscreenCanvas(W, H); _pb = new OffscreenCanvas(W, H); }
   const axisScale = Math.cos(clamp(flip) * Math.PI), end = axisScale >= 0 ? 'blue' : 'red', as = Math.max(.04, Math.abs(axisScale));
   const lz = 1 + lift * .35;                                           // closer to camera = bigger
-  const draw = (c, col) => {
-    const q = c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H);
-    q.translate(tip[0], tip[1]); q.rotate(ang); q.scale(s * lz, s * lz);
+  const sh = 3 + lift * 70 * s, sb = 2 + lift * 16 + blur * .5, bb = blur + lift * 2.5;
+  // hanya kotak di sekitar pensil yang diolah (bukan seluruh layar) → jauh lebih cepat
+  const L = 1560 * s * lz, pad = 30 + 40 * s * lz + Math.max(sb, bb + 4) * 3 + sh * 1.2;
+  const ex = tip[0] + Math.cos(ang) * L, ey = tip[1] + Math.sin(ang) * L;
+  const ox = Math.max(0, Math.floor(Math.min(tip[0], ex) - pad)), oy = Math.max(0, Math.floor(Math.min(tip[1], ey) - pad));
+  const bw = Math.min(W, Math.ceil(Math.max(tip[0], ex) + pad)) - ox, bh = Math.min(H, Math.ceil(Math.max(tip[1], ey) + pad)) - oy;
+  if (bw <= 0 || bh <= 0) return;
+  const draw = (c, col, d = 1) => {
+    if (c.width < Math.ceil(bw * d) || c.height < Math.ceil(bh * d)) { c.width = Math.max(c.width, Math.ceil(bw * d)); c.height = Math.max(c.height, Math.ceil(bh * d)); }
+    const q = c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.filter = 'none'; q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, bw * d + 2, bh * d + 2);
+    q.scale(d, d); q.translate(tip[0] - ox, tip[1] - oy); q.rotate(ang); q.scale(s * lz, s * lz);
     // pivot for end-over-end flip is ~180px up the body
     q.translate(180 * (1 - as), 0);
-    if (col) { q.fillStyle = col; q.globalCompositeOperation = 'source-over'; }
+    if (col) q.fillStyle = col;
     pencilBody(q, s, end, as);
-    if (col) { q.globalCompositeOperation = 'source-in'; q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = col; q.fillRect(0, 0, W, H); }
+    if (col) { q.globalCompositeOperation = 'source-in'; q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = col; q.fillRect(0, 0, bw * d + 2, bh * d + 2); q.globalCompositeOperation = 'source-over'; }
+    return q;
   };
+  // kabur dibuat di kanvas kecil (¼–½ resolusi) lalu diperbesar: hasil sama, jauh lebih ringan
+  const soft = (col, r, d) => { draw(_ps, col, d); if (_pq.width < _ps.width || _pq.height < _ps.height) { _pq.width = _ps.width; _pq.height = _ps.height; }
+    const q = _pq.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, _pq.width, _pq.height); q.filter = r > .2 ? `blur(${(r * d).toFixed(2)}px)` : 'none'; q.drawImage(_ps, 0, 0); q.filter = 'none'; return q; };
+  const put = (c, d, dx, dy) => g.drawImage(c, 0, 0, Math.ceil(bw * d), Math.ceil(bh * d), dx, dy, Math.ceil(bw * d) / d, Math.ceil(bh * d) / d);
+  if (!_ps) { _ps = new OffscreenCanvas(8, 8); _pq = new OffscreenCanvas(8, 8); _pc = new OffscreenCanvas(8, 8); }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
   // shadow: silhouette offset away from the light (upper-left light), softer & farther with lift
-  draw(_pb, 'rgba(70,50,30,1)');
-  const sh = 3 + lift * 70 * s, sb = 2 + lift * 16 + blur * .5;
-  g.filter = `blur(${sb.toFixed(1)}px)`; g.globalAlpha = alpha * (.2 - lift * .08);
-  g.drawImage(_pb, sh * .8, sh * 1.1); g.filter = 'none'; g.globalAlpha = alpha;
+  soft('rgba(70,50,30,1)', sb, .25); g.globalAlpha = alpha * (.2 - lift * .08);
+  put(_pq, .25, ox + sh * .8, oy + sh * 1.1); g.globalAlpha = alpha;
   // body with depth of field: sharp near the tip, soft toward the far end
-  draw(_pc, null);
-  const b = blur + lift * 2.5;
-  if (b > .3 || focus < 1) {
-    g.filter = `blur(${(b + 4).toFixed(1)}px)`; g.drawImage(_pc, 0, 0); g.filter = 'none';
+  if (bb > .3 || focus < 1) {
+    soft(null, bb + 4, .25); put(_pq, .25, ox, oy);
     if (focus > 0) {                                                 // sharp copy masked to the tip region
-      const q = _pb.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H);
-      q.filter = b > .3 ? `blur(${b.toFixed(1)}px)` : 'none'; q.drawImage(_pc, 0, 0); q.filter = 'none';
-      q.globalCompositeOperation = 'destination-in';
-      const gr = q.createLinearGradient(tip[0], tip[1], tip[0] + Math.cos(ang) * 260 * s, tip[1] + Math.sin(ang) * 260 * s);
+      const d = bb > 1 ? .5 : 1, q = bb > .3 ? soft(null, bb, d) : (draw(_pq, null, 1), _pq.getContext('2d'));
+      q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'destination-in';
+      const tx = (tip[0] - ox) * d, ty = (tip[1] - oy) * d, gr = q.createLinearGradient(tx, ty, tx + Math.cos(ang) * 260 * s * d, ty + Math.sin(ang) * 260 * s * d);
       gr.addColorStop(0, `rgba(0,0,0,${focus})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      q.fillStyle = gr; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over';
-      g.drawImage(_pb, 0, 0);
+      q.fillStyle = gr; q.fillRect(0, 0, _pq.width, _pq.height); q.globalCompositeOperation = 'source-over';
+      put(_pq, d, ox, oy);
     }
   } else {
-    g.drawImage(_pc, 0, 0);
+    draw(_pc, null, 1); put(_pc, 1, ox, oy);
   }
   g.restore();
 }
@@ -330,7 +338,7 @@ export function drawPencil(g, o) {
 // ---------- figure caption (the subtitle) ----------
 // words: [{w, t}] (absolute seconds). Words appear on their time; whole caption flips up when leaving.
 export function caption(g, words, t, o = {}) {
-  const { x = 180, y = 985, size = 42, maxW = 1380, kicker = '', t0 = 0, t1 = 1e9, color = P.ink } = o;
+  const { x = 180, y = 985, size = 42, maxW = 1380, kicker = '', t0 = 0, t1 = 1e9, color = P.ink, down = false } = o;
   if (t < t0 || t > t1 + .3) return;
   const out = t > t1 ? clamp((t - t1) / .3) : 0, inn = clamp((t - t0) / .2);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -339,7 +347,7 @@ export function caption(g, words, t, o = {}) {
   // wrap
   const lines = [[]]; let lw = 0; const sp = g.measureText(' ').width;
   for (const wd of words) { const ww = g.measureText(wd.w).width; if (lw + ww > maxW && lines[lines.length - 1].length) { lines.push([]); lw = 0; } lines[lines.length - 1].push({ ...wd, ww }); lw += ww + sp; }
-  const lh = size * 1.22, top = y - (lines.length - 1) * lh;
+  const lh = size * 1.22, top = down ? y : y - (lines.length - 1) * lh;
   // rule + kicker
   const ruleY = top - size * 1.05;
   const maxLine = Math.max(...lines.map(L => L.reduce((a, b) => a + b.ww + sp, -sp)));

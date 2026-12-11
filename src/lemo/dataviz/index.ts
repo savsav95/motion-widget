@@ -5,8 +5,8 @@
 // Film demo-nya khusus data suhu NASA, jadi TIDAK diputar ulang: tiap kalimat digambar sebagai grafik baru dari angka
 // yang ADA di naskah (garis, batang, garis-garis warna, angka besar, perbandingan, atau catatan bila tanpa angka).
 import * as E from './engine';
-import { moreCharts, sideIcon, sourceOp } from './charts2';
-import { wordOnsets } from '../../wordsync';
+import { numCue, withUnit, moreCharts, sideIcon, sourceOp, sticky, highlight } from './charts2';
+import { wordOnsets, phraseOnset } from '../../wordsync';
 const { P } = E;
 
 export const DV_CHARTS = ['line', 'bar', 'stripes', 'number', 'compare', 'note', 'pie', 'waffle', 'people', 'slope', 'times', 'hbar', 'flow', 'list', 'versus', 'question', 'quote', 'timeline', 'cluster', 'icon'];
@@ -74,6 +74,7 @@ function headOps(Lo, kicker, title, zoom) {
   const ops = [];
   const font = `400 ${Lo.tsize}px Newsreader, Georgia, serif`, lines = title ? wrapLines(dummy(), title, font, Lo.twrap).slice(0, Lo.vert ? 3 : 2) : [];
   const ty = Lo.titleY - (lines.length - 1) * Lo.tsize * 1.08 * (Lo.vert ? .5 : 0);
+  Lo = { ...Lo, kickY: Math.min(Lo.kickY, ty - Lo.tsize * 1.0 - 30) };
   ops.push({ d: .2, par: true, pen: false, at: [Lo.tx, Lo.kickY], draw: (g, p) => { E.setType(g, kicker, Lo.tx, Lo.kickY, { size: Lo.vert ? 24 : 20, color: P.inkSoft, progress: p, track: 2 }); } });
   ops.push({ d: .25, par: true, pen: false, at: [Lo.tx, Lo.kickY + 16], draw: (g, p) => E.pencilStroke(g, [[Lo.tx, Lo.kickY + 16], [Lo.tx + (Lo.vert ? 860 : 1400), Lo.kickY + 16]], { width: 1.3, progress: p, color: P.ink, passes: 1, wobble: .25 }) });
   lines.forEach((ln, k) => ops.push({ d: .2 + ln.length * .012, par: true, pen: false, at: [Lo.tx, ty + k * Lo.tsize * 1.08], draw: (g, p) => { E.setType(g, ln, Lo.tx, ty + k * Lo.tsize * 1.08, { size: Lo.tsize, font: 'Newsreader', color: P.ink, progress: p, rise: 8 }); } }));
@@ -83,7 +84,7 @@ let _dm = null; function dummy() { if (!_dm) _dm = new OffscreenCanvas(8, 8).get
 
 function annotate(ops, Lo, mark, note, zoom, r = 26) {
   // cincin merah di sekitar tanda + catatan tangan merah dengan garis penunjuk melengkung
-  ops.push({ d: .55, red: true, at: [mark[0] - r, mark[1]], draw: (g, p) => E.pencilStroke(g, E.ringPath(mark[0], mark[1], r, 3), { color: P.red, width: 2.6, progress: p, passes: 2 }) });
+  ops.push({ d: .55, red: true, focus: mark, at: [mark[0] - r, mark[1]], draw: (g, p) => E.pencilStroke(g, E.ringPath(mark[0], mark[1], r, 3), { color: P.red, width: 2.6, progress: p, passes: 2 }) });
   if (!note) return;
   const size = Lo.vert ? 52 : 46, nw = E.measureHand(dummy(), note, size);
   let nx = mark[0] + (mark[0] > (Lo.x0 + Lo.x1) / 2 ? -nw - 90 : 90), ny = mark[1] - (Lo.vert ? 150 : 120);
@@ -164,9 +165,10 @@ function chartOps(sp, Lo, zoom, seed, key = '', text = '') {
     if (sp.note) { const hy = y1 + (Lo.vert ? 150 : 110); ops.push({ d: .6, red: true, at: [x0, hy], draw: (g, p) => E.pencilStroke(g, E.bracketPath(x0, x1, hy - 40, 16), { color: P.red, width: 2, progress: p, passes: 1 }) });
       const sz = Lo.vert ? 54 : 46; ops.push({ d: .3 + sp.note.length * .035, red: true, at: [(x0 + x1) / 2, hy + 20], draw: (g, p) => E.handText(g, sp.note, (x0 + x1) / 2, hy + 24, { size: sz, color: P.red, align: 'center', progress: p, zoom }).tip }); }
   } else if (sp.chart === 'number') {
+    sideIcon(ops, sp, Lo, key, text, Lo.vert ? [(x0 + x1) / 2, y0 + 20, 200] : [x1 - 60, y0 + 90, 190]);
     const v = vals[0], txt = withUnit(v, unit), size = Lo.vert ? 230 : 250, cx = (x0 + x1) / 2 - (Lo.vert ? 0 : 120), cy = (y0 + y1) / 2 + size * .3;
     const w = E.measureHand(dummy(), txt, size, 700);
-    ops.push({ d: .5 + txt.length * .09, at: [cx - w / 2, cy], draw: (g, p) => E.handText(g, txt, cx, cy, { size, weight: 700, color: P.blue, align: 'center', progress: p, zoom }).tip });
+    ops.push({ d: .5 + txt.length * .09, focus: [cx, cy - size * .3], cue: numCue(text), at: [cx - w / 2, cy], draw: (g, p) => E.handText(g, txt, cx, cy, { size, weight: 700, color: P.blue, align: 'center', progress: p, zoom }).tip });
     ops.push({ d: .7, red: true, at: [cx - w / 2 - 50, cy - size * .3], draw: (g, p) => E.pencilStroke(g, E.ringPath(cx, cy - size * .3, Math.max(w * .5 + 50, size * .55), 5, 1.1, -2.6).map(([x, y]) => [x, cy - size * .3 + (y - cy + size * .3) * (size * .62) / Math.max(w * .5 + 50, size * .55)]), { color: P.red, width: 3, progress: p, passes: 2 }) });
     if (labels[0]) ops.push({ d: .4, pen: false, at: [cx, cy + 80], draw: (g, p) => { E.setType(g, labels[0].toUpperCase(), cx, cy + size * .32 + (Lo.vert ? 70 : 56), { size: lsize + 4, align: 'center', progress: p, track: 2 }); } });
     if (sp.note) { const sz = Lo.vert ? 54 : 48, nx = Lo.vert ? cx : cx + w / 2 + 120, ny = Lo.vert ? cy + 230 : cy - size * .75;
@@ -194,14 +196,14 @@ function chartOps(sp, Lo, zoom, seed, key = '', text = '') {
     // catatan tanpa angka: frasa tulisan tangan besar, kurung kurawal merah, coretan kecil
     const phrase = sp.note || '', size = Lo.vert ? 96 : 104, lines = phrase ? wrapLines(dummy(), phrase, `500 ${size}px Caveat`, Lo.vert ? 820 : 1100).slice(0, 3) : [];
     const cy = (y0 + y1) / 2 - (lines.length - 1) * size * .5;
+    { const lw0 = Math.max(200, ...lines.map(l => E.measureHand(dummy(), l, size))), x0n = Lo.tx + 40;
+      if (lines.length && seed % 3 !== 1) { const w = lw0 + 120, h = lines.length * size + 110, rot = (seed % 2 ? -1 : 1) * .025; ops.push({ d: .35, pen: false, at: [x0n, cy], draw: (g, p) => sticky(g, x0n + lw0 / 2, cy + (lines.length - 1) * size / 2 - size * .3, w, h, rot, p) }); }
+      else if (lines.length) lines.forEach((ln, k) => { const w = E.measureHand(dummy(), ln, size); ops.push({ d: .25, pen: false, at: [x0n, cy + k * size], draw: (g, p) => { highlight(g, x0n - 8, x0n + w + 8, cy + k * size - size * .28, size * .55, p); } }); }); }
     lines.forEach((ln, k) => ops.push({ d: .3 + ln.length * .045, at: [Lo.tx + 40, cy + k * size], draw: (g, p) => E.handText(g, ln, Lo.tx + 40, cy + k * size, { size, color: P.blue, progress: p, zoom }).tip }));
     const lw = Math.max(200, ...lines.map(l => E.measureHand(dummy(), l, size))), by = cy + (lines.length - 1) * size + 40;
     if (lines.length) ops.push({ d: .6, red: true, at: [Lo.tx + 40, by], draw: (g, p) => E.pencilStroke(g, E.bracketPath(Lo.tx + 40, Lo.tx + 40 + lw, by, 16).map(([x, y]) => [x, 2 * by - y]), { color: P.red, width: 2.2, progress: p, passes: 1 }) });
-    const kind = Math.floor(hash(seed * 3.1) * 4), dx = Lo.vert ? 300 : Math.min(Lo.x1, Lo.tx + 40 + lw + 180), dy = Lo.vert ? by + 230 : cy - size * .3;
-    const doodle = kind === 0 ? E.sparklePath(dx, dy, 60) : kind === 1 ? E.heartPath(dx, dy, 4) : kind === 2 ? E.wavePath(dx - 70, dy, 2.2) : E.ringPath(dx, dy, 52, seed);
-    ops.push({ d: .7, red: kind !== 2, at: doodle[0], draw: (g, p) => E.pencilStroke(g, doodle, { color: kind === 2 ? P.blue : P.red, width: 2.4, progress: p, passes: 2 }) });
+    void hash;
   }
-  if (sp.chart === 'number') sideIcon(ops, sp, Lo, key, text, Lo.vert ? [(x0 + x1) / 2, y0 + 20, 200] : [x1 - 60, y0 + 90, 190]);
   if (sp.chart === 'note') sideIcon(ops, sp, Lo, key, text, Lo.vert ? [(x0 + x1) / 2, y0 + 10, 240] : [x1 - 120, (y0 + y1) / 2, 240]);
   sourceOp(ops, sp, Lo);
   return ops;
@@ -217,38 +219,59 @@ export function dvTiming(plan) {
 function segments(plan) {
   const S = plan.scenes ?? [], tm = dvTiming(plan), out = [];
   if (plan.title) out.push({ i: -1, st: 0, en: tm.introEnd });
-  S.forEach((sc, i) => out.push({ i, st: i === 0 ? Math.max(sc.start, tm.introEnd) : sc.start, en: i === S.length - 1 ? Math.min(sc.end, tm.outroStart) : (S[i + 1]?.start ?? sc.end) }));
-  if (plan.outro) out.push({ i: S.length, st: tm.outroStart, en: plan.duration });
+  const num = sc => { const d = sc?.dataviz; return d && (d.values || []).length ? (d.unit || '?') : null; };
+  let sheet = 0;
+  S.forEach((sc, i) => { if (i > 0 && num(sc) && num(sc) === num(S[i - 1]) && num(sc) !== '?') { /* lembar sama */ } else if (i > 0) sheet++; out.push({ i, sheet, same: i > 0 && out[out.length - 1]?.sheet === sheet, st: i === 0 ? Math.max(sc.start, tm.introEnd) : sc.start, en: i === S.length - 1 ? Math.min(sc.end, tm.outroStart) : (S[i + 1]?.start ?? sc.end) }); });
+  if (plan.title) out[0].sheet = -1;
+  if (plan.outro) out.push({ i: S.length, sheet: sheet + 1, st: tm.outroStart, en: plan.duration });
   return out;
 }
 function buildOps(plan, i, Lo, zoom) {
   const S = plan.scenes ?? [];
   if (i < 0) {
-    const ops = headOps({ ...Lo, titleY: Lo.vert ? -60 : -20, kickY: Lo.vert ? -200 : -150, tsize: Lo.vert ? 110 : 120, twrap: Lo.vert ? 880 : 1500 }, 'CERITA DATA', plan.title, zoom);
+    const ops = headOps({ ...Lo, titleY: Lo.vert ? -60 : -20, kickY: Lo.vert ? -200 : -150, tsize: Lo.vert ? 110 : 120, twrap: Lo.vert ? 880 : 1500 }, plan.brand ? `@${String(plan.brand).replace(/^@/, '').toUpperCase()} · CERITA DATA` : 'CERITA DATA', plan.title, zoom);
     if (plan.dvSub) ops.push({ d: .3 + plan.dvSub.length * .03, at: [Lo.tx, Lo.vert ? 140 : 110], draw: (g, p) => E.handText(g, plan.dvSub, Lo.tx, Lo.vert ? 150 : 120, { size: Lo.vert ? 56 : 50, color: P.blue, progress: p, zoom }).tip });
     return ops;
   }
   if (i >= S.length) {
+    // rangkuman: maks. 3 angka kunci (dari adegan) + sumber + nama kanal
+    const keys = []; const seen = new Set();
+    S.forEach(sc => { const d = sc.dataviz; if (!d || !(d.values || []).length || keys.length >= 3) return; const v = d.chart === 'slope' || d.chart === 'line' ? d.values[d.values.length - 1] : d.chart === 'people' ? null : d.values[0]; if (v == null) return;
+      const big = withUnit(v, d.chart === 'times' ? 'x' : d.unit || ''); if (seen.has(big)) return; seen.add(big); keys.push({ big, lab: (d.title || '').split(/\s+/).slice(0, 4).join(' ').replace(/\s+(per|di|ke|dari|untuk|yang|dan|si)$/i, '') }); });
+    const srcs = [...new Set(S.map(sc => sc.dataviz?.source).filter(Boolean))].slice(0, 2), brand = plan.brand ? '@' + String(plan.brand).replace(/^@/, '') : '';
     const size = Lo.vert ? 92 : 100, lines = wrapLines(dummy(), plan.outro, `500 ${size}px Caveat`, Lo.vert ? 860 : 1300).slice(0, 3), ops = [];
-    const y0 = -(lines.length - 1) * size * .5;
+    const y0 = -(lines.length - 1) * size * .5 - (keys.length ? (Lo.vert ? 120 + keys.length * 115 : 170) : 0);
     lines.forEach((ln, k) => ops.push({ d: .3 + ln.length * .04, at: [0, y0 + k * size], draw: (g, p) => E.handText(g, ln, 0, y0 + k * size, { size, color: P.blue, align: 'center', progress: p, zoom }).tip }));
     const lw = Math.max(...lines.map(l => E.measureHand(dummy(), l, size))), hy = y0 + (lines.length - 1) * size + 60;
     ops.push({ d: .5, red: true, at: [-lw / 2, hy], draw: (g, p) => E.pencilStroke(g, [[-lw / 2, hy], [lw / 2, hy + 4]], { color: P.red, width: 2.6, progress: p, passes: 2 }) });
     ops.push({ d: .6, red: true, at: [lw / 2 + 60, y0 - size * .3], draw: (g, p) => E.pencilStroke(g, E.heartPath(lw / 2 + 80, y0 - size * .3, 3), { color: P.red, width: 2.4, progress: p, passes: 2 }) });
-    if (plan.title) ops.push({ d: .4, pen: false, at: [0, hy + 70], draw: (g, p) => { E.setType(g, plan.title.toUpperCase(), 0, hy + (Lo.vert ? 90 : 80), { size: Lo.vert ? 26 : 20, align: 'center', progress: p, track: 3 }); } });
+    let ry = hy + (Lo.vert ? 120 : 90);
+    if (keys.length) { const n = keys.length, gap = Lo.vert ? 0 : (n > 2 ? 560 : 640), bs = Lo.vert ? 120 : 120, rowH = Lo.vert ? 230 : 0;
+      const ky0 = ry; keys.forEach((kk, q) => { const x = (q - (n - 1) / 2) * gap, ky = ky0 + q * rowH, sz = Math.min(bs, bs * ((Lo.vert ? 800 : gap) * .9) / Math.max(1, E.measureHand(dummy(), kk.big, bs, 700)));
+        ops.push({ d: .35 + kk.big.length * .03, red: q === 0, at: [x - gap * .3, ky + sz * .5], draw: (g, p) => E.handText(g, kk.big, x, ky + sz * .5, { size: sz, weight: 700, color: q === 0 ? P.red : P.blue, align: 'center', progress: p, zoom }).tip });
+        if (kk.lab) ops.push({ d: .2, pen: false, at: [x, ky + bs], draw: (g, p) => { E.setType(g, kk.lab.toUpperCase(), x, ky + bs * .5 + (Lo.vert ? 56 : 46), { size: Lo.vert ? 22 : 18, align: 'center', progress: p, track: 2 }); } }); });
+      ry += bs + (Lo.vert ? 120 + rowH * (n - 1) : 90); }
+    const foot = [srcs.length ? 'SUMBER: ' + srcs.join(', ').toUpperCase() : '', brand ? brand.toUpperCase() : (plan.title || '').toUpperCase()].filter(Boolean);
+    const fy = ry; foot.forEach((f, q) => ops.push({ d: .3, pen: false, at: [0, fy + q * 44], draw: (g, p) => { E.setType(g, f, 0, fy + q * (Lo.vert ? 48 : 40), { size: Lo.vert ? (q && brand ? 30 : 24) : (q && brand ? 24 : 19), weight: q && brand ? 600 : 400, color: q && brand ? P.ink : P.inkSoft, align: 'center', progress: p, track: 3 }); } }));
     return ops;
   }
   const sp = dvSpec(S[i]); const text = S[i].text || (plan.subtitles ?? []).filter(c => c.end > S[i].start + .1 && c.start < S[i].end - .1).map(c => c.text).join(' ');
   const unitK = sp.unit && (sp.values || []).length && sp.unit !== 'x' ? ` · ${sp.unit.toUpperCase()}` : '';
   return [...headOps(Lo, `GAMBAR ${i + 1}` + unitK, sp.title || '', zoom), ...chartOps(sp, Lo, zoom, i * 13 + 5, plan.__dvk + ':' + i, text)];
 }
-const OPS = new Map();
+const OPS = new Map(), ENV_ID = new WeakMap(); let envN = 0;
+const envKey = e => !e ? 'n' : (ENV_ID.get(e) ?? (ENV_ID.set(e, ++envN), envN));
 function scheduled(plan, sg, Lo, zoom) {
-  const key = (plan.__dvk ||= Math.random().toString(36).slice(2)) + ':' + sg.i + ':' + Lo.vert + ':' + (sg.en - sg.st).toFixed(2);
+  const key = (plan.__dvk ||= Math.random().toString(36).slice(2)) + ':' + sg.i + ':' + Lo.vert + ':' + (sg.en - sg.st).toFixed(2) + ':' + envKey(plan.voiceEnv);
   if (OPS.has(key)) return OPS.get(key);
   const ops = buildOps(plan, sg.i, Lo, zoom), gap = .08, par = sg.i >= 0 && sg.i < (plan.scenes ?? []).length, tot = ops.reduce((s, o) => s + (par && o.par ? 0 : o.d + gap), 0);
   const t0 = sg.i < 0 ? .15 : .3, avail = Math.max(.8, (sg.en - sg.st) * (sg.i < 0 ? .8 : .62) - t0), f = Math.min(1, avail / tot);
-  let t = t0, tp = 0; for (const o of ops) { if (par && o.par) { o.t0 = tp; o.t1 = tp + o.d; tp = o.t1; continue; } o.t0 = t; o.t1 = t + o.d * f; t = o.t1 + gap * f; }
+  // waktu ucapan: op yang punya `cue` (butir, kotak, cabang…) tidak mulai sebelum katanya diucapkan
+  const sc = par ? plan.scenes[sg.i] : null, txt = sc ? (sc.text || (plan.subtitles ?? []).filter(c => c.end > sc.start + .1 && c.start < sc.end - .1).map(c => c.text).join(' ')) : '';
+  const cueAt = o => { if (!sc || !o.cue) return -1; const a = phraseOnset(String(o.cue), txt, sc.start, sc.end, -1); return a < 0 ? -1 : a - sg.st - .15; };
+  const dur = sg.en - sg.st;
+  let t = t0, tp = 0; for (const o of ops) { if (par && o.par) { o.t0 = tp; o.t1 = tp + o.d; tp = o.t1; continue; } const ca = cueAt(o); if (ca > t) t = Math.min(ca, dur * .9 - o.d * f); o.t0 = t; o.t1 = t + o.d * f; t = o.t1 + gap * f; }
+  ops.bbox = bboxOf(ops);
   if (OPS.size > 300) OPS.clear(); OPS.set(key, ops); return ops;
 }
 
@@ -260,15 +283,30 @@ export function renderDataviz(ctx, plan, t, OW, OH) {
   let j = sgs.findIndex(s => t >= s.st && t < s.en); if (j < 0) j = t < sgs[0].st ? 0 : sgs.length - 1;
   const sg = sgs[j], prev = sgs[j - 1], lt = t - sg.st;
   // kamera: geser dari lembar sebelumnya (zoom sedikit mundur di tengah), lalu dorong pelan
-  const ca = center(prev ? prev.i : sg.i - 1, Lo), cb = center(sg.i, Lo), u = eio(seg(lt, 0, .8));
-  const cam = { x: lerp(ca[0], cb[0], u), y: lerp(ca[1], cb[1], u) + (vert ? 60 : 30), zoom: k * (1 - .14 * Math.sin(Math.PI * u)) * (1 + .035 * seg(lt, .8, Math.max(1, sg.en - sg.st))), roll: lerp(rollOf(sg.i - 1), rollOf(sg.i), u) };
+  // kamera membingkai isi lembar (tidak ada ruang kosong besar), di atas area teks kalimat; lalu dorong ke titik penting
+  const view = vert ? [.05, .775] : [.06, .85];
+  const frameOf = s => { const c = center(s ? s.sheet : sg.sheet - 1, Lo); if (!s) return { x: c[0], y: c[1] + (vert ? 60 : 30), z: k };
+    const ops = scheduled(plan, s, Lo, k), b = ops.bbox; if (!b) return { x: c[0], y: c[1] + (vert ? 60 : 30), z: k };
+    const vh = (view[1] - view[0]) * OH, z = clamp(Math.min(OW * .9 / (b[2] - b[0]), vh / (b[3] - b[1])), k * .6, k * 1.5), vcy = (view[0] + view[1]) / 2 * OH;
+    let x = c[0] + (b[0] + b[2]) / 2, y = c[1] + (b[1] + b[3]) / 2 - (vcy - OH / 2) / z;
+    const fo = s === sg ? ops.find(o => o.focus) : null;
+    if (fo) { const q = eio(seg(lt, fo.t1 + .1, fo.t1 + 1.2)); x = lerp(x, c[0] + fo.focus[0], .28 * q); y = lerp(y, c[1] + fo.focus[1] - (vcy - OH / 2) / z, .22 * q); const zf = Math.min(OW * .9 / (b[2] - b[0]), vh / (b[3] - b[1])), z2 = Math.max(z, Math.min(z * (1 + .1 * q), zf)), hw = OW * .47 / z2, lo = c[0] + b[2] - hw, hi = c[0] + b[0] + hw; x = lo <= hi ? clamp(x, lo, hi) : c[0] + (b[0] + b[2]) / 2;
+      const top = c[1] + b[1] - (view[0] * OH - OH / 2) / z2, bot = c[1] + b[3] - (view[1] * OH - OH / 2) / z2; y = bot <= top ? clamp(y, bot, top) : top; return { x, y, z: z2 }; }
+    if ((b[3] - b[1]) * z > (view[1] - view[0]) * OH) y = c[1] + b[1] - (view[0] * OH - OH / 2) / z;
+    return { x, y, z }; };
+  const fa = frameOf(prev), fb = frameOf(sg), u = eio(seg(lt, 0, .8));
+  const cam = { x: lerp(fa.x, fb.x, u), y: lerp(fa.y, fb.y, u), zoom: lerp(fa.z, fb.z, u) * (1 - .12 * Math.sin(Math.PI * u)) * (1 + .03 * seg(lt, .8, Math.max(1, sg.en - sg.st))), roll: lerp(rollOf(prev ? prev.sheet : sg.sheet - 1), rollOf(sg.sheet), u) };
   ctx.save();
   E.drawPaper(ctx, cam, { dots: 1 });
   const drawSeg = (s, ltime, live) => {
-    const ops = scheduled(plan, s, Lo, cam.zoom), c = center(s.i, Lo);
+    const ops = scheduled(plan, s, Lo, cam.zoom), c = center(s.sheet, Lo);
     E.applyCam(ctx, cam); ctx.translate(c[0], c[1]);
     let pen = null;
+    // goresan yang sudah selesai (>1 dtk) disimpan sebagai gambar → tidak digambar ulang tiap frame (ekspor cepat)
+    let n0 = 0; while (n0 < ops.length && ltime >= ops[n0].t1 + 1) n0++;
+    if (n0 > 0) n0 = bakeOps(ctx, ops, n0);
     ops.forEach((o, n) => {
+      if (n < n0) return;
       const p = clamp((ltime - o.t0) / Math.max(.01, o.t1 - o.t0)); if (p <= 0) return;
       const tip = o.draw(ctx, p, Math.max(0, ltime - o.t1));
       if (live && p < 1 && o.pen !== false && tip) pen = { tip, red: o.red, lift: 0 };
@@ -280,15 +318,15 @@ export function renderDataviz(ctx, plan, t, OW, OH) {
       const pa = a ? (a.end ||= endTip(a)) : (next ? [next.at[0] - 120, next.at[1] - 160] : [0, 0]);
       if (next && a) { const q = seg(ltime, a.t1, next.t0); pen = { tip: [lerp(pa[0], next.at[0], eio(q)), lerp(pa[1], next.at[1], eio(q))], red: q > .5 ? next.red : a.red, lift: Math.sin(Math.PI * q) * .8 }; }
       else if (next) { const q = seg(ltime, 0, next.t0); pen = { tip: [lerp(pa[0], next.at[0], eio(q)), lerp(pa[1], next.at[1], eio(q))], red: next.red, lift: 1 - eio(q) }; }
-      else { const q = seg(ltime, a ? a.t1 : 0, (a ? a.t1 : 0) + .7); pen = { tip: [pa[0] + 140 * eo(q), pa[1] + 90 * eo(q)], red: a?.red, lift: eo(q) * .9 }; }
+      else { const q = seg(ltime, a ? a.t1 : 0, (a ? a.t1 : 0) + 1.1); pen = { tip: [pa[0] + 900 * eio(q), pa[1] + 500 * eio(q)], red: a?.red, lift: eo(q) * .9, alpha: 1 - seg(q, .6, 1) }; }
     }
     return pen;
   };
-  if (prev) drawSeg(prev, 1e3, false);
+  if (prev) { const fade = sg.same ? 1 - seg(lt, .05, .45) : 1; if (fade > 0) { ctx.save(); ctx.globalAlpha = fade; drawSeg(prev, 1e3, false); ctx.restore(); } }
   const pen = drawSeg(sg, lt, true);
   if (pen) {
-    const c = center(sg.i, Lo), sp = E.w2s(cam, c[0] + pen.tip[0], c[1] + pen.tip[1]);
-    E.drawPencil(ctx, { tip: sp, s: cam.zoom * (vert ? .5 : .7), lift: pen.lift, flip: pen.red ? 1 : 0, ang: .62 });
+    const c = center(sg.sheet, Lo), sp = E.w2s(cam, c[0] + pen.tip[0], c[1] + pen.tip[1]);
+    E.drawPencil(ctx, { tip: sp, s: (vert ? OW / 1080 : OW / 1920) * (vert ? .32 : .46), lift: pen.lift, flip: pen.red ? 1 : 0, ang: .62, alpha: pen.alpha ?? 1 });
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // teks bawah (keterangan gambar) = kalimat yang dibacakan, muncul kata demi kata
@@ -296,14 +334,42 @@ export function renderDataviz(ctx, plan, t, OW, OH) {
   if (cue && plan.dvSubs !== false) {
     const ws = String(cue.text).split(/\s+/).filter(Boolean), on = wordOnsets(ws, cue.start, cue.end);
     const words = ws.map((w, i) => ({ w, t: on[i] ?? cue.start }));
-    if (vert) E.caption(ctx, words, t, { x: 70 * k, y: OH - 250 * k, size: 50 * k, maxW: OW - 140 * k, t0: cue.start, t1: cue.end });
+    if (vert) E.caption(ctx, words, t, { down: true, x: 70 * k, y: OH - 330 * k, size: 50 * k, maxW: OW - 140 * k, t0: cue.start, t1: cue.end });
     else E.caption(ctx, words, t, { x: 180 * k, y: 1000 * k, size: 40 * k, maxW: 1500 * k, t0: cue.start, t1: cue.end });
   }
   if (t > plan.duration - .5) { ctx.fillStyle = `rgba(246,243,236,${seg(t, plan.duration - .5, plan.duration)})`; ctx.fillRect(0, 0, OW, OH); }
   ctx.restore();
 }
+// kotak isi (koordinat lembar) — digambar sekali di kanvas kecil, dipakai kamera untuk membingkai isi
+function bboxOf(ops) {
+  const S = .2, N = 700, c = new OffscreenCanvas(N, N), g = c.getContext('2d'); g.translate(N / 2, N / 2); g.scale(S, S);
+  for (const o of ops) { try { o.draw(g, 1, 9); } catch { } }
+  const d = g.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) if (d[(y * N + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null; const w = v => (v - N / 2) / S; return [w(x0) - 20, w(y0) - 20, w(x1) + 20, w(y1) + 20];
+}
 // ujung pensil di akhir sebuah op (dihitung sekali pada kanvas kecil tak terlihat)
 let _sink = null;
+const BAKED = [];
+/** gambar ops[0..n) ke kanvas cache (koordinat lembar) lalu tempel; mengembalikan jumlah op yang sudah tertempel */
+function bakeOps(ctx, ops, n) {
+  const b = ops.bbox; if (!b) return 0;
+  const tr = ctx.getTransform(), sc = Math.min(2.5, Math.hypot(tr.a, tr.b) * 1.15), pad = 80, x0 = b[0] - pad, y0 = b[1] - pad, w = b[2] - b[0] + pad * 2, h = b[3] - b[1] + pad * 2;
+  let C = ops.cache;
+  if (!C || C.scale < sc * .9 || C.n > n) {
+    const scale = Math.min(sc * 1.1, 4096 / w, 4096 / h); if (!(scale > 0)) return 0;
+    const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(Math.ceil(w * scale), Math.ceil(h * scale)) : Object.assign(document.createElement('canvas'), { width: Math.ceil(w * scale), height: Math.ceil(h * scale) });
+    const g = cv.getContext('2d'); if (!g) return 0;
+    C = ops.cache = { cv, g, scale, n: 0 };
+    const k = BAKED.indexOf(ops); if (k >= 0) BAKED.splice(k, 1); BAKED.push(ops);
+    while (BAKED.length > 3) { const old = BAKED.shift(); if (old && old !== ops) old.cache = null; }
+  }
+  if (C.n < n) { const g = C.g; g.save(); g.setTransform(C.scale, 0, 0, C.scale, -x0 * C.scale, -y0 * C.scale);
+    for (let i = C.n; i < n; i++) { try { g.save(); ops[i].draw(g, 1, 9); g.restore(); } catch { } }
+    g.restore(); C.n = n; }
+  ctx.drawImage(C.cv, x0, y0, w, h);
+  return n;
+}
 function endTip(o) { if (!_sink) _sink = new OffscreenCanvas(4, 4).getContext('2d'); try { return o.draw(_sink, 1, 9) || o.at; } catch { return o.at; } }
 
 /** bunyi otomatis: kertas, goresan pensil, titik data */

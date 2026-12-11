@@ -129,7 +129,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
@@ -189,7 +189,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
       if (!hostGen && !apiKey.trim()) throw new Error('Masukkan API key Gemini.');
       setStage('aligning');
       const vo = await decodeVo();
-      const voOffset = 1, duration = Math.ceil(vo.duration + 2.5);
+      const voOffset = 1, duration = Math.ceil(vo.duration + (useStyle === 'dataviz' ? 4 : 2.5));
       if (duration > MAX_SEC) throw new Error(`Durasi video ${fmtDur(duration)} melebihi batas 3 menit. Perpendek naskah/voiceover.`);
       const sents = alignScript(splitSentences(script), vo, voOffset);
       if (!sents.length) throw new Error('Tidak menemukan suara di file voiceover.');
@@ -378,6 +378,9 @@ export default function MotionFeature(props: MotionFeatureProps) {
               </select>
             </label>
           )}
+          {style === 'dataviz' && (<div style={st.row}><label style={{ ...st.label, flex: 1 }}>Nama kanal (opsional, tampil di pembuka & penutup)
+                <input style={st.input} value={brand} maxLength={24} placeholder="mis. kanalku" onChange={e => setBrand(e.target.value)} />
+              </label></div>)}
           {style === 'editorial' && (<>
             <div style={st.row}>
               <label style={{ ...st.label, flex: 1 }}>Teks kalimat di bawah

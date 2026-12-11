@@ -28,21 +28,26 @@ export function findNumbers(tx: string): FoundNum[] {
   const out: FoundNum[] = [];
   const re = /(Rp\s?)?(\d+(?:[.,]\d+)*)\s?(%|persen|x\b|kali|triliun|miliar|juta|ribu|rupiah)?/gi; let m;
   while ((m = re.exec(tx))) { let raw = m[2]; if (/^(1[5-9]\d\d|20\d\d)$/.test(raw) && !m[3]) continue; // tahun
-    const unit = (m[3] ?? '').toLowerCase(); const v = parseFloat(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, '') : raw.replace(',', '.'));
-    const pre = m[1] || unit === 'rupiah' ? 'Rp' : ''; const post = unit === 'persen' || unit === '%' ? '%' : unit === 'kali' || unit === 'x' ? 'x' : unit && unit !== 'rupiah' ? ' ' + unit : '';
-    out.push({ text: pre + raw + post, value: v * (BIG[unit] ?? 1), at: m.index, unit: post.trim() }); }
+    let unit = (m[3] ?? '').toLowerCase(); const rpAfter = unit in BIG && /^\s*rupiah\b/i.test(tx.slice(m.index + m[0].length)); if (rpAfter) unit = unit;  const v = parseFloat(/^\d{1,3}(\.\d{3})+$/.test(raw) ? raw.replace(/\./g, '') : raw.replace(',', '.'));
+    const pre = m[1] || unit === 'rupiah' || rpAfter ? 'Rp' : ''; const post = unit === 'persen' || unit === '%' ? '%' : unit === 'kali' || unit === 'x' ? 'x' : unit && unit !== 'rupiah' ? ' ' + unit : '';
+    out.push({ text: pre + raw + post, value: v * (BIG[unit] ?? 1), at: m.index, unit: post.trim() === '%' || post.trim() === 'x' || !pre ? post.trim() : 'Rp' }); }
+  // pecahan kata: setengah/separuh/sepertiga/seperempat/dua pertiga/tiga perempat → persen
+  const FR: Record<string, number> = { setengah: 50, separuh: 50, sepertiga: 33, seperempat: 25, 'dua pertiga': 67, 'tiga perempat': 75 };
+  for (const f of tx.matchAll(/\b(setengah|separuh|sepertiga|seperempat|dua pertiga|tiga perempat)\b(?!\s+(juta|miliar|ribu|triliun|persen|jam|hari|kali))/gi)) {
+    const before = tx.slice(0, f.index).match(/(\S+)\s*$/)?.[1]?.toLowerCase() ?? ''; if (/^(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|\d+)$/.test(before) && /^setengah$/i.test(f[1])) continue;
+    const v = FR[f[1].toLowerCase()]; out.push({ text: v + '%', value: v, at: f.index!, unit: '%', word: true }); }
   const toks = [...tx.matchAll(/[A-Za-z]+/g)];
   for (let i = 0; i < toks.length; i++) {
-    const w0 = toks[i][0].toLowerCase(); if (!(w0 in UNIT || w0 in SPECIAL || w0 in SBIG) || w0 === 'satu' && !/^(juta|miliar|ribu|persen|kali)$/i.test(toks[i + 1]?.[0] ?? '')) continue;
+    const w0 = toks[i][0].toLowerCase(); if (/^(pertiga|perempat)$/i.test(toks[i + 1]?.[0] ?? '')) { i++; continue; } if (!(w0 in UNIT || w0 in SPECIAL || w0 in SBIG) || w0 === 'satu' && !/^(juta|miliar|ribu|persen|kali|setengah)$/i.test(toks[i + 1]?.[0] ?? '')) continue;
     let total = 0, cur = 0, last = 0, j = i, any = false;
     for (; j < toks.length; j++) { const w = toks[j][0].toLowerCase();
       if (w in UNIT) { cur += UNIT[w]; last = UNIT[w]; } else if (w in SPECIAL) { cur += SPECIAL[w]; last = SPECIAL[w]; }
-      else if (w === 'belas') { cur += 10; } else if (w === 'puluh') { cur = cur - last + last * 10; last = 0; } else if (w === 'ratus') { cur = cur - last + last * 100; last = 0; }
+      else if (w === 'belas') { cur += 10; } else if (w === 'setengah' && any) { cur += .5; last = 0; } else if (w === 'puluh') { cur = cur - last + last * 10; last = 0; } else if (w === 'ratus') { cur = cur - last + last * 100; last = 0; }
       else if (w in SBIG) { total += SBIG[w]; } else if (w in BIG) { total += (cur || 1) * BIG[w]; cur = 0; last = 0; } else break; any = true; }
     if (!any) continue; const v = total + cur; const nx = (toks[j]?.[0] ?? '').toLowerCase();
-    if (v < 2 && nx !== 'persen') { i = j - 1; continue; }
-    const rp = nx === 'rupiah'; const post = nx === 'persen' ? '%' : nx === 'kali' || nx === 'lipat' ? 'x' : '';
-    out.push({ text: (rp ? 'Rp' : '') + (post ? String(v) : fmtBig(v)) + post, value: v, at: toks[i].index!, unit: post || (rp ? 'Rp' : ''), word: true }); i = j - 1;
+    if (v < 2 && nx !== 'persen' && !(v % 1) ) { i = j - 1; continue; }
+    const rp = nx === 'rupiah' || /^\s*rupiah\b/i.test(tx.slice((toks[j]?.index ?? 0) + nx.length)) && toks[j - 1] && toks[j - 1][0].toLowerCase() in BIG; const post = nx === 'persen' ? '%' : nx === 'kali' || nx === 'lipat' ? 'x' : '';
+    out.push({ text: (rp ? 'Rp' : '') + (post ? String(v).replace('.', ',') : fmtBig(v)) + post, value: v, at: toks[i].index!, unit: post || (rp ? 'Rp' : ''), word: true }); i = j - 1;
   }
   return out.sort((a, b) => a.at - b.at);
 }

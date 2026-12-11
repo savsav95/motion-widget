@@ -39,19 +39,21 @@ function headOf(tx: string): string {
   let s = tx.replace(/[“”"]/g, '').replace(/^(dan|tapi|namun|lalu|kemudian|bahkan|padahal|jadi|nah|ternyata|akhirnya|sementara itu)[,]?\s+/i, '');
   const parts = s.split(/[,;:—]|\s-\s/).map(x => x.trim()).filter(Boolean);
   s = (parts.find(x => !/^(menurut|kata|data|survei|laporan|riset|studi|penelitian|sumber)\b/i.test(x) && x.split(/\s+/).length >= 2) ?? parts[0] ?? '').replace(/[.!?]+$/, '').trim();
-  let ws = s.split(/\s+/); const isN = (w: string) => /^(rp)?\d/i.test(w) || new RegExp('^' + NUMW + '$', 'i').test(w); const cut = ws.findIndex((w, k) => k >= 2 && isN(w) && !ws.slice(0, k).some(isN)); if (cut > 0) { ws = ws.slice(0, cut); while (ws.length > 2 && /^(dari|ke|sebesar|sebanyak|mencapai|hingga|sampai|hanya|ada|sekitar)$/i.test(ws[ws.length - 1])) ws.pop(); } ws = ws.slice(0, 5); while (ws.length > 2 && STOP.has(ws[ws.length - 1].toLowerCase())) ws.pop(); s = ws.join(' ');
+  let ws = s.split(/\s+/); const isN = (w: string) => /^(rp)?\d/i.test(w) || new RegExp('^' + NUMW + '$', 'i').test(w); const cut = ws.findIndex((w, k) => k >= 2 && isN(w) && !ws.slice(0, k).some(isN)); if (cut > 0) { ws = ws.slice(0, cut); while (ws.length > 2 && /^(dari|ke|sebesar|sebanyak|mencapai|hingga|sampai|hanya|ada|sekitar|rp|jadi|menjadi)$/i.test(ws[ws.length - 1])) ws.pop(); } const cj = ws.findIndex((w, k) => k >= 2 && /^(sambil|karena|sebab|tetapi|tapi|namun|sehingga|yang|agar|supaya|ketika|saat|padahal|meski|meskipun|walau|walaupun|lalu|kemudian|dan)$/i.test(w)); if (cj > 0) ws = ws.slice(0, cj);
+  ws = ws.slice(0, 6); while (ws.length > 2 && STOP.has(ws[ws.length - 1].toLowerCase()) && !/^(kecil|besar|baru|lama|muda|tua)$/i.test(ws[ws.length - 1])) ws.pop();
+  if (ws.length > 2 && /^(si|sang|para|sebuah|seorang|yang|di|ke|dari|untuk)$/i.test(ws[ws.length - 1])) ws.pop(); s = ws.join(' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 /** untuk persen: frasa setelah angka ("70% gaji habis untuk makan" → "gaji habis untuk makan") */
 const pctOf = (ns: FoundNum[]) => ns[0]?.unit === '%';
 function labelAfter(tx: string, n: FoundNum): string {
   let rest = tx.slice(n.at); const m = rest.match(/^.{0,40}?(persen|%)\s*/i); rest = (m ? rest.slice(m[0].length) : rest.replace(/^\S+\s*/, '')).replace(/^(dari|para|yang)\s+/i, '');
-  return rest.split(/[,.;:!?]/)[0].split(/\s+/).slice(0, 5).join(' ');
+  const ws = rest.split(/[,.;:!?]/)[0].split(/\s+/).slice(0, 5); while (ws.length > 1 && STOP.has(ws[ws.length - 1].toLowerCase())) ws.pop(); return ws.join(' ');
 }
 /** label tiap angka: dua kata sebelum angka (tanpa kata kerja/penghubung) */
 function labelBefore(tx: string, at: number): string {
   const seg = tx.slice(0, at).split(/[,;:.]|\bdan\b|\bsedangkan\b|\bsementara\b/i).pop() ?? '';
-  const ws = seg.split(/\s+/).filter(w => w && !/^(terjual|sebanyak|sekitar|hanya|mencapai|sebesar|ada|yaitu|naik|turun|menjadi|dari|ke|dengan|adalah|sampai|hingga|yang|di|lewat|via|rp)$/i.test(w));
+  const ws = seg.split(/\s+/).filter(w => w && !/^(terjual|sebanyak|sekitar|hanya|mencapai|sebesar|ada|yaitu|naik|turun|menjadi|jadi|dari|ke|dengan|adalah|sampai|hingga|yang|di|lewat|via|rp)$/i.test(w));
   return ws.slice(-2).join(' ').replace(/[^\p{L}\p{N} -]/gu, '').slice(0, 14);
 }
 
@@ -62,7 +64,7 @@ export function enlivenDataviz(plan: Plan) {
   const honest = (v: number) => pool.some(p => [1, 1e3, 1e6, 1e9, 1e12].some(k => Math.abs(p - v * k) < 1e-6 * Math.max(1, Math.abs(p)) || Math.abs(p * k - v) < 1e-6 * Math.max(1, Math.abs(v))));
   S.forEach((sc, i) => {
     const o: any = (sc as any).dataviz ?? ((sc as any).dataviz = {}); const tx = textOf(plan, sc);
-    const nums: FoundNum[] = findNumbers(tx).filter(n => n.unit === '%' || n.unit === 'x' || !(/^\s*(tahun|bulan|minggu|pekan|hari|jam|menit|detik|abad|dekade)\b/i.test(afterNum(tx, n)) || n.word && !n.unit && n.value <= 10 && /^\s*(cara|tips|langkah|hal|alasan|kebiasaan|tanda|jenis|macam|faktor|kunci|rahasia|trik|fakta|mitos|kesalahan|manfaat)\b/i.test(afterNum(tx, n)))); const years = [...new Set((tx.match(YEAR_RE) ?? []))];
+    const nums: FoundNum[] = findNumbers(tx).filter(n => n.unit === '%' || n.unit === 'x' || n.unit === 'Rp' || !(/^\s*(tahun|bulan|minggu|pekan|hari|jam|menit|detik|abad|dekade)\b(?!\s+(ini|lalu|depan|kemarin))/i.test(afterNum(tx, n)) || n.word && !n.unit && n.value <= 10 && /^\s*(cara|tips|langkah|hal|alasan|kebiasaan|tanda|jenis|macam|faktor|kunci|rahasia|trik|fakta|mitos|kesalahan|manfaat)\b/i.test(afterNum(tx, n)))); const years = [...new Set((tx.match(YEAR_RE) ?? []))];
     // angka dari Gemini hanya dipakai bila memang ada di naskah
     let vals: number[] = Array.isArray(o.values) ? o.values.map(Number).filter(Number.isFinite) : [];
     let labs: string[] = Array.isArray(o.labels) ? o.labels.map(String) : [];
@@ -76,11 +78,18 @@ export function enlivenDataviz(plan: Plan) {
       if (years.length === vals.length && years.length >= 2) labs = years; else labs = nums.map(n => labelBefore(tx, n.at));
       if (vals.length === 1 && pctOf(nums)) labs = [labelAfter(tx, nums[0])];
     }
+    // naskah berangka menang atas bentuk naratif usulan Gemini; satuan & isian asal-asalan dirapikan
+    if (vals.length && nums.length && /^(list|flow|versus|question|quote|timeline|cluster|icon|note)$/.test(chart)) chart = '';
+    if (typeof o.unit === 'string' && /^(rupiah|idr|rp\.?)$/i.test(o.unit.trim())) o.unit = 'Rp';
+    const junk = (x: any) => typeof x !== 'string' || !x.trim() || x.length > 42 || /(.)\1{4,}/.test(x);
+    if (Array.isArray(o.items)) { o.items = o.items.filter((x: any) => !junk(x)); if (!o.items.length) delete o.items; } else delete o.items;
+    if (o.source && junk(o.source)) delete o.source;
+    if (o.icon != null && typeof o.icon !== 'string') delete o.icon;
     // pilih bentuk
-    if (of && nums.length >= 2) { const a = nums[0].value, b = nums[1].value; if (a < b && b <= 100) { chart = 'people'; vals = [a, b]; o.unit = ''; labs = [of[3].toLowerCase()]; } }
+    if (of && nums.length >= 2) { const a = nums[0].value, b = nums[1].value; if (a < b && b === 100) { chart = 'waffle'; vals = [a]; o.unit = '%'; labs = [of[3].toLowerCase()]; o.note = `${a} dari 100 ${of[3].toLowerCase()}`; } else if (a < b && b <= 100) { chart = 'people'; vals = [a, b]; o.unit = ''; labs = [of[3].toLowerCase()]; } }
     if (!chart || chart === 'note' || chart === 'number' || chart === 'compare' || chart === 'bar') {
       const n = vals.length;
-      if (chart === 'people') { /* sudah */ }
+      if (chart === 'people' || (chart === 'waffle' && of)) { /* sudah */ }
       else if (times && n <= 2) { chart = 'times'; vals = [times.value]; o.unit = 'x'; }
       else if (n === 1 && pct.length) chart = prev === 'pie' ? 'waffle' : prev === 'waffle' ? 'pie' : (i % 2 ? 'waffle' : 'pie');
       else if (n === 2 && UP_RE.test(tx) && !VS_RE.test(tx)) { chart = 'slope'; labs = years.length === 2 ? years : /\b(sekarang|kini|saat ini)\b/i.test(tx) || /\b(dulu|dahulu)\b/i.test(tx) ? ['dulu', 'sekarang'] : ['awal', 'akhir']; }
@@ -117,6 +126,7 @@ export function enlivenDataviz(plan: Plan) {
     }
     prev = chart;
   });
+  if (!plan.outro && S.length) { const lt = textOf(plan, S[S.length - 1]); plan.outro = /\b(jadi|intinya|kesimpulan|artinya|ingat|mulai)\b/i.test(lt) ? headOf(lt.replace(/^.*?\b(jadi|intinya|kesimpulannya|artinya)[,]?\s+/i, '')) : 'Itu kata datanya'; }
   if (!plan.title) plan.title = headOf(textOf(plan, S[0] ?? ({} as any)) || '').split(/\s+/).slice(0, 5).join(' ');
   return plan;
 }
