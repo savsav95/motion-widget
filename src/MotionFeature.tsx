@@ -39,7 +39,7 @@ export interface MotionFeatureProps {
 const MAP_TH_LABEL: Record<string, string> = { vintage: 'kertas kuno', tactical: 'layar taktis', modern: 'modern terang' };
 const THUMB_VER = 'mw-thumb-w3-';
 // gambar kartu siap pakai (JPEG kecil di folder thumbs/ repo, lewat jsDelivr); bila tidak ada → dirender di perangkat
-const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@8e1316428ddaf6e9c0f56d106ad5fa43c116cd20/thumbs/';
+const THUMB_BASE = 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@67b77feefd366e9987518f7aeeecc199b9aba347/thumbs/';
 const thumbMem = new Map<string, string>();
 let thumbCanvas: HTMLCanvasElement | null = null;
 let thumbQueue: Promise<void> = Promise.resolve();
