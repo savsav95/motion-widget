@@ -31,6 +31,8 @@ import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle, HIDDEN_STYLES } from './styles';
 declare const __ALL_STYLES__: boolean; // false saat build: 22 gaya tersembunyi tidak ikut dibundel
 import { HorrorSpec, renderHorror, horrorCues, cleanHorror } from './horror';
+import { HealthSpec, renderHealth, healthCues, cleanHealth } from './health';
+import { setTalk as setHealthTalk } from './health/body';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
 import { EMOTES, EmoteName, EMOTE_EXPR, drawEmote } from './emote';
 import { CHORES, ChoreName, CHORE_POSE, CHORE_SEATED, ChoreEnv, choreBack, choreFront, drawSleep } from './chores';
@@ -60,7 +62,8 @@ export type LookDir = typeof LOOKS[number];
 export const SFX_NAMES = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'riser', 'ping', 'splash', 'notification', 'typing', 'paper', 'glitch', 'swipe', 'drop', 'warning', 'scribble',
   'sweep', 'water', 'sizzle', 'washer', 'snore', 'tv', 'glass', 'steam', 'brush', 'motor', 'beep', 'ring', 'crunch', 'page', 'gong', 'keprak',
   'pin', 'march', 'gallop', 'jet', 'horn', 'wardrum', 'boom', 'rumble', 'radar', 'ocean', 'wind', 'hum',
-  'sting', 'thunder', 'rain', 'drip', 'steps', 'laugh', 'bell', 'owl', 'crow', 'howl', 'cat', 'breath', 'growl', 'creak', 'slam', 'musicbox', 'knock', 'heartbeat', 'whisper'] as const;
+  'sting', 'thunder', 'rain', 'drip', 'steps', 'laugh', 'bell', 'owl', 'crow', 'howl', 'cat', 'breath', 'growl', 'creak', 'slam', 'musicbox', 'knock', 'heartbeat', 'whisper',
+  'lighter', 'cough', 'gulp', 'chime', 'scan', 'bubble', 'alarm', 'buzz', 'ding'] as const;
 export type SfxName = typeof SFX_NAMES[number];
 
 export interface ActorEvent { t: number; pose?: PoseName; expr?: ExprName; look?: LookDir; emote?: EmoteName | 'none'; }
@@ -101,6 +104,7 @@ export interface Scene {
   /** gaya Editorial */ editorial?: EditorialSpec;
   /** gaya dataviz (Lemo-Opuscar) */ dataviz?: DatavizSpec;
   /** gaya Cerita Horor: latar, tampilan, kamera, tokoh/hantu, benda, efek, teks bab & kata */ horror?: HorrorSpec;
+  /** gaya Cerita Kesehatan: tata letak, tokoh, tembus pandang organ, dunia mikro, papan info */ health?: HealthSpec;
   /** gaya scifi-toon (Lemo-Opuscar) */ scifi?: ScifiSpec;
   /** latar luas bersambung */ set?: WideSet;
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
@@ -129,6 +133,7 @@ export interface Plan {
   /** editorial: caption kalimat di bawah (default ya), nama kanal, warna aksen & tekstur latar pilihan pengguna */ edCaption?: boolean; brand?: string; edAccent?: string; edTexture?: string;
   /** dataviz: anak judul tulisan tangan */ dvSub?: string;
   /** horor: anak judul di bawah judul seram & font judul (Creepster/Nosifer/Butcherman/Eater/Metal Mania) */ hSub?: string; hFont?: string;
+  /** kesehatan: tampilan dasar toon/clinic/holo/micro/sketch */ hLook?: string;
   /** wayang bayangan: anak judul papan */ spSub?: string;
   /** gaya peta: 'real' (peta dunia) atau 'imaginary' (pulau khayalan A–F untuk topik abstrak) */ mapWorld?: 'real' | 'imaginary';
   /** tampilan peta: kertas kuno / layar taktis gelap / modern terang (kosong = otomatis dari naskah) */ mapTheme?: MapTheme;
@@ -796,6 +801,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   } else lastPaper.ctx = null;
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
+  if (plan.style === 'health') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setHealthTalk(mouthAt(t)); const ok = renderHealth(ctx, plan, t, F.W, F.H); const sty = STYLES['health']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'horror') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setVoice(plan.voiceEnv); const ok = renderHorror(ctx, plan, t, F.W, F.H); const sty = STYLES['horror']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'scifi-toon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderScifi(ctx, plan, t, F.W, F.H); const sty = STYLES['scifi-toon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
@@ -842,14 +848,14 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) && (__ALL_STYLES__ || !HIDDEN_STYLES.has(input.style)) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
-    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, edCaption: input?.edCaption === false ? false : undefined, brand: typeof input?.brand === 'string' && input.brand.trim() ? input.brand.trim().slice(0, 24) : undefined, edAccent: typeof input?.edAccent === 'string' ? input.edAccent : undefined, edTexture: typeof input?.edTexture === 'string' ? input.edTexture : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined, hSub: typeof input?.hSub === 'string' && input.hSub.trim() ? input.hSub.trim().slice(0, 40) : undefined, hFont: typeof input?.hFont === 'string' ? input.hFont : undefined,
+    showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, edCaption: input?.edCaption === false ? false : undefined, brand: typeof input?.brand === 'string' && input.brand.trim() ? input.brand.trim().slice(0, 24) : undefined, edAccent: typeof input?.edAccent === 'string' ? input.edAccent : undefined, edTexture: typeof input?.edTexture === 'string' ? input.edTexture : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined, hSub: typeof input?.hSub === 'string' && input.hSub.trim() ? input.hSub.trim().slice(0, 40) : undefined, hFont: typeof input?.hFont === 'string' ? input.hFont : undefined, hLook: typeof input?.hLook === 'string' ? input.hLook : undefined,
     music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, duel: s.duel ? { win: s.duel.win === 'right' ? 'right' : 'left' } : undefined, shadow: s.shadow ? true : undefined, kayon: ['fire', 'wind', 'water'].includes(s.kayon) ? s.kayon : undefined, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, dataviz: cleanDataviz(s.dataviz), horror: plan.style === 'horror' ? cleanHorror(s.horror) : undefined, stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, duel: s.duel ? { win: s.duel.win === 'right' ? 'right' : 'left' } : undefined, shadow: s.shadow ? true : undefined, kayon: ['fire', 'wind', 'water'].includes(s.kayon) ? s.kayon : undefined, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, dataviz: cleanDataviz(s.dataviz), horror: plan.style === 'horror' ? cleanHorror(s.horror) : undefined, health: plan.style === 'health' ? cleanHealth(s.health) : undefined, stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -958,6 +964,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
     for (const b of W.starts) out.push({ t: b - .5, name: 'keprak', gain: .65 });
     out.push(...wayangActSfx(plan));
   }
+  if (plan.style === 'health') { setVoice(plan.voiceEnv); return healthCues(plan).filter(c => (SFX_NAMES as readonly string[]).includes(c.name)).map(c => ({ t: c.t, name: c.name as SfxName, gain: c.gain })); }
   if (plan.style === 'horror') { setVoice(plan.voiceEnv); return horrorCues(plan).filter(c => (SFX_NAMES as readonly string[]).includes(c.name)).map(c => ({ t: c.t, name: c.name as SfxName, gain: c.gain })); }
   if (plan.style === 'dataviz') return datavizCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'scifi-toon') return scifiCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));

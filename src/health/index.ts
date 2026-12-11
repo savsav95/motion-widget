@@ -1,0 +1,275 @@
+/**
+ * Cerita Kesehatan — mesin adegan. Satu kalimat = satu adegan, dan cerita kalimat itu terjadi di SATU bingkai:
+ * tokoh berkegiatan (merokok, minum manis, begadang…) → saat organ disebut, tubuhnya tembus pandang, zat mengalir
+ * dari mulut ke organ, organ bekerja keras lalu rusak, kamera mendekat ke organ (bisa menyelam ke dunia mikro).
+ * Tata letak: body (tokoh + tembus pandang), duo (sehat vs sakit), organ (organ besar), micro (dunia mikro),
+ * info (angka/daftar/boleh-jangan/banding/langkah/garis waktu/tips/tanya). 5 tampilan: toon, clinic, holo, micro, sketch.
+ */
+import { Ctx, AnyCanvas, HLook, HLOOKS, LK, PL, LW, setHLook, paint, stroke, E, R, Pp, dot, clamp, ease, easeOut, easeIn, lerp, hash, glow, alpha, text, backdrop, post, mkCanvas, ctxOf, heartPath } from './kit';
+import { drawFigure, FigOut, ACTS, WHOS, ANAT, ORGANS, ORGAN_LABEL, STATES, SUBS, OState, drawOrgan, bpmOf, beatAt, drawSub, drawGerm, sparkle, moodOf } from './body';
+import { PROPS, drawProp, drawHeld, matchProp } from './props';
+import { SETS, floorY } from './sets';
+import { drawMicro, MICRO_SCENES, MICRO_STORIES, STORY_SCENE, MicroSpec } from './micro';
+import { drawInfo, InfoSpec, INFO_KINDS, drawCallout, drawWord, drawTitle, drawOutro } from './info';
+import { phraseOnset } from '../wordsync';
+
+export const H_LAYOUTS = ['body', 'duo', 'organ', 'micro', 'info'] as const;
+export const H_CAMS = ['still', 'push', 'pull', 'pan', 'rise', 'orbit', 'handheld', 'follow'] as const;
+export const H_TRANS = ['cut', 'fade', 'wipe', 'iris', 'pulse', 'zoom', 'scan', 'dive'] as const;
+export const H_FX = ['ecg', 'alarm', 'sparkle', 'germs', 'smog', 'glow', 'confetti', 'hearts', 'clock', 'warning', 'rain', 'sun'] as const;
+export interface HCastH { who: string; act?: string; x?: number; to?: number; face?: number; size?: number; hold?: string; mood?: string; mask?: boolean }
+export interface HPropH { id: string; x?: number; size?: number; at?: number; act?: string }
+export interface XraySpec { organ: string; organs?: string[]; state?: OState; sub?: string; at?: number; word?: string; label?: string; note?: string; who?: number; zoom?: boolean; hold?: boolean; dive?: MicroSpec; diveAt?: number }
+export interface HealthSpec {
+  look?: HLook; layout?: string; set?: string; cam?: string; cast?: HCastH[]; props?: HPropH[]; xray?: XraySpec; micro?: MicroSpec; info?: InfoSpec;
+  organ?: { id: string; state?: OState; sub?: string; label?: string }; duo?: { a?: string; b?: string; good?: OState };
+  fx?: string[]; word?: string; wordAt?: number; trans?: string; itemTimes?: number[];
+}
+interface SceneLike { start: number; end: number; text?: string; health?: HealthSpec }
+interface PlanLike { scenes: SceneLike[]; duration: number; voOffset?: number; title?: string; outro?: string; hSub?: string; hLook?: string; subtitles?: { start: number; end: number; text: string }[]; voiceEnv?: number[]; orientation?: string }
+
+// ------------------------------------------------------------------ perapian
+const num = (v: any) => v != null && v !== '' && isFinite(+v) ? +v : undefined;
+const pick = <T extends string>(arr: readonly T[], v: any): T | undefined => (arr as readonly string[]).includes(v) ? v : undefined;
+const str = (v: any, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined;
+const ORGAN_ALIAS: Record<string, string> = { jantung: 'heart', paru: 'lungs', 'paru-paru': 'lungs', lung: 'lungs', otak: 'brain', hati: 'liver', lever: 'liver', ginjal: 'kidney', kidneys: 'kidney', lambung: 'stomach', usus: 'intestine', intestines: 'intestine', gigi: 'teeth', tooth: 'teeth', mata: 'eye', eyes: 'eye', tulang: 'bone', bones: 'bone', sendi: 'joint', kulit: 'skin', otot: 'muscle', pankreas: 'pancreas', darah: 'blood', pembuluh: 'vessel', vessels: 'vessel', tenggorokan: 'throat', mulut: 'mouth', hidung: 'nose', telinga: 'ear', rahim: 'uterus', tiroid: 'thyroid', empedu: 'gall', 'kandung-kemih': 'bladder' };
+export const organOf = (v: any): string | undefined => { const s = String(v ?? '').toLowerCase().trim(); return (ORGANS as readonly string[]).includes(s) ? s : ORGAN_ALIAS[s]; };
+export function cleanHealth(h: any): HealthSpec | undefined {
+  if (!h || typeof h !== 'object') return undefined;
+  const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && (WHOS as readonly string[]).includes(String(c.who))).slice(0, 3).map((c: any) => ({ who: String(c.who), act: pick(ACTS, c.act) ?? 'idle', x: num(c.x) != null ? clamp(+c.x, -.2, 1.2) : undefined, to: num(c.to) != null ? clamp(+c.to, -.3, 1.3) : undefined, face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .4, 1.6) : undefined, hold: str(c.hold, 20), mood: str(c.mood, 10), mask: c.mask ? true : undefined }));
+  const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p?.x) != null ? clamp(+p.x, -.2, 1.2) : undefined, size: num(p?.size) != null ? clamp(+p.size, .3, 3) : undefined, at: num(p?.at), act: str(p?.act, 10) } : null; }).filter(Boolean).slice(0, 6) as HPropH[];
+  let xray: XraySpec | undefined; const xo = h.xray && organOf(h.xray.organ);
+  if (xo) xray = { organ: xo, organs: (Array.isArray(h.xray.organs) ? h.xray.organs : []).map(organOf).filter(Boolean).slice(0, 3) as string[], state: pick(STATES, h.xray.state), sub: pick(SUBS, h.xray.sub), at: num(h.xray.at), word: str(h.xray.word, 30), label: str(h.xray.label, 24), note: str(h.xray.note, 30), who: num(h.xray.who), zoom: h.xray.zoom === false ? false : undefined, hold: h.xray.hold ? true : undefined, dive: cleanMicro(h.xray.dive), diveAt: num(h.xray.diveAt) };
+  const io = h.info && typeof h.info === 'object' && pick(INFO_KINDS, h.info.kind) ? { kind: h.info.kind, title: str(h.info.title, 60), value: num(h.info.value), unit: str(h.info.unit, 14), items: (Array.isArray(h.info.items) ? h.info.items : []).map((s: any) => str(s, 60)).filter(Boolean).slice(0, 5), no: (Array.isArray(h.info.no) ? h.info.no : []).map((s: any) => str(s, 60)).filter(Boolean).slice(0, 4), a: str(h.info.a, 20), b: str(h.info.b, 20), va: num(h.info.va), vb: num(h.info.vb), icon: matchProp(h.info.icon), organ: organOf(h.info.organ), of: Array.isArray(h.info.of) && h.info.of.length === 2 ? h.info.of.map((x: any) => +x || 1) : undefined } as InfoSpec : undefined;
+  const og = h.organ && organOf(h.organ.id ?? h.organ) ? { id: organOf(h.organ.id ?? h.organ)!, state: pick(STATES, h.organ.state), sub: pick(SUBS, h.organ.sub), label: str(h.organ.label, 24) } : undefined;
+  return { look: pick(HLOOKS, h.look), layout: pick(H_LAYOUTS, h.layout), set: SETS[h.set] ? h.set : undefined, cam: pick(H_CAMS, h.cam), cast, props, xray, micro: cleanMicro(h.micro), info: io, organ: og,
+    duo: h.duo && typeof h.duo === 'object' ? { a: str(h.duo.a, 22), b: str(h.duo.b, 22), good: pick(STATES, h.duo.good) } : undefined,
+    fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 4), word: str(h.word, 22), wordAt: num(h.wordAt), trans: pick(H_TRANS, h.trans), itemTimes: Array.isArray(h.itemTimes) ? h.itemTimes.map((x: any) => +x || 0) : undefined };
+}
+function cleanMicro(m: any): MicroSpec | undefined { if (!m || typeof m !== 'object') return undefined; const story = pick(MICRO_STORIES, m.story); const scene = pick(MICRO_SCENES, m.scene); if (!story && !scene) return undefined; return { story: story ?? 'flow', scene: scene ?? STORY_SCENE[story ?? 'flow'] }; }
+
+// ------------------------------------------------------------------ waktu
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+export function healthTimes(plan: PlanLike) {
+  const S = plan.scenes; const vo = plan.voOffset ?? 1; const s0 = S[0];
+  const firstIsTitle = !!s0 && !!s0.text && (words(s0.text) <= 6 || (!!plan.title && norm(s0.text).includes(norm(plan.title))) && words(s0.text) <= 10);
+  const titleEnd = plan.title ? Math.max(2.2, firstIsTitle && S.length > 1 ? S[1].start : vo + .1) : 0;
+  const lastSub = plan.subtitles?.length ? plan.subtitles[plan.subtitles.length - 1].end : (S.length ? S[S.length - 1].end : plan.duration);
+  const outroStart = Math.min(plan.duration - 1.2, lastSub + .35);
+  return { titleEnd, outroStart, firstIsTitle };
+}
+/** saat tembus pandang dimulai (detik mutlak) */
+export function xrayTime(sc: SceneLike): number | undefined {
+  const x = sc.health?.xray; if (!x) return undefined; if (x.hold) return sc.start - 2; if (x.at != null) return x.at;
+  const fb = sc.start + Math.min(1.4, (sc.end - sc.start) * .35); const w = x.word ?? ORGAN_LABEL[x.organ]?.toLowerCase();
+  return sc.text && w ? Math.max(sc.start + .35, phraseOnset(w, sc.text, sc.start, sc.end, fb) - .15) : fb;
+}
+export function diveTime(sc: SceneLike): number | undefined { const x = sc.health?.xray; if (!x?.dive) return undefined; const xa = xrayTime(sc)!; const d = x.diveAt ?? Math.max(xa + 2.4, sc.start + (sc.end - sc.start) * .55); return d < sc.end - 1.6 ? d : undefined; }
+export function wordTime(sc: SceneLike) { const h = sc.health; if (!h?.word) return undefined; if (h.wordAt != null) return h.wordAt; const fb = sc.start + (sc.end - sc.start) * .4; return sc.text ? phraseOnset(h.word, sc.text, sc.start, sc.end, fb) : fb; }
+export function layoutOf(h: HealthSpec): string { return h.layout ?? (h.info ? 'info' : h.micro ? 'micro' : h.organ && !h.cast?.length ? 'organ' : 'body'); }
+export function lookOf(plan: PlanLike, h: HealthSpec): HLook { const base = (HLOOKS as readonly string[]).includes(plan.hLook ?? '') ? plan.hLook as HLook : 'toon'; if (h.look) return h.look; return layoutOf(h) === 'micro' ? 'micro' : base; }
+
+// ------------------------------------------------------------------ kamera
+interface Cam { x: number; y: number; z: number; r: number }
+const camApply = (g: Ctx, c: Cam, W: number, H: number) => { g.translate(W / 2, H / 2); g.rotate(c.r); g.scale(c.z, c.z); g.translate(-c.x, -c.y); };
+const toScreen = (c: Cam, W: number, H: number, x: number, y: number): [number, number] => { const dx = (x - c.x) * c.z, dy = (y - c.y) * c.z, cs = Math.cos(c.r), sn = Math.sin(c.r); return [W / 2 + dx * cs - dy * sn, H / 2 + dx * sn + dy * cs]; };
+function clampCam(c: Cam, W: number, H: number): Cam { const hw = W / 2 / c.z, hh = H / 2 / c.z; return { ...c, x: clamp(c.x, hw - W * .12, W * 1.12 - hw), y: clamp(c.y, hh - H * .1, H * 1.06 - hh) }; }
+
+// ------------------------------------------------------------------ penataan tokoh
+interface Placed { f: FigOut; x: number; y: number; h: number; face: number; who: string }
+function castLayout(h: HealthSpec, W: number, H: number) {
+  const vert = H > W, gy = floorY(W, H), n = Math.max(1, h.cast?.length ?? 0); const baseH = H * (vert ? .5 : .56);
+  const xs = n === 1 ? [h.props?.length ? (vert ? .42 : .4) : .5] : n === 2 ? (vert ? [.28, .72] : [.32, .68]) : [.2, .5, .8];
+  return { gy, baseH, xs };
+}
+
+// ------------------------------------------------------------------ satu adegan
+const TRN = .45;
+function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H: number) {
+  const sc = plan.scenes[si]; const h = sc.health ?? {}; const look = lookOf(plan, h); setHLook(look, W, H);
+  const U = Math.min(W, H), lt = t - sc.start, dur = Math.max(.5, sc.end - sc.start), u = clamp(lt / dur), lay = layoutOf(h);
+  g.save(); backdrop(g, W, H, t, look);
+  if (lay === 'info' && h.info) { drawInfoScene(g, h, t, lt, dur, W, H, si); post(g, W, H, t, look); g.restore(); return; }
+  if (lay === 'micro') { drawMicro(g, W, H, t, h.micro ?? { story: 'flow' }, ease(clamp((lt - .2) / Math.max(1, dur * .8)))); fxLayer(g, h, t, lt, W, H, si); post(g, W, H, t, look); g.restore(); return; }
+  if (lay === 'organ') { drawOrganScene(g, h, t, lt, dur, W, H, si); fxLayer(g, h, t, lt, W, H, si); post(g, W, H, t, look); g.restore(); return; }
+  // ---- body / duo
+  const { gy, baseH, xs } = castLayout(h, W, H); const cast = h.cast?.length ? h.cast : [{ who: 'man', act: 'idle' } as HCastH];
+  const xa = xrayTime(sc), da = diveTime(sc); const xr = xa != null ? ease(clamp((t - xa) / .7)) : 0; const sk = xa != null ? ease(clamp((t - xa - .6) / Math.max(1.4, (sc.end - xa) * .62))) : 0;
+  const X = h.xray, xw = clamp(X?.who ?? 0, 0, cast.length - 1);
+  // posisi tokoh
+  const pos = cast.map((c, i) => { const x0 = (c.x ?? xs[i] ?? .5) * W; const x = c.to != null ? lerp(x0, c.to * W, ease(u)) : x0; const hh = baseH * (c.size ?? 1) * (c.who === 'boy' || c.who === 'girl' ? .72 : c.who === 'baby' ? .4 : c.who === 'teen' ? .9 : 1); const face = c.face ?? (cast.length > 1 ? (i === 0 ? 1 : -1) : x0 > W * .55 ? -1 : 1); return { x, y: gy, h: hh, face }; });
+  // kamera
+  let cam: Cam = { x: W / 2, y: H / 2, z: 1, r: 0 }; const cm = h.cam ?? 'push'; const P0 = pos[xw];
+  const chest: [number, number] = [P0.x, P0.y - P0.h * .55];
+  if (cm === 'push') cam = { x: lerp(W / 2, chest[0], .25 * u), y: lerp(H / 2, chest[1], .15 * u), z: 1 + .07 * ease(u), r: 0 };
+  else if (cm === 'pull') cam = { x: lerp(chest[0], W / 2, ease(u)), y: lerp(chest[1], H / 2, ease(u)), z: lerp(1.35, 1, ease(u)), r: 0 };
+  else if (cm === 'pan') cam = { x: W / 2 + lerp(-1, 1, ease(u)) * W * .05, y: H / 2, z: 1.1, r: 0 };
+  else if (cm === 'rise') cam = { x: W / 2, y: lerp(H * .58, H * .48, ease(u)), z: 1.12, r: 0 };
+  else if (cm === 'orbit') cam = { x: W / 2 + Math.sin(u * 2) * W * .03, y: H / 2, z: 1.06 + .03 * Math.sin(u * 3), r: Math.sin(u * 2.4) * .02 };
+  else if (cm === 'handheld') cam = { x: W / 2 + Math.sin(t * 1.3) * U * .006, y: H / 2 + Math.cos(t * 1.7) * U * .005, z: 1.05, r: Math.sin(t * .9) * .004 };
+  else if (cm === 'follow') cam = { x: P0.x, y: H / 2, z: 1.12, r: 0 };
+  // kamera mendekat ke organ saat tembus pandang
+  const zoomOn = X && X.zoom !== false && lay === 'body' && cast[xw]?.act !== 'sleep';
+  if (X && zoomOn && xa != null) { const a = ANAT[X.organ] ?? ANAT.heart; const ox = P0.x + a[0] * P0.h * P0.face, oy = P0.y + a[1] * P0.h; const os = Math.max(8, a[2] * P0.h);
+    const zT = H > W ? clamp(U * .1 / os, 1.3, 2.05) : clamp(U * .07 / os, 1.15, 1.55); const k = X.hold ? 1 : ease(clamp((t - xa - .35) / 1.3)); const tgtY = oy + (H > W ? H * .06 : -H * .1) / zT;
+    cam = { x: lerp(cam.x, ox, k), y: lerp(cam.y, tgtY, k), z: lerp(cam.z, zT * (1 + .04 * clamp((t - xa) / dur)), k), r: cam.r * (1 - k) };
+    if (da != null && t > da) { const kd = easeIn(clamp((t - da) / .8)); cam.z *= 1 + kd * 7; cam.x = lerp(cam.x, ox, kd); cam.y = lerp(cam.y, oy, kd); } }
+  cam = clampCam(cam, W, H);
+  // dunia
+  g.save(); camApply(g, cam, W, H);
+  const set = SETS[h.set ?? 'studio'] ?? SETS.studio; g.save(); if (xr > 0) g.globalAlpha *= 1 - xr * .35; set.draw(g, W, H, t, gy); g.restore();
+  if (xr > 0 && look !== 'holo') { g.save(); g.fillStyle = look === 'sketch' ? `rgba(40,50,60,${xr * .12})` : `rgba(10,30,60,${xr * .28})`; g.fillRect(-W, -H, W * 3, H * 3); g.restore(); }
+  // meja bila ada benda meja
+  const props = h.props ?? []; const needTable = props.some(p => PROPS[p.id]?.tag === 'table' || PROPS[p.id]?.tag === 'hand');
+  const tableX = W * (cast.length === 1 ? (pos[0].x / W < .5 ? .76 : .24) : .5), tableY = gy - U * .2;
+  if (needTable && cast.length < 3) { paint(g, R(tableX - U * .2, tableY, U * .4, U * .035, 4), '#c8904a'); paint(g, R(tableX - U * .17, tableY + U * .035, U * .03, U * .165), '#a8743a'); paint(g, R(tableX + U * .14, tableY + U * .035, U * .03, U * .165), '#a8743a'); }
+  let ti = 0; const propPos: [number, number, number, string][] = [];
+  props.forEach((p, i) => { const d = PROPS[p.id]; if (!d) return; const tag = d.tag ?? 'floor'; const s = U * .14 * (p.size ?? 1) * (tag === 'big' ? 2.1 : tag === 'icon' ? .8 : 1);
+    let x = p.x != null ? p.x * W : W * (cast.length === 1 ? (pos[0].x / W < .5 ? .74 : .26) : .5) + (i % 2 ? 1 : -1) * U * .12 * Math.ceil(i / 2), y = gy;
+    if (tag === 'table' || tag === 'hand') { x = p.x != null ? x : tableX + (ti++ - .5) * U * .13; y = tableY; } else if (tag === 'wall') y = gy - U * .55; else if (tag === 'sky' || tag === 'icon') y = gy - baseH * 1.05 + Math.sin(t * 2 + i) * U * .01;
+    const at = p.at != null ? p.at - sc.start : 0, pa = clamp((lt - at) / .35); if (pa <= 0) return; const pop = p.act === 'pop' || p.at != null ? easeOut(pa) * (1 + .15 * Math.sin(pa * Math.PI)) : 1;
+    let yy = y; if (p.act === 'fall') yy = lerp(-U * .2, y, easeIn(pa)); if (p.act === 'float') yy = y - U * .03 * Math.sin(t * 2 + i);
+    g.save(); g.translate(x, yy); if (p.act === 'shake') g.rotate(Math.sin(t * 20) * .06); g.scale(pop, pop); drawProp(g, p.id, 0, 0, s, { t, k: u, seed: i }); g.restore();
+    propPos.push([x, yy - s * .5, s, p.act ?? '']);
+    if (p.act === 'cross' || p.act === 'crossed') { const ca = clamp((lt - at - .5) / .4); if (ca > 0) { g.save(); g.lineCap = 'round'; stroke(g, q => { q.beginPath(); q.moveTo(x - s * .5, yy - s * .9); q.lineTo(x - s * .5 + s * ca, yy - s * .9 + s * .8 * ca); q.moveTo(x + s * .5, yy - s * .9); q.lineTo(x + s * .5 - s * ca, yy - s * .9 + s * .8 * ca); }, PL.bad, U * .018); g.restore(); } }
+    if (p.act === 'check') { const ca = clamp((lt - at - .5) / .4); if (ca > 0) { paint(g, E(x + s * .45, yy - s * .9, s * .2 * ca, s * .2 * ca), PL.good); stroke(g, q => { q.beginPath(); q.moveTo(x + s * .36, yy - s * .9); q.lineTo(x + s * .43, yy - s * .83); q.lineTo(x + s * .55, yy - s * .98); }, '#fff', s * .05, ca); } }
+  });
+  // tokoh
+  const figs: Placed[] = [];
+  cast.forEach((c, i) => { const p = pos[i]; const isX = X && (i === xw || lay === 'duo'); const good = lay === 'duo' && i === 0;
+    const state: OState | undefined = isX ? (good ? h.duo?.good ?? 'normal' : X!.state ?? 'strain') : undefined;
+    const act = c.act === 'walk' && c.to == null ? 'walk' : c.act ?? 'idle'; const lie = act === 'sleep';
+    if (lie) drawProp(g, 'kasur', p.x, p.y, p.h * .6, { t });
+    const fo = drawFigure(g, { who: c.who, act, x: lie ? p.x + p.h * .46 : p.x, y: lie ? p.y - p.h * .3 : p.y, h: p.h, t, k: u, face: p.face, seed: i, xray: isX ? xr : 0, organ: isX ? X!.organ : undefined, organs: isX ? X!.organs : undefined, state, sk: isX ? sk : 0,
+      flow: isX && X!.sub && !(lay === 'duo' && good) ? { sub: X!.sub, organ: X!.organ, at: (xa ?? sc.start) + .15, dur: 2.2 } : null, mood: c.mood ?? (isX && !good && sk > .4 ? moodOf(state ?? 'strain', sk) === 'happy' ? undefined : 'sick' : undefined), hold: c.hold, mask: c.mask, lie, tAbs: t, drawHeld: (q, id, x, y, s, ang) => drawHeld(q, id, x, y, s, ang, t) });
+    if (lie) paint(g, R(p.x - p.h * .29, p.y - p.h * .46, p.h * .88, p.h * .23, p.h * .06), '#8fb8ff', { a: 1 - (isX ? xr : 0) * .85 });
+    figs.push({ f: fo, x: p.x, y: p.y, h: p.h, face: p.face, who: c.who }); });
+  // garis pindai saat mulai tembus pandang
+  if (X && xa != null && t > xa && t < xa + .9 && !X.hold) { const f = figs[xw]; const k = (t - xa) / .9; const y = lerp(f.y - f.h * 1.02, f.y, k); g.save(); g.globalCompositeOperation = look === 'sketch' ? 'source-over' : 'lighter'; const gr = g.createLinearGradient(0, y - U * .03, 0, y + U * .03); gr.addColorStop(0, 'rgba(80,220,255,0)'); gr.addColorStop(.5, look === 'sketch' ? 'rgba(214,64,47,.5)' : 'rgba(120,230,255,.75)'); gr.addColorStop(1, 'rgba(80,220,255,0)'); g.fillStyle = gr; g.fillRect(f.x - f.h * .3, y - U * .03, f.h * .6, U * .06); g.restore(); }
+  // denyut bahaya di organ
+  if (X && xr > .5 && sk > .55 && (X.state === 'damage' || X.state === 'smoke' || X.state === 'inflame' || X.state === 'block' || X.state === 'infect')) { const o = figs[xw]?.f.organ; if (o) { const p = (t * 1.6) % 1; stroke(g, E(o[0], o[1], o[2] * (1.2 + p * 1.4), o[2] * (1.2 + p * 1.4)), PL.bad, LW * 1.2 * (1 - p), 1 - p); } }
+  if (X && xr > .5 && (X.state === 'heal' || X.state === 'strong')) { const o = figs[xw]?.f.organ; if (o && sk > .3) for (let i = 0; i < 4; i++) { const a = t * 1.5 + i * 1.57; sparkle(g, o[0] + Math.cos(a) * o[2] * 1.8, o[1] + Math.sin(a) * o[2] * 1.5, o[2] * .25, '#ffd23f'); } }
+  fxWorld(g, h, t, lt, W, H, figs, si);
+  g.restore(); // kamera
+  // label organ (layar)
+  if (X && xa != null && xr > .3) { const f = figs[lay === 'duo' ? Math.min(1, figs.length - 1) : xw]; const o = f?.f.organ; if (o) { const [sx, sy] = toScreen(cam, W, H, o[0], o[1]); const la = clamp((t - xa - .5) / .5); drawCallout(g, sx, sy, X.label ?? ORGAN_LABEL[X.organ] ?? '', W, H, la * (da != null && t > da ? 1 - clamp((t - da) / .3) : 1), undefined, X.note);
+      (X.organs ?? []).forEach((id, k) => { const q = f.f.organs[id]; if (!q) return; const [x2, y2] = toScreen(cam, W, H, q[0], q[1]); const a2 = clamp((t - xa - 1.1 - k * .5) / .5); drawCallout(g, x2, y2, ORGAN_LABEL[id] ?? '', W, H, a2 * (da != null && t > da ? 0 : 1), sx < W / 2 ? 1 : -1); }); } }
+  if (lay === 'duo') duoLabels(g, h, figs, cam, W, H, lt);
+  // menyelam ke dunia mikro
+  if (da != null && t > da + .45 && X?.dive) { const k = clamp((t - da - .45) / .45); g.save(); g.beginPath(); g.arc(W / 2, H / 2, Math.hypot(W, H) * .55 * easeOut(k), 0, Math.PI * 2); g.clip(); setHLook('micro', W, H); backdrop(g, W, H, t, 'micro'); drawMicro(g, W, H, t, X.dive, ease(clamp((t - da - .6) / Math.max(1, sc.end - da - 1)))); post(g, W, H, t, 'micro'); g.restore(); setHLook(look, W, H); }
+  fxLayer(g, h, t, lt, W, H, si, X && xa != null && t > xa ? X : undefined, sk);
+  post(g, W, H, t, look); g.restore();
+}
+
+function duoLabels(g: Ctx, h: HealthSpec, figs: Placed[], cam: Cam, W: number, H: number, lt: number) {
+  const U = Math.min(W, H); const a = clamp((lt - .2) / .4); if (a <= 0) return; const labs = [h.duo?.a ?? 'SEHAT', h.duo?.b ?? 'TIDAK SEHAT'];
+  figs.slice(0, 2).forEach((f, i) => { const [sx] = toScreen(cam, W, H, f.x, f.y); const y = H * (H > W ? .14 : .1); const px = U * .045; g.save(); g.globalAlpha *= a; g.font = `800 ${px}px ${PL.font}`; const w = g.measureText(labs[i].toUpperCase()).width + px * 1.6; paint(g, R(sx - w / 2, y - px * 1.2, w, px * 1.8, px * .9), i ? PL.bad : PL.good, { lw: .6 }); g.restore(); g.save(); g.globalAlpha *= a; text(g, labs[i].toUpperCase(), sx, y + px * .05, px, '#fff', 'center'); g.restore(); });
+  if (figs.length >= 2) { const [x1] = toScreen(cam, W, H, figs[0].x, 0), [x2] = toScreen(cam, W, H, figs[1].x, 0); g.save(); g.globalAlpha *= a; text(g, 'VS', (x1 + x2) / 2, H * (H > W ? .14 : .1) + U * .1, U * .06, PL.sub, 'center', '900'); g.restore(); }
+}
+
+function drawOrganScene(g: Ctx, h: HealthSpec, t: number, lt: number, dur: number, W: number, H: number, si: number) {
+  const U = Math.min(W, H), o = h.organ ?? { id: h.xray?.organ ?? 'heart', state: h.xray?.state }; const cx = W / 2, cy = H * (H > W ? .44 : .5), s = U * (H > W ? .26 : .3);
+  const k = ease(clamp((lt - .4) / Math.max(1.2, dur * .7))); const z = 1 + .06 * ease(clamp(lt / dur));
+  g.save(); g.translate(cx, cy); g.scale(z, z);
+  if (LK !== 'holo') { g.save(); g.globalAlpha *= .5; paint(g, E(0, s * 1.1, s * .9, s * .12), 'rgba(0,0,0,.12)', { noStroke: true }); g.restore(); } else glow(g, 0, 0, s * 1.6, PL.glow, .25);
+  const sub = o.sub; if (sub) for (let i = 0; i < 16; i++) { const p = ((lt * .45 + i / 16) % 1); const a = i * 2.4; const x = lerp(-W * .6, Math.cos(a) * s * .3, easeOut(p)), y = lerp(-H * .1 + Math.sin(a) * H * .3, Math.sin(a) * s * .3, easeOut(p)); drawSub(g, sub, x, y, U * .03, t, p < .85 ? 1 : (1 - p) / .15, i); }
+  drawOrgan(g, o.id, 0, 0, s, { t, state: o.state ?? 'normal', k, face: LK === 'toon', hi: false, seed: si, mood: undefined });
+  if ((o.state === 'damage' || o.state === 'inflame' || o.state === 'smoke') && k > .5) { const p = (t * 1.4) % 1; stroke(g, E(0, 0, s * (1.15 + p * .5), s * (1.15 + p * .5)), PL.bad, LW * 1.4 * (1 - p), 1 - p); }
+  if ((o.state === 'heal' || o.state === 'strong') && k > .3) for (let i = 0; i < 6; i++) { const a = t + i * 1.05; sparkle(g, Math.cos(a) * s * 1.3, Math.sin(a) * s * 1.1, s * .07, '#ffd23f'); }
+  g.restore();
+  const lab = o.label ?? ORGAN_LABEL[o.id]; if (lab) { const px = U * .05; text(g, lab, cx, cy - s * 1.35, px, PL.text, 'center'); }
+  if (o.id === 'heart') ecgStrip(g, W, H, t, bpmOf('heart', o.state, k), o.state === 'damage' && k > .7);
+}
+
+function drawInfoScene(g: Ctx, h: HealthSpec, t: number, lt: number, dur: number, W: number, H: number, si: number) {
+  const info = h.info!; drawInfo(g, W, H, t, info, lt, dur, h.itemTimes?.map(x => x));
+  const pres = h.cast?.[0]; const vert = H > W;
+  if (pres && (!vert || info.kind === 'question' || info.kind === 'number' || info.kind === 'percent')) { const gy = floorY(W, H); const hh = H * (vert ? .3 : .5); const x = vert ? W * .2 : W * .86; drawFigure(g, { who: pres.who, act: pres.act ?? 'point', x, y: gy + (vert ? H * .1 : H * .12), h: hh, t, k: clamp(lt / dur), face: vert ? 1 : -1, seed: si, drawHeld: (q, id, x2, y2, s, ang) => drawHeld(q, id, x2, y2, s, ang, t) }); }
+}
+
+/** pita EKG di bawah: detak & angka BPM */
+function ecgStrip(g: Ctx, W: number, H: number, t: number, bpm: number, alarm = false) {
+  const U = Math.min(W, H), w = W * (H > W ? .7 : .4), hh = U * .1, x0 = W - w - U * .05, y0 = U * .05; g.save();
+  paint(g, R(x0, y0, w, hh, U * .02), LK === 'holo' ? 'rgba(4,20,30,.75)' : 'rgba(10,25,30,.82)', { lw: .6 });
+  g.save(); g.beginPath(); g.rect(x0, y0, w, hh); g.clip(); g.lineJoin = 'round'; g.strokeStyle = alarm ? '#ff4d6a' : '#3cffa0'; g.lineWidth = Math.max(2, U * .004); g.beginPath();
+  for (let i = 0; i <= 120; i++) { const x = x0 + w * i / 120; const tt = t - (1 - i / 120) * 2.2; const v = alarm && Math.sin(tt * 37) > .6 ? (hash(Math.floor(tt * 40)) - .5) * .8 : beatAt(tt, bpm); const y = y0 + hh * .62 - v * hh * .5; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+  g.stroke(); g.restore(); text(g, Math.round(bpm) + ' BPM', x0 + U * .02, y0 + hh * .35, U * .03, alarm ? '#ff4d6a' : '#3cffa0', 'left', '800');
+  g.save(); g.translate(x0 + w - U * .04, y0 + hh * .3); const b = 1 + beatAt(t, bpm) * .3; g.scale(b, b); paint(g, q => heartPath(q, 0, 0, U * .018), '#ff4d6a', { noStroke: true }); g.restore();
+  g.restore();
+}
+
+/** efek di dunia (ikut kamera) */
+function fxWorld(g: Ctx, h: HealthSpec, t: number, lt: number, W: number, H: number, figs: Placed[], si: number) {
+  const U = Math.min(W, H); const on = (f: string) => !!h.fx?.includes(f);
+  if (on('germs')) for (let i = 0; i < 9; i++) drawGerm(g, i % 3 ? 'virus' : 'bacteria', W * hash(i + si) + Math.sin(t + i) * U * .03, H * (.15 + hash(i * 3 + si) * .5) + Math.cos(t * 1.3 + i) * U * .02, U * .022, t + i);
+  if (on('smog')) for (let i = 0; i < 10; i++) drawSub(g, 'smoke', ((i * W * .17 + t * U * .02) % (W * 1.3)) - W * .15, H * (.2 + (i % 4) * .14), U * .1, t, .4, i);
+  if (on('hearts')) for (let i = 0; i < 6; i++) { const p = ((t * .3 + i / 6) % 1); const f = figs[0]; if (!f) break; g.save(); g.globalAlpha *= 1 - p; g.translate(f.x + Math.sin(i * 2 + t) * U * .08, f.y - f.h * (1 + p * .3)); paint(g, q => heartPath(q, 0, 0, U * .02), PL.accent, { lw: .5 }); g.restore(); }
+  if (on('sun')) { drawProp(g, 'matahari', W * .85, H * .14, U * .12, { t }); }
+  if (on('rain')) { g.save(); g.strokeStyle = 'rgba(120,170,230,.55)'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 90; i++) { const x = (hash(i) * W * 1.2 + t * 60) % (W * 1.2) - W * .1, y = (hash(i * 3) * H + t * H * 1.3) % H; g.moveTo(x, y); g.lineTo(x - 6, y + 22); } g.stroke(); g.restore(); }
+}
+/** efek di layar */
+function fxLayer(g: Ctx, h: HealthSpec, t: number, lt: number, W: number, H: number, si: number, X?: XraySpec, sk = 0) {
+  const U = Math.min(W, H); const on = (f: string) => !!h.fx?.includes(f);
+  const heartX = X && X.organ === 'heart';
+  if (on('ecg') || heartX) ecgStrip(g, W, H, t, heartX ? bpmOf('heart', X!.state ?? 'strain', sk) : 80, heartX && X!.state === 'damage' && sk > .75);
+  if (on('alarm') || (X && sk > .6 && (X.state === 'damage' || X.state === 'block'))) { const a = (.5 + .5 * Math.sin(t * 6)) * .35; const gr = g.createRadialGradient(W / 2, H / 2, U * .3, W / 2, H / 2, Math.hypot(W, H) * .6); gr.addColorStop(0, 'rgba(255,40,60,0)'); gr.addColorStop(1, `rgba(255,40,60,${a})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  if (on('warning')) { const s = U * .07 * (1 + .08 * Math.sin(t * 8)); g.save(); g.translate(U * .1, H * (H > W ? .26 : .2)); paint(g, Pp([0, -s, s, s * .75, -s, s * .75]), PL.warn, { lw: 1 }); text(g, '!', 0, s * .55, s, PL.ink, 'center', '900'); g.restore(); }
+  if (on('sparkle') || on('glow')) for (let i = 0; i < 8; i++) { const a = t * .7 + i * .79; sparkle(g, W / 2 + Math.cos(a) * W * .38, H * .45 + Math.sin(a * 1.3) * H * .3, U * .02 * (.6 + .4 * Math.sin(t * 3 + i)), on('glow') ? PL.good : '#ffd23f'); }
+  if (on('glow')) glow(g, W / 2, H * .45, U * .6, '120,255,170', .15);
+  if (on('confetti')) for (let i = 0; i < 40; i++) { const x = W * hash(i + si), y = ((hash(i * 7) * H + lt * H * .35 * (1 + hash(i))) % (H * 1.1)) - H * .05; g.save(); g.translate(x, y); g.rotate(t * 3 + i); g.fillStyle = [PL.accent, PL.accent2, PL.good, PL.warn][i % 4]; g.fillRect(-U * .008, -U * .004, U * .016, U * .008); g.restore(); }
+  if (on('clock')) { const s = U * .07; g.save(); g.translate(W - U * .12, H * (H > W ? .26 : .2)); paint(g, E(0, 0, s, s), '#ffffff', { lw: 1 }); g.lineCap = 'round'; stroke(g, q => { q.beginPath(); q.moveTo(0, 0); q.lineTo(Math.sin(t * 6) * s * .75, -Math.cos(t * 6) * s * .75); q.moveTo(0, 0); q.lineTo(Math.sin(t * .5) * s * .5, -Math.cos(t * .5) * s * .5); }, PL.ink, s * .09); g.restore(); }
+}
+
+// ------------------------------------------------------------------ transisi & render utama
+let bufC: AnyCanvas | null = null;
+function buf(W: number, H: number) { if (!bufC || (bufC as any).width !== W || (bufC as any).height !== H) bufC = mkCanvas(W, H); const q = ctxOf(bufC); q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; return q; }
+function transFx(g: Ctx, kind: string, a: number, out: boolean, t: number, W: number, H: number) {
+  if (a <= 0 || kind === 'cut') return; const U = Math.min(W, H), e = ease(a);
+  if (kind === 'fade' || kind === 'dive') { g.fillStyle = alpha(PL.bg[1], e); g.fillRect(0, 0, W, H); if (kind === 'dive') { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,255,255,${e * .5})`; g.fillRect(0, 0, W, H); g.restore(); } }
+  else if (kind === 'wipe') { const x = out ? lerp(-W, 0, e) : lerp(W, 0, e); paint(g, R(x - U * .04, 0, W + U * .08, H), PL.accent, { noStroke: true }); paint(g, R(x + (out ? W : -U * .08) - U * .02, 0, U * .06, H), PL.accent2, { noStroke: true }); }
+  else if (kind === 'iris') { const r = Math.hypot(W, H) * .55 * (1 - e); g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(W / 2, H * .45, Math.max(0, r), 0, Math.PI * 2, true); g.fillStyle = PL.bg[1]; g.fill('evenodd'); stroke(g, q => { q.beginPath(); q.arc(W / 2, H * .45, Math.max(0, r), 0, Math.PI * 2); }, PL.accent, U * .012); g.restore(); }
+  else if (kind === 'pulse') { g.fillStyle = alpha(PL.bg[0], e * .95); g.fillRect(0, 0, W, H); g.save(); g.strokeStyle = PL.accent; g.lineWidth = U * .012; g.lineJoin = 'round'; g.beginPath(); const xm = (out ? a : 1 - a) * W * 1.2; for (let x = 0; x <= Math.min(W, xm); x += 8) { const p = (x / W * 3) % 1; const v = p > .45 && p < .55 ? Math.sin((p - .45) / .1 * Math.PI * 2) * .5 : 0; const y = H / 2 - v * U * .3; if (x) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); g.restore(); }
+  else if (kind === 'zoom') { const src = (g as any).canvas as AnyCanvas | undefined; if (src) { const q = buf(W, H); q.drawImage(src as any, 0, 0); const s = 1 + e * (out ? .35 : .2); g.save(); g.globalAlpha = 1; g.translate(W / 2, H / 2); g.scale(s, s); g.drawImage(bufC as any, -W / 2, -H / 2); g.restore(); } g.fillStyle = `rgba(255,255,255,${e * .7})`; g.fillRect(0, 0, W, H); }
+  else if (kind === 'scan') { const y = out ? lerp(0, H, e) : lerp(H, 0, 1 - e); g.fillStyle = alpha(PL.bg[1], .9); if (out) g.fillRect(0, 0, W, y); else g.fillRect(0, y, W, H - y); g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(0, y - U * .05, 0, y + U * .05); gr.addColorStop(0, 'rgba(80,220,255,0)'); gr.addColorStop(.5, 'rgba(140,240,255,.9)'); gr.addColorStop(1, 'rgba(80,220,255,0)'); g.fillStyle = gr; g.fillRect(0, y - U * .05, W, U * .1); g.restore(); }
+}
+/** gambar satu bingkai gaya Kesehatan; true bila subtitle boleh tampil */
+export function renderHealth(ctx: Ctx, plan: PlanLike, t: number, W: number, H: number): boolean {
+  const S = plan.scenes; ctx.save(); setHLook(((HLOOKS as readonly string[]).includes(plan.hLook ?? '') ? plan.hLook : 'toon') as HLook, W, H); backdrop(ctx, W, H, t);
+  if (!S.length) { ctx.restore(); return false; }
+  let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < S[0].start ? 0 : S.length - 1;
+  const sc = S[i]; const next = S[i + 1], prev = S[i - 1];
+  const { titleEnd, outroStart, firstIsTitle } = healthTimes(plan); let sub = true;
+  const titleOnly = plan.title && t < titleEnd && (firstIsTitle && i === 0 || t < S[0].start);
+  if (!titleOnly) drawSceneAt(ctx, plan, i, t, W, H);
+  const h = sc.health ?? {}; setHLook(lookOf(plan, h), W, H);
+  const tOut: string = h.trans ?? 'fade', tIn: string = prev?.health?.trans ?? 'fade';
+  if (next && sc.end - t < TRN) transFx(ctx, tOut, 1 - (sc.end - t) / TRN, true, t, W, H);
+  if (prev && t - sc.start < TRN) transFx(ctx, tIn, 1 - (t - sc.start) / TRN, false, t, W, H);
+  const wt = wordTime(sc); if (h.word && wt != null && t >= wt && t < wt + 1.5) drawWord(ctx, W, H, h.word, t - wt, 1.5, H * (H > W ? .2 : .16));
+  if (plan.title && t < titleEnd) { const k = clamp(t / .6), out = clamp((t - (titleEnd - .45)) / .45); if (!titleOnly) { ctx.fillStyle = alpha(PL.bg[0], .9 * (1 - out)); ctx.fillRect(0, 0, W, H); } drawTitle(ctx, W, H, t, plan.title, plan.hSub, k, titleOnly ? 0 : out); sub = false; }
+  if (layoutOf(h) === 'info' && h.info?.kind === 'question') sub = false;
+  if (t >= outroStart) { const k = clamp((t - outroStart) / .6); ctx.fillStyle = alpha(PL.bg[0], .92 * k); ctx.fillRect(0, 0, W, H); drawOutro(ctx, W, H, t, plan.outro || 'Sehat itu pilihan', k); sub = false; }
+  ctx.restore(); return sub;
+}
+
+// ------------------------------------------------------------------ SFX
+export interface HCue { t: number; name: string; gain: number }
+const ACT_SFX: Record<string, [string, number, number]> = { smoke: ['lighter', .5, 0], vape: ['steam', .35, .3], cough: ['cough', .6, .4], sneeze: ['cough', .55, .5], drink: ['gulp', .5, .5], eat: ['crunch', .45, .4], run: ['steps', .35, 0], walk: ['steps', .25, 0], sleep: ['snore', .3, .3], brush: ['brush', .4, .2], wash: ['water', .35, .2], lift: ['hit', .35, .8], cheer: ['chime', .45, .3], phone: ['ring', .25, .2], jump: ['whoosh', .35, .3], faint: ['hit', .5, 1.2] };
+export function healthCues(plan: PlanLike): HCue[] {
+  const out: HCue[] = []; const add = (t: number, name: string, gain = .5) => { if (t >= 0 && t < plan.duration) out.push({ t, name, gain }); };
+  const { titleEnd, outroStart } = healthTimes(plan); if (plan.title) { add(.05, 'heartbeat', .55); add(.6, 'chime', .4); }
+  plan.scenes.forEach((sc, i) => { const h = sc.health ?? {}; const lay = layoutOf(h); if (sc.end < titleEnd - .1) return;
+    if (i > 0) { const tr = plan.scenes[i - 1].health?.trans ?? 'fade'; if (tr === 'wipe' || tr === 'zoom' || tr === 'dive') add(sc.start - .25, 'whoosh', .35); else if (tr === 'pulse') add(sc.start - .2, 'beep', .4); else if (tr === 'scan') add(sc.start - .3, 'scan', .4); }
+    for (const c of h.cast ?? []) { const s = ACT_SFX[c.act ?? '']; if (s) add(sc.start + s[2], s[0], s[1]); if ((c.act === 'smoke' || c.act === 'cough') && sc.end - sc.start > 5) add(sc.start + 4.3, c.act === 'smoke' ? 'lighter' : 'cough', .3); }
+    const xa = xrayTime(sc); if (h.xray && xa != null && !h.xray.hold) { add(xa, 'scan', .5); add(xa + .55, 'pop', .35); const st = h.xray.state; if (h.xray.organ === 'heart') { for (let k = 0; k < Math.min(6, (sc.end - xa) / .7); k++) add(xa + .6 + k * .7, 'heartbeat', .3 + k * .05); } if (st === 'damage' || st === 'block' || st === 'infect') add(xa + 1.6, 'alarm', .3); if (st === 'heal' || st === 'strong') add(xa + 1.4, 'chime', .4); if (h.xray.sub === 'smoke') add(xa + .2, 'breath', .35); const da = diveTime(sc); if (da != null) { add(da, 'whoosh', .5); add(da + .6, 'bubble', .4); } }
+    if (lay === 'micro') { add(sc.start + .1, 'bubble', .4); const st = h.micro?.story; if (st === 'immune' || st === 'vaccine') add(sc.start + (sc.end - sc.start) * .75, 'pop', .5); if (st === 'plaque' || st === 'tar') add(sc.start + (sc.end - sc.start) * .7, 'alarm', .25); }
+    if (lay === 'organ') { if (h.organ?.id === 'heart') for (let k = 0; k < (sc.end - sc.start) / .8; k++) add(sc.start + .3 + k * .8, 'heartbeat', .3); else add(sc.start + .3, 'pop', .3); }
+    if (lay === 'info' && h.info) { const n = Math.max(1, h.info.items?.length ?? 0) + (h.info.no?.length ?? 0); const isList = ['check', 'steps', 'timeline', 'dodont'].includes(h.info.kind); if (isList) for (let k = 0; k < n; k++) add(sc.start + (h.itemTimes?.[k] ?? lerp(.5, Math.max(.8, (sc.end - sc.start) * .7), n <= 1 ? 0 : k / (n - 1))), h.info.kind === 'dodont' && k >= (h.info.items?.length ?? 0) ? 'buzz' : 'ding', .35); else if (h.info.kind === 'number' || h.info.kind === 'percent') { for (let k = 0; k < 6; k++) add(sc.start + .3 + k * .22, 'tick', .25); add(sc.start + 1.7, 'ding', .45); } else add(sc.start + .3, 'pop', .4); }
+    const wt = wordTime(sc); if (h.word && wt != null) add(wt, 'pop', .45);
+    if (h.fx?.includes('confetti')) add(sc.start + .2, 'chime', .45); if (h.fx?.includes('alarm')) add(sc.start + .3, 'alarm', .3);
+  });
+  add(outroStart, 'chime', .5);
+  return out.sort((a, b) => a.t - b.t);
+}
+export { HLOOKS };

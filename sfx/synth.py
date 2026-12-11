@@ -395,6 +395,75 @@ HORROR = {'sting': sting, 'thunder': thunder, 'rain': rain, 'drip': drip, 'steps
 NEW.update(HORROR)
 PEAK.update({'rain': .5, 'drip': .55, 'steps': .65, 'breath': .5, 'whisper': .55, 'bell': .55, 'musicbox': .55, 'heartbeat': .9, 'creak': .7})
 
+
+# ---------------- SFX kesehatan (Cerita Kesehatan)
+def lighter():  # korek gas: klik roda + desis api
+    d = .9; t = t_(d); x = np.zeros(len(t))
+    for st, g in ((.02, 1), (.1, .6)):
+        a = int(SR * st); n = int(SR * .03); x[a:a + n] += band(noise(.03), 2000, 9000) * np.exp(-np.arange(n) / SR / .006) * g
+    f = band(noise(d), 600, 3500) * env(len(t), .05, .3); f[:int(SR * .14)] = 0
+    return x + f * .35
+
+
+def cough():  # batuk dua kali: hembusan berbentuk formant
+    d = 1.0; x = np.zeros(int(SR * d))
+    for st, g in ((.0, 1), (.42, .8)):
+        n = int(SR * .3); tt = np.arange(n) / SR; e = np.exp(-tt / .07) * (1 - np.exp(-tt / .008))
+        y = band(noise(.3), 250, 2200) * e + np.sin(2 * np.pi * (180 - tt * 200) * tt) * e * .6
+        a = int(SR * st); x[a:a + n] += y * g
+    return x
+
+
+def gulp():  # tegukan: bloop turun + klik
+    d = .5; t = t_(d); f = 520 * np.exp(-t * 6) + 140
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / .08) * (1 - np.exp(-t / .004))
+    return x + band(noise(d), 200, 900) * np.exp(-t / .04) * .3
+
+
+def chime():  # denting lembut 3 nada naik
+    d = 1.6; t = t_(d); x = np.zeros(len(t))
+    for i, f in enumerate((1046.5, 1318.5, 1568.0)):
+        a = int(SR * i * .09); tt = t[:len(t) - a]
+        x[a:] += (np.sin(2 * np.pi * f * tt) + .3 * np.sin(2 * np.pi * f * 2.01 * tt)) * np.exp(-tt / .5)
+    return x
+
+
+def scan():  # pindai: sapuan sinus naik berdenyut
+    d = .9; t = t_(d); f = 400 + 1600 * t / d
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * (.6 + .4 * np.sin(2 * np.pi * 22 * t))
+    return x * env(len(t), .05, .3) + band(noise(d), 3000, 9000) * .05
+
+
+def bubble():  # gelembung-gelembung
+    d = 1.0; x = np.zeros(int(SR * d))
+    for i in range(7):
+        st = rng.uniform(0, .8); n = int(SR * .09); tt = np.arange(n) / SR; f0 = rng.uniform(500, 1100)
+        y = np.sin(2 * np.pi * np.cumsum(f0 * (1 + tt * 12)) / SR) * np.exp(-tt / .025)
+        a = int(SR * st); x[a:a + n] += y * rng.uniform(.4, 1)
+    return x
+
+
+def alarm():  # alarm medis: dua nada bergantian
+    d = 1.2; t = t_(d); f = np.where((t * 4).astype(int) % 2 == 0, 880, 660)
+    x = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * .3 + np.sin(2 * np.pi * np.cumsum(f) / SR) * .7
+    return band(x, 300, 4000) * env(len(t), .02, .2)
+
+
+def buzz():  # bunyi salah
+    d = .45; t = t_(d); x = np.sign(np.sin(2 * np.pi * 140 * t)) * .5 + np.sin(2 * np.pi * 147 * t) * .5
+    return band(x, 100, 2500) * env(len(t), .01, .12)
+
+
+def ding():  # bunyi benar
+    d = .9; t = t_(d); x = np.zeros(len(t))
+    for st, f in ((0, 1318.5), (.08, 1975.5)):
+        a = int(SR * st); tt = t[:len(t) - a]; x[a:] += np.sin(2 * np.pi * f * tt) * np.exp(-tt / .25)
+    return x
+
+
+NEW.update({'lighter': lighter, 'cough': cough, 'gulp': gulp, 'chime': chime, 'scan': scan, 'bubble': bubble, 'alarm': alarm, 'buzz': buzz, 'ding': ding})
+PEAK.update({'scan': .45, 'alarm': .5, 'buzz': .55, 'chime': .6, 'ding': .6, 'bubble': .7})
+
 if __name__ == '__main__':
     COMP = {'thunder': 2.5, 'slam': 3, 'heartbeat': 2, 'growl': 2, 'sizzle': 4, 'crunch': 3, 'glass': 2.5, 'boom': 2.5, 'wardrum': 2}  # tekan puncak supaya tidak terlalu pelan
     import sys

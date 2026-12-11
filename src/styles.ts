@@ -5,7 +5,7 @@
  */
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'dataviz', 'shadow-puppet', 'scifi-toon', 'horror'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'dataviz', 'shadow-puppet', 'scifi-toon', 'horror', 'health'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; /** posisi untuk video mendatar (bila beda) */ yH?: number; upper?: boolean; /** 'wayang' = pelat kulit berukir (ujung lancip, tepi emas, lubang tatah) */ plate?: 'wayang'; }
@@ -251,6 +251,27 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Jangan sadis berlebihan: tanpa luka terbuka/organ; teror lewat bayangan, suara, dan kemunculan.`,
     sample: { orientation: 'vertical', duration: 5, style: 'horror', title: '', scenes: [{ start: 0, end: 5, text: 'Dia berdiri di ujung makam.', bg: 'plain', actors: [], horror: { look: 'moon', set: 'kuburan', cam: 'creep', cast: [{ who: 'woman', act: 'look', x: .28, z: .05 }, { who: 'kuntilanak', act: 'float', x: .72, z: .45 }], props: [{ id: 'lilin-3', x: .5, z: .1 }], fx: ['wind', 'fog'] } }] }, sampleT: 2.6,
   },
+  health: {
+    id: 'health', name: 'Cerita Kesehatan', tagline: 'Tubuh tembus pandang: lihat efeknya ke organ', ready: true, subtitles: true,
+    desc: 'Edukasi kesehatan yang bercerita dalam satu bingkai: tokoh berkegiatan (merokok, minum manis, begadang, olahraga…), lalu saat organ disebut tubuhnya tembus pandang, zat mengalir ke organ, organ bekerja keras atau rusak, kamera mendekat — bahkan menyelam ke dunia mikro (sel darah, virus, plak). 5 tampilan dalam satu template (Organ Lucu, Klinik Infografis, Anatomi Hologram, Dunia Mikro, Sketsa Medis), 150+ benda, 20 latar, papan angka/daftar/boleh-jangan, SFX & musik.',
+    subtitle: { font: '800 {s}px "Baloo 2", "Poppins", sans-serif', size: 54, color: '#FFFFFF', stroke: '#1d2a3a', strokeW: 10, y: .86, yH: .9 },
+    promptRules: `- Video ini CERITA KESEHATAN bergambar: tiap kalimat = satu adegan berisi objek "health". actors kosong, bg "plain". Cerita kalimat terjadi di SATU bingkai (jangan pecah jadi dua adegan).
+- Tingkat atas JSON: "title" = judul 2–5 kata (mis. "BAHAYA ROKOK BAGI JANTUNG"), "hSub" = anak judul pendek, "outro" = ajakan penutup 2–6 kata, "hLook" = tampilan dasar: toon (organ lucu berwajah), clinic (infografis klinik), holo (hologram anatomi), sketch (sketsa medis).
+- Objek "health": {"layout":"body|duo|organ|micro|info","set":"LATAR","cam":"push|pull|pan|rise|orbit|handheld|follow|still","cast":[{"who":"...","act":"...","hold":"..."}],"props":[{"id":"...","act":"cross|check|pop|fall|float|shake"}],"xray":{"organ":"...","state":"...","sub":"...","word":"kata organ di kalimat","dive":{"story":"..."}},"micro":{"story":"..."},"info":{...},"organ":{"id":"...","state":"..."},"duo":{"a":"label sehat","b":"label sakit"},"fx":["..."],"word":"1–2 kata","trans":"cut|fade|wipe|iris|pulse|zoom|scan|dive"}
+- body (paling sering): tokoh melakukan kebiasaan di kalimat. Bila kalimat menyebut ORGAN, isi "xray": tubuh tokoh otomatis tembus pandang TEPAT saat kata organ diucapkan, zat ("sub") mengalir dari mulut ke organ, organ berubah keadaan, kamera mendekat ke organ. Kalimat lanjutan tentang organ/akibat yang sama: tokoh, latar, xray sama (trans "cut" di adegan sebelumnya) supaya cerita bersambung.
+- who: man, woman, hijab, boy, girl, teen, elder, granny, doctor, doctor-w, nurse, fat, athlete, office, pregnant, worker, baby.
+- act: stand, idle, talk, smoke, vape, eat, drink, cough, sneeze, yawn, phone, laptop, sit, walk, run, jump, lift, stretch, pain, stress, dizzy, cheer, wave, point, wash, brush, fever, tired, sleep, meditate, weigh, scratch, breathe, hold, faint, hot, cold, inject, pray, cry, thumbs, measure, pill.
+- organ: heart, lungs, brain, liver, kidney, stomach, intestine, pancreas, vessel, teeth, eye, bone, joint, skin, muscle, throat, uterus, thyroid, spine, blood.
+- state: normal, strain (kerja keras), damage (rusak/luka), smoke (menghitam tar), inflame (radang), fat (berlemak), block (tersumbat), stone (batu), heal (pulih), strong (sehat/kuat), weak (lemah/keropos), shrink, sugar (gula darah), infect (infeksi).
+- sub (zat yang mengalir): smoke, vapor, tar, sugar, fat, salt, alcohol, water, oxygen, nutrient, vitamin, medicine, virus, bacteria, caffeine, toxin, calcium, protein, fiber, insulin, microplastic.
+- micro.story (dunia mikro; juga xray.dive untuk menyelam dari organ): flow, plaque, immune (sel darah putih mengejar virus), virus, medicine, sugar, oxygen, tar, cancer, heal, calcium, acid, goodbac, alcohol, fire (saraf menyala), dim (saraf meredup), vaccine, fatgrow, cavity, dehydrate.
+- info.kind: number {"value","unit","title","icon"}, percent, compare {"a","b","va","vb","unit"}, check/steps {"title","items":[≤4]}, dodont {"items":[lakukan],"no":[hindari]}, timeline {"items":["20 menit: tekanan darah turun",…]}, tip {"items"}, question {"title"}. Angka HANYA dari naskah.
+- set: studio, kamar, kamar-malam, ruang-tamu, dapur, ruang-makan, kantor, kelas, rs, lorong-rs, klinik, lab, apotek, gym, taman, lapangan, jalan (polusi), warung, kafe, kamar-mandi, sekolah, pasar.
+- props.id (contoh): rokok, bungkus-rokok, asbak, vape, bir, kopi, soda, teh-manis, boba, donat, gorengan, burger, mie-instan, garam, gula, apel, pisang, brokoli, wortel, salad, ikan, telur, tempe, air-putih, botol-air, susu, pil, obat, suntik, vaksin, infus, termometer, stetoskop, tensimeter, glukometer, inhaler, masker, sabun, sikat-gigi, timbangan, jam-alarm, hp, laptop, kasur, dumbel, matras-yoga, sepatu-lari, matahari, nyamuk, debu, pabrik, knalpot. act "cross" = dicoret (hindari), "check" = dicentang (dianjurkan).
+- fx: ecg, alarm, sparkle, germs, smog, glow, confetti, hearts, clock, warning, rain, sun. "word" = kata penekanan (mis. "BAHAYA!", "STOP!"), maks. 1 dari 3 adegan.
+- Tidak sadis: luka organ digambar sederhana (bercak/retak), tanpa darah berlebihan.`,
+    sample: { orientation: 'vertical', duration: 6, style: 'health', hLook: 'toon', title: '', scenes: [{ start: 0, end: 6, text: 'Asap rokok membuat jantung bekerja keras.', bg: 'plain', actors: [], health: { layout: 'body', set: 'ruang-tamu', cast: [{ who: 'man', act: 'smoke' }], props: [{ id: 'bungkus-rokok' }], xray: { organ: 'heart', state: 'strain', sub: 'smoke', at: 1.2 } } }] } as any, sampleT: 3.6,
+  },
 };
 // ---- aturan tambahan per gaya (fitur baru: kata penekanan, set interaktif, label, efek) ----
 const EXTRA: Partial<Record<StyleId, string>> = {
@@ -276,13 +297,14 @@ export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
 export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'papercut', 'caveman', 'shadow-puppet'] },
   { name: 'Horor & Misteri', ids: ['horror'] },
+  { name: 'Kesehatan', ids: ['health'] },
   { name: 'Edukasi, Data & Peta', ids: ['whiteboard', 'editorial', 'dataviz', 'map', 'kinetic'] },
 ];
 /** gaya yang disembunyikan dari menu (gambarnya potongan film contoh, jarang cocok dengan naskah). Kodenya tetap ada; untuk memunculkan lagi: hapus dari sini, kembalikan ke STYLE_GROUPS, build dengan --define:__ALL_STYLES__=true */
 export const HIDDEN_STYLES = new Set<string>(['scifi-toon']);
 export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
 /** gaya yang sudah dirapikan & boleh dipakai; gaya lain di menu dikunci (ikon roda gigi "sedang diperbaiki") */
-export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz', 'horror']);
+export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz', 'horror', 'health']);
 export const isLocked = (id: string) => !OPEN_STYLES.has(id);
 export const OPEN_STYLE_IDS = VISIBLE_STYLE_IDS.filter(id => OPEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {

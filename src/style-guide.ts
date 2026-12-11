@@ -56,6 +56,12 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     avoid: 'Cerita panjang dengan banyak tokoh.',
     tips: ['Kalimat pendek dan bertenaga paling bagus untuk teks bergerak.'],
   },
+  health: {
+    fit: ['Bahaya kebiasaan buruk (rokok, vape, gula, alkohol, begadang)', 'Cara kerja organ tubuh', 'Penyakit & pencegahannya (diabetes, hipertensi, stroke)', 'Manfaat olahraga, air putih, sayur & buah', 'Sistem imun, virus & vaksin', 'Tips hidup sehat & fakta medis'],
+    topics: ['Bahaya Rokok bagi Jantung', 'Apa yang Terjadi Jika Kamu Begadang Tiap Malam?', 'Minuman Manis dan Diabetes', 'Kenapa Harus Minum Air Putih?', 'Cara Sel Darah Putih Melawan Virus', 'Olahraga 30 Menit Sehari', 'Gorengan dan Pembuluh Darah', 'Bahaya Vape bagi Paru-paru'],
+    avoid: 'Cerita fiksi panjang, sejarah, berita politik, atau topik yang tidak berhubungan dengan tubuh/kesehatan.',
+    tips: ['Ceritakan tokoh dengan kebiasaannya ("Andi merokok setiap hari.") lalu SEBUT ORGAN-nya ("Asapnya masuk ke paru-paru…") — tubuh tokoh langsung tembus pandang dan asap terlihat mengalir ke organ itu.', 'Pakai kata akibat: "bekerja keras", "rusak", "tersumbat", "meradang", "pulih", "lebih kuat" — organ berubah sesuai kata.', 'Sebut "sel darah putih", "plak", "virus", "kalsium" untuk menyelam ke dunia mikro.', 'Angka ("dua kali lipat", "70 persen"), daftar tips, dan "hindari… perbanyak…" otomatis jadi papan info.'],
+  },
   horror: {
     fit: ['Tempat angker & urban legend', 'Kisah mistis Nusantara (kuntilanak, pocong, genderuwo, tuyul)', 'Kesaksian & kisah nyata seram', 'Sejarah kelam suatu tempat', 'Misteri orang hilang', 'Cerita rumah/sekolah/rumah sakit berhantu'],
     topics: ['Alas Roban: Jalur Paling Angker di Pantura', 'Misteri Rumah Kosong di Ujung Gang', 'Kisah Suster Ngesot di Rumah Sakit Tua', 'Pocong di Pohon Pisang Belakang Rumah', 'Penunggu Sumur Tua Desa Kami', 'Lawang Sewu dan Noni Belanda', 'Tumbal Jembatan Tua', 'Kuntilanak di Pohon Beringin'],

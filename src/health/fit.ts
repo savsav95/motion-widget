@@ -1,0 +1,200 @@
+/**
+ * Cerita Kesehatan — sutradara otomatis. Membaca tiap kalimat lalu mengisi `scene.health`:
+ * kebiasaan (rokok, gula, alkohol, gorengan, begadang…) → tokoh berkegiatan + zat; organ yang disebut → tembus pandang
+ * tepat saat kata organ diucapkan, zat mengalir ke organ, keadaan organ (kerja keras/rusak/tersumbat/sembuh…);
+ * kata mikro → menyelam ke dunia mikro; angka/daftar/boleh-jangan/tanya → papan info; banding → sehat vs sakit.
+ * Tokoh, latar, dan keadaan tembus pandang bersambung antar kalimat. Isian Gemini dipakai bila valid.
+ */
+import { HealthSpec, HCastH, HPropH, XraySpec, layoutOf, organOf } from './index';
+import { HLOOKS, HLook } from './kit';
+import { OState, ORGAN_LABEL } from './body';
+import { PROPS, PROP_SYN } from './props';
+import { setFor, SETS } from './sets';
+import { findNumbers, OF_RE } from '../edfit';
+import { phraseOnset } from '../wordsync';
+
+type R = () => number;
+interface SceneL { start: number; end: number; text?: string; health?: HealthSpec; bg?: any; actors?: any[] }
+interface PlanL { scenes: SceneL[]; duration: number; voOffset?: number; title?: string; outro?: string; hSub?: string; hLook?: string; music?: string }
+const nrm = (s: string) => ' ' + s.toLowerCase().replace(/[“”"'’]/g, '').replace(/\s+/g, ' ') + ' ';
+
+// ---------------------------------------------------------------- kebiasaan → kegiatan, zat, latar, benda, organ, label banding
+interface Habit { re: RegExp; act: string; sub: string; set: string; props: string[]; organ: string; good?: boolean; a: string; b: string; hold?: string }
+const HABITS: Habit[] = [
+  { re: /(rokok elektrik|vape|vaping|\bpod\b)/, act: 'vape', sub: 'vapor', set: 'kafe', props: [], organ: 'lungs', a: 'Tidak nge-vape', b: 'Pengguna vape' },
+  { re: /(merokok|perokok|rokok|nikotin|asap rokok|sebatang|kretek|cerutu)/, act: 'smoke', sub: 'smoke', set: 'ruang-tamu', props: ['bungkus-rokok', 'asbak'], organ: 'lungs', a: 'Tidak merokok', b: 'Perokok' },
+  { re: /(alkohol|miras|minuman keras|mabuk|bir\b|tuak|ciu)/, act: 'drink', sub: 'alcohol', set: 'kafe', props: ['bir'], organ: 'liver', a: 'Tanpa alkohol', b: 'Peminum' },
+  { re: /(minuman manis|minuman bersoda|soda|teh manis|boba|es kopi susu|kopi susu|minuman kemasan|gula berlebih|terlalu manis|makanan manis|kebanyakan gula|konsumsi gula|\bgula\b)/, act: 'drink', sub: 'sugar', set: 'warung', props: ['teh-manis', 'boba'], organ: 'pancreas', a: 'Cukup gula', b: 'Kebanyakan gula' },
+  { re: /(gorengan|makanan berminyak|junk food|makanan cepat saji|fast food|lemak jenuh|kolesterol|santan|jeroan)/, act: 'eat', sub: 'fat', set: 'warung', props: ['gorengan', 'burger'], organ: 'vessel', a: 'Makan sehat', b: 'Suka gorengan' },
+  { re: /(garam|terlalu asin|makanan asin|mi instan|mie instan|sodium|natrium)/, act: 'eat', sub: 'salt', set: 'ruang-makan', props: ['mie-instan', 'garam'], organ: 'kidney', a: 'Rendah garam', b: 'Suka asin' },
+  { re: /(kopi|kafein|minuman berenergi|energy drink)/, act: 'drink', sub: 'caffeine', set: 'kantor', props: ['kopi'], organ: 'heart', a: 'Kopi secukupnya', b: 'Kebanyakan kopi' },
+  { re: /(begadang|kurang tidur|tidur larut|insomnia|susah tidur|terjaga sampai)/, act: 'phone', sub: '', set: 'kamar-malam', props: ['jam-alarm'], organ: 'brain', a: 'Tidur cukup', b: 'Begadang' },
+  { re: /(duduk (terlalu )?lama|mager|jarang bergerak|kurang gerak|rebahan seharian|malas bergerak)/, act: 'laptop', sub: 'fat', set: 'kantor', props: [], organ: 'muscle', a: 'Aktif bergerak', b: 'Kurang gerak' },
+  { re: /(main (hp|ponsel|gadget)|layar (hp|ponsel)|scroll|gawai|screen time|menatap layar)/, act: 'phone', sub: '', set: 'kamar', props: [], organ: 'eye', a: 'Batasi layar', b: 'Kecanduan layar' },
+  { re: /(polusi|asap kendaraan|knalpot|udara kotor|kabut asap)/, act: 'cough', sub: 'smoke', set: 'jalan', props: ['knalpot'], organ: 'lungs', a: 'Udara bersih', b: 'Udara kotor' },
+  { re: /(stres|cemas|kecemasan|tertekan|overthinking|depresi|burnout)/, act: 'stress', sub: '', set: 'kantor', props: [], organ: 'brain', a: 'Tenang', b: 'Stres' },
+  { re: /(olahraga|berolahraga|jogging|lari pagi|berlari|bersepeda|senam|aktivitas fisik|jalan kaki)/, act: 'run', sub: 'oxygen', set: 'taman', props: ['botol-olahraga'], organ: 'heart', good: true, a: 'Rutin olahraga', b: 'Jarang olahraga' },
+  { re: /(air putih|minum air|minum cukup|cairan tubuh|dehidrasi|kurang minum)/, act: 'drink', sub: 'water', set: 'dapur', props: ['botol-air'], organ: 'kidney', good: true, a: 'Cukup minum', b: 'Kurang minum', hold: 'gelas' },
+  { re: /(sayur|buah|serat|makanan bergizi|gizi seimbang|vitamin)/, act: 'eat', sub: 'vitamin', set: 'ruang-makan', props: ['keranjang-buah', 'brokoli'], organ: 'intestine', good: true, a: 'Makan sayur', b: 'Jarang sayur' },
+  { re: /(tidur (yang )?cukup|tidur nyenyak|istirahat cukup|tidur 7|tidur tujuh)/, act: 'sleep', sub: '', set: 'kamar', props: [], organ: 'brain', good: true, a: 'Tidur cukup', b: 'Kurang tidur' },
+  { re: /(cuci tangan|mencuci tangan|kebersihan tangan)/, act: 'wash', sub: 'medicine', set: 'kamar-mandi', props: ['sabun'], organ: 'skin', good: true, a: 'Cuci tangan', b: 'Tangan kotor' },
+  { re: /(sikat gigi|menyikat gigi|gosok gigi)/, act: 'brush', sub: 'medicine', set: 'kamar-mandi', props: ['pasta-gigi'], organ: 'teeth', good: true, a: 'Rajin sikat gigi', b: 'Malas sikat gigi' },
+  { re: /(flu|pilek|batuk|bersin|virus|covid|influenza|tertular|menular)/, act: 'cough', sub: 'virus', set: 'ruang-tamu', props: ['masker'], organ: 'lungs', a: 'Sehat', b: 'Tertular' },
+  { re: /(meditasi|yoga|napas dalam|pernapasan dalam|relaksasi)/, act: 'meditate', sub: '', set: 'taman', props: ['matras-yoga'], organ: 'brain', good: true, a: 'Rileks', b: 'Tegang' },
+];
+// ---------------------------------------------------------------- organ
+const ORGAN_RULES: [RegExp, string][] = [
+  [/(jantung|serangan jantung|kardiovaskular|detak|denyut)/, 'heart'], [/(paru|pernapasan|bernapas|sesak napas|napas|asma|bronkitis|tbc)/, 'lungs'], [/(otak|stroke|pikun|demensia|alzheimer|konsentrasi|daya ingat|ingatan|memori|fokus|saraf)/, 'brain'],
+  [/( hati (?!-)| liver| lever|sirosis|hepatitis|perlemakan hati)/, 'liver'], [/(ginjal|cuci darah|batu ginjal)/, 'kidney'], [/(lambung|maag|asam lambung|gerd|perut perih|tukak)/, 'stomach'], [/(usus|pencernaan|sembelit|diare|bab\b|wasir)/, 'intestine'],
+  [/(pembuluh darah|tekanan darah|darah tinggi|hipertensi|kolesterol|plak|arteri|aterosklerosis|peredaran darah)/, 'vessel'], [/(pankreas|insulin|gula darah|diabetes|kencing manis)/, 'pancreas'], [/(gigi|gusi|karies|berlubang)/, 'teeth'],
+  [/(mata|penglihatan|rabun|minus|katarak)/, 'eye'], [/(tulang|osteoporosis|keropos|kalsium)/, 'bone'], [/(sendi|asam urat|lutut|rematik|encok)/, 'joint'], [/(kulit|keriput|jerawat|penuaan dini|kusam)/, 'skin'], [/(otot|pegal|kram)/, 'muscle'],
+  [/(tenggorokan|radang tenggorokan|kanker mulut|pita suara)/, 'throat'], [/(janin|kehamilan|ibu hamil|rahim)/, 'uterus'], [/(tiroid|gondok)/, 'thyroid'], [/(tulang belakang|punggung|postur)/, 'spine'],
+];
+const STATE_RULES: [RegExp, OState][] = [
+  [/(sembuh|pulih|memulihkan|memperbaiki|regenerasi|membaik|kembali normal|berangsur normal)/, 'heal'], [/(tersumbat|menyumbat|penyumbatan|plak|menyempit|penyempitan|aterosklerosis|mengeras)/, 'block'],
+  [/(batu ginjal|batu empedu|endapan|kristal)/, 'stone'], [/(perlemakan|berlemak|lemak menumpuk|penumpukan lemak|obesitas)/, 'fat'], [/(tar|menghitam|hitam|jelaga)/, 'smoke'],
+  [/(radang|meradang|peradangan|iritasi|perih|bengkak)/, 'inflame'], [/(infeksi|terinfeksi|kuman|bakteri|virus|tertular)/, 'infect'], [/(gula darah|kadar gula|diabetes|kencing manis)/, 'sugar'],
+  [/(keropos|rapuh|melemah|lemah|menurun|berkurang|turun drastis)/, 'weak'], [/(menyusut|mengecil|mengerut)/, 'shrink'],
+  [/(kerja (lebih )?keras|bekerja (lebih )?keras|berdetak (lebih )?cepat|berdebar|memompa|terbebani|kelelahan|dipaksa|lebih berat|tekanan)/, 'strain'],
+  [/(rusak|merusak|kerusakan|luka|melukai|kanker|gagal|mati|cedera|sobek|serangan|berbahaya|penyakit|sakit|mengancam)/, 'damage'],
+  [/(lebih kuat|menguatkan|memperkuat|kuat|sehat|bugar|lancar|meningkat|optimal|terjaga|segar|terlindungi|melindungi)/, 'strong'],
+];
+// ---------------------------------------------------------------- dunia mikro
+const MICRO_RULES: [RegExp, string][] = [
+  [/(vaksin|imunisasi)/, 'vaccine'], [/(sel darah putih|sistem imun|kekebalan|imunitas|antibodi|daya tahan tubuh)/, 'immune'], [/(plak|menyumbat pembuluh|aterosklerosis|kolesterol menumpuk)/, 'plaque'],
+  [/(alveol|kantung udara|kantong udara)/, 'tar'], [/(sel kanker|kanker|tumor)/, 'cancer'], [/(virus (berkembang|memperbanyak|menyebar)|menginfeksi sel|menggandakan diri)/, 'virus'], [/(obat (bekerja|melawan|masuk)|antibiotik)/, 'medicine'],
+  [/(kalsium|kepadatan tulang)/, 'calcium'], [/(asam lambung)/, 'acid'], [/(bakteri baik|probiotik|mikrobiota|flora usus)/, 'goodbac'], [/(sel hati|merusak hati|perlemakan hati)/, 'alcohol'],
+  [/(sel saraf|neuron|sinyal otak|sambungan saraf)/, 'fire'], [/(sel lemak|lemak menumpuk|penumpukan lemak)/, 'fatgrow'], [/(gigi berlubang|karies)/, 'cavity'], [/(dehidrasi|kekurangan cairan)/, 'dehydrate'], [/(gula darah|kadar gula)/, 'sugar'], [/(oksigen|sirkulasi)/, 'oxygen'],
+];
+// ---------------------------------------------------------------- kegiatan dari kalimat
+const ACT_RULES: [RegExp, string][] = [
+  [/(pingsan|tak sadarkan diri|ambruk|kolaps)/, 'faint'], [/(batuk)/, 'cough'], [/(bersin)/, 'sneeze'], [/(pusing|vertigo|kepala berputar|sakit kepala)/, 'dizzy'], [/(demam|panas tinggi|meriang)/, 'fever'],
+  [/(nyeri|sakit|perih|kesakitan|nyeri dada|sesak)/, 'pain'], [/(lelah|capek|letih|lemas|lesu|ngantuk)/, 'tired'], [/(menguap)/, 'yawn'], [/(stres|cemas|panik|tertekan)/, 'stress'], [/(menangis|sedih)/, 'cry'],
+  [/(bahagia|senang|gembira|semangat|berhasil|lebih sehat|bugar)/, 'cheer'], [/(menimbang|berat badan|timbangan)/, 'weigh'], [/(mengukur|tensi|cek tekanan|memeriksa)/, 'measure'], [/(minum obat|meminum obat|pil|tablet)/, 'pill'],
+  [/(disuntik|suntik|vaksin)/, 'inject'], [/(berdoa|bersyukur)/, 'pray'], [/(gerah|kepanasan|berkeringat)/, 'hot'], [/(kedinginan|menggigil)/, 'cold'], [/(gatal|menggaruk)/, 'scratch'],
+  [/(mengangkat|angkat beban|gym)/, 'lift'], [/(peregangan|stretching)/, 'stretch'], [/(melompat|lompat)/, 'jump'], [/(berjalan|jalan kaki)/, 'walk'], [/(tidur)/, 'sleep'], [/(menelepon)/, 'phone'],
+  [/(makan|mengunyah|menyantap|sarapan)/, 'eat'], [/(minum|meneguk)/, 'drink'], [/(bekerja|kantor|laptop)/, 'laptop'], [/(duduk)/, 'sit'], [/(menghirup|tarik napas|bernapas)/, 'breathe'], [/(jempol|keren|mantap)/, 'thumbs'],
+];
+const NEG_RE = /(bahaya|berbahaya|rusak|merusak|risiko|penyakit|kanker|mati|kematian|meninggal|serangan|gagal|buruk|racun|beracun|mengancam|menyebabkan|memicu|sakit|luka|radang|kronis|fatal)/;
+const POS_RE = /(sehat|menyehatkan|baik untuk|bermanfaat|manfaat|menguatkan|melindungi|memperbaiki|pulih|sembuh|bugar|segar|mencegah|menurunkan risiko|membantu|kuat)/;
+const STOP_RE = /(berhenti|hindari|menghindari|jangan|kurangi|mengurangi|batasi|membatasi|stop|tinggalkan)/;
+const MAIN_RULES: [RegExp, string][] = [[/(ibu hamil|kehamilan|janin)/, 'pregnant'], [/(lansia|orang tua|kakek|usia lanjut)/, 'elder'], [/(nenek)/, 'granny'], [/(balita|bayi)/, 'baby'], [/(anak perempuan)/, 'girl'], [/(anak-anak|\banak\b)/, 'boy'], [/(remaja|pelajar|siswa|mahasiswa|anak muda|gen z)/, 'teen'], [/(karyawan|pekerja kantor|orang kantoran|kantor)/, 'office'], [/(buruh|pekerja)/, 'worker'], [/(atlet|pelari)/, 'athlete'], [/(obesitas|kegemukan|kelebihan berat)/, 'fat'], [/(wanita|perempuan|ibu-ibu|\bibu\b)/, 'hijab']];
+const DOC_RE = /(dokter|ahli|pakar|tenaga medis|perawat|who\b|kemenkes|penelitian|studi|riset|ilmuwan)/;
+
+function titleFrom(plan: PlanL): string {
+  const first = (plan.scenes[0]?.text ?? '').replace(/[.!?…]+$/, '').trim(); if (first && first.split(/\s+/).length <= 6) return first.toUpperCase();
+  const all = nrm(plan.scenes.map(s => s.text ?? '').join(' ')); const h = HABITS.find(x => x.re.test(all)); if (h) { const m = all.match(h.re); if (m) return ('Bahaya ' + m[0].trim()).toUpperCase(); }
+  const o = ORGAN_RULES.find(([re]) => re.test(all)); return o ? ('Rahasia ' + (ORGAN_LABEL[o[1]] ?? 'tubuh').toLowerCase()).toUpperCase() : 'HIDUP SEHAT';
+}
+const WN: Record<string, number> = { satu: 1, se: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9, sepuluh: 10, seratus: 100, seribu: 1000 };
+const numW = (w: string): number | undefined => WN[w.toLowerCase()] ?? findNumbers(w)[0]?.value ?? findNumbers(w + ' ')[0]?.value;
+const firstMatch = <T>(rules: [RegExp, T][], s: string) => rules.find(([re]) => re.test(s))?.[1];
+const shortItem = (s: string, n: number) => { const w = s.replace(/^\s*(dan|serta|atau|lalu|kemudian|yaitu|seperti|pertama|kedua|ketiga|keempat|terakhir)\b,?\s*/i, '').trim().split(/\s+/).slice(0, n).join(' '); return w.charAt(0).toUpperCase() + w.slice(1); };
+
+export function enlivenHealth(plan: PlanL, r: R = Math.random): PlanL {
+  const S = plan.scenes; if (!S.length) return plan;
+  if (!plan.title) plan.title = titleFrom(plan);
+  const whole = nrm(S.map(s => s.text ?? '').join(' ') + ' ' + (plan.title ?? ''));
+  if (!(HLOOKS as readonly string[]).includes(plan.hLook ?? '')) { const x = r(); plan.hLook = /(penelitian|studi|data|persen|%|statistik)/.test(whole) && x < .5 ? 'clinic' : x < .45 ? 'toon' : x < .65 ? 'clinic' : x < .85 ? 'holo' : 'sketch'; }
+  const base = plan.hLook as HLook;
+  plan.music = plan.music || (NEG_RE.test(whole) && !POS_RE.test(whole) ? 'tense' : 'calm');
+  const topic = HABITS.find(h => h.re.test(nrm(plan.title ?? ''))) ?? HABITS.find(h => h.re.test(whole));
+  const FEM = /\b(rina|sari|dewi|siti|ani|ayu|putri|nisa|lina|maya|fitri|indah|wati|tari|rani|dina|mega|ratna|yuni|lestari|citra|intan|nia|tika|dian|wulan|lia|mira|sinta|santi|susi|ika|novi|desi|rika|vina|anisa|aisyah|zahra|salsa|nabila|bunga|nurul|rahma|yanti|eva|tina|lisa|mbak|bu)\b/;
+  const MAS = /\b(andi|budi|joko|agus|rudi|dedi|eko|hendra|bambang|tono|anton|rizky|fajar|dimas|bayu|arif|yoga|reza|adi|doni|pak|mas)\b/;
+  const names = (S.map(x => x.text ?? '').join(' ').match(/\b[A-Z][a-z]{2,}\b/g) ?? []).map(w => w.toLowerCase());
+  const first = names.find(w => FEM.test(w) || MAS.test(w));
+  const main = firstMatch(MAIN_RULES, whole) ?? (first ? (FEM.test(first) ? (r() < .5 ? 'hijab' : 'woman') : 'man') : (FEM.test(whole) && !MAS.test(whole) ? 'woman' : r() < .3 ? 'woman' : 'man'));
+  const topicSet = topic?.set ?? setFor(whole) ?? 'ruang-tamu';
+  let prevSet = topicSet, prevX: XraySpec | undefined, prevLay = '', lastWord = -9, lastInfo = -9, lastMicro = -9, lastStory = ''; const camCycle = ['push', 'pan', 'orbit', 'rise', 'push', 'still'];
+  S.forEach((sc, i) => {
+    const s = nrm(sc.text ?? ''); const raw = sc.text ?? ''; const h: HealthSpec = sc.health ?? {}; sc.health = h; sc.bg = 'plain'; sc.actors = []; const dur = sc.end - sc.start;
+    const hb = HABITS.find(x => x.re.test(s)); const habit = hb ?? (/(ini|itu|kebiasaan|tersebut)/.test(s) ? topic : undefined);
+    const orgHits = ORGAN_RULES.map(([re, o]) => { const m = s.match(re); return m ? [m.index!, o] as [number, string] : null; }).filter(Boolean).sort((a, b) => a![0] - b![0]).map(x => x![1]).filter((o, k, a) => a.indexOf(o) === k);
+    const organ = organOf(h.xray?.organ) ?? orgHits[0]; const state = firstMatch(STATE_RULES, s);
+    let micro = firstMatch(MICRO_RULES, s); if (micro === 'immune' && /(kalah|melemah|lemah|turun|menurun)/.test(s)) micro = 'virus'; if (micro === 'fire' && /(melemah|lemah|lambat|sulit|lelah|kurang tidur|redup)/.test(s)) micro = 'dim'; const nums = findNumbers(raw).filter(n => !(n.word && !n.unit && n.value <= 10)); const neg = NEG_RE.test(s), pos = POS_RE.test(s), stop = STOP_RE.test(s);
+    // ---------- tata letak
+    let lay = h.layout ?? (h.info ? 'info' : undefined);
+    if (!lay) {
+      const isQ = /\?\s*$/.test(raw.trim()); const many = raw.split(/,|;|\bdan\b/).length >= 3;
+      const isList = many && /(yaitu|antara lain|seperti|caranya|tips|cara|langkah|pertama|beberapa|berikut)/.test(s);
+      const isDoDont = stop && /(perbanyak|sebaiknya|lakukan|ganti|pilih|lebih baik)/.test(s);
+      const durs = raw.match(/\b(\d+|dua|tiga|lima|sepuluh|dua puluh)\s+(menit|jam|hari|minggu|bulan|tahun)\b/gi) ?? [];
+      if (i > 0 && durs.length >= 2) lay = 'info:timeline';
+      else if (i > 0 && isDoDont) lay = 'info:dodont';
+      else if (i > 0 && isList) lay = /(langkah|pertama|lalu|kemudian)/.test(s) ? 'info:steps' : 'info:check';
+      else if ((nums.length || OF_RE.test(raw)) && i - lastInfo > 1 && !(hb && !/(persen|%|juta|ribu|dari)/.test(s)) && !(organ && habit && !OF_RE.test(raw))) lay = /(kali lipat|kali lebih|x lebih)/.test(s) ? 'info:compare' : 'info:number';
+      else if (isQ && i > 0 && i < S.length - 1 && !organ) lay = 'info:question';
+      else if (micro && ['immune', 'vaccine', 'virus', 'cancer', 'goodbac', 'plaque'].includes(micro) && !organ && (i - lastMicro > 1 || micro !== lastStory)) lay = 'micro';
+      else if (micro && !habit && i - lastMicro > 1 && (/(di dalam|dalam tubuh|sel|tingkat sel|mikroskop)/.test(s) || ['immune', 'vaccine', 'virus', 'cancer', 'goodbac', 'fire', 'calcium'].includes(micro) || !organ)) lay = 'micro';
+      else if (organ && habit && /(dibanding|daripada|sementara|berbeda dengan|bukan perokok|tidak merokok)/.test(s)) lay = 'duo';
+      else if (organ && !habit && !prevX && /(organ|bentuk|bagian|terletak|berfungsi|fungsi)/.test(s)) lay = 'organ';
+      else lay = 'body';
+    }
+    if (lay.startsWith('info')) { const kind = lay.split(':')[1] ?? h.info?.kind ?? 'tip'; lay = 'info'; lastInfo = i;
+      if (!h.info) { const info: any = { kind };
+        if (kind === 'number' || kind === 'compare') { const n = nums[0] ?? findNumbers(raw)[0]; const unit = n?.unit === 'persen' ? '%' : n?.unit ?? ''; const of = OF_RE.exec(raw);
+          if (kind === 'compare') { Object.assign(info, { a: habit?.a ?? 'Normal', b: habit?.b ?? 'Berisiko', va: 1, vb: n?.value ?? 2, unit: 'x', title: shortItem(raw.replace(/[.!?]+$/, ''), 6) }); }
+          else if (of && numW(of[1]) && numW(of[2])) { Object.assign(info, { kind: 'of', of: [numW(of[1])!, numW(of[2])!], title: shortItem(raw.replace(/[.!?]+$/, '').replace(of[0], of[3]).trim() || raw, 7) }); }
+          else { Object.assign(info, { kind: unit === '%' || of ? 'percent' : 'number', value: of ? (findNumbers(of[1])[0]?.value ?? 1) / Math.max(1, findNumbers(of[2])[0]?.value ?? 10) * 100 : n?.value ?? 0, unit: of ? '%' : unit === 'x' || unit === 'kali' ? 'x' : unit, title: shortItem(raw.replace(/[.!?]+$/, '').replace(/^[^,]{0,30},\s*/, ''), 7) });
+            const ic = PROP_SYN.find(([re]) => re.test(s))?.[1]; if (ic) info.icon = ic; else if (organ) info.organ = organ; } }
+        else if (kind === 'timeline') { const parts = raw.replace(/[.!?]+$/, '').split(/,|;|\bdan\b/).map(p => p.trim()).filter(Boolean); void parts; const re = /\b(\d+|dua|tiga|lima|sepuluh|dua puluh)\s+(menit|jam|hari|minggu|bulan|tahun)\b/gi; const ms = [...raw.matchAll(re)]; info.items = ms.map((m, k) => { const seg = raw.slice(m.index! + m[0].length, k + 1 < ms.length ? ms[k + 1].index : undefined).replace(/[.!?]+$/, ''); const ps = seg.split(/,|;/).map(x => x.replace(/\b(setelah|dalam|selama|lalu|dan|kemudian)\s*$/i, '').replace(/^\s*(dan|lalu|kemudian)\b/i, '').trim()).filter(x => x.split(/\s+/).length >= 2 && !/^berhenti\b/i.test(x)); return `${m[1]} ${m[2]}: ${shortItem(ps[ps.length - 1] ?? ps[0] ?? seg, 5)}`; }).slice(0, 4); info.title = 'Yang terjadi pada tubuh'; }
+        else if (kind === 'dodont') { const tx = raw.replace(/[.!?]+$/, '').replace(/\bganti(?:lah|kan)?\s+(.+?)\s+dengan\s+/i, 'hindari $1, perbanyak '); const marks = [...tx.matchAll(/\b(berhenti|hindari|menghindari|jangan|kurangi|mengurangi|batasi|membatasi|tinggalkan|perbanyak|sebaiknya|lakukan|ganti dengan|ganti|pilih|lebih baik|rutin)\b/gi)]; const bad: string[] = [], good: string[] = [];
+          marks.forEach((m, k) => { const seg = tx.slice(m.index! + m[0].length, k + 1 < marks.length ? marks[k + 1].index : undefined); const its = seg.split(/,|\bdan\b|\batau\b|\bserta\b/).map(x => shortItem(x, 3)).filter(x => x.length > 2); const isBad = STOP_RE.test(nrm(m[0])); for (const it of its) (isBad ? bad : good).push((isBad ? '' : m[0].toLowerCase() === 'rutin' ? 'Rutin ' : '') + it); }); info.items = good.slice(0, 3); info.no = bad.slice(0, 3); if (!info.items.length) info.items = ['Pola hidup sehat']; if (!info.no.length) info.no = [habit?.b ?? 'Kebiasaan buruk']; }
+        else if (kind === 'check' || kind === 'steps') { info.items = raw.replace(/[.!?]+$/, '').replace(/^.*?(yaitu|antara lain|berikut|caranya|seperti|:)\s*/i, '').split(/,|;|\bdan\b|\blalu\b|\bkemudian\b/).map(x => shortItem(x, 5)).filter(x => x.length > 2).slice(0, 4); info.title = shortItem(raw.split(/,|:|yaitu|antara lain/)[0], 5); if (info.items.length < 2) { info.kind = 'tip'; info.items = [raw.replace(/[.!?]+$/, '')]; } }
+        else if (kind === 'question') { info.title = raw.trim(); }
+        h.info = info;
+        if (['check', 'steps', 'timeline', 'dodont'].includes(info.kind)) { const all: string[] = [...(info.items ?? []), ...(info.no ?? [])]; const spoken = Math.max(1, sc.end - sc.start - .8);
+          h.itemTimes = all.map((it, k) => { const w = it.replace(/^\d+\s+\w+:\s*/, '').split(/\s+/)[0] ?? ''; const fb = sc.start + .4 + spoken * .85 * k / Math.max(1, all.length - 1); const st = w.length > 2 && sc.text ? phraseOnset(info.kind === 'timeline' ? it.split(':')[0] : w, sc.text, sc.start, sc.end, fb) : fb; return Math.max(.3, st - sc.start - .1); }); } }
+      if (!h.cast?.length && DOC_RE.test(s)) h.cast = [{ who: r() < .5 ? 'doctor' : 'doctor-w', act: 'point' }];
+      h.trans = h.trans ?? (r() < .5 ? 'wipe' : 'pulse'); prevLay = 'info'; return; }
+    h.layout = lay as any;
+    if (lay === 'micro') { lastMicro = i; lastStory = micro ?? 'flow'; h.micro = h.micro ?? { story: micro ?? 'flow' }; if (i > 0 && !S[i - 1].health?.trans) S[i - 1].health!.trans = 'dive'; h.trans = h.trans ?? 'fade'; h.look = 'micro'; prevLay = 'micro'; return; }
+    if (lay === 'organ') { const st = state ?? (neg ? 'damage' : pos ? 'strong' : 'normal'); h.organ = h.organ ?? { id: organ ?? 'heart', state: st, sub: habit?.sub }; h.trans = h.trans ?? 'iris'; prevLay = 'organ'; return; }
+    // ---------- body / duo
+    const doc = DOC_RE.test(s) && !habit && !organ;
+    let set = h.set ?? (doc ? 'klinik' : setFor(s) ?? ((prevLay === 'body' || prevLay === 'duo') ? prevSet : habit?.set ?? prevSet)); if (set === 'kamar' && prevSet === 'kamar-malam') set = prevSet; h.set = SETS[set] ? set : prevSet;
+    let act = habit && !(stop && !habit.good) ? habit.act : firstMatch(ACT_RULES, s) ?? (prevX && organ ? S[i - 1].health?.cast?.[0]?.act : undefined) ?? (pos ? 'cheer' : neg ? 'pain' : 'idle');
+    if (stop && habit && !habit.good) act = /(berhenti|stop|tinggalkan)/.test(s) ? 'thumbs' : 'idle';
+    if (organ && act === 'pain' && state === 'strain') act = 'tired';
+    if (!h.cast?.length) {
+      if (lay === 'duo' && !h.duo && habit) h.duo = { a: habit.a, b: habit.b };
+      const cast: HCastH[] = lay === 'duo' ? [{ who: main, act: habit?.good ? habit.act : 'idle', mood: 'happy' }, { who: main, act: habit?.good ? 'sit' : habit?.act ?? act }] : [{ who: main, act, mood: pos && !neg ? 'happy' : undefined, hold: act === 'drink' ? habit?.hold : undefined, mask: /masker/.test(s) && act !== 'smoke' ? true : undefined }];
+      if (doc && lay === 'body') { cast.unshift({ who: r() < .5 ? 'doctor' : 'doctor-w', act: 'talk' }); }
+      if (/(keluarga|anak dan|bersama anak|orang terdekat|perokok pasif|asap rokok orang)/.test(s) && lay === 'body' && cast.length === 1) cast.push({ who: /perokok pasif|asap rokok orang/.test(s) ? 'boy' : 'woman', act: /perokok pasif|asap/.test(s) ? 'cough' : 'idle' });
+      h.cast = cast;
+    }
+    // benda dari kalimat
+    if (!h.props?.length) { const ps: HPropH[] = []; const held = new Set(['rokok', 'vape', 'hp', 'sikat-gigi', 'termometer']);
+      for (const [re, id] of PROP_SYN) { if (ps.length >= 3) break; if (!re.test(s) || ps.some(p => p.id === id) || held.has(id) || !PROPS[id]) continue; const tg = PROPS[id].tag; if (tg === 'sky' && !/matahari|bulan|awan/.test(id)) continue; const m = s.match(re); const before = m ? s.slice(0, m.index) : ''; ps.push({ id, act: STOP_RE.test(before.slice(-40)) ? 'cross' : /(perbanyak|konsumsi|pilih|ganti dengan)/.test(before.slice(-40)) ? 'check' : undefined }); }
+      if (!ps.length && habit && lay === 'body') for (const id of habit.props.slice(0, 2)) ps.push({ id, act: stop && !habit.good ? 'cross' : undefined });
+      h.props = ps; }
+    // ---------- tembus pandang (organ disebut di kalimat) — atau lanjutan kalimat sebelumnya
+    if (!h.xray && organ) { const st = state ?? (habit?.good || pos && !neg ? 'strong' : neg ? 'damage' : 'strain');
+      const ow = (sc.text ?? '').match(new RegExp(ORGAN_RULES.find(([, o]) => o === organ)![0].source, 'i'))?.[0]?.trim();
+      const same = prevX && prevX.organ === organ && prevLay === 'body'; const cont = prevX && prevLay === 'body' && S[i - 1].health?.set === h.set;
+      h.xray = { organ, organs: orgHits.filter(o => o !== organ).slice(0, 2), state: st, sub: habit ? habit.sub || undefined : (st === 'heal' || st === 'strong' ? 'oxygen' : st === 'infect' ? 'virus' : st === 'sugar' ? 'sugar' : undefined), word: ow, hold: cont ? true : undefined, who: h.cast!.findIndex(c => !c.who.startsWith('doctor')) };
+      if (h.xray.who! < 0) h.xray.who = 0;
+      if (same && st === prevX!.state) h.xray.state = st === 'strain' ? 'damage' : st;
+      if (micro && dur >= 5.5 && i - lastMicro > 1 && lay === 'body') { h.xray.dive = { story: micro }; lastMicro = i; lastStory = micro; }
+      if (cont) { const p = S[i - 1].health!; if (!p.trans || p.trans === 'fade') p.trans = 'cut'; h.cast = p.cast?.map(c => ({ ...c })); h.props = p.props; }
+    }
+    else if (!h.xray && prevX && prevLay === 'body' && /(akibatnya|lama-kelamaan|lama kelamaan|perlahan|seiring waktu|jika terus|bila terus|kalau dibiarkan|dibiarkan|lalu|kemudian)/.test(s)) { h.xray = { ...prevX, hold: true, state: state ?? (prevX.state === 'strain' ? 'damage' : prevX.state), dive: undefined, at: undefined, word: undefined }; const p = S[i - 1].health!; if (!p.trans || p.trans === 'fade') p.trans = 'cut'; h.cast = p.cast?.map(c => ({ ...c })); h.set = p.set; }
+    // ---------- kamera, efek, kata, transisi
+    if (!h.cam) h.cam = h.xray ? 'push' : (act === 'stress' || act === 'dizzy' || act === 'faint') ? 'handheld' : (act === 'walk' || act === 'run') ? 'follow' : camCycle[i % camCycle.length];
+    const fx = new Set(h.fx ?? []);
+    if (/(virus|kuman|bakteri|menular|tertular)/.test(s) && !h.xray) fx.add('germs'); if (/(polusi|asap kendaraan|kabut asap)/.test(s)) fx.add('smog');
+    if (pos && !neg && !h.xray) fx.add('sparkle'); if (/(begadang|larut malam|jam \d+ malam|tengah malam|bertahun|seiring waktu)/.test(s)) fx.add('clock');
+    if (/(berbahaya|bahaya|mematikan|fatal)/.test(s) && !h.xray) fx.add('warning'); if (/(berhasil|selamat|luar biasa)/.test(s)) fx.add('confetti'); if (/(sinar matahari|berjemur|vitamin d)/.test(s)) fx.add('sun');
+    if (/(cinta|sayang|keluarga)/.test(s) && pos) fx.add('hearts');
+    h.fx = [...fx].slice(0, 3);
+    if (!h.word && i - lastWord > 2 && !h.xray) { const w = s.match(/(berbahaya|mematikan|kanker|stroke|serangan jantung|diabetes|hipertensi|obesitas|berhenti|sehat)/)?.[1]; if (w) { h.word = w === 'berbahaya' || w === 'mematikan' ? 'BAHAYA!' : w === 'berhenti' ? 'STOP!' : w.toUpperCase(); lastWord = i; } }
+    if (!h.trans) h.trans = i % 4 === 3 ? 'iris' : h.xray ? 'scan' : r() < .5 ? 'fade' : 'zoom';
+    if (h.look === undefined && lay === 'body' && base === 'micro') h.look = 'toon';
+    if (i > 0 && prevLay === 'body' && S[i - 1].health?.set === h.set && S[i - 1].health?.layout === 'body' && ['fade', 'zoom', 'scan'].includes(S[i - 1].health?.trans ?? '')) S[i - 1].health!.trans = 'cut';
+    prevSet = h.set!; prevX = h.xray && h.layout !== 'duo' ? { ...h.xray, dive: undefined } : undefined; prevLay = lay;
+  });
+  // kesinambungan tokoh: semua tokoh utama memakai jenis yang sama
+  if (!plan.outro) plan.outro = POS_RE.test(whole) || topic?.good ? 'Mulai hidup sehat hari ini' : topic ? `Sayangi tubuhmu, ${topic.a.toLowerCase()}` : 'Sehat itu pilihan';
+  return plan;
+}
+export { layoutOf };

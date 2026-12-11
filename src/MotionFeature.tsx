@@ -96,6 +96,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [part, setPart] = useState('');
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
   const [mapTh, setMapTh] = useState<'auto' | 'vintage' | 'tactical' | 'modern'>('auto');
+  const [hLook, setHLook] = useState<'auto' | 'toon' | 'clinic' | 'holo' | 'sketch'>('auto');
   // Editorial: caption kalimat, nama kanal (diingat), warna aksen & tekstur latar
   const [edCap, setEdCap] = useState(true);
   const [brand, setBrand] = useState(lsGet('motion.brand'));
@@ -129,7 +130,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(plan.style === 'health' && hLook !== 'auto' ? { hLook } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
@@ -189,7 +190,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
       if (!hostGen && !apiKey.trim()) throw new Error('Masukkan API key Gemini.');
       setStage('aligning');
       const vo = await decodeVo();
-      const voOffset = useStyle === 'horror' ? 2.4 : 1, duration = Math.ceil(vo.duration + voOffset - 1 + (useStyle === 'dataviz' ? 4 : useStyle === 'horror' ? 5.5 : 2.5));
+      const voOffset = useStyle === 'horror' ? 2.4 : useStyle === 'health' ? 2.2 : 1, duration = Math.ceil(vo.duration + voOffset - 1 + (useStyle === 'dataviz' ? 4 : useStyle === 'horror' ? 5.5 : useStyle === 'health' ? 4.5 : 2.5));
       if (duration > MAX_SEC) throw new Error(`Durasi video ${fmtDur(duration)} melebihi batas 3 menit. Perpendek naskah/voiceover.`);
       const sents = alignScript(splitSentences(script), vo, voOffset);
       if (!sents.length) throw new Error('Tidak menemukan suara di file voiceover.');
@@ -375,6 +376,17 @@ export default function MotionFeature(props: MotionFeatureProps) {
                 <option value="vintage">Kertas peta kuno (sejarah)</option>
                 <option value="tactical">Layar taktis gelap (perang modern, berita)</option>
                 <option value="modern">Peta modern terang (perjalanan, geografi)</option>
+              </select>
+            </label>
+          )}
+          {style === 'health' && (
+            <label style={st.label}>Tampilan kesehatan
+              <select style={st.input} value={hLook} onChange={e => setHLook(e.target.value as any)}>
+                <option value="auto">Otomatis{plan?.hLook ? ` (${({ toon: 'Organ Lucu', clinic: 'Klinik Infografis', holo: 'Anatomi Hologram', sketch: 'Sketsa Medis', micro: 'Dunia Mikro' } as any)[plan.hLook] ?? ''})` : ''}</option>
+                <option value="toon">Organ Lucu (kartun, organ berwajah)</option>
+                <option value="clinic">Klinik Infografis (bersih, profesional)</option>
+                <option value="holo">Anatomi Hologram (biru menyala, futuristik)</option>
+                <option value="sketch">Sketsa Medis (gambar tangan di kertas)</option>
               </select>
             </label>
           )}
