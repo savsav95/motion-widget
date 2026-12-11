@@ -127,7 +127,7 @@ seal-check: terbukti terverifikasi
 question: tanya pertanyaan bingung kenapa mengapa
 lightbulb: ide gagasan inspirasi kreatif solusi tips
 brain: otak pikiran berpikir mental psikologi ingatan
-heart: cinta sayang hati kasih suka
+heart: cinta sayang hati kasih suka menikah nikah pernikahan pengantin romantis
 heart-break: patah putus sedih kecewa
 heartbeat: jantung detak
 first-aid-kit: obat-obatan p3k pertolongan
@@ -227,7 +227,7 @@ user: orang seseorang individu pribadi
 users: orang-orang masyarakat warga publik tim komunitas
 users-three: kelompok grup
 users-four: penduduk populasi rakyat
-baby: bayi anak balita
+baby: bayi anak balita gendong menggendong timang menimang si kecil
 person: manusia
 gender-female: perempuan wanita ibu
 gender-male: laki-laki pria ayah
@@ -242,7 +242,7 @@ phone: telepon menelepon
 share-network: berbagi bagikan viral sosial
 thumbs-up: setuju bagus like
 thumbs-down: tidak setuju buruk
-smiley: senang bahagia gembira
+smiley: senang bahagia gembira senyum tersenyum tertawa
 smiley-sad: sedih murung
 smiley-angry: marah kesal
 smiley-nervous: cemas gugup takut khawatir stres

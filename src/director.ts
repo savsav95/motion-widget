@@ -109,7 +109,7 @@ const FIT_USE: Record<StyleId, string> = {
   watercolor: 'cerita alam, perjalanan hidup, refleksi, puisi, motivasi tenang, perubahan bertahap, lingkungan',
   'neon': "malam, kota, hiburan, kuliner malam, cerita pendek, musik, nostalgia, gaya hidup, iklan toko",
   'blueprint': "penjelasan cara kerja, rencana, bisnis, produk, teknik, proses langkah demi langkah, startup, penemuan",
-  'dataviz': "data, statistik, angka, survei, ekonomi, keuangan, perbandingan, tren, laporan, riset",
+  'dataviz': "data, statistik, angka, survei, ekonomi, keuangan, perbandingan, tren, laporan, riset, penjelasan sebab-akibat, tips/daftar langkah, mitos vs fakta",
   'silent-film': "cerita lucu, kisah klasik, nostalgia, sejarah, dongeng, kisah moral, komedi, zaman dulu",
   'ukiyoe': "perjalanan hidup, kisah inspiratif, sejarah Jepang, filosofi, alam, puisi, refleksi diri",
   'shadow-puppet': "dongeng, legenda, cerita rakyat, kisah moral, mitologi, sejarah, filosofi, cerita pahlawan",

@@ -39,10 +39,10 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     tips: ['Kalimat tegas dan padat. Angka dan kutipan tampil sebagai tipografi besar.'],
   },
   dataviz: {
-    fit: ['Statistik & data', 'Ekonomi', 'Perbandingan negara', 'Tren dari tahun ke tahun'],
-    topics: ['Penduduk Indonesia dari 1960 sampai Sekarang', 'Negara dengan Utang Terbesar di Dunia', 'Harga Emas 10 Tahun Terakhir', 'Berapa Persen Gaji Habis untuk Makan?'],
-    avoid: 'Cerita tanpa angka.',
-    tips: ['Tulis angka yang benar di naskah — grafik HANYA memakai angka dari naskah.'],
+    fit: ['Statistik & data', 'Ekonomi & keuangan pribadi', 'Perbandingan negara', 'Tren dari tahun ke tahun', 'Penjelasan sebab-akibat', 'Tips & daftar langkah'],
+    topics: ['Penduduk Indonesia dari 1960 sampai Sekarang', 'Negara dengan Utang Terbesar di Dunia', 'Harga Emas 10 Tahun Terakhir', 'Berapa Persen Gaji Habis untuk Makan?', 'Kenapa Anak Muda Susah Beli Rumah?'],
+    avoid: 'Cerita fiksi panjang dengan banyak tokoh dan dialog.',
+    tips: ['Grafik HANYA memakai angka yang ada di naskah. Angka boleh ditulis dengan huruf ("tujuh puluh persen").', '"70 persen" → donat/kotak 10×10; "7 dari 10 orang" → deretan orang; "naik dari 300 juta menjadi 500 juta" → garis naik; "tiga kali lipat" → kotak membesar; 3+ angka → grafik batang/garis.', 'Kalimat tanpa angka tetap digambar: "karena/sehingga" → alur sebab→akibat, daftar dengan koma → daftar centang, "dibanding/sedangkan" atau "mitos… padahal…" → dua kolom, pertanyaan → tanda tanya besar, kalimat biasa → ikon sketsa/peta pikiran.', 'Sebut sumbernya ("Menurut BPS…") → label sumber muncul di bawah grafik.'],
   },
   map: {
     fit: ['Sejarah & perang', 'Geopolitik', 'Perjalanan & penjelajahan', 'Asal-usul suatu bangsa'],

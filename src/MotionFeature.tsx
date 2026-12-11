@@ -125,7 +125,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { if (!props.apiKey && !hostGen) lsSet(KEY_STORE, apiKey); }, [apiKey, props.apiKey, hostGen]);
   useEffect(() => { lsSet(MODEL_STORE, model); }, [model]);
   useEffect(() => { lsSet('motion.brand', brand); }, [brand]);
-  useEffect(() => { if (style === 'editorial' || plan?.style === 'editorial') loadEdIcons().then(() => setIconsReady(x => x + 1)); }, [style, plan?.style]);
+  useEffect(() => { if (style === 'editorial' || plan?.style === 'editorial' || style === 'dataviz' || plan?.style === 'dataviz') loadEdIcons().then(() => setIconsReady(x => x + 1)); }, [style, plan?.style]);
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan

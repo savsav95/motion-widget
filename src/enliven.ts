@@ -22,6 +22,7 @@ import { WB_SET_HAS, type WbSetName } from './wbart';
 import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
 import { flatPlace, flatAct, outdoorFor, HOME_RE, dropInFrame } from './flatfit';
 import { enlivenEditorial } from './edfit';
+import { enlivenDataviz } from './dvfit';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -847,33 +848,6 @@ function enlivenLemo(plan: Plan, r: R, style: string) {
 // ---------- Data Storytelling: angka hanya dari naskah ----------
 const NUM_RE = new RegExp('(\\d{1,3}(?:\\.\\d{3})+|\\d+)(?:,(\\d+))?\\s*(%|persen|ribu|rb|juta|jt|miliar|triliun)?', 'gi');
 const MULT: Record<string, number> = { ribu: 1e3, rb: 1e3, juta: 1e6, jt: 1e6, miliar: 1e9, triliun: 1e12 };
-function numsIn(s: string) {
-  const out: { v: number; unit: string; year: boolean }[] = []; let m: RegExpExecArray | null; NUM_RE.lastIndex = 0;
-  while ((m = NUM_RE.exec(s))) { const v = Number(m[1].replace(/\./g, '') + (m[2] ? '.' + m[2] : '')); const u = (m[3] || '').toLowerCase();
-    out.push({ v, unit: u === 'persen' ? '%' : u === 'rb' ? 'ribu' : u === 'jt' ? 'juta' : u, year: !m[2] && !u && v >= 1900 && v <= 2100 && Number.isInteger(v) }); }
-  return out;
-}
-function enlivenDataviz(plan: Plan) {
-  const all = plan.scenes.map(sc => textOf(plan, sc)).join(' ') + ' ' + (plan.subtitles ?? []).map(c => c.text).join(' ');
-  const pool = numsIn(all), ok = (v: number) => pool.some(p => [1, 1e3, 1e6, 1e9, 1e12].some(k => Math.abs(p.v * k - v) < 1e-6 * Math.max(1, Math.abs(v)) || Math.abs(p.v - v * k) < 1e-6 * Math.max(1, Math.abs(p.v))));
-  plan.scenes.forEach(sc => {
-    const o: any = (sc as any).dataviz ?? ((sc as any).dataviz = {}); const tx = textOf(plan, sc);
-    let vals: number[] = Array.isArray(o.values) ? o.values : [], labs: string[] = Array.isArray(o.labels) ? o.labels : [];
-    const keep = vals.map(v => ok(+v)); vals = vals.filter((_, i) => keep[i]); if (labs.length === keep.length) labs = labs.filter((_, i) => keep[i]);
-    if (!vals.length) {
-      const ns = numsIn(tx), years = ns.filter(n => n.year), data = ns.filter(n => !n.year);
-      if (data.length) {
-        vals = data.map(n => n.v).slice(0, 12); if (!o.unit) o.unit = data[0].unit;
-        if (years.length === data.length && years.length >= 2) { labs = years.map(y => String(y.v)); o.chart = 'line'; } else labs = years.length === 1 && data.length === 1 ? [String(years[0].v)] : [];
-      }
-    }
-    o.values = vals; o.labels = labs;
-    if (!vals.length) { o.chart = 'note'; if (!o.note) o.note = tx.replace(/[.,!?;:"]/g, '').split(/\s+/).filter(w => w.length > 3).slice(0, 4).join(' '); }
-  });
-  if (!plan.title) plan.title = (textOf(plan, plan.scenes[0] ?? ({} as any)) || '').split(/\s+/).slice(0, 4).join(' ').replace(/[.,!?;:]+$/, '');
-  return plan;
-}
-
 function enlivenSilent(plan: Plan, r: R) {
   const S = plan.scenes;
   S.forEach(sc => { const o: any = (sc as any).silent; if (o?.shot === 'iris') o.shot = ''; });

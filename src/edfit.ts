@@ -47,9 +47,9 @@ export function findNumbers(tx: string): FoundNum[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
-const OF_RE = /(\S+)\s+dari\s+(\S+)\s+(orang|warga|penduduk|anak|pekerja|karyawan|siswa|mahasiswa|perempuan|wanita|pria|keluarga|pengguna|responden|rumah|anak muda|remaja)/i;
+export const OF_RE = /(\S+)\s+dari\s+(\S+)\s+(orang|warga|penduduk|anak|pekerja|karyawan|siswa|mahasiswa|perempuan|wanita|pria|keluarga|pengguna|responden|rumah|anak muda|remaja)/i;
 /** tebak tata letak dari isi kalimat */
-function edLayoutFor(tx: string, i: number, n: number, nums: FoundNum[]): string | null {
+export function edLayoutFor(tx: string, i: number, n: number, nums: FoundNum[]): string | null {
   const years = tx.match(/\b(1[5-9]\d\d|20\d\d)\b/g) ?? [];
   if (new Set(years).size >= 2) return 'timeline';
   if (/\b(mitos|katanya|banyak yang (mengira|percaya|bilang)|anggapan)\b/i.test(tx) && /\b(padahal|faktanya|fakta|ternyata|sebenarnya|nyatanya)\b/i.test(tx)) return 'myth';
@@ -63,7 +63,7 @@ function edLayoutFor(tx: string, i: number, n: number, nums: FoundNum[]): string
   if (i === n - 1) return 'quote';
   return null;
 }
-function edItems(lay: string, tx: string): string[] | null {
+export function edItems(lay: string, tx: string): string[] | null {
   const clean = tx.replace(/[.!?]+$/, '');
   if (lay === 'timeline') { const out: string[] = []; const re = /\b(1[5-9]\d\d|20\d\d)\b([^,;.]*)/g; let m; while ((m = re.exec(clean)) && out.length < 4) { const rest = m[2].replace(/^\s*(,|—|-|:)?\s*/, ''); out.push((m[1] + ' ' + shortItem(rest.replace(/^(saat|ketika|lalu|kemudian)\s+/i, ''), 3)).trim()); } return out.length >= 2 ? out : null; }
   if (lay === 'myth') { const m = clean.split(/\b(?:padahal|faktanya|ternyata|sebenarnya|nyatanya)\b,?/i); if (m.length >= 2) return [shortItem(m[0].replace(/\b(mitos|katanya|banyak yang (mengira|percaya|bilang)|anggapan)\b:?/i, ''), 7), shortItem(m[1], 7)]; return null; }
@@ -75,7 +75,7 @@ function edItems(lay: string, tx: string): string[] | null {
   return [];
 }
 /** sumber data yang disebut naskah: "menurut BPS", "data Bank Dunia", "survei Katadata 2024" */
-function sourceOf(tx: string): string | undefined {
+export function sourceOf(tx: string): string | undefined {
   const m = tx.match(/\b(?:[Mm]enurut|[Kk]ata|[Dd]ata|[Ss]urvei|[Ll]aporan|[Rr]iset|[Ss]tudi|[Pp]enelitian|[Ss]umber:?)\s+(?:dari\s+)?((?:[A-Z][\w&.-]*|\d{4})(?:\s+(?:[A-Z][\w&.-]*|\d{4})){0,3})/);
   return m ? m[1].replace(/[.,]+$/, '') : undefined;
 }

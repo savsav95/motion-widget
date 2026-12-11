@@ -238,15 +238,17 @@ export const STYLES: Record<StyleId, StyleDef> = {
     sample: { orientation: 'horizontal', duration: 5, style: 'blueprint', title: 'RENCANA HEMAT', scenes: [{ start: 0, end: 5, text: 'Setiap rencana besar dimulai dari satu gambar sederhana.', bg: 'plain', actors: [], blueprint: { shot: 'machine' } }] } as any, sampleT: 4,
   },
   dataviz: {
-    id: 'dataviz', name: 'Data Storytelling', tagline: 'Grafik digambar pensil di kertas krem, angka dari naskah', ready: true, subtitles: false,
-    desc: 'Kertas krem bertitik, pensil merah–biru menggambar grafik sendiri: garis, batang, pita warna, angka besar, perbandingan, dengan catatan tulisan tangan merah. Angka HANYA diambil dari naskah. Kalimat tampil sebagai keterangan gambar kata demi kata. Diadaptasi dari Lemo-Opuscar (MIT).',
+    id: 'dataviz', name: 'Data Storytelling', tagline: 'Grafik & diagram pensil di kertas krem, angka dari naskah', ready: true, subtitles: false,
+    desc: 'Kertas krem bertitik, pensil merah–biru menggambar sendiri: garis, batang, donat persen, kotak 10×10, deretan orang, naik-turun, kali lipat, juga diagram tanpa angka (sebab→akibat, daftar centang, dua kolom, garis waktu, peta pikiran, ikon sketsa), dengan catatan tulisan tangan merah. Angka HANYA diambil dari naskah. Kalimat tampil sebagai keterangan gambar kata demi kata. Diadaptasi dari Lemo-Opuscar (MIT).',
     subtitle: { font: '400 {s}px Newsreader, Georgia, serif', size: 46, color: '#2B2723', stroke: '#F6F3EC', strokeW: 10, y: .9 },
-    promptRules: `- Video ini CERITA DATA: tiap kalimat digambar sebagai grafik pensil di kertas krem. Tidak memakai tokoh/latar kartun (actors kosong, bg "plain"). Kalimat otomatis tampil sebagai keterangan di bawah.
+    promptRules: `- Video ini CERITA DATA: tiap kalimat digambar pensil di kertas krem (grafik, ikon sketsa, diagram). Tidak memakai tokoh/latar kartun (actors kosong, bg "plain"). Kalimat otomatis tampil sebagai keterangan di bawah.
 - Tingkat atas JSON: "title" = judul cerita 2–5 kata (huruf biasa), "dvSub" = anak judul 3–7 kata (boleh kosong), "outro" = kesimpulan 2–7 kata.
-- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "dataviz": {"chart":"line|bar|stripes|number|compare|note","values":[angka],"labels":["..."],"unit":"%|Rp|juta|orang|°C|...","title":"judul grafik 2–6 kata","note":"catatan tangan 2–5 kata","highlight":indeks}
-- ANGKA WAJIB JUJUR: "values" hanya boleh berisi angka yang benar-benar disebut di naskah (kalimat itu atau kalimat dekatnya). DILARANG mengarang angka. Kalimat tanpa angka → chart "note" (values kosong) dengan "note" = inti kalimat 2–5 kata.
-- Pilih chart: 1 angka → number; 2 angka → compare (labels = nama kedua hal); deret waktu 3+ angka → line (labels = tahun/bulan); beberapa kategori → bar; deret panjang perubahan → stripes.
-- "note" = komentar singkat bergaya coretan tangan (mis. "naik terus!", "hampir dua kali lipat"); "highlight" = indeks angka yang paling penting.`,
+- Buat 1 adegan per kalimat (start/end = kalimatnya). Tiap adegan WAJIB punya objek "dataviz": {"chart":"...","values":[angka],"labels":["..."],"unit":"%|Rp|orang|porsi|°C|...","title":"judul gambar 2–5 kata, BUKAN salinan kalimat","note":"catatan tangan 2–5 kata","items":["butir 1","butir 2"],"source":"BPS","highlight":indeks}
+- ANGKA WAJIB JUJUR: "values" hanya angka yang benar-benar disebut di naskah. DILARANG mengarang angka atau deret. Nilai besar ditulis penuh (300 juta → 300000000, unit "Rp" atau kosong).
+- Chart dengan angka: number (1 angka), pie (1 persen, atau 2 persen berjumlah 100), waffle (1 persen, variasi pie), people ("7 dari 10 orang" → values [7,10], labels ["orang"]), slope (2 angka naik/turun dari A ke B; labels ["2019","2024"] atau ["dulu","sekarang"]), times (kali lipat, values [3]), compare (2 angka hal berbeda), line (3+ angka deret waktu, labels = tahun), bar / hbar (3+ kategori; hbar bila label berupa nama), stripes (deret panjang).
+- Chart TANPA angka (values kosong) — pilih sesuai isi kalimat, jangan sama berturut-turut: flow (sebab→akibat, items [sebab, akibat] atau 3 tahap), list (daftar/langkah, items 2–4 butir pendek), versus (dua hal dibanding, items [A, B]; mitos–fakta: items ["MITOS: ...","FAKTA: ..."]), question (kalimat tanya), quote (kutipan/kalimat penutup), timeline (items "TAHUN kejadian", 2–4), cluster (peta pikiran, items = 3–5 kata kunci, kata pertama = pusat), icon (satu ikon sketsa besar; items [kata benda utama]), note (frasa tulisan tangan).
+- "icon" (opsional) = nama ikon Phosphor bahasa Inggris (mis. "piggy-bank","house","bus","heart","baby","coffee"); kosongkan bila ragu, ikon dipilih otomatis dari kalimat.
+- "source" = lembaga sumber data bila disebut naskah ("Menurut BPS" → "BPS"); jangan mengarang sumber.`,
     sample: { orientation: 'vertical', duration: 5, style: 'dataviz', scenes: [{ start: 0, end: 5, text: 'Tabungan naik dari 2 juta menjadi 9 juta dalam empat tahun.', bg: 'plain', actors: [], dataviz: { chart: 'line', values: [2, 4, 6, 9], labels: ['2021', '2022', '2023', '2024'], unit: 'juta', title: 'Tabungan per tahun', note: 'naik terus!', highlight: 3 } }] } as any, sampleT: 4.6,
   },
   'silent-film': {
@@ -668,7 +670,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
 export const HIDDEN_STYLES = new Set<string>(['neon', 'blueprint', 'ukiyoe', 'stained-glass', 'risograph', 'woodcut', 'rubber-hose', 'crayon-book', 'papercut-red', 'art-deco', 'cel-anime-80s', 'urban-sketch', 'scifi-toon', 'impasto', 'silhouette-rhythm', 'one-line', 'spy-titles', 'pictogram-motion', 'silkscreen-poster', 'scratch-film', 'stick-explainer', 'engraving']);
 export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
 /** gaya yang sudah dirapikan & boleh dipakai; gaya lain di menu dikunci (ikon roda gigi "sedang diperbaiki") */
-export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial']);
+export const OPEN_STYLES = new Set<string>(['flat', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz']);
 export const isLocked = (id: string) => !OPEN_STYLES.has(id);
 export const OPEN_STYLE_IDS = VISIBLE_STYLE_IDS.filter(id => OPEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {
