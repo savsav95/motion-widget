@@ -1,0 +1,151 @@
+/**
+ * Cerita Kesehatan versi 3D: adegan bertokoh (body/duo) digambar dengan mesin 3D bersama.
+ * Tokoh tembus pandang memperlihatkan kerangka & organ 3D; kamera memutari tokoh dan organ utama
+ * muncul sebagai hologram besar yang berputar di samping tubuh.
+ */
+import { THREE, G, part, span, basic, blit, has3D, project, viewW, canvasTex, lerp, ease, clamp01, disposeTree } from '../three3d/core';
+import { Person, PLook, HairKind, PPose } from '../three3d/person';
+import { makeOrgan, setOrganLook, Organ3D } from '../three3d/organs';
+import { buildRoom, BACK } from '../three3d/rooms';
+import { WHO_DEF, SKINS, HAIRC, poseOf, ANAT, organColor, OState, bpmOf, beatAt } from './body';
+import { PL, LK } from './kit';
+import { drawProp, drawHeld, PROPS } from './props';
+
+export interface H3Cast { who: string; act: string; x: number; to?: number; face?: number; size?: number; target?: number; mood?: string; hold?: string }
+export interface H3X { organ: string; organs: string[]; state?: OState; sub?: string; xr: number; sk: number; who: number; zoom: boolean; xa: number }
+export interface H3In { key: string; set: string; cast: H3Cast[]; t: number; lt: number; dur: number; u: number; W: number; H: number; cam: string; props: string[]; xray?: H3X; inter: Record<string, [string, number]>; seat: Set<string>; lie: Set<string>; seed: number }
+export interface H3Fig { head: [number, number]; mouth: [number, number]; hand: [number, number]; top: number; x: number; y: number; h: number; organ?: [number, number, number]; organs: Record<string, [number, number, number]> }
+
+const INSIDE = ['brain', 'lungs', 'heart', 'liver', 'stomach', 'intestine', 'kidney', 'pancreas'];
+const SUB_COL: Record<string, string> = { smoke: '#6b6b74', vapor: '#d8e4f0', tar: '#3a2c22', sugar: '#ffffff', fat: '#ffd35a', salt: '#f4f4f4', alcohol: '#b06ad8', water: '#7ad0ff', oxygen: '#7ad0ff', nutrient: '#7bd65a', vitamin: '#ffb020', medicine: '#5cc8ff', virus: '#7ab840', bacteria: '#9ad04a', caffeine: '#7a4a2a', toxin: '#8cff5a', blood: '#ff4d6a', calcium: '#ffffff', protein: '#ff9d7a', fiber: '#7bd65a', insulin: '#5cc8ff', microplastic: '#ff8fe0' };
+
+interface Built { scene: THREE.Scene; cam: THREE.PerspectiveCamera; people: Person[]; organs: Map<string, Organ3D>[]; holo?: { g: THREE.Group; o: Organ3D; ring: THREE.Mesh }; parts: THREE.Mesh[]; beds: (THREE.Group | null)[]; held: (THREE.Sprite | null)[]; props: THREE.Sprite[]; dist: number; vw: number; ty: number }
+const CACHE = new Map<string, Built>(); const ORDER: string[] = [];
+
+function lookOf(who: string, seed: number): PLook {
+  const d = (WHO_DEF as any)[who] ?? WHO_DEF.man; const skin = SKINS[(d.skin + seed) % 4] ?? SKINS[1]; const hc = d.hairCol ?? HAIRC[seed % 4];
+  const hair: HairKind = d.hair === 'hijab' ? 'hijab' : (['short', 'long', 'bun', 'pony', 'quiff', 'gray', 'baby'].includes(d.hair) ? d.hair : 'short');
+  return { skin, hair, hairCol: hc, top: d.top, bottom: d.bottom, shoe: d.shoe, coat: d.coat, tie: d.tie, wide: d.wide, belly: d.belly, hunch: d.hunch, sleeve: d.sleeve, helmet: d.helmet, head: d.head * (who === 'boy' || who === 'girl' ? 1.05 : 1), hs: 1, steth: d.coat === 'doctor' };
+}
+const sizeOf = (c: H3Cast) => (c.size ?? 1) * ((WHO_DEF as any)[c.who]?.hs ?? 1) * (c.who === 'boy' || c.who === 'girl' ? 1.05 : c.who === 'baby' ? .9 : 1);
+
+function spriteTex(key: string, draw: (g: CanvasRenderingContext2D) => void) { return canvasTex(key, 256, 256, draw); }
+function propSprite(id: string): THREE.Sprite { const t = spriteTex('hp-' + id + LK, g => drawProp(g as any, id, 128, 236, 100, { t: 0, k: 1, seed: 0 } as any)); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); s.center.set(.5, .08); return s; }
+function heldSprite(id: string): THREE.Sprite { const t = spriteTex('hh-' + id + LK, g => drawHeld(g as any, id, 128, 128, 90, 0, 0)); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); s.renderOrder = 5; return s; }
+
+function build(inp: H3In): Built {
+  const { W, H } = inp; const vert = H > W; const scene = new THREE.Scene();
+  const room = buildRoom(inp.set, { wall: PL.wall, wall2: PL.wall2, floor: PL.floor, accent: PL.accent, sky: LK === 'holo' ? '#06223f' : undefined }); scene.add(room.g);
+  scene.background = new THREE.Color(room.outdoor ? '#bfe6ff' : room.bg); if (LK === 'holo') scene.background = new THREE.Color('#06223f');
+  if (room.outdoor) scene.fog = new THREE.Fog(new THREE.Color('#d6efff'), 5, 12);
+  // cahaya
+  scene.add(new THREE.HemisphereLight(0xffffff, room.night ? 0x3a3a66 : 0xc8b8a8, room.night ? .55 : .95));
+  const sun = new THREE.DirectionalLight(room.night ? 0xb8c8ff : 0xfff4e0, room.night ? .7 : 1.25); sun.position.set(1.6, 3.2, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -2.5; sc.right = 2.5; sc.top = 2.5; sc.bottom = -1; sc.near = .5; sc.far = 9; sun.shadow.radius = 4; sun.shadow.bias = -.0015; scene.add(sun);
+  // kamera dasar
+  const cam = new THREE.PerspectiveCamera(vert ? 34 : 26, W / H, .05, 40); const viewHt = vert ? 1.72 : 1.5; const dist = viewHt / (2 * Math.tan(cam.fov * Math.PI / 360)); const ty = vert ? .7 : .62;
+  const vw = viewW(cam, dist);
+  const people: Person[] = []; const organs: Map<string, Organ3D>[] = []; const beds: (THREE.Group | null)[] = []; const held: (THREE.Sprite | null)[] = [];
+  inp.cast.forEach((c, i) => {
+    const p = new Person(lookOf(c.who, i + inp.seed)); p.root.scale.setScalar(sizeOf(c)); scene.add(p.root); people.push(p);
+    const om = new Map<string, Organ3D>(); const list = new Set<string>(); if (inp.xray && (i === inp.xray.who)) { INSIDE.forEach(o => list.add(o)); list.add(inp.xray.organ); inp.xray.organs.forEach(o => list.add(o)); if (c.who === 'pregnant') list.add('uterus'); }
+    for (const id of list) { const a = ANAT[id]; if (!a) continue; const o = makeOrgan(id, organColor(id, 'normal', 0)); const s = a[2] * (id === 'lungs' ? .95 : id === 'intestine' ? .9 : id === 'brain' ? .95 : id === 'liver' ? .9 : 1);
+      o.g.scale.setScalar(s); const inHead = ['brain', 'eye', 'teeth', 'mouth', 'nose', 'ear'].includes(id);
+      if (inHead) { o.g.position.set(a[0], -a[1] - .858, id === 'teeth' || id === 'mouth' ? .07 : id === 'eye' ? .08 : 0); p.head.add(o.g); o.g.position.y = (-a[1] - .858) / (lookOf(c.who, 0).head ?? 1); }
+      else { o.g.position.set(a[0] * (id === 'liver' ? -1 : 1), -a[1], id === 'spine' ? -.045 : id === 'kidney' ? -.03 : .01); p.organRoot.add(o.g); }
+      o.g.visible = false; om.set(id, o); }
+    organs.push(om);
+    if (inp.lie.has(c.act)) { const bg = new THREE.Group(); const stretcher = c.act === 'stretcher';
+      if (stretcher) { const fr = part(G.rbox(.12), '#e8f1f8'); fr.scale.set(1.15, .08, .48); fr.position.y = .5; bg.add(fr); for (const sx of [-1, 1]) { const leg = part(G.cyl(), '#9aa4ae'); leg.scale.set(.015, .45, .015); leg.position.set(sx * .45, .25, 0); bg.add(leg); const w = part(G.cyl(), '#2a2d33'); w.scale.set(.05, .03, .05); w.rotation.x = Math.PI / 2; w.position.set(sx * .45, .05, 0); bg.add(w); } }
+      else { const fr = part(G.rbox(.12), '#c8904a'); fr.scale.set(1.15, .22, .58); fr.position.y = .11; bg.add(fr); const mat = part(G.rbox(.15), '#ffffff'); mat.scale.set(1.1, .1, .54); mat.position.y = .26; bg.add(mat); const pil = part(G.rbox(.2), '#ffffff'); pil.scale.set(.22, .08, .3); pil.position.set(-.42, .34, 0); bg.add(pil); const hb = part(G.rbox(.12), '#a8743a'); hb.scale.set(.06, .5, .58); hb.position.set(-.58, .3, 0); bg.add(hb); }
+      const blank = part(G.rbox(.2), stretcher ? '#e8f6ff' : c.act === 'insomnia' ? '#b89fe8' : '#8fb8ff'); blank.name = 'blanket'; blank.scale.set(.66, .09, .5); blank.position.set(.16, stretcher ? .66 : .43, .01); bg.add(blank);
+      scene.add(bg); beds.push(bg); } else beds.push(null);
+    if (inp.seat.has(c.act)) { const st = part(G.cyl(20), '#7a8aa0'); st.scale.set(.13 * sizeOf(c), .27 * sizeOf(c), .13 * sizeOf(c)); st.name = 'stool' + i; scene.add(st); }
+    held.push(null);
+  });
+  // benda
+  const props: THREE.Sprite[] = []; inp.props.forEach(id => { if (!PROPS[id]) return; const s = propSprite(id); scene.add(s); props.push(s); });
+  // hologram organ berputar
+  let holo: Built['holo'];
+  if (inp.xray && inp.xray.zoom && ANAT[inp.xray.organ]) { const g = new THREE.Group(); const o = makeOrgan(inp.xray.organ, organColor(inp.xray.organ, 'normal', 0)); g.add(o.g); const ring = new THREE.Mesh(G.torus(Math.PI * 2, .04), basic('#5ce0ff', { add: true, opacity: .8 })); ring.rotation.x = Math.PI / 2; ring.position.y = -1.25; ring.scale.setScalar(1.1); g.add(ring);
+    const beam = new THREE.Mesh(G.cone(32), basic('#5ce0ff', { add: true, opacity: .035, side: THREE.DoubleSide })); beam.scale.set(1.1, 2.4, 1.1); beam.rotation.x = Math.PI; beam.position.y = -.05; g.add(beam); g.visible = false; scene.add(g); holo = { g, o, ring }; }
+  return { scene, cam, people, organs, holo, parts: [], beds, held, props, dist, vw, ty };
+}
+
+const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+export function drawHealth3D(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, inp: H3In): H3Fig[] | null {
+  if (!has3D()) return null;
+  let B = CACHE.get(inp.key); if (!B) { B = build(inp); CACHE.set(inp.key, B); ORDER.push(inp.key); while (ORDER.length > 3) { const k = ORDER.shift()!; const o = CACHE.get(k); if (o) disposeTree(o.scene); CACHE.delete(k); } }
+  const { W, H, t, u, cast } = inp; const vert = H > W; const X = inp.xray;
+  // posisi & arah hadap
+  const xs = cast.map(c => (c.to != null ? lerp(c.x, c.to, ease(u)) : c.x));
+  const wx = xs.map(f => (f - .5) * B!.vw * (vert ? .95 : .9));
+  const yaw = cast.map((c, i) => (c.face ?? (cast.length > 1 ? (i === 0 ? 1 : -1) : wx[i] > .05 ? -1 : 1)) * (cast.length > 1 ? .55 : .3));
+  // interaksi: pelaku di samping sasaran, menghadap sasaran
+  cast.forEach((c, i) => { const it = inp.inter[c.act]; if (!it || cast.length < 2) return; const q = Math.max(0, Math.min(cast.length - 1, c.target ?? (i === 0 ? 1 : 0))); if (q === i) return;
+    const side = wx[i] <= wx[q] ? -1 : 1; if (c.act === 'push') { const dir = (cast[q].to ?? cast[q].x) < cast[q].x ? -1 : 1; wx[i] = wx[q] - dir * .95 * sizeOf(cast[q]); yaw[i] = dir * Math.PI / 2; }
+    else { wx[i] = wx[q] + side * (it[1] * .72 + .04) * sizeOf(cast[q]); yaw[i] = -side * 1.15; yaw[q] = side * .75; } });
+  const time = t; const reachHand: number[] = [];
+  B.people.forEach((p, i) => { if (inp.lie.has(cast[i].act)) return; p.root.position.set(wx[i], 0, 0); p.root.rotation.set(0, cast[i].to != null && cast[i].act !== 'push' ? (cast[i].to! > cast[i].x ? 1 : -1) * 1.25 : yaw[i], 0, 'YXZ'); p.root.updateMatrixWorld(true); });
+  B.people.forEach((p, i) => {
+    const c = cast[i]; const s = sizeOf(c); const lie = inp.lie.has(c.act); const seat = inp.seat.has(c.act);
+    const P = poseOf(c.act, time, u, X && X.who === i ? X.organ : undefined, i + inp.seed) as any as PPose & { held?: string; sway?: number };
+    const pp: PPose = { ...P, hands: P.hands.map(h => [h[0], h[1]]) as any, feet: P.feet.map(f => [f[0], f[1]]) as any };
+    if (c.act === 'walk' || c.act === 'run' || c.act === 'push' || c.act === 'stagger' || c.act === 'senam' && false) { pp.walk = time * (c.act === 'run' ? 7 : 4.2) + i; pp.stride = c.act === 'run' ? .11 : .07; }
+    p.root.position.set(wx[i], 0, (c.act === 'push' ? 0 : 0)); p.root.rotation.set(0, yaw[i], 0, 'YXZ');
+    if (c.to != null && !lie && c.act !== 'push') p.root.rotation.y = (c.to > c.x ? 1 : -1) * 1.25;
+    if (lie) { const bed = B!.beds[i]!; const moving = c.to != null; bed.position.set(wx[i], 0, -.1); bed.rotation.y = 0;
+      p.root.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ'); p.root.position.set(wx[i] + .47 * s, c.act === 'stretcher' ? .62 : .38, -.1); pp.sway = 0; if (moving) { for (const ch of bed.children) if ((ch as THREE.Mesh).geometry === G.cyl() && ch.rotation.x) ch.rotation.y = time * 6; } }
+    else if (seat) { const st = B!.scene.getObjectByName('stool' + i); if (st) st.position.set(wx[i] - Math.sin(yaw[i]) * .04 * s, .135 * s, -Math.cos(yaw[i]) * .04 * s); }
+    // sasaran tangan interaksi (dunia)
+    const it = inp.inter[c.act]; if (it && cast.length > 1) { const q = Math.max(0, Math.min(cast.length - 1, c.target ?? (i === 0 ? 1 : 0))); const pr = B!.people[q]; pr.root.updateMatrixWorld(true); const qs = inp.seat.has(cast[q].act) ? -.17 : 0;
+      const loc: Record<string, [number, number, number]> = { chest: [0, .6 + qs, .1], arm: [.17, .52 + qs, .02], belly: [0, .5 + qs, .14], mouth: [0, .8 + qs, .12], shoulder: [-.12, .7 + qs, -.02], hand: [.15, .5, .12], bed: [.3, .55, 0] };
+      const L = loc[it[0]] ?? loc.chest; const w = pr.root.localToWorld(new THREE.Vector3(L[0], L[1], L[2]));
+      if (it[0] === 'hand') w.copy(pr.handW[1]).lerp(p.root.position.clone().setY(.5 * s), .5);
+      const hi = Math.sin(yaw[i]) > 0 ? 0 : 1; reachHand[i] = hi; const ri: [THREE.Vector3 | null, THREE.Vector3 | null] = [null, null]; ri[hi] = w; if (c.act === 'push') { ri[0] = w.clone().add(new THREE.Vector3(0, 0, -.15)); ri[1] = w.clone().add(new THREE.Vector3(0, 0, .15)); } pp.reachW = ri; }
+    p.pose(pp, time, i * 1.3 + inp.seed);
+    if (lie) p.root.rotation.set(-Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+    // tembus pandang
+    const xr = X && X.who === i ? X.xr : 0; const headFocus = X ? ['brain', 'eye', 'teeth', 'mouth', 'nose', 'ear'].includes(X.organ) : false;
+    p.setXray(xr, headFocus ? .78 : .3);
+    const mood = c.mood ?? (xr > 0 && X && X.sk > .4 && ['damage', 'smoke', 'inflame', 'block', 'infect'].includes(X.state ?? '') ? 'sick' : undefined); p.setTint(mood === 'sick' ? '#b8d8a0' : null, mood === 'sick' ? .35 : 0);
+    const om = B!.organs[i]; om.forEach((o, id) => { o.g.visible = xr > .05; if (!o.g.visible) return; const focus = X && id === X.organ; const extra = X && X.organs.includes(id);
+      const st = focus ? X!.state : extra ? X!.state : 'normal'; const k = focus || extra ? X!.sk : 0; setOrganLook(o, organColor(id, st, k), focus ? .35 + .25 * Math.sin(time * 4) : extra ? .2 : 0, focus || extra ? xr : xr * .85);
+      const a = ANAT[id]; const base = a ? a[2] : .04; let sc = base; if (id === 'heart' && focus) sc *= 1 + beatAt(time, bpmOf('heart', st, k)) * .12; if (id === 'lungs') sc *= 1 + Math.sin(time * 1.6) * .03; o.g.scale.setScalar(sc * (focus ? 1.08 : 1)); });
+    // benda pegangan
+    if (c.act === 'stetho') { let st = B!.scene.getObjectByName('steth' + i) as THREE.Group | undefined; if (!st) { st = new THREE.Group(); st.name = 'steth' + i; for (let k = 0; k < 3; k++) st.add(part(G.cyl(8), '#2c3e50', 0)); const dsk = part(G.cyl(16), '#c0c8d0', .004); dsk.name = 'disk'; st.add(dsk); B!.scene.add(st); }
+      const hw = p.handW[reachHand[i] ?? 1]; const nk = p.headW.clone().add(V2.set(0, -.13 * s, 0)); const n2 = p.root.localToWorld(new THREE.Vector3(.03, .6, .12)); const mid = n2.clone().lerp(hw, .5).add(V2.set(0, -.05 * s, .03));
+      span(st.children[0], nk, n2, .009 * s); span(st.children[1], n2, mid, .009 * s); span(st.children[2], mid, hw, .009 * s); const dk = st.getObjectByName('disk')!; dk.position.copy(hw); dk.scale.set(.034 * s, .012 * s, .034 * s); dk.rotation.set(Math.PI / 2, 0, yaw[i]); }
+    const TOOL: Record<string, string> = { stetho: '', tensi: 'tensimeter', syringe: 'suntik', dentist: 'sikat-gigi' }; const hid = c.act in TOOL ? TOOL[c.act] :  (P.held && !['tunjuk', 'jempol', 'busa'].includes(P.held) ? P.held : c.hold); if (hid) { let hs = B!.held[i]; if (!hs) { hs = heldSprite(hid); B!.scene.add(hs); B!.held[i] = hs; } hs.position.copy(p.handW[reachHand[i] ?? 1]); hs.scale.setScalar(.12 * s); hs.visible = true; }
+  });
+  // benda di lantai/meja: di sisi kosong
+  const free = cast.length === 1 ? (wx[0] < 0 ? 1 : -1) : 1; B.props.forEach((sp, k) => { const x = (cast.length === 1 ? wx[0] + free * (.42 + k * .2) : (k - (B!.props.length - 1) / 2) * .3); sp.position.set(x, 0, .25 - k * .08); const pa = clamp01((inp.lt - .2 - k * .15) / .35); sp.scale.setScalar(.3 * ease(pa)); });
+  // zat mengalir dari mulut ke organ
+  const scene = B.scene; let flow = scene.getObjectByName('flow') as THREE.Group | undefined;
+  if (X && X.sub && X.xr > .3) { const p = B.people[X.who]; const o = B.organs[X.who].get(X.organ); if (o) { if (!flow) { flow = new THREE.Group(); flow.name = 'flow'; for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(G.sphere(10), basic(SUB_COL[X.sub] ?? '#ffffff', { opacity: .7 })); flow.add(m); } scene.add(flow); }
+      const a = p.mouthW.clone(); const b = o.g.getWorldPosition(V); const mid = a.clone().lerp(b, .35).add(V2.set(0, .03, .05));
+      flow.children.forEach((m, k) => { const ph = ((time - X.xa) * .45 + k / 14) % 1; const q = ph < .5 ? a.clone().lerp(mid, ph * 2) : mid.clone().lerp(b, (ph - .5) * 2); m.position.copy(q); const r = .007 * (X.sub === 'smoke' || X.sub === 'vapor' ? 1.5 : 1) * (.4 + Math.sin(ph * Math.PI)); m.scale.setScalar(r); m.visible = time - X.xa > .2 && time - X.xa < 4.5; }); } }
+  else if (flow) flow.visible = false;
+  // kamera
+  const cam = B.cam; const d = B.dist; let tx = 0, ty = B.ty, tz = 0, dd = d, ya = Math.sin(t * .25 + inp.seed) * .09, pit = .1;
+  const ext: number[] = []; cast.forEach((c, i) => { const s = sizeOf(c); if (inp.lie.has(c.act)) { const bx = wx[i] - (c.act === 'stretcher' ? 0 : 0); ext.push(bx - .62 * s, bx + .62 * s); } else ext.push(wx[i] - .2 * s, wx[i] + .2 * s); });
+  const lo = ext.length ? Math.min(...ext) : 0, hi = ext.length ? Math.max(...ext) : 0; tx = (lo + hi) / 2 * (hi - lo > B.vw * .8 ? 1 : .4); const need = (hi - lo + .25) / (B.vw / d); if (need > d) dd = Math.min(d * 1.9, need);
+  switch (inp.cam) { case 'push': dd *= lerp(1.05, .9, ease(u)); break; case 'pull': dd *= lerp(.82, 1.02, ease(u)); break; case 'pan': tx += lerp(-.18, .18, ease(u)); break; case 'rise': ty += lerp(-.15, .05, ease(u)); pit = lerp(-.02, .14, ease(u)); break; case 'orbit': ya = lerp(-.45, .45, ease(u)); break; case 'handheld': tx += Math.sin(t * 1.3) * .012; ty += Math.cos(t * 1.7) * .01; break; case 'follow': tx = wx[0]; break; }
+  if (X && X.zoom && X.xr > 0) { const p = B.people[X.who]; const o = B.organs[X.who].get(X.organ); if (o) { o.g.getWorldPosition(V); const k = ease(clamp01((t - X.xa - .3) / 1.4)); const side = wx[X.who] > 0 ? -1 : 1;
+      tx = lerp(tx, V.x + side * (vert ? .11 : .2), k); ty = lerp(ty, V.y + (vert ? .04 : .02), k); tz = lerp(0, V.z, k); dd = lerp(dd, vert ? 1.95 : 1.7, k); ya = lerp(ya, side * -.35 + Math.sin(t * .4) * .12, k); pit = lerp(pit, .06, k);
+      // hologram
+      if (B.holo) { const hg = B.holo.g; hg.visible = k > .05; const hs = Math.min(.15, (ANAT[X.organ]?.[2] ?? .04) * 2.3); hg.position.set(V.x + side * (vert ? .27 : .36), V.y + .03, V.z + .05); hg.scale.setScalar(hs * ease(clamp01((t - X.xa - .9) / .7)));
+        B.holo.o.g.rotation.set(.15, t * 1.1, 0); setOrganLook(B.holo.o, organColor(X.organ, X.state, X.sk), .45 + .2 * Math.sin(t * 4), 1); B.holo.ring.rotation.z = t; if (X.organ === 'heart') B.holo.o.g.scale.setScalar(1 + beatAt(t, bpmOf('heart', X.state, X.sk)) * .1); }
+      void p; } }
+  else if (B.holo) B.holo.g.visible = false;
+  cam.position.set(tx + Math.sin(ya) * dd, ty + Math.sin(pit) * dd + .05, tz + Math.cos(ya) * dd); cam.lookAt(tx, ty, tz); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  if (!blit(g, scene, cam, W, H)) return null;
+  // proyeksi untuk lapisan 2D
+  return B.people.map((p, i) => { const pr = (v: THREE.Vector3) => project(v, cam, W, H); const hd = pr(p.headW); const mo = pr(p.mouthW); const ha = pr(p.handW[1]); const ft = pr(p.root.getWorldPosition(V));
+    const top = pr(V.copy(p.headW).add(V2.set(0, .14 * sizeOf(cast[i]), 0))); const hh = Math.abs(ft[1] - top[1]) * 1.05;
+    const out: H3Fig = { head: [hd[0], hd[1]], mouth: [mo[0], mo[1]], hand: [ha[0], ha[1]], top: top[1], x: ft[0], y: ft[1], h: Math.max(10, hh), organs: {} };
+    B!.organs[i].forEach((o, id) => { o.g.getWorldPosition(V); const q = pr(V); const r = pr(V.clone().add(V2.set((ANAT[id]?.[2] ?? .04) * sizeOf(cast[i]), 0, 0))); out.organs[id] = [q[0], q[1], Math.abs(r[0] - q[0])]; });
+    if (X && X.who === i) out.organ = out.organs[X.organ]; return out; });
+}
+export function clear3D() { for (const b of CACHE.values()) disposeTree(b.scene); CACHE.clear(); ORDER.length = 0; }
+void BACK;

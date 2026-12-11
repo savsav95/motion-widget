@@ -30,8 +30,8 @@ export const WHO_DEF: Record<Who, WhoDef> = {
   worker: { hs: 1, head: 1, hair: 'short', top: '#ff9a1f', bottom: '#3d4a5a', skin: 3, helmet: true, sleeve: 'long' },
   baby: { hs: .4, head: 1.55, hair: 'baby', top: '#ffe08a', bottom: '#ffe08a', skin: 0, sleeve: 'short' },
 };
-const SKINS = ['#f6d0b0', '#eab48e', '#d49a72', '#a86e4a'];
-const HAIRC = ['#2a1d17', '#3a2618', '#1d1a1a', '#4a3020'];
+export const SKINS = ['#f6d0b0', '#eab48e', '#d49a72', '#a86e4a'];
+export const HAIRC = ['#2a1d17', '#3a2618', '#1d1a1a', '#4a3020'];
 
 export const ACTS = ['stand', 'idle', 'talk', 'smoke', 'vape', 'eat', 'drink', 'cough', 'sneeze', 'yawn', 'phone', 'laptop', 'sit', 'walk', 'run', 'jump', 'lift', 'stretch', 'pain', 'stress', 'dizzy', 'cheer', 'wave', 'point', 'wash', 'brush', 'fever', 'tired', 'sleep', 'meditate', 'weigh', 'scratch', 'breathe', 'hold', 'faint', 'hot', 'cold', 'inject', 'pray', 'cry', 'thumbs', 'measure', 'pill', 'sad', 'insomnia', 'listen', 'stagger', 'clutch', 'collapse', 'senam', 'look', 'stetho', 'tensi', 'syringe', 'give', 'receive', 'usg', 'dentist', 'ahh', 'comfort', 'push', 'stretcher', 'nod'] as const;
 export type Act = typeof ACTS[number];
@@ -64,6 +64,7 @@ export function beatAt(t: number, bpm: number) { const p = (t * bpm / 60) % 1; r
 export function bpmOf(id: string, st?: OState, k = 1) { if (id !== 'heart') return 0; const base = 72; if (st === 'strain') return lerp(base, 160, k); if (st === 'weak' || st === 'damage') return lerp(base, 50, k * .6); if (st === 'strong' || st === 'heal') return 64; return base; }
 
 /** warna organ sesuai keadaan */
+export function organColor(id: string, state: OState | undefined, k: number) { return colOf(id, { state, k, t: 0 }); }
 function colOf(id: string, st: OrganSt) { const base = ORGAN_COL[id] ?? '#ff8fa3'; const s = st.state ?? 'normal', k = clamp(st.k ?? 1); const tint = STATE_TINT[s]; if (!tint) return base; return mix(base, tint, s === 'heal' ? k * .5 : s === 'inflame' ? k * .45 : s === 'weak' ? k * .55 : k * .62); }
 
 /** gambar satu organ di (x,y), s ≈ jari-jari (px) */
@@ -237,10 +238,10 @@ function ik(sx: number, sy: number, tx: number, ty: number, L1: number, L2: numb
   let dx = tx - sx, dy = ty - sy; let d = Math.hypot(dx, dy); const mx = L1 + L2 - 1e-3; if (d > mx) { dx *= mx / d; dy *= mx / d; d = mx; } d = Math.max(d, Math.abs(L1 - L2) + 1e-3);
   const a = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)); const th = Math.atan2(dy, dx) + bend * a; return [sx + Math.cos(th) * L1, sy + Math.sin(th) * L1];
 }
-interface Pose { hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; knees?: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; mouth: number; eyes: string; brow: number; heldAt?: number; held?: string; heldAng?: number; dx?: number; sway?: number }
+export interface Pose { hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; knees?: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; mouth: number; eyes: string; brow: number; heldAt?: number; held?: string; heldAng?: number; dx?: number; sway?: number }
 
 /** pose per gerak; satuan badan, kaki di 0, hasil relatif pusat badan */
-function poseOf(act: string, t: number, k: number, organ?: string, seed = 0, reach?: [number, number]): Pose {
+export function poseOf(act: string, t: number, k: number, organ?: string, seed = 0, reach?: [number, number]): Pose {
   const P: Pose = { hands: [[-.16, -.42], [.16, -.42]], feet: [[-.07, 0], [.07, 0]], lean: 0, bob: 0, headTilt: 0, seat: 0, mouth: 0, eyes: 'open', brow: 0 };
   const sw = Math.sin(t * 1.6 + seed) * .006; P.hands[0][1] += sw; P.hands[1][1] -= sw;
   const cyc = (per: number, off = 0) => ((t + off) % per) / per;

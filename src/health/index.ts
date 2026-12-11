@@ -6,6 +6,7 @@
  * info (angka/daftar/boleh-jangan/banding/langkah/garis waktu/tips/tanya). 5 tampilan: toon, clinic, holo, micro, sketch.
  */
 import { Ctx, AnyCanvas, HLook, HLOOKS, LK, PL, LW, setHLook, paint, stroke, E, R, Pp, dot, clamp, ease, easeOut, easeIn, lerp, hash, glow, alpha, text, backdrop, post, mkCanvas, ctxOf, heartPath } from './kit';
+import { drawHealth3D, H3Fig } from './body3d';
 import { drawFigure, FigOut, ACTS, WHOS, ANAT, ORGANS, ORGAN_LABEL, STATES, SUBS, OState, drawOrgan, bpmOf, beatAt, drawSub, drawGerm, sparkle, moodOf } from './body';
 import { PROPS, drawProp, drawHeld, matchProp } from './props';
 import { SETS, floorY } from './sets';
@@ -28,7 +29,7 @@ export interface HealthSpec {
   /** gambaran pikiran di atas kepala tokoh utama */ mind?: string; /** angka alat ukur (tensi/gula/suhu) */ reading?: string;
 }
 interface SceneLike { start: number; end: number; text?: string; health?: HealthSpec }
-interface PlanLike { scenes: SceneLike[]; duration: number; voOffset?: number; title?: string; outro?: string; hSub?: string; hLook?: string; subtitles?: { start: number; end: number; text: string }[]; voiceEnv?: number[]; orientation?: string }
+interface PlanLike { scenes: SceneLike[]; duration: number; dim?: string; voOffset?: number; title?: string; outro?: string; hSub?: string; hLook?: string; subtitles?: { start: number; end: number; text: string }[]; voiceEnv?: number[]; orientation?: string }
 
 // ------------------------------------------------------------------ perapian
 const num = (v: any) => v != null && v !== '' && isFinite(+v) ? +v : undefined;
@@ -168,6 +169,7 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   if (lay === 'micro') { drawMicro(g, W, H, t, h.micro ?? { story: 'flow' }, ease(clamp((lt - .2) / Math.max(1, dur * .8)))); fxLayer(g, h, t, lt, W, H, si); post(g, W, H, t, look); g.restore(); return; }
   if (lay === 'organ') { drawOrganScene(g, h, t, lt, dur, W, H, si); fxLayer(g, h, t, lt, W, H, si); post(g, W, H, t, look); g.restore(); return; }
   // ---- body / duo
+  if (plan.dim === '3d' && draw3D(g, plan, si, t, W, H, look)) { g.restore(); return; }
   const { gy, baseH, xs } = castLayout(h, W, H); const cast = h.cast?.length ? h.cast : [{ who: 'man', act: 'idle' } as HCastH];
   const xa = xrayTime(sc), da = diveTime(sc); const xr = xa != null ? ease(clamp((t - xa) / .7)) : 0; const sk = xa != null ? ease(clamp((t - xa - .6) / Math.max(1.4, (sc.end - xa) * .62))) : 0;
   const X = h.xray, xw = clamp(X?.who ?? 0, 0, cast.length - 1);
@@ -256,6 +258,33 @@ function duoLabels(g: Ctx, h: HealthSpec, figs: Placed[], cam: Cam, W: number, H
   const U = Math.min(W, H); const a = clamp((lt - .2) / .4); if (a <= 0) return; const labs = [h.duo?.a ?? 'SEHAT', h.duo?.b ?? 'TIDAK SEHAT'];
   figs.slice(0, 2).forEach((f, i) => { const [sx] = toScreen(cam, W, H, f.x, f.y); const y = H * (H > W ? .14 : .1); const px = U * .045; g.save(); g.globalAlpha *= a; g.font = `800 ${px}px ${PL.font}`; const w = g.measureText(labs[i].toUpperCase()).width + px * 1.6; paint(g, R(sx - w / 2, y - px * 1.2, w, px * 1.8, px * .9), i ? PL.bad : PL.good, { lw: .6 }); g.restore(); g.save(); g.globalAlpha *= a; text(g, labs[i].toUpperCase(), sx, y + px * .05, px, '#fff', 'center'); g.restore(); });
   if (figs.length >= 2) { const [x1] = toScreen(cam, W, H, figs[0].x, 0), [x2] = toScreen(cam, W, H, figs[1].x, 0); g.save(); g.globalAlpha *= a; text(g, 'VS', (x1 + x2) / 2, H * (H > W ? .14 : .1) + U * .1, U * .06, PL.sub, 'center', '900'); g.restore(); }
+}
+
+/** adegan bertokoh versi 3D; false bila WebGL tidak tersedia (jatuh ke 2D) */
+function draw3D(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H: number, look: HLook): boolean {
+  const sc = plan.scenes[si]; const h = sc.health ?? {}; const U = Math.min(W, H), lt = t - sc.start, dur = Math.max(.5, sc.end - sc.start), u = clamp(lt / dur), lay = layoutOf(h);
+  const { xs } = castLayout(h, W, H); const cast = h.cast?.length ? h.cast : [{ who: 'man', act: 'idle' } as HCastH];
+  const xa = xrayTime(sc), da = diveTime(sc); const xr = xa != null ? ease(clamp((t - xa) / .7)) : 0; const sk = xa != null ? ease(clamp((t - xa - .6) / Math.max(1.4, (sc.end - xa) * .62))) : 0;
+  const X = h.xray, xw = clamp(X?.who ?? 0, 0, cast.length - 1);
+  const zoom = !!X && X.zoom !== false && lay === 'body' && !LIE.has(cast[xw]?.act ?? '') && cast[xw]?.act !== 'collapse';
+  const c3 = cast.map((c, i) => ({ who: c.who, act: c.act === 'walk' && c.to == null ? 'walk' : c.act ?? 'idle', x: c.x ?? (cast.length === 1 && LIE.has(c.act ?? '') ? .5 : xs[i] ?? .5), to: c.to, face: c.face, size: c.size, target: c.target, mood: c.mood, hold: c.hold }));
+  const inter: Record<string, [string, number]> = {}; for (const k in INTER) inter[k] = [INTER[k][0], INTER[k][1]];
+  const figs3 = drawHealth3D(g as any, { key: si + ':' + (plan.orientation ?? '') + look + W + 'x' + H, set: h.set ?? 'studio', cast: c3, t, lt, dur, u, W, H, cam: h.cam ?? 'push', props: (h.props ?? []).map(p => p.id), seat: SEATED, lie: LIE, inter, seed: si,
+    xray: X && xa != null && t >= xa ? { organ: X.organ, organs: X.organs ?? [], state: X.state ?? 'strain', sub: X.sub, xr: lay === 'duo' ? 0 : xr, sk, who: xw, zoom, xa } : undefined });
+  if (!figs3) return false;
+  const figs: Placed[] = figs3.map((f: H3Fig, i) => ({ f: { head: f.head, mouth: f.mouth, hand: f.hand, organ: f.organ, organs: f.organs, top: f.top, puffs: [] }, x: f.x, y: f.y, h: f.h, face: 1, who: cast[i].who }));
+  // asap dari mulut saat merokok
+  cast.forEach((c, i) => { if (c.act !== 'smoke' && c.act !== 'vape') return; const [mx, my] = figs[i].f.mouth; for (let k = 0; k < 5; k++) { const ph = ((t * .5 + k / 5) % 1); drawSub(g, c.act === 'vape' ? 'vapor' : 'smoke', mx + ph * U * .05 + Math.sin(t + k) * U * .01, my - ph * U * .18, U * .05 * (.4 + ph), t, (1 - ph) * .6, k); } });
+  // alat interaksi
+  cast.forEach((c, i) => { if (c.act === 'tensi') tensiGauge(g, figs[i].f.hand, figs[i].f.hand, figs[i].h, lt, h.reading ?? '120/80'); if (c.act === 'usg') usgScreen(g, W * .5 - U * .17, H * (H > W ? .2 : .14), U * .34, t, lt); });
+  if (h.mind) drawMind(g, h.mind, figs, t, lt, dur, U);
+  fxWorld(g, h, t, lt, W, H, figs, si);
+  if (X && xa != null && xr > .3 && lay !== 'duo') { const f = figs[xw]; const o = f?.f.organ; if (o) { const la = clamp((t - xa - .5) / .5); drawCallout(g, o[0], o[1], X.label ?? ORGAN_LABEL[X.organ] ?? '', W, H, la * (da != null && t > da ? 1 - clamp((t - da) / .3) : 1), undefined, X.note);
+      (X.organs ?? []).forEach((id, k) => { const q = f.f.organs[id]; if (!q) return; const a2 = clamp((t - xa - 1.1 - k * .5) / .5); drawCallout(g, q[0], q[1], ORGAN_LABEL[id] ?? '', W, H, a2 * (da != null && t > da ? 0 : 1), o[0] < W / 2 ? 1 : -1); }); } }
+  if (lay === 'duo') { const a = clamp((lt - .2) / .4); const labs = [h.duo?.a ?? 'SEHAT', h.duo?.b ?? 'TIDAK SEHAT']; figs.slice(0, 2).forEach((f, i) => { const y = H * (H > W ? .14 : .1); const px = U * .045; g.save(); g.globalAlpha *= a; g.font = `800 ${px}px ${PL.font}`; const w = g.measureText(labs[i].toUpperCase()).width + px * 1.6; paint(g, R(f.x - w / 2, y - px * 1.2, w, px * 1.8, px * .9), i ? PL.bad : PL.good, { lw: .6 }); g.restore(); g.save(); g.globalAlpha *= a; text(g, labs[i].toUpperCase(), f.x, y + px * .05, px, '#fff', 'center'); g.restore(); }); }
+  if (da != null && t > da + .45 && X?.dive) { const k = clamp((t - da - .45) / .45); g.save(); g.beginPath(); g.arc(W / 2, H / 2, Math.hypot(W, H) * .55 * easeOut(k), 0, Math.PI * 2); g.clip(); setHLook('micro', W, H); backdrop(g, W, H, t, 'micro'); drawMicro(g, W, H, t, X.dive, ease(clamp((t - da - .6) / Math.max(1, sc.end - da - 1)))); post(g, W, H, t, 'micro'); g.restore(); setHLook(look, W, H); }
+  fxLayer(g, h, t, lt, W, H, si, X && xa != null && t > xa ? X : undefined, sk);
+  post(g, W, H, t, look); return true;
 }
 
 function drawOrganScene(g: Ctx, h: HealthSpec, t: number, lt: number, dur: number, W: number, H: number, si: number) {

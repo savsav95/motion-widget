@@ -24,6 +24,9 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 
 type Stage = 'idle' | 'aligning' | 'planning' | 'ready' | 'exporting' | 'done';
 
+/** gaya yang punya versi 3D */
+const DIM_STYLES: string[] = ['health'];
+
 export interface MotionFeatureProps {
   /** API key Gemini milik aplikasi (opsional) */
   apiKey?: string;
@@ -97,6 +100,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [board, setBoardOpt] = useState<'random' | 'dark' | 'white'>('random');
   const [mapTh, setMapTh] = useState<'auto' | 'vintage' | 'tactical' | 'modern'>('auto');
   const [hLook, setHLook] = useState<'auto' | 'toon' | 'clinic' | 'holo' | 'sketch'>('auto');
+  const [dim, setDim] = useState<'2d' | '3d'>('2d');
   // Editorial: caption kalimat, nama kanal (diingat), warna aksen & tekstur latar
   const [edCap, setEdCap] = useState(true);
   const [brand, setBrand] = useState(lsGet('motion.brand'));
@@ -130,7 +134,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(plan.style === 'health' && hLook !== 'auto' ? { hLook } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(plan.style === 'health' && hLook !== 'auto' ? { hLook } : {}), ...(DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? { dim: '3d' as const } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
@@ -376,6 +380,14 @@ export default function MotionFeature(props: MotionFeatureProps) {
                 <option value="vintage">Kertas peta kuno (sejarah)</option>
                 <option value="tactical">Layar taktis gelap (perang modern, berita)</option>
                 <option value="modern">Peta modern terang (perjalanan, geografi)</option>
+              </select>
+            </label>
+          )}
+          {DIM_STYLES.includes(style) && (
+            <label style={st.label}>Tampilan 2D / 3D
+              <select style={st.input} value={dim} onChange={e => setDim(e.target.value as any)}>
+                <option value="2d">2D (gambar datar, seperti biasa)</option>
+                <option value="3d">3D (tokoh & ruangan tiga dimensi, kamera berputar)</option>
               </select>
             </label>
           )}
