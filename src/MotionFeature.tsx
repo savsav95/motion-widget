@@ -25,7 +25,7 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 type Stage = 'idle' | 'aligning' | 'planning' | 'ready' | 'exporting' | 'done';
 
 /** gaya yang punya versi 3D */
-const DIM_STYLES: string[] = ['health'];
+const DIM_STYLES: string[] = ['health', 'flat'];
 
 export interface MotionFeatureProps {
   /** API key Gemini milik aplikasi (opsional) */

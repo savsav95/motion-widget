@@ -172,6 +172,14 @@ const M: Record<string, Mk> = {
   kucing: () => { ball('#ff9a3d', 12, 10, 18, [0, 14, 0]); ball('#ff9a3d', 9, 8.5, 8, [0, 26, 14]); for (const sx of [-1, 1]) { S(G.cone(8), '#ff9a3d', [3, 5, 2], [sx * 5, 35, 14]); ball('#2a2d33', 1.2, 1.8, .6, [sx * 3.5, 27, 21.6], [0, 0, 0], 0); } for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl('#ff9a3d', 2.4, 8, [sx * 6, 0, sz * 9]); cyl('#ff9a3d', 2, 20, [0, 18, -20], [-.9, 0, 0]); },
   pabrik: () => { box('#b8b0a0', 160, 70, 80); for (let k = 0; k < 3; k++) S(G.rbox(.1), '#9a8f80', [50, 26, 80], [-55 + k * 55, 80, 0], [0, 0, .45]); cyl('#8a5a4a', 9, 110, [55, 70, -20]); for (let k = 0; k < 3; k++) ball('#d0d0d0', 14 + k * 4, 10 + k * 3, 12, [55 + k * 8, 190 + k * 18, -20]); for (let k = 0; k < 4; k++) box('#7fb8e0', 18, 14, 1, [-60 + k * 38, 30, 40.5], undefined, 0); },
   knalpot: () => { cyl('#8a8f99', 4, 40, [0, 8, 0], [0, 0, Math.PI / 2]); cyl('#5a6070', 5, 10, [-22, 8, 0], [0, 0, Math.PI / 2]); for (let k = 0; k < 3; k++) ball('#b8b8b8', 4 + k * 2, 3 + k * 2, 4 + k * 2, [26 + k * 8, 10 + k * 3, 0]); },
+
+  setrika: () => { S(G.sphere(16), '#e04848', [6, 4, 11], [0, 4, 0]); box('#c0c8d0', 12, 1.2, 20, [0, 0, 0]); S(G.torus(Math.PI, .25), '#2a2d33', [5, 5, 5], [0, 7, 0], [0, Math.PI / 2, 0]); },
+  wajan: () => { const g = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, Math.PI * .6, Math.PI * .4); S(g, '#3a3f4a', [12, 6, 12], [0, 6, 0]); cyl('#2a1a10', 1, 16, [15, 5, 0], [0, 0, Math.PI / 2]); for (let k = 0; k < 4; k++) ball(['#3cc47a', '#e04848', '#ffcc3d'][k % 3], 1.8, 1, 1.8, [Math.cos(k * 1.6) * 4, 2.5, Math.sin(k * 1.6) * 4]); },
+  remote: () => { box('#2a2d33', 4, 1.5, 14); for (let k = 0; k < 3; k++) box(['#e04848', '#5cc8ff', '#ffffff'][k], 1.2, .4, 1.2, [0, 1.5, 4 - k * 3], undefined, 0); },
+  piring: () => { S(G.taper(1.25), '#ffffff', [9, 1.2, 9], [0, .6, 0]); },
+  pensil: () => { cyl('#ffcc3d', .5, 14, [0, .5, 0], [0, 0, Math.PI / 2]); S(G.cone(8), '#f4d8b0', [.5, 1.6, .5], [7.8, .5, 0], [0, 0, -Math.PI / 2], 0); },
+  spons: () => { box('#ffcc3d', 9, 4, 6); box('#3cc47a', 9.1, 1.2, 6.1, [0, 4, 0], undefined, 0); },
+  gembor: () => { cyl('#3cc47a', 7, 14, [0, 0, 0]); cyl('#3cc47a', 1, 16, [10, 10, 0], [0, 0, -1]); S(G.torus(Math.PI, .2), '#3cc47a', [6, 6, 6], [-3, 14, 0], [0, 0, 0]); },
   // --- kendaraan
   ambulans: () => { box('#ffffff', 180, 110, 90, [0, 25, 0]); box('#ffffff', 60, 70, 88, [140, 25, 0]); box('#9fd8ff', 40, 30, 89, [145, 60, 0], undefined, 0); box('#e8343c', 182, 12, 91, [0, 60, 0], undefined, 0); box('#e8343c', 12, 40, 2, [0, 80, 46], undefined, 0); box('#e8343c', 40, 12, 2, [0, 94, 46], undefined, 0); box('#3a7ae0', 30, 10, 20, [20, 135, 0]); for (const sx of [-1, 1]) for (const sz of [-1, 1]) wheel(22, 14, [sx * 70 + 30, 22, sz * 42]); },
 };

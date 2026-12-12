@@ -35,6 +35,7 @@ import { HealthSpec, renderHealth, healthCues, cleanHealth } from './health';
 import { setTalk as setHealthTalk } from './health/body';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
 import { EMOTES, EmoteName, EMOTE_EXPR, drawEmote } from './emote';
+import { drawFlat3D, F3Help } from './flat3d';
 import { CHORES, ChoreName, CHORE_POSE, CHORE_SEATED, ChoreEnv, choreBack, choreFront, drawSleep } from './chores';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
@@ -320,6 +321,8 @@ function drawAjiBeam(ctx: Ctx, x: number, y: number, dir: number, t: number, k: 
     ctx.beginPath(); ctx.moveTo(x, y); for (let j = 1; j <= 12; j++) ctx.lineTo(x + dir * len * j / 12, y + Math.sin(t * 14 + j * 1.3 + i) * 8 * s * (i ? 1 : 2)); ctx.stroke(); }
   ctx.restore();
 }
+/** penghubung Kartun Flat 3D */
+function F3H(F: Frame): F3Help { return { state: personState, emote: emoteAt, px: a => slotPos(F, a.slot, a.kind === 'person' ? 'person' : 'prop')[0] / F.W, propDraw: n => { const f = propFn(n); return f ? ((g: any, t: number) => f(g, t, { progress: 1 })) : undefined; } }; }
 /** efek ekspresi yang aktif pada waktu t: [nama, waktu mulai] */
 function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefined {
   let em: EmoteName | undefined = a.emote, t0 = a.emoteAt ?? (a.enterAt ?? sc.start) + .4;
@@ -529,6 +532,7 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 }
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation);
+  if (plan.dim === '3d' && RS.mode === 'flat' && !RS.wayang && RS.layer === 0 && drawFlat3D(ctx, plan, sc, t, F.W, F.H, F3H(F))) { if (sc.rain === 'out') drawRain(ctx, F, t); return; }
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;

@@ -7,13 +7,14 @@ import { THREE, G, part, span, ik2, toonU, outlineMat, lerp, clamp01 } from './c
 export type HairKind = 'short' | 'long' | 'bun' | 'pony' | 'quiff' | 'gray' | 'hijab' | 'baby' | 'bald' | 'curly' | 'cave';
 export interface PLook {
   skin: string; hair: HairKind; hairCol: string; top: string; bottom: string; shoe?: string; coat?: 'doctor' | 'nurse'; tie?: string; wide?: number; belly?: number; hunch?: number;
-  sleeve?: 'short' | 'long' | 'none'; helmet?: boolean; head?: number; hs?: number; skirt?: boolean; beard?: boolean; glasses?: boolean; pelt?: boolean; barefoot?: boolean; steth?: boolean;
+  sleeve?: 'short' | 'long' | 'none'; /** panjang kaki relatif (chibi < 1) */ legK?: number; helmet?: boolean; head?: number; hs?: number; skirt?: boolean; beard?: boolean; glasses?: boolean; pelt?: boolean; barefoot?: boolean; steth?: boolean;
 }
 export interface PPose {
   hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; mouth: number; eyes: string; brow: number; sway?: number; held?: string;
   /** fase langkah (radian) bila berjalan/berlari; amplitudo langkah */ walk?: number; stride?: number;
   /** sasaran tangan di koordinat dunia (mengalahkan hands[i]) */ reachW?: [THREE.Vector3 | null, THREE.Vector3 | null];
   /** tangan didorong ke depan (z lokal) */ handZ?: [number, number];
+  /** tinggi tangan sudah mutlak (tanpa penyesuaian duduk/kaki pendek) */ handAbs?: boolean;
 }
 const sx0 = (i: number) => (i ? 1 : -1); const _hd = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 const SH = new THREE.Vector3(), EL = new THREE.Vector3(), HA = new THREE.Vector3(), HP = new THREE.Vector3(), KN = new THREE.Vector3(), FT = new THREE.Vector3();
@@ -24,12 +25,12 @@ export class Person {
   private arms: { up: THREE.Mesh; lo: THREE.Mesh; hand: THREE.Mesh; sh: THREE.Mesh; el: THREE.Mesh; bu: THREE.Mesh; bl: THREE.Mesh }[] = [];
   private legs: { th: THREE.Mesh; sn: THREE.Mesh; shoe: THREE.Mesh; kn: THREE.Mesh; bt: THREE.Mesh; bs: THREE.Mesh; cf: THREE.Mesh }[] = [];
   private eyes: THREE.Mesh[] = []; private pupils: THREE.Object3D[] = []; private brows: THREE.Mesh[] = []; private mouth!: THREE.Mesh; private smile!: THREE.Mesh; private tears: THREE.Mesh[] = []; private lids: THREE.Mesh[] = []; private arcs: THREE.Mesh[] = []; private frown!: THREE.Mesh; private grin!: THREE.Mesh; private teeth!: THREE.Mesh; private tongue!: THREE.Mesh; private fingers: THREE.Mesh[] = []; private thumbs: THREE.Mesh[] = [];
-  hipY = .46; handW: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()]; headW = new THREE.Vector3(); mouthW = new THREE.Vector3();
+  hipY = .46; /** badan atas turun karena kaki pendek */ drop = 0; legK = 1; handW: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()]; headW = new THREE.Vector3(); mouthW = new THREE.Vector3();
   private boneMat = new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0, depthWrite: false });
   private ribMat = new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0, depthWrite: false });
   private boneSegs: [THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh] = [] as any;
   constructor(look: PLook, ow = .005) {
-    this.look = look; const L = look; const R = this.root; R.add(this.upper); this.upper.add(this.head);
+    this.look = look; const L = look; this.legK = L.legK ?? .86; this.drop = (1 - this.legK) * .445; const R = this.root; R.add(this.upper); this.upper.add(this.head);
     this.outl = outlineMat(ow, '#2b1d26').clone(); this.outl.uniforms = { w: { value: ow }, col: { value: new THREE.Color('#2b1d26') }, op: { value: 1 } };
     const M = (c: string) => { const m = toonU(c); this.mats.push(m); return m; };
     const HM = (c: string) => { const m = toonU(c); this.headMats.push(m); return m; };
@@ -149,7 +150,7 @@ export class Person {
   pose(P: PPose, t: number, seed = 0) {
     const R = this.root; const hip = this.hipY; const wide = this.look.wide ?? 1;
     // badan atas: condong (lean) dan goyang
-    const seat = P.seat ?? 0; const hy = seat === 1 ? .29 : seat === 2 ? .1 : hip - (P.bob ? -P.bob : 0);
+    const seat = P.seat ?? 0; const hy = seat === 1 ? .29 : seat === 2 ? .1 : hip - this.drop - (P.bob ? -P.bob : 0); const dyS = seat ? 0 : -this.drop;
     const wph = P.walk; const ws = seat === 0 && wph == null ? Math.sin(t * .55 + seed * 2.1) : 0; const talk = clamp01(P.mouth ?? 0);
     const wbob = wph != null ? Math.abs(Math.cos(wph)) * .014 : 0; const shift = ws * .007;
     this.upper.position.set(shift, hy + wbob, seat === 1 ? -.03 : 0); this.upper.rotation.set((P.lean ?? 0) * 1.4 + (this.look.hunch ?? 0) * 2 + Math.sin(t * 1.7 + seed) * .012, wph != null ? Math.sin(wph) * .09 : Math.sin(t * .4 + seed) * .03, -ws * .022);
@@ -164,7 +165,7 @@ export class Person {
       if (seat === 1) FT.set(sx * .07, .03, .17); else if (seat === 2) FT.set(-sx * .07, .05, .1);
       else if (walk) { const ph = P.walk! + (i ? Math.PI : 0); FT.set(sx * .06, .03 + Math.max(0, Math.sin(ph)) * st * .7, Math.cos(ph) * st); }
       else { const f = P.feet[i]; FT.set(sx * Math.max(.05, Math.abs(f[0])), .03 - f[1], 0); }
-      const L = this.legs[i]; ik2(HP, FT, .22, .225, new THREE.Vector3(0, .3, 1), KN);
+      const L = this.legs[i]; ik2(HP, FT, .22 * this.legK, .225 * this.legK, new THREE.Vector3(0, .3, 1), KN);
       span(L.th, HP, KN, .056); span(L.sn, KN, FT, .048); L.kn.position.copy(KN); _hd.subVectors(KN, FT).normalize(); L.cf.position.copy(FT).addScaledVector(_hd, .045); L.cf.quaternion.setFromUnitVectors(_UP, _hd); L.shoe.position.set(FT.x, FT.y - .004, FT.z + .032); L.shoe.rotation.y = (i ? 1 : -1) * .12;
       L.shoe.rotation.x = walk ? Math.sin(P.walk! + (i ? Math.PI : 0)) * .3 : 0;
       span(L.bt, HP, KN, .011); span(L.bs, KN, FT, .01);
@@ -176,7 +177,7 @@ export class Person {
       const rw = P.reachW?.[i];
       if (rw) { HA.copy(rw).applyMatrix4(new THREE.Matrix4().copy(R.matrixWorld).invert()); const dd = HA.distanceTo(SH); if (dd > .3) HA.sub(SH).multiplyScalar(.3 / dd).add(SH); }
       else { const h = P.hands[i]; const x = h[0], y = -h[1]; const zf = (P.handZ?.[i] ?? 0) + .03 + Math.max(0, .17 - Math.abs(x)) * .65 + (walk ? (i ? -1 : 1) * Math.sin(P.walk!) * .06 : 0);
-        HA.set(Math.sign(x || sx) * Math.max(Math.abs(x), .02) * (Math.abs(x) < .06 ? 1 : wide), y + (seat === 1 && y < .5 ? hy - hip : 0), zf); if (Math.abs(x) < .06) HA.x = x;
+        HA.set(Math.sign(x || sx) * Math.max(Math.abs(x), .02) * (Math.abs(x) < .06 ? 1 : wide), y + (P.handAbs ? 0 : dyS + (seat === 1 && y < .5 ? hy - hip : 0)), zf); if (Math.abs(x) < .06) HA.x = x;
         if (y < .5 && !walk) { HA.x += shift + Math.sin(t * .9 + i * 2 + seed) * .006; HA.z += Math.sin(t * .7 + i + seed) * .008; } }
       const A = this.arms[i]; ik2(SH, HA, .16, .155, new THREE.Vector3(sx * .4, -.5, -1), EL);
       span(A.up, SH, EL, .036); span(A.lo, EL, HA, .0315); A.sh.position.copy(SH); A.el.position.copy(EL);

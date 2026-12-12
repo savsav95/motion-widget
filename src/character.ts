@@ -42,10 +42,10 @@ export const PRESETS: Record<CharacterName, Look> = {
 const SKIN: Record<string, [string, string]> = { light: [C.skin, C.skin2], tan: [C.skinTan, C.skinTan2], dark: [C.skinDark, C.skinDark2], pale: [C.pale, C.pale2] };
 
 type HandType = 'open' | 'fist' | 'point' | 'hold' | 'palm';
-interface ArmDef { e: [number, number]; h: [number, number]; type: HandType; }
-interface PoseDef { l: ArmDef; r: ArmDef; lean?: number; tilt?: number; knee?: number; }
+export interface ArmDef { e: [number, number]; h: [number, number]; type: HandType; }
+export interface PoseDef { l: ArmDef; r: ArmDef; lean?: number; tilt?: number; knee?: number; }
 const A = (ex: number, ey: number, hx: number, hy: number, type: HandType = 'open'): ArmDef => ({ e: [ex, ey], h: [hx, hy], type });
-const POSE: Record<PoseName, PoseDef> = {
+export const POSE: Record<PoseName, PoseDef> = {
   idle: { l: A(-122, -84, -104, 4), r: A(122, -84, 104, 4) },
   walk: { l: A(-118, -80, -116, 10), r: A(118, -80, 116, 10) },
   run: { l: A(-150, -110, -110, -30, 'fist'), r: A(140, -60, 175, -150, 'fist'), lean: 6 },
@@ -95,7 +95,7 @@ const POSE: Record<PoseName, PoseDef> = {
   yawn: { l: A(-175, -235, -120, -380, 'fist'), r: A(110, -150, 38, -285, 'palm'), tilt: -5 },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
-function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
+export function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
   switch (pose) {
     case 'type': return { ...a, h: [a.h[0] + Math.sin(t * 22 + side) * 10, a.h[1] - Math.max(0, Math.sin(t * 22 + side * 2)) * 18] };
     case 'clap': { const o = (Math.sin(t * 13) + 1) * 22; return { ...a, h: [a.h[0] + side * o, a.h[1]], e: [a.e[0] + side * o * .3, a.e[1]] }; }
