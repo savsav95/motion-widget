@@ -37,26 +37,33 @@ export function blit(g: CanvasRenderingContext2D | OffscreenCanvasRenderingConte
 // ------------------------------------------------------------------ bahan
 let GRAD: THREE.DataTexture | null = null;
 function gradMap() {
-  if (GRAD) return GRAD; const d = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
-  GRAD = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); GRAD.minFilter = THREE.NearestFilter; GRAD.magFilter = THREE.NearestFilter; GRAD.generateMipmaps = false; GRAD.needsUpdate = true; return GRAD;
+  if (GRAD) return GRAD; const d = new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 240, 240, 240, 255, 255, 255, 255, 255]);
+  GRAD = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); GRAD.minFilter = THREE.NearestFilter; GRAD.magFilter = THREE.NearestFilter; GRAD.generateMipmaps = false; GRAD.needsUpdate = true; return GRAD;
 }
 const MATS = new Map<string, THREE.Material>();
+/** sinar tepi (rim light) + sedikit kilap supaya bentuk terasa bulat */
+function rimify<T extends THREE.Material>(m: T, k = 1): T {
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+    'float rimK = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n outgoingLight += diffuseColor.rgb * pow(rimK, 2.6) * ' + (0.5 * k).toFixed(2) + ' + vec3(1.0, 0.97, 0.92) * pow(rimK, 7.0) * ' + (0.22 * k).toFixed(2) + ';\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'rim' + k; return m;
+}
+export { rimify };
 /** bahan kartun berwarna (di-cache per warna) */
 export function toon(col: string | number, o: { emissive?: string; key?: string; transparent?: boolean } = {}): THREE.MeshToonMaterial {
   const key = 'T' + col + (o.emissive ?? '') + (o.key ?? '') + (o.transparent ? 't' : '');
   let m = MATS.get(key) as THREE.MeshToonMaterial | undefined;
-  if (!m) { m = new THREE.MeshToonMaterial({ color: new THREE.Color(col as any), gradientMap: gradMap() }); if (o.emissive) m.emissive = new THREE.Color(o.emissive); if (o.transparent) m.transparent = true; if (!o.key) MATS.set(key, m); }
+  if (!m) { m = rimify(new THREE.MeshToonMaterial({ color: new THREE.Color(col as any), gradientMap: gradMap() })); if (o.emissive) m.emissive = new THREE.Color(o.emissive); if (o.transparent) m.transparent = true; if (!o.key) MATS.set(key, m); }
   return m;
 }
 /** bahan unik (tidak di-cache) — untuk warna/opasitas yang dianimasikan */
-export function toonU(col: string | number): THREE.MeshToonMaterial { return new THREE.MeshToonMaterial({ color: new THREE.Color(col as any), gradientMap: gradMap() }); }
+export function toonU(col: string | number): THREE.MeshToonMaterial { return rimify(new THREE.MeshToonMaterial({ color: new THREE.Color(col as any), gradientMap: gradMap() })); }
 export function basic(col: string | number, o: { transparent?: boolean; opacity?: number; side?: THREE.Side; add?: boolean } = {}) {
   return new THREE.MeshBasicMaterial({ color: new THREE.Color(col as any), transparent: o.transparent ?? (o.opacity != null && o.opacity < 1) ?? false, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: !o.add && !(o.opacity != null && o.opacity < 1) });
 }
 
 // garis tepi: cangkang terbalik yang digelembungkan sepanjang normal (tebal tetap dalam satuan dunia)
 const OUTLINES = new Map<string, THREE.ShaderMaterial>();
-export function outlineMat(w: number, col = '#3a2430'): THREE.ShaderMaterial {
+export function outlineMat(w: number, col = '#2b1d26'): THREE.ShaderMaterial {
   const key = w.toFixed(4) + col; let m = OUTLINES.get(key);
   if (!m) {
     m = new THREE.ShaderMaterial({
@@ -69,7 +76,7 @@ export function outlineMat(w: number, col = '#3a2430'): THREE.ShaderMaterial {
   return m;
 }
 /** beri garis tepi pada mesh (anak dengan geometri sama). w dalam satuan dunia, dibagi skala mesh supaya tetap */
-export function outline(mesh: THREE.Mesh, w = .006, col?: string): THREE.Mesh {
+export function outline(mesh: THREE.Mesh, w = .0045, col?: string): THREE.Mesh {
   const o = new THREE.Mesh(mesh.geometry, outlineMat(w, col)); o.name = 'outline'; o.renderOrder = -1; mesh.add(o); return o;
 }
 
@@ -86,6 +93,9 @@ export const G = {
   torus: (arc = Math.PI * 2, tube = .25) => geo('t' + arc.toFixed(2) + tube, () => new THREE.TorusGeometry(1, tube, 10, 32, arc)),
   plane: () => geo('p', () => new THREE.PlaneGeometry(1, 1)),
   circle: () => geo('ci', () => new THREE.CircleGeometry(1, 32)),
+  /** silinder meruncing: jari-jari bawah 1, atas = top (tinggi 1, sumbu Y) */
+  taper: (top = .8, seg = 20) => geo('tp' + top + seg, () => new THREE.CylinderGeometry(top, 1, 1, seg, 1, false)),
+  lathe: (key: string, pts: [number, number][], seg = 32) => geo('la' + key, () => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.computeVertexNormals(); return g; }),
 };
 /** kotak bersudut bulat (satuan 1) */
 export function roundBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
@@ -99,7 +109,7 @@ export function roundBox(w: number, h: number, d: number, r: number): THREE.Buff
 }
 
 /** mesh berbahan kartun + garis tepi */
-export function part(geom: THREE.BufferGeometry, col: string | THREE.Material, ow = .006, ocol?: string): THREE.Mesh {
+export function part(geom: THREE.BufferGeometry, col: string | THREE.Material, ow = .0045, ocol?: string): THREE.Mesh {
   const m = new THREE.Mesh(geom, typeof col === 'string' ? toon(col) : col); m.castShadow = true; m.receiveShadow = false; if (ow > 0) outline(m, ow, ocol); return m;
 }
 /** atur mesh silinder (tinggi 1, sumbu Y) agar membentang dari a ke b dengan jari-jari r */

@@ -39,15 +39,18 @@ function build(inp: H3In): Built {
   scene.background = new THREE.Color(room.outdoor ? '#bfe6ff' : room.bg); if (LK === 'holo') scene.background = new THREE.Color('#06223f');
   if (room.outdoor) scene.fog = new THREE.Fog(new THREE.Color('#d6efff'), 5, 12);
   // cahaya
-  scene.add(new THREE.HemisphereLight(0xffffff, room.night ? 0x3a3a66 : 0xc8b8a8, room.night ? .55 : .95));
-  const sun = new THREE.DirectionalLight(room.night ? 0xb8c8ff : 0xfff4e0, room.night ? .7 : 1.25); sun.position.set(1.6, 3.2, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -2.5; sc.right = 2.5; sc.top = 2.5; sc.bottom = -1; sc.near = .5; sc.far = 9; sun.shadow.radius = 4; sun.shadow.bias = -.0015; scene.add(sun);
+  scene.add(new THREE.HemisphereLight(room.night ? 0x8a90d8 : 0xfff4ea, room.night ? 0x2a2a4a : 0xc9a89a, room.night ? .7 : 1.05));
+  const sun = new THREE.DirectionalLight(room.night ? 0xb8c8ff : 0xfff0dc, room.night ? .75 : 1.35); sun.position.set(-1.4, 3, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = -2.5; sc.right = 2.5; sc.top = 2.5; sc.bottom = -1; sc.near = .5; sc.far = 9; sun.shadow.radius = 6; sun.shadow.bias = -.0012; sun.shadow.normalBias = .01; scene.add(sun);
+  const fill = new THREE.DirectionalLight(room.night ? 0x6070c0 : 0xd8e8ff, .38); fill.position.set(2.2, 1.2, 1.5); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, room.night ? .5 : .55); rim.position.set(.6, 2, -2.5); scene.add(rim);
+  if (!room.outdoor && !room.night) scene.fog = new THREE.Fog(new THREE.Color(room.bg), 3.2, 8.5);
   // kamera dasar
-  const cam = new THREE.PerspectiveCamera(vert ? 34 : 26, W / H, .05, 40); const viewHt = vert ? 1.72 : 1.5; const dist = viewHt / (2 * Math.tan(cam.fov * Math.PI / 360)); const ty = vert ? .7 : .62;
+  const cam = new THREE.PerspectiveCamera(vert ? 34 : 26, W / H, .05, 40); const viewHt = vert ? 1.72 : 1.5; const dist = viewHt / (2 * Math.tan(cam.fov * Math.PI / 360)); const ty = vert ? .6 : .58;
   const vw = viewW(cam, dist);
   const people: Person[] = []; const organs: Map<string, Organ3D>[] = []; const beds: (THREE.Group | null)[] = []; const held: (THREE.Sprite | null)[] = [];
   inp.cast.forEach((c, i) => {
-    const p = new Person(lookOf(c.who, i + inp.seed)); p.root.scale.setScalar(sizeOf(c)); scene.add(p.root); people.push(p);
+    const p = new Person(lookOf(c.who, inp.cast.slice(0, i).filter(o => o.who === c.who).length)); p.root.scale.setScalar(sizeOf(c)); scene.add(p.root); people.push(p);
     const om = new Map<string, Organ3D>(); const list = new Set<string>(); if (inp.xray && (i === inp.xray.who)) { INSIDE.forEach(o => list.add(o)); list.add(inp.xray.organ); inp.xray.organs.forEach(o => list.add(o)); if (c.who === 'pregnant') list.add('uterus'); }
     for (const id of list) { const a = ANAT[id]; if (!a) continue; const o = makeOrgan(id, organColor(id, 'normal', 0)); const s = a[2] * (id === 'lungs' ? .95 : id === 'intestine' ? .9 : id === 'brain' ? .95 : id === 'liver' ? .9 : 1);
       o.g.scale.setScalar(s); const inHead = ['brain', 'eye', 'teeth', 'mouth', 'nose', 'ear'].includes(id);
@@ -80,6 +83,7 @@ export function drawHealth3D(g: CanvasRenderingContext2D | OffscreenCanvasRender
   // posisi & arah hadap
   const xs = cast.map(c => (c.to != null ? lerp(c.x, c.to, ease(u)) : c.x));
   const wx = xs.map(f => (f - .5) * B!.vw * (vert ? .95 : .9));
+  if (cast.length > 1) { const ord = wx.map((x, i) => i).sort((a, b) => wx[a] - wx[b]); for (let k = 1; k < ord.length; k++) { const a = ord[k - 1], b = ord[k]; const gap = .46 * Math.max(sizeOf(cast[a]), sizeOf(cast[b])); if (wx[b] - wx[a] < gap) { const m = (wx[a] + wx[b]) / 2; wx[a] = m - gap / 2; wx[b] = m + gap / 2; } } }
   const yaw = cast.map((c, i) => (c.face ?? (cast.length > 1 ? (i === 0 ? 1 : -1) : wx[i] > .05 ? -1 : 1)) * (cast.length > 1 ? .55 : .3));
   // interaksi: pelaku di samping sasaran, menghadap sasaran
   cast.forEach((c, i) => { const it = inp.inter[c.act]; if (!it || cast.length < 2) return; const q = Math.max(0, Math.min(cast.length - 1, c.target ?? (i === 0 ? 1 : 0))); if (q === i) return;
@@ -127,7 +131,7 @@ export function drawHealth3D(g: CanvasRenderingContext2D | OffscreenCanvasRender
       flow.children.forEach((m, k) => { const ph = ((time - X.xa) * .45 + k / 14) % 1; const q = ph < .5 ? a.clone().lerp(mid, ph * 2) : mid.clone().lerp(b, (ph - .5) * 2); m.position.copy(q); const r = .007 * (X.sub === 'smoke' || X.sub === 'vapor' ? 1.5 : 1) * (.4 + Math.sin(ph * Math.PI)); m.scale.setScalar(r); m.visible = time - X.xa > .2 && time - X.xa < 4.5; }); } }
   else if (flow) flow.visible = false;
   // kamera
-  const cam = B.cam; const d = B.dist; let tx = 0, ty = B.ty, tz = 0, dd = d, ya = Math.sin(t * .25 + inp.seed) * .09, pit = .1;
+  const cam = B.cam; const d = B.dist; let tx = 0, ty = B.ty, tz = 0, dd = d, ya = ((inp.seed % 2) ? .2 : -.2) + Math.sin(t * .25 + inp.seed) * .07, pit = .13;
   const ext: number[] = []; cast.forEach((c, i) => { const s = sizeOf(c); if (inp.lie.has(c.act)) { const bx = wx[i] - (c.act === 'stretcher' ? 0 : 0); ext.push(bx - .62 * s, bx + .62 * s); } else ext.push(wx[i] - .2 * s, wx[i] + .2 * s); });
   const lo = ext.length ? Math.min(...ext) : 0, hi = ext.length ? Math.max(...ext) : 0; tx = (lo + hi) / 2 * (hi - lo > B.vw * .8 ? 1 : .4); const need = (hi - lo + .25) / (B.vw / d); if (need > d) dd = Math.min(d * 1.9, need);
   switch (inp.cam) { case 'push': dd *= lerp(1.05, .9, ease(u)); break; case 'pull': dd *= lerp(.82, 1.02, ease(u)); break; case 'pan': tx += lerp(-.18, .18, ease(u)); break; case 'rise': ty += lerp(-.15, .05, ease(u)); pit = lerp(-.02, .14, ease(u)); break; case 'orbit': ya = lerp(-.45, .45, ease(u)); break; case 'handheld': tx += Math.sin(t * 1.3) * .012; ty += Math.cos(t * 1.7) * .01; break; case 'follow': tx = wx[0]; break; }
