@@ -19,12 +19,12 @@ export function renderer(W: number, H: number): THREE.WebGLRenderer | null {
     try {
       const cv = document.createElement('canvas');
       RND = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-      RND.outputColorSpace = THREE.SRGBColorSpace; RND.shadowMap.enabled = true; RND.shadowMap.type = THREE.PCFSoftShadowMap; RND.setPixelRatio(1);
+      RND.outputColorSpace = THREE.SRGBColorSpace; RND.shadowMap.enabled = true; RND.shadowMap.type = THREE.PCFShadowMap; RND.setPixelRatio(1);
       RND.toneMapping = THREE.NoToneMapping;
     } catch { FAILED = true; return null; }
   }
-  // render pada resolusi ≤ 1080 sisi pendek supaya cepat; hasilnya diperbesar saat digambar
-  const sc = Math.min(1, 1080 / Math.min(W, H)); const w = Math.round(W * sc), h = Math.round(H * sc);
+  // render pada resolusi ≤ 880 sisi pendek supaya cepat; hasilnya diperbesar saat digambar
+  const sc = Math.min(1, 880 / Math.min(W, H)); const w = Math.round(W * sc), h = Math.round(H * sc);
   if (w !== RW || h !== RH) { RND.setSize(w, h, false); RW = w; RH = h; }
   return RND;
 }
@@ -93,6 +93,8 @@ export const G = {
   torus: (arc = Math.PI * 2, tube = .25) => geo('t' + arc.toFixed(2) + tube, () => new THREE.TorusGeometry(1, tube, 10, 32, arc)),
   plane: () => geo('p', () => new THREE.PlaneGeometry(1, 1)),
   circle: () => geo('ci', () => new THREE.CircleGeometry(1, 32)),
+  hemi: () => geo('hemi', () => new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)),
+  halfDisc: () => geo('hd', () => new THREE.CircleGeometry(1, 24, Math.PI, Math.PI)),
   /** silinder meruncing: jari-jari bawah 1, atas = top (tinggi 1, sumbu Y) */
   taper: (top = .8, seg = 20) => geo('tp' + top + seg, () => new THREE.CylinderGeometry(top, 1, 1, seg, 1, false)),
   lathe: (key: string, pts: [number, number][], seg = 32) => geo('la' + key, () => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.computeVertexNormals(); return g; }),

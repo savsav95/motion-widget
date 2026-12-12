@@ -96,7 +96,7 @@ const CARE: [RegExp, string, string][] = [
 ];
 const MIND_RULES: [RegExp, string][] = [
   [/(bercerita|curhat|berbicara dengan|berbicara kepada|mengobrol|ngobrol|berbagi cerita|berbagi perasaan)/, 'talk'], [/(pikiran(nya)? (terus )?(berputar|kacau|penuh|ruwet)|overthinking|memikirkan|cemas|khawatir|gelisah)/, 'tangle'],
-  [/(sedih|kosong|murung|depresi|putus asa|kehilangan semangat|hampa)/, 'rain'], [/(beban|tertekan|terbebani|tekanan hidup|tumpukan pekerjaan)/, 'weight'],
+  [/(sedih|kosong|murung|depresi|putus asa|kehilangan semangat|hampa)/, 'rain'], [/((?<!angkat |mengangkat )beban(?! (berat|olahraga|latihan|\d))|tertekan|terbebani|tekanan hidup|tumpukan pekerjaan)/, 'weight'],
   [/(meringankan|lega|tenang|suasana hati membaik|rileks|endorfin|bahagia)/, 'calm'], [/(punya ide|menemukan solusi|menyadari)/, 'idea'],
 ];
 const MOOD_HATI = /(suasana hati|sakit hati|patah hati|hati-hati|berhati|rendah hati|isi hati|dalam hati|hatinya)/g;
