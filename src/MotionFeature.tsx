@@ -12,7 +12,7 @@ import {
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   groupedStyles, isLocked, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
-  MOODS, MOOD_LABEL, Mood, musicFor, voiceEnvelope, sceneReport,
+  MOODS, MOOD_LABEL, Mood, musicFor, voiceEnvelope, sceneReport, gapVo,
 } from './index';
 
 const KEY_STORE = 'motion.geminiKey';
@@ -25,7 +25,7 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 type Stage = 'idle' | 'aligning' | 'planning' | 'ready' | 'exporting' | 'done';
 
 /** gaya yang punya versi 3D */
-const DIM_STYLES: string[] = ['health', 'flat'];
+const DIM_STYLES: string[] = ['flat'];
 
 export interface MotionFeatureProps {
   /** API key Gemini milik aplikasi (opsional) */
@@ -134,15 +134,15 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(plan.style === 'health' && hLook !== 'auto' ? { hLook } : {}), ...(DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? { dim: '3d' as const } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? { dim: '3d' as const } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
   useEffect(() => {
     if (!plan || !voFile) { setVoEnv(null); return; } let live = true;
-    decodeVo().then(b => { if (live) setVoEnv(voiceEnvelope(b, plan.voOffset ?? 1, plan.duration)); }).catch(() => live && setVoEnv(null));
+    decodeVo().then(b => { if (live) setVoEnv(voiceEnvelope(gapVo(b, plan.voGaps, plan.voOffset ?? 1), plan.voOffset ?? 1, plan.duration)); }).catch(() => live && setVoEnv(null));
     return () => { live = false; };
-  }, [plan?.duration, plan?.voOffset, voFile]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [plan?.duration, plan?.voOffset, plan?.voGaps, voFile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // gambar frame diam saat rencana berubah
   useEffect(() => {
@@ -226,7 +226,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
     let mix: AudioBuffer | null = null; try { mix = await mixAudio(p, vo, await loadSfxBank()); } catch { /* pakai VO saja */ }
     const ac = new AudioContext(); const t0 = ac.currentTime + .05;
     if (mix) { const src = ac.createBufferSource(); src.buffer = mix; src.connect(ac.destination); src.start(t0); }
-    else if (vo) { const src = ac.createBufferSource(); src.buffer = vo; src.connect(ac.destination); src.start(t0 + (p.voOffset ?? 1)); }
+    else if (vo) { const src = ac.createBufferSource(); src.buffer = gapVo(vo, p.voGaps, p.voOffset ?? 1); src.connect(ac.destination); src.start(t0 + (p.voOffset ?? 1)); }
     let raf = 0; const loop = () => { const t = ac.currentTime - t0; if (t > p.duration) { stopPreview(); return; } renderFrame(ctx, p, Math.max(0, t)); raf = requestAnimationFrame(loop); };
     loop(); setPlaying(true);
     stopRef.current = () => { cancelAnimationFrame(raf); ac.close(); };
@@ -388,17 +388,6 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <select style={st.input} value={dim} onChange={e => setDim(e.target.value as any)}>
                 <option value="2d">2D (gambar datar, seperti biasa)</option>
                 <option value="3d">3D (tokoh & ruangan tiga dimensi, kamera berputar)</option>
-              </select>
-            </label>
-          )}
-          {style === 'health' && (
-            <label style={st.label}>Tampilan kesehatan
-              <select style={st.input} value={hLook} onChange={e => setHLook(e.target.value as any)}>
-                <option value="auto">Otomatis{plan?.hLook ? ` (${({ toon: 'Organ Lucu', clinic: 'Klinik Infografis', holo: 'Anatomi Hologram', sketch: 'Sketsa Medis', micro: 'Dunia Mikro' } as any)[plan.hLook] ?? ''})` : ''}</option>
-                <option value="toon">Organ Lucu (kartun, organ berwajah)</option>
-                <option value="clinic">Klinik Infografis (bersih, profesional)</option>
-                <option value="holo">Anatomi Hologram (biru menyala, futuristik)</option>
-                <option value="sketch">Sketsa Medis (gambar tangan di kertas)</option>
               </select>
             </label>
           )}

@@ -57,6 +57,16 @@ export async function loadMusic(m: Mood | string, ac: BaseAudioContext): Promise
 
 /** amplop keras-pelan VO, 50 nilai per detik (0..1), sudah digeser voOffset */
 export const ENV_RATE = 50;
+/** sisipkan jeda hening ke suara VO (plan.voGaps; waktu video akhir) */
+export function gapVo(vo: AudioBuffer, gaps: { at: number; dur: number }[] | undefined, offset: number): AudioBuffer {
+  if (!gaps?.length) return vo; const sr = vo.sampleRate; const G = gaps.slice().sort((a, b) => a.at - b.at);
+  const add = G.reduce((s, g) => s + Math.round(g.dur * sr), 0); const out = new AudioBuffer({ length: vo.length + add, numberOfChannels: vo.numberOfChannels, sampleRate: sr });
+  for (let c = 0; c < vo.numberOfChannels; c++) { const src = vo.getChannelData(c), dst = out.getChannelData(c); let si = 0, di = 0, before = 0;
+    for (const g of G) { const cut = Math.max(si, Math.min(src.length, Math.round((g.at - offset - before) * sr))); const fade = Math.min(cut - si, Math.round(.03 * sr));
+      dst.set(src.subarray(si, cut), di); for (let k = 0; k < fade; k++) dst[di + cut - si - 1 - k] *= k / fade; di += cut - si; si = cut; const n = Math.round(g.dur * sr); di += n; before += g.dur; }
+    dst.set(src.subarray(si), di); }
+  return out;
+}
 export function voiceEnvelope(vo: AudioBuffer, offset: number, duration: number): number[] {
   const n = Math.ceil(duration * ENV_RATE), out = new Array(n).fill(0), d = vo.getChannelData(0), hop = Math.floor(vo.sampleRate / ENV_RATE);
   let peak = 1e-6; const raw: number[] = [];

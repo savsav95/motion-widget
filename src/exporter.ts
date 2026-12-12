@@ -8,7 +8,7 @@ import { SFX_DATA } from './sfx-data';
 import { ensureFonts } from './styles';
 import { loadMapDetail, loadKab } from './map';
 import { loadEdIcons } from './ed-icons';
-import { musicFor, loadMusic, playMusic, voiceEnvelope, trackFor, warWeight } from './music';
+import { musicFor, loadMusic, playMusic, voiceEnvelope, trackFor, warWeight, gapVo } from './music';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
 
@@ -33,7 +33,8 @@ async function loadSfxBankRaw(baseUrl?: string): Promise<SfxBank> {
 
 /** Gabungkan VO + SFX + musik latar (mengecil saat narasi) menjadi satu AudioBuffer stereo 48 kHz */
 export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank, opts: { sfxGain?: number; music?: boolean; musicVol?: number } = {}): Promise<AudioBuffer> {
-  const SR = 48000; const len = Math.ceil(plan.duration * SR);
+  const SR = 48000; const len = Math.ceil(plan.duration * SR); if (vo) vo = gapVo(vo, plan.voGaps, plan.voOffset ?? 1);
+  const calm = plan.style === 'horror'; // cerita horor pengantar tidur: musik & SFX lebih lembut
   const ac = new OfflineAudioContext(2, len, SR);
   const play = (b: AudioBuffer, at: number, gain: number) => {
     const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = gain;
@@ -44,10 +45,10 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
   if (mood) { try {
     const key = trackFor(plan, mood); const mb = await loadMusic(key, ac); const env = plan.voiceEnv ?? (vo ? voiceEnvelope(vo, plan.voOffset ?? 1, plan.duration) : null);
     const war = key !== 'gamelan-war' ? warWeight(plan) : null; // wayang: gending berganti sampak saat perang
-    if (mb) playMusic(ac, mb, ac.destination, 0, plan.duration, env, opts.musicVol ?? 1, war ? t => 1 - war(t) : undefined);
+    if (mb) playMusic(ac, mb, ac.destination, 0, plan.duration, env, (opts.musicVol ?? 1) * (calm ? .62 : 1), war ? t => 1 - war(t) : undefined);
     if (war) { const wb = await loadMusic('gamelan-war', ac); if (wb) playMusic(ac, wb, ac.destination, 0, plan.duration, env, (opts.musicVol ?? 1) * 1.1, war); }
   } catch { /* tanpa musik */ } }
-  const base = opts.sfxGain ?? 0.35; // SFX ±−9 dB di bawah VO
+  const base = opts.sfxGain ?? (calm ? .24 : 0.35); // SFX ±−9 dB di bawah VO
   let last: Record<string, number> = {};
   for (const e of plan.sfx ?? []) {
     const b = bank[e.name]; if (!b) continue;

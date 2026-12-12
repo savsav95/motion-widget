@@ -6,10 +6,11 @@
  */
 import {
   Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
-  SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS,
+  SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS, autoSfx,
 } from './motionlib';
 import { STYLES, STYLE_IDS, VISIBLE_STYLE_IDS, OPEN_STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
+import { chapterGaps } from './horror';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
 
@@ -73,17 +74,20 @@ export function alignScript(sentences: string[], audio: AudioBuffer, offset = 1)
   if (!segs.length || !n) return [];
   const t0 = segs[0].start, t1 = segs[segs.length - 1].end;
   const lens = sentences.map(spokenLength); const total = lens.reduce((a, b) => a + b, 0);
-  const ideal: number[] = []; let acc = 0; for (let i = 0; i < n - 1; i++) { acc += lens[i]; ideal.push(t0 + (t1 - t0) * acc / total); }
-  const gaps = segs.slice(0, -1).map((s, i) => ({ t: (s.end + segs[i + 1].start) / 2, d: segs[i + 1].start - s.end }));
+  // posisi ideal dihitung dalam "waktu bersuara" (jeda hening tidak dihitung) → tetap pas walau narator bicara pelan dengan jeda panjang
+  const voiced: number[] = []; let vs = 0; for (const g of segs) { vs += g.end - g.start; voiced.push(vs); }
+  const ideal: number[] = []; let acc = 0; for (let i = 0; i < n - 1; i++) { acc += lens[i]; ideal.push(vs * acc / total); }
+  const gaps = segs.slice(0, -1).map((s, i) => ({ t: (s.end + segs[i + 1].start) / 2, d: segs[i + 1].start - s.end, v: voiced[i] }));
+  const ds = gaps.map(g => g.d).sort((a, b) => a - b); const med = Math.max(.25, ds[Math.floor(ds.length / 2)] ?? .3);
   const m = gaps.length, k = n - 1; let bounds: number[] = [];
   if (k > 0 && m >= k) {
-    const cost = (i: number, j: number) => { const dev = gaps[j].t - ideal[i]; return dev * dev - 6 * Math.min(gaps[j].d, .8); };
+    const cost = (i: number, j: number) => { const dev = gaps[j].v - ideal[i]; return dev * dev - 4 * Math.min(gaps[j].d, 1.4) - 2.5 * Math.min(gaps[j].d / med, 3); };
     const INF = 1e18; const dp = Array.from({ length: k }, () => new Array(m).fill(INF)); const bk = Array.from({ length: k }, () => new Array(m).fill(-1));
     for (let j = 0; j < m; j++) dp[0][j] = cost(0, j);
     for (let i = 1; i < k; i++) { let best = INF, bj = -1; for (let j = i; j < m; j++) { if (dp[i - 1][j - 1] < best) { best = dp[i - 1][j - 1]; bj = j - 1; } dp[i][j] = best + cost(i, j); bk[i][j] = bj; } }
     let j = 0; for (let q = 1; q < m; q++) if (dp[k - 1][q] < dp[k - 1][j]) j = q;
     for (let i = k - 1; i >= 0; i--) { bounds[i] = gaps[j].t; j = bk[i][j]; }
-  } else bounds = ideal;
+  } else { bounds = ideal.map(v => { let q = 0; while (q < segs.length - 1 && voiced[q] < v) q++; const before = q ? voiced[q - 1] : 0; return segs[q].start + (v - before); }); }
   const out: Sentence[] = [];
   for (let i = 0; i < n; i++) { const s = i === 0 ? t0 : bounds[i - 1], e = i === n - 1 ? t1 : bounds[i]; out.push({ text: sentences[i], start: +(s + offset).toFixed(2), end: +(e + offset).toFixed(2) }); }
   return out;
@@ -313,6 +317,11 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 
 /** Video panjang (>65 dtk): adegan disusun per bagian ±1 menit, lalu disambung. */
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+  const r = await generatePlanParts(o);
+  if (r.plan.style === 'horror') { chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
+  return r;
+}
+async function generatePlanParts(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
   const S = o.sentences; if (!S.length || o.duration <= 65) return generatePlanOne(o);
   // kelompokkan kalimat per ±55 detik, potong di batas kalimat
   const groups: Sentence[][] = []; let cur: Sentence[] = [];

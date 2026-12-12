@@ -27,12 +27,19 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   caveman: { voice: 'Fenrir', tone: 'jenaka dan bersemangat', write: 'Bandingkan kehidupan manusia purba dengan zaman sekarang secara lucu, atau ceritakan asal-usul sesuatu.' },
   papercut: { voice: 'Aoede', tone: 'hangat seperti pendongeng', write: 'Gaya dongeng: "Dahulu kala…", tokoh, konflik, dan pesan moral di akhir.' },
   map: { voice: 'Charon', tone: 'narator dokumenter yang tenang dan berwibawa', write: 'Gaya dokumenter sejarah: sebut tempat, tahun, dan pergerakan (dari mana ke mana). Urut waktu.' },
-  editorial: { voice: 'Charon', tone: 'jelas, yakin, seperti presenter explainer profesional', write: 'Struktur: HOOK di kalimat pertama (fakta/angka/pertanyaan yang memancing), lalu 2–3 poin inti, lalu penutup yang menancap. Kalimat pendek dan padat. Angka, singkatan, dan istilah asing ditulis agar mudah dibaca mesin suara (mis. "tujuh puluh persen" boleh ditulis "70 persen"). Jangan mengarang data.' },
+  editorial: { voice: 'Charon', tone: 'jelas, yakin, seperti presenter explainer profesional', write: 'Struktur: HOOK di kalimat pertama berupa poin inti atau fakta/angka paling mengejutkan (bukan pertanyaan), lalu 2–3 poin inti, lalu penutup yang menancap. Kalimat pendek dan padat. Angka, singkatan, dan istilah asing ditulis agar mudah dibaca mesin suara (mis. "tujuh puluh persen" boleh ditulis "70 persen"). Jangan mengarang data.' },
   'dataviz': { voice: "Charon", tone: "tenang, jelas seperti pembawa berita data", write: "Tulis naskah cerita data: sebut angka yang jelas dan nyata (tahun, persen, jumlah), satu fakta per kalimat, bandingkan dan beri makna. Jangan mengarang angka; bila tidak yakin, tulis tanpa angka." },
   'shadow-puppet': { voice: "Orus", tone: "berwibawa seperti dalang bercerita", write: "Tulis naskah seperti dalang bercerita: kalimat pendek dan berirama, ada masalah besar, pahlawan datang, aksi, lalu pelajaran bijak di akhir." },
   'scifi-toon': { voice: "Puck", tone: "jenaka, kering dan cepat seperti narator sitkom kartun", write: "Tulis naskah seperti sitkom kartun fiksi ilmiah: tujuan sepele, rencana berlebihan, beberapa percobaan yang gagal secara absurd, berhasil, lalu kejutan lucu di akhir." },
   health: { voice: 'Kore', tone: 'hangat, jelas dan meyakinkan seperti dokter muda yang ramah menjelaskan', write: 'Tulis naskah edukasi kesehatan: kalimat pertama judul pendek (mis. "Bahaya Rokok bagi Jantung."), lalu ceritakan seorang tokoh dengan kebiasaannya (merokok, minum manis, begadang, olahraga…) dan SEBUT ORGAN yang terdampak beserta akibatnya (jantung bekerja keras, paru-paru menghitam, pembuluh darah tersumbat). Boleh satu angka fakta, satu daftar tips, dan ajakan penutup. Satu ide per kalimat.' },
-  horror: { voice: 'Charon', tone: 'pelan, dalam, berbisik dan mencekam seperti pencerita horor tengah malam; jeda panjang sebelum bagian seram', write: 'Tulis naskah cerita horor: kalimat pertama hanya judul/nama tempat (mis. "Alas Roban."), lalu kalimat pembuka yang membuat penasaran, bagian sejarah/awal mula, kesaksian atau kejadian (sebut tempat, waktu malam, suara, sosok), satu puncak teror ("tiba-tiba…"), dan penutup menggantung. Kalimat pendek-pendek, sebut hantu/benda/tempat dengan jelas. Tanpa adegan sadis.' },
+  horror: { voice: 'Charon', tone: 'tenang, rendah dan hangat seperti pencerita kisah seram pengantar tidur; tempo sedang-pelan yang stabil, jeda wajar di akhir kalimat, tidak berteriak dan tidak berlebihan', write: `Tulis CERITA HOROR PENGANTAR TIDUR yang enak didengarkan (storytelling, seperti orang bercerita di samping tempat tidur), BUKAN daftar fakta seram.
+- Kalimat pertama hanya judul/nama tempat (mis. "Sumur Tua di Desa Karangsari.").
+- Kalimat kedua langsung HOOK: kejadian paling aneh dari cerita ini, dinyatakan tenang dan jelas (mis. "Setiap malam Jumat, ember di sumur itu naik sendiri, penuh air yang hangat."). Jangan membuka dengan pertanyaan.
+- Ceritakan SATU kisah utuh dengan tokoh bernama (nama Indonesia, umur atau pekerjaan), tempat yang spesifik (nama desa/kampung/jalan dan kota/kabupaten), dan waktu yang jelas (tahun, bulan, jam).
+- Isi dengan detail indera yang khas, bukan klise: bau kemenyan atau melati, dinginnya lantai, bunyi jangkrik yang tiba-tiba berhenti, cahaya lampu minyak, suara gamelan dari jauh.
+- Alur: hook → kehidupan biasa sang tokoh → tanda-tanda kecil yang ganjil → kejadian makin dekat → puncak yang tenang tapi merinding → penutup lembut yang menggantung (tokoh selamat atau rahasia tetap tersimpan).
+- Hindari kata dan kalimat generik seperti "konon", "katanya angker", "banyak orang mengaku melihat", "suasana mencekam", "bulu kuduk berdiri" — tunjukkan lewat kejadian. Tidak ada adegan sadis, darah berlebihan, atau teriakan.
+- Kalimat mengalir (6–16 kata), tidak terpotong-potong. Boleh satu dialog pendek dalam tanda kutip.` },
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };
 
@@ -43,7 +50,8 @@ export function buildScriptPrompt(style: StyleId, idea: string, seconds: number,
 ${sv.write}
 ATURAN:
 - Panjang ±${words} kata (dibacakan ±${seconds} detik). JANGAN lebih dari ${Math.round(words * 1.1)} kata.
-- Kalimat pertama adalah HOOK yang membuat penasaran (pertanyaan, fakta mengejutkan, atau situasi relatable).
+- Kalimat pertama adalah HOOK yang LANGSUNG ke inti: poin terpenting, fakta paling mengejutkan, akibat terbesar, atau momen paling menegangkan dari topik ini, dinyatakan dengan tegas (contoh: "Satu batang rokok membuat jantungmu berdetak lebih cepat selama dua puluh menit."). JANGAN membuka dengan pertanyaan ("Pernahkah kamu…?", "Tahukah kamu…?", "Apa jadinya…?"), sapaan, atau basa-basi. Kalimat kedua langsung menambah alasan untuk terus menonton.
+- Hindari pertanyaan retoris berturut-turut; paling banyak satu pertanyaan di seluruh naskah, dan tidak di dua kalimat pertama.
 - Setiap kalimat diakhiri titik, tanda tanya, atau tanda seru. Satu kalimat = satu gambaran yang bisa divisualkan. Panjang kalimat 5–14 kata.
 - Bahasa sederhana, mudah diucapkan. Tanpa emoji, tanpa tagar, tanpa judul, tanpa label (seperti "Narator:" atau "[musik]"), tanpa tanda kurung.
 - Fakta harus benar. Bila ragu, jangan sebut angka spesifik.
@@ -67,9 +75,15 @@ export async function generateScript(o: { style: StyleId; idea: string; seconds:
     const u = attempt === 0 ? user : `${user}\n\nNaskah sebelumnya TERLALU PENDEK (${countWords(best)} kata), padahal video harus ±${o.seconds} detik. Tulis ulang naskah LENGKAP sepanjang ±${target} kata (minimal ${Math.round(target * .9)} kata): tambah contoh, fakta, dan langkah. Naskah sebelumnya:\n${best}`;
     const s1 = await generateScriptOnce(o, system, u);
     if (countWords(s1) > countWords(best)) best = s1;
-    if (countWords(best) >= target * .8) break;
+    if (countWords(best) >= target * .8 && !opensWithQuestion(best, o.style)) break;
   }
+  if (opensWithQuestion(best, o.style)) { try { const s2 = await generateScriptOnce(o, system, `${user}\n\nNaskah sebelumnya DIBUKA DENGAN PERTANYAAN. Tulis ulang naskah lengkap (±${target} kata) dengan kalimat pertama berupa pernyataan tegas yang langsung ke poin inti/fakta paling menarik. Naskah sebelumnya:\n${best}`); if (s2 && !opensWithQuestion(s2, o.style) && countWords(s2) >= countWords(best) * .8) best = s2; } catch { /* tetap pakai naskah lama */ } }
   if (!best) throw new Error('Gemini tidak mengembalikan naskah.'); return best;
+}
+/** dua kalimat pertama (setelah judul untuk horor/kesehatan) berupa pertanyaan? */
+export function opensWithQuestion(s: string, style?: StyleId): boolean {
+  const sents = s.match(/[^.!?…]+[.!?…]+/g)?.map(x => x.trim()) ?? []; const skip = style === 'horror' || style === 'health' ? 1 : 0;
+  return sents.slice(skip, skip + 2).some(x => x.endsWith('?') || /^(pernahkah|tahukah|apa jadinya|bayangkan)\b/i.test(x));
 }
 export const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
 /** perkiraan durasi baca (detik) */

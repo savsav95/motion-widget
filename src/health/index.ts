@@ -12,6 +12,7 @@ import { PROPS, drawProp, drawHeld, matchProp } from './props';
 import { SETS, floorY } from './sets';
 import { drawMicro, MICRO_SCENES, MICRO_STORIES, STORY_SCENE, MicroSpec } from './micro';
 import { drawInfo, InfoSpec, INFO_KINDS, drawCallout, drawWord, drawTitle, drawOutro } from './info';
+import { drawHero, ORGAN_ACTS } from './hero';
 import { phraseOnset } from '../wordsync';
 
 export const H_LAYOUTS = ['body', 'duo', 'organ', 'micro', 'info'] as const;
@@ -24,7 +25,7 @@ export interface HPropH { id: string; x?: number; size?: number; at?: number; ac
 export interface XraySpec { organ: string; organs?: string[]; state?: OState; sub?: string; at?: number; word?: string; label?: string; note?: string; who?: number; zoom?: boolean; hold?: boolean; dive?: MicroSpec; diveAt?: number }
 export interface HealthSpec {
   look?: HLook; layout?: string; set?: string; cam?: string; cast?: HCastH[]; props?: HPropH[]; xray?: XraySpec; micro?: MicroSpec; info?: InfoSpec;
-  organ?: { id: string; state?: OState; sub?: string; label?: string }; duo?: { a?: string; b?: string; good?: OState };
+  organ?: { id: string; state?: OState; sub?: string; label?: string; /** organ beraksi (tangan-kaki): pump, run, lift, cough, block, sugar, pressure, sleep, … */ act?: string }; duo?: { a?: string; b?: string; good?: OState };
   fx?: string[]; word?: string; wordAt?: number; trans?: string; itemTimes?: number[];
   /** gambaran pikiran di atas kepala tokoh utama */ mind?: string; /** angka alat ukur (tensi/gula/suhu) */ reading?: string;
 }
@@ -44,7 +45,7 @@ export function cleanHealth(h: any): HealthSpec | undefined {
   let xray: XraySpec | undefined; const xo = h.xray && organOf(h.xray.organ);
   if (xo) xray = { organ: xo, organs: (Array.isArray(h.xray.organs) ? h.xray.organs : []).map(organOf).filter(Boolean).slice(0, 3) as string[], state: pick(STATES, h.xray.state), sub: pick(SUBS, h.xray.sub), at: num(h.xray.at), word: str(h.xray.word, 30), label: str(h.xray.label, 24), note: str(h.xray.note, 30), who: num(h.xray.who), zoom: h.xray.zoom === false ? false : undefined, hold: h.xray.hold ? true : undefined, dive: cleanMicro(h.xray.dive), diveAt: num(h.xray.diveAt) };
   const io = h.info && typeof h.info === 'object' && pick(INFO_KINDS, h.info.kind) ? { kind: h.info.kind, title: str(h.info.title, 60), value: num(h.info.value), unit: str(h.info.unit, 14), items: (Array.isArray(h.info.items) ? h.info.items : []).map((s: any) => str(s, 60)).filter(Boolean).slice(0, 5), no: (Array.isArray(h.info.no) ? h.info.no : []).map((s: any) => str(s, 60)).filter(Boolean).slice(0, 4), a: str(h.info.a, 20), b: str(h.info.b, 20), va: num(h.info.va), vb: num(h.info.vb), icon: matchProp(h.info.icon), organ: organOf(h.info.organ), of: Array.isArray(h.info.of) && h.info.of.length === 2 ? h.info.of.map((x: any) => +x || 1) : undefined } as InfoSpec : undefined;
-  const og = h.organ && organOf(h.organ.id ?? h.organ) ? { id: organOf(h.organ.id ?? h.organ)!, state: pick(STATES, h.organ.state), sub: pick(SUBS, h.organ.sub), label: str(h.organ.label, 24) } : undefined;
+  const og = h.organ && organOf(h.organ.id ?? h.organ) ? { id: organOf(h.organ.id ?? h.organ)!, state: pick(STATES, h.organ.state), sub: pick(SUBS, h.organ.sub), label: str(h.organ.label, 24), act: pick(ORGAN_ACTS, h.organ.act) } : undefined;
   let layout = pick(H_LAYOUTS, h.layout); if ((layout === 'info' && !io) || (layout === 'micro' && !cleanMicro(h.micro)) || (layout === 'organ' && !og)) layout = undefined;
   return { look: pick(HLOOKS, h.look), layout, set: SETS[h.set] ? h.set : undefined, cam: pick(H_CAMS, h.cam), cast, props, xray, micro: cleanMicro(h.micro), info: io, organ: og,
     duo: h.duo && typeof h.duo === 'object' ? { a: str(h.duo.a, 22), b: str(h.duo.b, 22), good: pick(STATES, h.duo.good) } : undefined,
@@ -75,7 +76,7 @@ export function xrayTime(sc: SceneLike): number | undefined {
 export function diveTime(sc: SceneLike): number | undefined { const x = sc.health?.xray; if (!x?.dive) return undefined; const xa = xrayTime(sc)!; const d = x.diveAt ?? Math.max(xa + 2.4, sc.start + (sc.end - sc.start) * .55); return d < sc.end - 1.6 ? d : undefined; }
 export function wordTime(sc: SceneLike) { const h = sc.health; if (!h?.word) return undefined; if (h.wordAt != null) return h.wordAt; const fb = sc.start + (sc.end - sc.start) * .4; return sc.text ? phraseOnset(h.word, sc.text, sc.start, sc.end, fb) : fb; }
 export function layoutOf(h: HealthSpec): string { return h.layout ?? (h.info ? 'info' : h.micro ? 'micro' : h.organ && !h.cast?.length ? 'organ' : 'body'); }
-export function lookOf(plan: PlanLike, h: HealthSpec): HLook { const base = (HLOOKS as readonly string[]).includes(plan.hLook ?? '') ? plan.hLook as HLook : 'toon'; if (h.look) return h.look; return layoutOf(h) === 'micro' ? 'micro' : base; }
+export function lookOf(_plan: PlanLike, h: HealthSpec): HLook { return layoutOf(h) === 'micro' ? 'micro' : 'toon'; }
 
 // ------------------------------------------------------------------ kamera
 interface Cam { x: number; y: number; z: number; r: number }
@@ -169,7 +170,6 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   if (lay === 'micro') { drawMicro(g, W, H, t, h.micro ?? { story: 'flow' }, ease(clamp((lt - .2) / Math.max(1, dur * .8)))); fxLayer(g, h, t, lt, W, H, si); post(g, W, H, t, look); g.restore(); return; }
   if (lay === 'organ') { drawOrganScene(g, h, t, lt, dur, W, H, si); fxLayer(g, h, t, lt, W, H, si); post(g, W, H, t, look); g.restore(); return; }
   // ---- body / duo
-  if (plan.dim === '3d' && draw3D(g, plan, si, t, W, H, look)) { g.restore(); return; }
   const { gy, baseH, xs } = castLayout(h, W, H); const cast = h.cast?.length ? h.cast : [{ who: 'man', act: 'idle' } as HCastH];
   const xa = xrayTime(sc), da = diveTime(sc); const xr = xa != null ? ease(clamp((t - xa) / .7)) : 0; const sk = xa != null ? ease(clamp((t - xa - .6) / Math.max(1.4, (sc.end - xa) * .62))) : 0;
   const X = h.xray, xw = clamp(X?.who ?? 0, 0, cast.length - 1);
@@ -288,6 +288,7 @@ function draw3D(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H: num
 }
 
 function drawOrganScene(g: Ctx, h: HealthSpec, t: number, lt: number, dur: number, W: number, H: number, si: number) {
+  if (h.organ?.act) { const r = drawHero(g, h.organ, h.props ?? [], t, lt, dur, W, H, si); if (r.bpm) ecgStrip(g, W, H, t, r.bpm, r.alarm); return; }
   const U = Math.min(W, H), o = h.organ ?? { id: h.xray?.organ ?? 'heart', state: h.xray?.state }; const cx = W / 2, cy = H * (H > W ? .44 : .5), s = U * (H > W ? .26 : .3);
   const k = ease(clamp((lt - .4) / Math.max(1.2, dur * .7))); const z = 1 + .06 * ease(clamp(lt / dur));
   g.save(); g.translate(cx, cy); g.scale(z, z);
@@ -354,7 +355,7 @@ function transFx(g: Ctx, kind: string, a: number, out: boolean, t: number, W: nu
 }
 /** gambar satu bingkai gaya Kesehatan; true bila subtitle boleh tampil */
 export function renderHealth(ctx: Ctx, plan: PlanLike, t: number, W: number, H: number): boolean {
-  const S = plan.scenes; ctx.save(); setHLook(((HLOOKS as readonly string[]).includes(plan.hLook ?? '') ? plan.hLook : 'toon') as HLook, W, H); backdrop(ctx, W, H, t);
+  const S = plan.scenes; ctx.save(); setHLook('toon', W, H); backdrop(ctx, W, H, t);
   if (!S.length) { ctx.restore(); return false; }
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < S[0].start ? 0 : S.length - 1;
   const sc = S[i]; const next = S[i + 1], prev = S[i - 1];

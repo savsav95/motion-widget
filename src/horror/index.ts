@@ -23,7 +23,7 @@ export interface HCast { who: string; act?: string; x?: number; to?: number; z?:
 export interface HProp { id: string; x?: number; to?: number; z?: number; act?: string; at?: number; dur?: number; size?: number; text?: string; path?: HPath; lane?: number; /** pengendara (who) */ rider?: string; }
 export interface HorrorSpec {
   look?: Look; set?: string; cam?: Cam; cast?: HCast[]; props?: HProp[]; noDeco?: boolean; fx?: string[];
-  chapter?: string; chapterSub?: string; chapterFx?: ChapterFx; word?: string; wordAt?: number; wordFx?: ChapterFx; scare?: number; trans?: HTrans;
+  chapter?: string; chapterSub?: string; chapterFx?: ChapterFx; /** jeda suara (dtk) untuk kartu bab: narator diam selama ini */ gap?: number; word?: string; wordAt?: number; wordFx?: ChapterFx; scare?: number; trans?: HTrans;
 }
 interface SceneLike { start: number; end: number; text?: string; horror?: HorrorSpec }
 interface PlanLike { scenes: SceneLike[]; duration: number; voOffset?: number; title?: string; outro?: string; hSub?: string; hFont?: string; subtitles?: { start: number; end: number; text: string }[]; voiceEnv?: number[]; orientation?: string }
@@ -36,7 +36,7 @@ export function cleanHorror(h: any): HorrorSpec | undefined {
   const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchHProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p.x) != null ? clamp(+p.x, -.5, 1.5) : undefined, to: num(p.to) != null ? clamp(+p.to, -.8, 1.8) : undefined, z: num(p.z) != null ? clamp(+p.z, 0, 1) : undefined, act: typeof p.act === 'string' ? p.act : undefined, at: num(p.at), dur: num(p.dur), size: num(p.size) != null ? clamp(+p.size, .3, 3) : undefined, text: typeof p.text === 'string' ? p.text.slice(0, 18) : undefined, path: pick(PATHS, p.path), lane: num(p.lane) != null ? clamp(+p.lane, -1.2, 1.2) : undefined, rider: typeof p.rider === 'string' && WHO.includes(p.rider.toLowerCase()) ? p.rider.toLowerCase() : undefined } : null; }).filter(Boolean).slice(0, 8) as HProp[];
   const str = (v: any, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined;
   return { look: pick(LOOKS, h.look), set: SETS[h.set] ? h.set : undefined, cam: pick(CAMS, h.cam), cast, props, noDeco: h.noDeco ? true : undefined, fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 5),
-    chapter: str(h.chapter, 28), chapterSub: str(h.chapterSub, 30), chapterFx: pick(CHAPTER_FX, h.chapterFx), word: str(h.word, 22), wordAt: num(h.wordAt), wordFx: pick(CHAPTER_FX, h.wordFx), scare: num(h.scare), trans: pick(H_TRANS, h.trans) };
+    chapter: str(h.chapter, 28), chapterSub: str(h.chapterSub, 30), chapterFx: pick(CHAPTER_FX, h.chapterFx), gap: num(h.gap) != null ? clamp(+h.gap, 0, 5) : undefined, word: str(h.word, 22), wordAt: num(h.wordAt), wordFx: pick(CHAPTER_FX, h.wordFx), scare: num(h.scare), trans: pick(H_TRANS, h.trans) };
 }
 
 // ------------------------------------------------------------------ waktu judul / penutup / bab / kata
@@ -51,7 +51,25 @@ export function horrorTimes(plan: PlanLike) {
   return { titleEnd, outroStart, firstIsTitle };
 }
 export function fontOf(plan: PlanLike) { if (plan.hFont && (H_FONTS as readonly string[]).includes(plan.hFont)) return plan.hFont; let h = 0; for (const c of (plan.title ?? 'x')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return H_FONTS[h % H_FONTS.length]; }
-function chapterSpan(sc: SceneLike) { const d = sc.end - sc.start; return Math.min(2.6, Math.max(1.4, d * .5)); }
+function chapterSpan(sc: SceneLike) { if (sc.horror?.gap) return sc.horror.gap; const d = sc.end - sc.start; return Math.min(2.6, Math.max(1.4, d * .5)); }
+const GAP_KEYS = new Set(['start', 'end', 't', 'at', 'wordAt', 'scare', 'enterAt', 'exitAt', 'cameraAt', 'keywordAt']);
+function shiftAfter(o: any, at: number, dt: number) {
+  if (Array.isArray(o)) { for (const x of o) shiftAfter(x, at, dt); return; } if (!o || typeof o !== 'object') return;
+  for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number' && GAP_KEYS.has(k)) { if (v > at + .01) o[k] = +(v + dt).toFixed(3); } else if (v && typeof v === 'object') shiftAfter(v, at, dt); }
+}
+/** Kartu bab horor: narator berhenti sejenak (jeda hening disisipkan ke suara), kalimat bab dimulai setelah kartu selesai.
+ *  Mengisi plan.voGaps (waktu video akhir) dan menggeser semua waktu sesudahnya. */
+export function chapterGaps(plan: PlanLike & { voGaps?: { at: number; dur: number }[]; sfx?: any[] }, G = 2.8) {
+  if (plan.voGaps?.length) return; const { firstIsTitle } = horrorTimes(plan);
+  const ats = plan.scenes.map((sc, i) => ({ sc, i })).filter(({ sc, i }) => sc.horror?.chapter && i > (firstIsTitle ? 1 : 0)).map(({ sc }) => sc);
+  if (!ats.length) return; const gaps: { at: number; dur: number }[] = [];
+  for (const sc of ats.slice().reverse()) { const at = sc.start;
+    for (const s of plan.scenes) { if (s === sc) { s.end = +(s.end + G).toFixed(3); shiftAfter(s.horror, at - .01, G); continue; } shiftAfter(s, at, G); }
+    for (const u of plan.subtitles ?? []) { if (u.start >= at - .05) { u.start = +(u.start + G).toFixed(3); u.end = +(u.end + G).toFixed(3); } }
+    sc.horror!.gap = G; gaps.unshift({ at, dur: G }); }
+  gaps.forEach((g, k) => { g.at = +(g.at + G * k).toFixed(3); });
+  plan.duration = +(plan.duration + G * gaps.length).toFixed(2); plan.voGaps = gaps;
+}
 export function wordTime(sc: SceneLike) { const h = sc.horror; if (!h?.word) return undefined; if (h.wordAt != null) return h.wordAt; const fb = sc.start + (sc.end - sc.start) * .4; return sc.text ? phraseOnset(h.word, sc.text, sc.start, sc.end, fb) : fb; }
 
 // ------------------------------------------------------------------ kamera
@@ -289,7 +307,7 @@ export function renderHorror(ctx: Ctx, plan: PlanLike, t: number, W: number, H: 
   // teks seram
   const font = fontOf(plan); const { titleEnd, outroStart } = horrorTimes(plan); let sub = true;
   const h = sc.horror ?? {};
-  if (h.chapter && t - sc.start < chapterSpan(sc) && !(i === 0 && plan.title)) { drawChapter(ctx, W, H, h.chapter, h.chapterSub, h.chapterFx ?? 'blood', t - sc.start, chapterSpan(sc), font, i * 7 + 2); sub = t - sc.start > chapterSpan(sc) * .7; }
+  if (h.chapter && t - sc.start < chapterSpan(sc) && !(i === 0 && plan.title)) { drawChapter(ctx, W, H, h.chapter, h.chapterSub, h.chapterFx ?? 'blood', t - sc.start, chapterSpan(sc), font, i * 7 + 2); sub = t - sc.start > chapterSpan(sc) * (h.gap ? 1 : .7); }
   const wt = wordTime(sc); if (h.word && wt != null && t >= wt && t < wt + 1.4) drawWord(ctx, W, H, h.word, t - wt, 1.4, font, h.wordFx ?? 'blood', i * 3 + 1);
   if (plan.title && t < titleEnd) { drawTitle(ctx, W, H, plan.title, plan.hSub, t, titleEnd, font, 3); sub = false; }
   if (t >= outroStart) { drawOutro(ctx, W, H, plan.outro || 'Percaya atau tidak…', plan.title, t - outroStart, plan.duration - outroStart, font, 5); sub = false; }
@@ -304,14 +322,16 @@ function vehSfx(id: string, at: number, add: (t: number, n: string, g?: number) 
   else if (id === 'ambulans') { add(at, 'motor', .4); add(at + .2, 'warning', .35); } else if (id === 'kereta') { add(at, 'rumble', .65); add(at + .4, 'horn', .4); }
   else if (id === 'pesawat') add(at, 'jet', .5); else if (id === 'delman') add(at, 'gallop', .5); else if (id === 'becak' || id === 'sepeda') add(at, 'tick', .25);
 }
+/** suara cerita pengantar tidur: kejutan keras diredam */
+const SOFT: Record<string, number> = { sting: .35, boom: .35, hit: .3, thunder: .45, slam: .4, glitch: .4, riser: .5, laugh: .55, growl: .55, scream: .3, heartbeat: .6, whoosh: .6, 'whoosh-soft': .7, horn: .5, warning: .5 };
 export function horrorCues(plan: PlanLike): HCue[] {
-  const out: HCue[] = []; const add = (t: number, name: string, gain = .7) => { if (t >= 0 && t < plan.duration - .1) out.push({ t: +t.toFixed(2), name, gain }); };
+  const out: HCue[] = []; const add = (t: number, name: string, gain = .7) => { if (t >= 0 && t < plan.duration - .1) out.push({ t: +t.toFixed(2), name, gain: +(gain * (SOFT[name] ?? .8)).toFixed(3) }); };
   const { titleEnd, outroStart } = horrorTimes(plan);
   if (plan.title) { add(0, 'riser', .5); add(.55, 'sting', .85); add(Math.max(1.2, titleEnd - .5), 'whoosh', .5); }
   plan.scenes.forEach((sc, i) => { const h = sc.horror ?? {}; const s0 = sc.start, d = sc.end - sc.start; const set = h.set ?? 'kuburan';
-    const amb = FX_ON(h, 'rain') ? 'rain' : OUTDOOR_AMB[set] ?? (SETS[set]?.inside ? (set === 'kamar-mandi' ? 'drip' : 'hum') : 'wind'); for (let k = 0; k < d - .5; k += 3) add(s0 + .05 + k, amb, .32);
+    const amb = FX_ON(h, 'rain') ? 'rain' : OUTDOOR_AMB[set] ?? (SETS[set]?.inside ? (set === 'kamar-mandi' ? 'drip' : 'hum') : 'wind'); for (let k = 0; k < d - .5; k += 3) add(s0 + .05 + k, amb, .3);
     if (i > 0) { const tr = plan.scenes[i - 1].horror?.trans ?? 'black'; add(s0 - .25, tr === 'glitch' ? 'glitch' : tr === 'flash' ? 'thunder' : tr === 'blood' ? 'drip' : 'whoosh-soft', tr === 'flash' ? .7 : .45); }
-    if (h.chapter) { add(s0 + .02, h.chapterFx === 'type' ? 'typing' : 'boom', .8); add(s0 + .05, h.chapterFx === 'glitch' ? 'glitch' : 'sting', .55); }
+    if (h.chapter) { add(s0 + .02, h.chapterFx === 'type' ? 'typing' : 'boom', .6); if (h.chapterFx === 'glitch') add(s0 + .05, 'glitch', .4); }
     const wt = wordTime(sc); if (h.word && wt != null) add(wt, 'hit', .7);
     if (h.scare != null) { add(h.scare - .02, 'sting', 1); add(h.scare, 'hit', .9); }
     if (FX_ON(h, 'lightning')) { const per = 4.2 + hash(i * 17 + 3) * 2; for (let tt = s0; tt < sc.end; tt += .1) { const p = (tt + hash(i * 17 + 4) * per) % per; if (p < .1) { add(tt, 'thunder', .8); tt += 1; } } }

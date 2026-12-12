@@ -44,6 +44,23 @@ export function wordOnsets(words: string[], start: number, end: number): number[
   cache.set(key, out); return out;
 }
 
+/** potongan subtitle diselaraskan ke suara: tiap potongan muncul saat kata pertamanya diucapkan (jeda narator dilewati).
+ *  Potongan satu kalimat dikenali dari tanda baca akhir (. ! ? …) di potongan sebelumnya. */
+const cueCache = new WeakMap<object, { env?: number[]; out: { start: number; end: number; text: string }[] }>();
+export function syncCues<T extends { start: number; end: number; text: string }>(cues: T[]): T[] {
+  if (!ENV || !ENV.length || !cues.length) return cues; const hit = cueCache.get(cues); if (hit && hit.env === ENV) return hit.out as T[];
+  const out = cues.map(c => ({ ...c })); let g0 = 0;
+  for (let i = 0; i < out.length; i++) {
+    const endS = /[.!?…]["'”’)]*$/.test(out[i].text.trim()) || i === out.length - 1 || out[i + 1].start - out[i].end > .3;
+    if (!endS) continue; const grp = out.slice(g0, i + 1); const s = grp[0].start, e = grp[grp.length - 1].end;
+    const toks: string[] = []; const firstTok: number[] = []; for (const c of grp) { firstTok.push(toks.length); toks.push(...c.text.split(/\s+/).filter(Boolean)); }
+    const on = wordOnsets(toks, s, e);
+    grp.forEach((c, k) => { c.start = k === 0 ? s : Math.max(grp[k - 1].start + .25, Math.min(e - .3, on[firstTok[k]] - .05)); });
+    grp.forEach((c, k) => { c.end = k < grp.length - 1 ? grp[k + 1].start : e; });
+    g0 = i + 1;
+  }
+  cueCache.set(cues, { env: ENV, out }); return out as T[];
+}
 /** waktu kata-kata `sub` (bagian kalimat) diucapkan; dicari berurutan di dalam kalimat */
 export function subOnsets(sub: string[], sentence: string, start: number, end: number): number[] {
   const toks = sentence.split(/\s+/).filter(Boolean); const on = wordOnsets(toks, start, end);

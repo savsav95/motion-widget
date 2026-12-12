@@ -35,7 +35,7 @@ const HABITS: Habit[] = [
   { re: /(stres|cemas|kecemasan|tertekan|overthinking|depresi|burnout)/, act: 'stress', sub: '', set: 'kantor', props: [], organ: 'brain', a: 'Tenang', b: 'Stres' },
   { re: /(olahraga|berolahraga|jogging|lari pagi|berlari|bersepeda|senam|aktivitas fisik|jalan kaki)/, act: 'run', sub: 'oxygen', set: 'taman', props: ['botol-olahraga'], organ: 'heart', good: true, a: 'Rutin olahraga', b: 'Jarang olahraga' },
   { re: /(air putih|minum air|minum cukup|cairan tubuh|dehidrasi|kurang minum)/, act: 'drink', sub: 'water', set: 'dapur', props: ['botol-air'], organ: 'kidney', good: true, a: 'Cukup minum', b: 'Kurang minum', hold: 'gelas' },
-  { re: /(sayur|buah|serat|makanan bergizi|gizi seimbang|vitamin)/, act: 'eat', sub: 'vitamin', set: 'ruang-makan', props: ['keranjang-buah', 'brokoli'], organ: 'intestine', good: true, a: 'Makan sayur', b: 'Jarang sayur' },
+  { re: /(sayur|buah|serat\b|makanan bergizi|gizi seimbang|vitamin)/, act: 'eat', sub: 'vitamin', set: 'ruang-makan', props: ['keranjang-buah', 'brokoli'], organ: 'intestine', good: true, a: 'Makan sayur', b: 'Jarang sayur' },
   { re: /(tidur (yang )?cukup|tidur nyenyak|istirahat cukup|tidur 7|tidur tujuh)/, act: 'sleep', sub: '', set: 'kamar', props: [], organ: 'brain', good: true, a: 'Tidur cukup', b: 'Kurang tidur' },
   { re: /(cuci tangan|mencuci tangan|kebersihan tangan)/, act: 'wash', sub: 'medicine', set: 'kamar-mandi', props: ['sabun'], organ: 'skin', good: true, a: 'Cuci tangan', b: 'Tangan kotor' },
   { re: /(sikat gigi|menyikat gigi|gosok gigi)/, act: 'brush', sub: 'medicine', set: 'kamar-mandi', props: ['pasta-gigi'], organ: 'teeth', good: true, a: 'Rajin sikat gigi', b: 'Malas sikat gigi' },
@@ -99,6 +99,24 @@ const MIND_RULES: [RegExp, string][] = [
   [/(sedih|kosong|murung|depresi|putus asa|kehilangan semangat|hampa)/, 'rain'], [/((?<!angkat |mengangkat )beban(?! (berat|olahraga|latihan|\d))|tertekan|terbebani|tekanan hidup|tumpukan pekerjaan)/, 'weight'],
   [/(meringankan|lega|tenang|suasana hati membaik|rileks|endorfin|bahagia)/, 'calm'], [/(punya ide|menemukan solusi|menyadari)/, 'idea'],
 ];
+// organ beraksi: aksi organ dari kalimat (urutan = prioritas)
+const OACT: [RegExp, string][] = [
+  [/(sembuh|pulih|membaik|memperbaiki|regenerasi|kembali normal|berangsur normal)/, 'heal'], [/(serangan jantung|gagal jantung|henti jantung|stroke)/, 'hurt'],
+  [/(rokok|merokok|asap|\btar\b|nikotin|vape|polusi|knalpot)/, 'cough'], [/(tersumbat|menyumbat|penyumbatan|plak|kolesterol|lemak|gorengan|menyempit|berminyak|santan|jeroan)/, 'block'],
+  [/(\bgula|manis|diabetes|soda|boba|permen)/, 'sugar'], [/(garam|asin|tekanan darah|hipertensi|darah tinggi|tensi|natrium)/, 'pressure'], [/(dokter|diperiksa|memeriksa|periksa|cek kesehatan|check.?up|skrining)/, 'check'],
+  [/(angkat beban|lebih kuat|semakin kuat|memperkuat|menguatkan|\botot)/, 'lift'], [/(olahraga|berolahraga|\blari\b|berlari|jogging|bersepeda|senam|jalan kaki|aktif bergerak|aktivitas fisik)/, 'run'],
+  [/(begadang|kurang tidur|lelah|capek|kelelahan|lemas|letih|lesu)/, 'tired'], [/(tidur|istirahat)/, 'sleep'], [/(air putih|minum air|cairan tubuh|dehidrasi|kurang minum)/, 'drink'],
+  [/(sayur|buah|serat\b|makanan sehat|bergizi|gizi seimbang|vitamin|\bikan\b|kacang|oat)/, 'eat'], [/(virus|kuman|bakteri|infeksi|menular)/, 'fight'], [/(imun|kekebalan|vaksin|melindungi|perlindungan|terlindungi|antibodi)/, 'shield'],
+  [/(stres|cemas|marah|tertekan|panik|emosi|khawatir)/, 'stress'], [/(alkohol|mabuk|miras|pusing|vertigo)/, 'dizzy'],
+  [/(kopi|kafein|berdebar|berdetak|detak|denyut|kerja (lebih )?keras|bekerja (lebih )?keras|memompa|terbebani|jantung bekerja)/, 'pump'], [/(meditasi|napas dalam|rileks|tenang|yoga|relaksasi)/, 'meditate'],
+  [/(rusak|merusak|kerusakan|luka|nyeri|sakit|kanker|mati|meninggal|cedera|bahaya|berbahaya|mengancam)/, 'hurt'], [/(bahagia|senang|tertawa|sehat|bugar|semangat|hebat)/, 'happy'],
+];
+function organAct(s: string, raw: string, stop: boolean, organ: string): string {
+  if (OACT[0][0].test(s)) return 'heal';
+  if (stop && /(hindari|jauhi|kurangi|batasi|jangan|stop|berhenti|tinggalkan)/.test(s) && OACT.slice(2, 6).some(([re]) => re.test(s))) return 'refuse';
+  if (/\?\s*$/.test(raw.trim())) return 'think';
+  return firstMatch(OACT.slice(1), s) ?? (organ === 'heart' ? 'pump' : 'idle');
+}
 const MOOD_HATI = /(suasana hati|sakit hati|patah hati|hati-hati|berhati|rendah hati|isi hati|dalam hati|hatinya)/g;
 const INTER_A = new Set(['stetho', 'tensi', 'syringe', 'give', 'usg', 'dentist', 'comfort', 'push']);
 const LIE_A = new Set(['sleep', 'insomnia', 'stretcher']);
@@ -118,7 +136,7 @@ export function enlivenHealth(plan: PlanL, r: R = Math.random): PlanL {
   const S = plan.scenes; if (!S.length) return plan;
   if (!plan.title) plan.title = titleFrom(plan);
   const whole = nrm(S.map(s => s.text ?? '').join(' ') + ' ' + (plan.title ?? ''));
-  if (!(HLOOKS as readonly string[]).includes(plan.hLook ?? '')) { const x = r(); plan.hLook = /(penelitian|studi|data|persen|%|statistik)/.test(whole) && x < .5 ? 'clinic' : x < .45 ? 'toon' : x < .65 ? 'clinic' : x < .85 ? 'holo' : 'sketch'; }
+  plan.hLook = 'toon'; // satu tampilan saja (organ kartun berwarna)
   const base = plan.hLook as HLook;
   plan.music = plan.music || (NEG_RE.test(whole) && !POS_RE.test(whole) ? 'tense' : 'calm');
   let topic = HABITS.find(h => h.re.test(nrm(plan.title ?? ''))) ?? HABITS.find(h => h.re.test(whole));
@@ -139,6 +157,10 @@ export function enlivenHealth(plan: PlanL, r: R = Math.random): PlanL {
   const segMain: string[] = []; cuts.forEach((a, c) => { const b = cuts[c + 1] ?? S.length; const m = mainFor(S.slice(a, b).map(x => x.text ?? '').join(' ')); for (let k = a; k < b; k++) segMain[k] = m; });
   let main = segMain[0] ?? mainFor(S.map(x => x.text ?? '').join(' '));
   const topicSet = topic?.set ?? setFor(whole) ?? 'ruang-tamu';
+  // naskah yang membahas satu organ → organ itu jadi tokoh utama (organ beraksi) di hampir semua adegan
+  const orgCount: Record<string, number> = {}; S.forEach(x => { const t = nrm(x.text ?? ''); for (const [re, o] of ORGAN_RULES) if (re.test(t)) orgCount[o] = (orgCount[o] ?? 0) + 1; });
+  const tOrg = firstMatch(ORGAN_RULES, nrm(plan.title ?? '')) ?? Object.entries(orgCount).sort((a, b) => b[1] - a[1]).find(([, n]) => n >= Math.max(2, S.length * .3))?.[0];
+  const heroOrg = tOrg === 'vessel' ? 'heart' : tOrg;
   let prevSet = topicSet, prevX: XraySpec | undefined, prevLay = '', lastWord = -9, lastInfo = -9, lastMicro = -9, lastStory = ''; const camCycle = ['push', 'pan', 'orbit', 'rise', 'push', 'still'];
   S.forEach((sc, i) => {
     main = segMain[i] ?? main;
@@ -200,9 +222,16 @@ export function enlivenHealth(plan: PlanL, r: R = Math.random): PlanL {
           h.itemTimes = all.map((it, k) => { const w = it.replace(/^\d+\s+\w+:\s*/, '').split(/\s+/)[0] ?? ''; const fb = sc.start + .4 + spoken * .85 * k / Math.max(1, all.length - 1); const st = w.length > 2 && sc.text ? phraseOnset(info.kind === 'timeline' ? it.split(':')[0] : w, sc.text, sc.start, sc.end, fb) : fb; return Math.max(.3, st - sc.start - .1); }); } }
       if (!h.cast?.length && DOC_RE.test(s)) h.cast = [{ who: r() < .5 ? 'doctor' : 'doctor-w', act: 'point' }];
       h.trans = h.trans ?? (r() < .5 ? 'wipe' : 'pulse'); prevLay = 'info'; return; }
+    if (heroOrg && (lay === 'body' || lay === 'duo') && !LIE_A.has(h.cast?.[0]?.act ?? '')) { lay = 'organ'; h.cast = undefined; h.xray = undefined; }
     h.layout = lay as any;
     if (lay === 'micro') { lastMicro = i; lastStory = micro ?? 'flow'; h.micro = h.micro ?? { story: micro ?? 'flow' }; if (i > 0 && !S[i - 1].health?.trans) S[i - 1].health!.trans = 'dive'; h.trans = h.trans ?? 'fade'; h.look = 'micro'; prevLay = 'micro'; return; }
-    if (lay === 'organ') { const st = state ?? (neg ? 'damage' : pos ? 'strong' : 'normal'); h.organ = h.organ ?? { id: organ ?? 'heart', state: st, sub: habit?.sub }; h.trans = h.trans ?? 'iris'; prevLay = 'organ'; return; }
+    if (lay === 'organ') { const id = organ && organ !== heroOrg && organ !== 'vessel' && i > 0 ? organ : heroOrg ?? organ ?? 'heart';
+      h.organ = h.organ ?? { id, state, sub: habit?.sub }; if (!h.organ.act) h.organ.act = organAct(s, raw, !!stop, h.organ.id);
+      if (h.organ.act === 'pump' && !h.organ.state && /(kerja (lebih )?keras|terbebani|berdebar|cepat)/.test(s)) h.organ.state = 'strain';
+      { const ps: HPropH[] = []; for (const [re, pid] of PROP_SYN) { if (ps.length >= 3) break; if (!re.test(s) || ps.some(p => p.id === pid) || !PROPS[pid]) continue; const tg = PROPS[pid].tag; if (tg === 'sky' || tg === 'icon' || tg === 'wall') continue; ps.push({ id: pid }); }
+        if (!ps.length && habit && ['cough', 'block', 'sugar', 'pressure', 'dizzy', 'refuse'].includes(h.organ.act)) ps.push(...habit.props.slice(0, 2).map(pid => ({ id: pid })));
+        if (h.organ.act === 'refuse') ps.forEach(p => p.act = 'cross'); h.props = ps.filter(p => !(h.organ!.act === 'pressure' && p.id === 'tensimeter') && !(h.organ!.act === 'check' && /stetoskop|tensimeter/.test(p.id))); }
+      h.trans = h.trans ?? (prevLay === 'organ' ? (r() < .5 ? 'zoom' : 'pulse') : 'iris'); prevLay = 'organ'; return; }
     // ---------- body / duo
     const doc = DOC_RE.test(s) && !habit && !organ;
     let set = h.set ?? (stretch ? 'rs' : care && care[1] !== 'comfort' ? (/(rumah sakit|\brs\b)/.test(s) ? 'rs' : 'klinik') : doc ? 'klinik' : setFor(s) ?? ((prevLay === 'body' || prevLay === 'duo') ? prevSet : habit?.set ?? prevSet)); if (set === 'kamar' && prevSet === 'kamar-malam') set = prevSet; if (strong === 'insomnia' && !h.set) set = 'kamar-malam'; h.set = SETS[set] ? set : prevSet;

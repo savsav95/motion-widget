@@ -115,8 +115,9 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     if (!h.look) { const hit = LOOK_RULES.find(([re]) => re.test(s)); h.look = hit ? hit[1] : (prevLook === 'old' || prevLook === 'cctv') && r() < .5 ? prevLook : (r() < .18 ? 'mist' : 'moon'); }
     if (h.look === 'torch' && !inside && (driving || !/senter|gelap/.test(s))) h.look = 'moon';
     // --- bab
-    if (!h.chapter) { const c = CHAPTER_RULES.find(([re]) => re.test(s.trim())); if (c && i - lastChapter >= 3 && !(i === 0)) { h.chapter = c[1]; h.chapterFx = c[2]; } }
-    if (h.chapter) { lastChapter = i; if (!h.chapterFx) h.chapterFx = /sejarah|awal|tahun/i.test(h.chapter) ? 'type' : (['blood', 'smoke', 'burn', 'glitch'] as ChapterFx[])[i % 4]; if (h.chapterFx === 'type' && !h.look) h.look = 'old'; }
+    if (h.chapter && (i - lastChapter < 4 || i < 2)) { delete h.chapter; delete h.chapterFx; delete h.chapterSub; } // bab jarang: narator berhenti di tiap bab
+    if (!h.chapter) { const c = CHAPTER_RULES.find(([re]) => re.test(s.trim())); if (c && i - lastChapter >= 4 && i >= 2) { h.chapter = c[1]; h.chapterFx = c[2] === 'glitch' ? 'smoke' : c[2]; } }
+    if (h.chapter) { lastChapter = i; if (!h.chapterFx) h.chapterFx = /sejarah|awal|tahun/i.test(h.chapter) ? 'type' : (['smoke', 'burn'] as ChapterFx[])[i % 2]; if (h.chapterFx === 'type' && !h.look) h.look = 'old'; }
     // --- tokoh & makhluk
     const cast: HCast[] = (h.cast ?? []).slice();
     const want = (who: string) => cast.some(c => c.who === who);
@@ -183,7 +184,7 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     if (!h.word && !h.chapter && i - lastWord >= 2 && !(i === 0)) { const w = SCARY.find(k => new RegExp('\\b' + k + '\\b').test(s)); if (w && r() < .8) { h.word = w.toUpperCase(); h.wordFx = (['blood', 'glitch', 'burn'] as ChapterFx[])[Math.floor(r() * 3)]; } }
     if (h.word) lastWord = i;
     // --- jump scare
-    if (h.scare == null && SCARE_RE.test(s) && scares < 2 && i - lastScare >= 3 && i > 0) { const m = s.match(SCARE_RE)!; h.scare = Math.min(sc.end - .9, Math.max(sc.start + .5, phraseOnset(m[0], sc.text ?? '', sc.start, sc.end, sc.start + (sc.end - sc.start) * .5) + .15)); }
+    if (h.scare == null && SCARE_RE.test(s) && scares < 1 && i - lastScare >= 3 && i > 0) { const m = s.match(SCARE_RE)!; h.scare = Math.min(sc.end - .9, Math.max(sc.start + .5, phraseOnset(m[0], sc.text ?? '', sc.start, sc.end, sc.start + (sc.end - sc.start) * .5) + .15)); }
     if (h.scare != null) { scares++; lastScare = i; h.cam = 'crash'; if (!h.cast!.some(c => isGhost(c.who))) h.cast!.push({ who: mainGhost ?? 'kuntilanak', act: 'appear', x: .7, z: .35, at: h.scare }); if (h.word && Math.abs((wordTime(sc) ?? 0) - h.scare) < 1.5) delete h.word; }
     // --- kamera
     if (!h.cam || !(CAMS as readonly string[]).includes(h.cam)) {
@@ -195,7 +196,7 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
   });
   // --- transisi
   S.forEach((sc, i) => { const h = sc.horror!; const nx = S[i + 1]?.horror; if (!nx || h.trans) return;
-    const t: HTrans = nx.chapter ? (nx.chapterFx === 'type' ? 'flicker' : nx.chapterFx === 'blood' ? 'blood' : 'smoke') : h.scare != null ? 'flash' : nx.look === 'cctv' || h.look === 'cctv' ? 'glitch' : nx.fx?.includes('lightning') ? 'flash' : (['black', 'flicker', 'smoke', 'black', 'cut'] as HTrans[])[i % 5];
+    const t: HTrans = nx.chapter ? (nx.chapterFx === 'type' ? 'flicker' : 'smoke') : h.scare != null ? 'flash' : nx.look === 'cctv' || h.look === 'cctv' ? 'glitch' : nx.fx?.includes('lightning') ? 'flash' : (['black', 'flicker', 'smoke', 'black', 'cut'] as HTrans[])[i % 5];
     h.trans = t; });
   plan.sfx = horrorCues(plan as any);
   return plan;

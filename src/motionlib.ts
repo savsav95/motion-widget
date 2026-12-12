@@ -144,6 +144,7 @@ export interface Plan {
   /** bola dunia berputar di awal (default ya) */ mapIntro?: boolean;
   /** musik latar: suasana (happy/calm/sad/tense/horror/epic), 'none', atau kosong = otomatis dari naskah */ music?: string;
   /** keras-pelan suara VO, 50 nilai/dtk (diisi otomatis dari audio) → gerak bibir */ voiceEnv?: number[];
+  /** jeda hening yang disisipkan ke suara VO (waktu video akhir, detik) — mis. kartu bab horor */ voGaps?: { at: number; dur: number }[];
 }
 
 // ===================== Frame & slot =====================
@@ -854,7 +855,8 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     style: (STYLE_IDS as readonly string[]).includes(input?.style) && (__ALL_STYLES__ || !HIDDEN_STYLES.has(input.style)) ? input.style : 'flat',
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
     showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, edCaption: input?.edCaption === false ? false : undefined, brand: typeof input?.brand === 'string' && input.brand.trim() ? input.brand.trim().slice(0, 24) : undefined, edAccent: typeof input?.edAccent === 'string' ? input.edAccent : undefined, edTexture: typeof input?.edTexture === 'string' ? input.edTexture : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined, hSub: typeof input?.hSub === 'string' && input.hSub.trim() ? input.hSub.trim().slice(0, 40) : undefined, hFont: typeof input?.hFont === 'string' ? input.hFont : undefined, hLook: typeof input?.hLook === 'string' ? input.hLook : undefined, dim: input?.dim === '3d' ? '3d' : undefined,
-    music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined };
+    music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined,
+    voGaps: Array.isArray(input?.voGaps) ? input.voGaps.filter((g: any) => isFinite(+g?.at) && +g?.dur > 0).map((g: any) => ({ at: +g.at, dur: Math.min(6, +g.dur) })) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
