@@ -25,7 +25,7 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 type Stage = 'idle' | 'aligning' | 'planning' | 'ready' | 'exporting' | 'done';
 
 /** gaya yang punya versi 3D */
-const DIM_STYLES: string[] = ['flat'];
+const DIM_STYLES: string[] = ['flat', 'stickman', 'caveman', 'papercut'];
 
 export interface MotionFeatureProps {
   /** API key Gemini milik aplikasi (opsional) */
@@ -139,7 +139,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? { dim: '3d' as const } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), dim: DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? '3d' as const : undefined, ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
   const shownRef = useRef(shownPlan); shownRef.current = shownPlan;
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
@@ -218,7 +218,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
     try {
       const raw = JSON.parse(planText); if (style) raw.style = style; delete raw.fit;
       const { plan: p, warnings: w } = validatePlan(raw);
-      const t = tidyPlan(p, sentences); setPlan(t.plan); setWarnings([...w, ...t.notes]); setStage('ready'); resetResult();
+      if (DIM_STYLES.includes(p.style ?? '')) setDim(p.dim === '3d' ? '3d' : '2d'); const t = tidyPlan(p, sentences); setPlan(t.plan); setWarnings([...w, ...t.notes]); setStage('ready'); resetResult();
     } catch (e: any) { setError('JSON tidak valid: ' + (e?.message ?? e)); }
   }
 
@@ -497,6 +497,12 @@ export default function MotionFeature(props: MotionFeatureProps) {
             </div>
           )}
           {plan && (<>
+            {DIM_STYLES.includes(plan.style ?? '') && (
+              <div style={st.row}>
+                <span style={{ ...st.small, alignSelf: 'center' }}>Tampilan:</span>
+                {(['2d', '3d'] as const).map(d => <button key={d} style={{ ...st.btn2, ...(dim === d ? { background: '#3b82f6', color: '#fff', borderColor: '#3b82f6' } : {}) }} disabled={busy} onClick={() => { stopPreview(); setDim(d); resetResult(); }}>{d === '2d' ? '🖼 2D' : '🧊 3D'}</button>)}
+              </div>
+            )}
             <div style={st.row}>
               <button style={st.btn2} onClick={onPreview} disabled={stage === 'exporting'}>{playing ? '⏹ Stop' : '▶ Putar pratinjau'}</button>
               <button style={{ ...st.btn, ...(busy ? st.btnOff : {}) }} disabled={busy} onClick={onExport}>⬇ Render MP4</button>

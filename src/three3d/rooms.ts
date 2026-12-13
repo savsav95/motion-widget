@@ -109,7 +109,7 @@ function ivPole(par: THREE.Object3D, x: number, z: number) { P(G.cyl(8), '#c0c8d
 function door(par: THREE.Object3D, x: number, col: string, label?: string) { box(shade(col, .9), [.5, 1.02, .04], [x, .51, -BACK + .02], par); box(col, [.44, .98, .03], [x, .5, -BACK + .04], par); P(G.sphere(8), '#c8b070', [.02, .02, .02], [x + .16, .48, -BACK + .07], par, 0); if (label) sign(par, x, 1.12, .28, .08, label, '#3a7ac8'); }
 function railing(par: THREE.Object3D, x0: number, x1: number) { box('#cfd8e0', [x1 - x0, .03, .04], [(x0 + x1) / 2, .45, -BACK + .05], par, undefined, .002); }
 
-export const OUTDOOR_SETS = ['taman', 'lapangan', 'jalan', 'warung', 'sekolah', 'pasar', 'gang', 'ojek', 'sawah', 'masjid', 'desa', 'hutan', 'gunung', 'sungai', 'pantai'];
+export const OUTDOOR_SETS = ['taman', 'lapangan', 'jalan', 'warung', 'sekolah', 'pasar', 'gang', 'ojek', 'sawah', 'masjid', 'desa', 'hutan', 'gunung', 'sungai', 'pantai', 'purba'];
 function house(par: THREE.Object3D, x: number, z: number, w: number, h: number, wall: string, roof: string, ry = 0) { const hg = new THREE.Group(); hg.position.set(x, 0, z); hg.rotation.y = ry; par.add(hg);
   box(wall, [w, h, .8], [0, h / 2, 0], hg); P(G.cone(4), roof, [w * .78, h * .45, .7], [0, h + h * .2, 0], hg, .0045, [0, Math.PI / 4, 0]); box('#8a5a3a', [.3, .55, .02], [-w * .22, .275, .41], hg); for (const sx of [.12, .32]) box('#7fb8e0', [.22, .2, .02], [w * sx, h * .6, .41], hg, undefined, .003); return hg; }
 function palm(par: THREE.Object3D, x: number, z: number, s = 1) { for (let k = 0; k < 5; k++) P(G.cyl(8), '#a8743a', [.04 * s, .26 * s, .04 * s], [x + k * .02 * s, .13 * s + k * .25 * s, z], par, .003, [0, 0, -.05 * k]); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P(G.sphere(8), '#3cae5a', [.3 * s, .03 * s, .08 * s], [x + .1 * s + Math.cos(a) * .22 * s, 1.3 * s - .05 * s, z + Math.sin(a) * .22 * s], par, .003, [0, -a, -.35]); } }
@@ -154,6 +154,12 @@ export function buildRoom(set: string, C: RoomCols, opt: { night?: boolean } = {
     if (set === 'desa') { house(g, -1.5, -2.2, 1.1, .7, '#f4e3c3', '#c94a3a', .2); house(g, .3, -2.7, 1, .65, '#e8d8b8', '#a85a3a'); house(g, 1.9, -2.1, 1.1, .7, '#f4e3c3', '#c94a3a', -.25); tree(g, -.6, -1.5, 1.2); tree(g, 1.0, -1.4, 1); fence(g, -1.2, -3, 3); flowers(g, .3, -.9, 6); }
     if (set === 'hutan') { for (let k = 0; k < 14; k++) { const x = -3 + (k * 1.37) % 6, z = -1.2 - (k * .77) % 3; tree(g, x, z, 1.1 + (k % 3) * .25); } for (let k = 0; k < 6; k++) plant(g, -2 + k * .8, -.7 - (k % 2) * .3, 1.4); }
     if (set === 'gunung') { mountain(g, 0, -4.5, 2.6, '#7f9fb8', true); mountain(g, -2.2, -4, 1.6, '#8ab09a'); mountain(g, 2.4, -4.2, 1.8, '#8ab09a'); tree(g, -1.6, -1.2, 1.2); tree(g, 1.8, -1.5, 1.3); }
+    if (set === 'purba') { // alam purba: rumput kering, gunung berapi berasap, batu, pakis, pohon besar
+      (ground.material as THREE.MeshToonMaterial).color.set('#c8b874'); mountain(g, -.4, -4.6, 2.4, '#8a6a58'); P(G.sphere(10), '#e8603a', [.18, .08, .18], [-.4, 1.92, -4.6], g, 0);
+      for (let k = 0; k < 5; k++) P(G.sphere(10), '#9a9aa4', [.35 + k * .08, .22 + k * .05, .2], [-.4 + k * .18, 2.1 + k * .28, -4.8], g, 0);
+      mountain(g, -2.8, -4, 1.4, '#a08a6a'); mountain(g, 2.6, -4.1, 1.6, '#9a8468');
+      for (let k = 0; k < 7; k++) { const x = -2.6 + (k * 1.53) % 5.2, z = -.7 - (k * .61) % 1.6; P(G.sphere(8), k % 2 ? '#8a8690' : '#a4a0a8', [.16 + (k % 3) * .06, .1 + (k % 2) * .05, .14], [x, .05, z], g, .004); }
+      for (let k = 0; k < 6; k++) plant(g, -2.2 + k * .9, -1.3 - (k % 2) * .4, 1.5); tree(g, -1.9, -2, 1.7); tree(g, 2.1, -2.3, 1.9); }
     if (set === 'sungai' || set === 'pantai') { const w = plane(set === 'pantai' ? '#5cb8e8' : '#7cc4ff', 14, set === 'pantai' ? 5 : 1.2); w.rotation.x = -Math.PI / 2; w.position.set(0, .01, set === 'pantai' ? -3.6 : -1.8); w.name = 'water'; g.add(w);
       if (set === 'sungai') { const br = new THREE.Group(); br.position.set(1.2, 0, -1.8); g.add(br); box('#a8743a', [.5, .05, 1.6], [0, .2, 0], br); for (const sx of [-1, 1]) box('#8a5a3a', [.03, .2, 1.6], [sx * .24, .3, 0], br); tree(g, -1.6, -1, 1.2); tree(g, -2.4, -2.8, 1.4); tree(g, 2.2, -2.9, 1.3); }
       else { palm(g, -1.6, -1.2, 1.1); palm(g, 1.8, -1.6, 1.2); P(G.sphere(12), '#ffffff', [.4, .1, .2], [-1, .05, -1.15], g, 0); for (let k = 0; k < 3; k++) P(G.sphere(10), '#ffffff', [.6, .02, .12], [-1.5 + k * 1.5, .02, -1.2], g, 0); } }
@@ -210,6 +216,13 @@ export function buildRoom(set: string, C: RoomCols, opt: { night?: boolean } = {
       { const cm = new THREE.Mesh(curtGeo(), rimifyT('#ff9fb8')); cm.scale.set(.45, 1.2, 1); cm.position.set(-.45, 1.0, B + .2); cm.rotation.y = Math.PI / 2; g.add(cm); } P(G.cyl(8), '#cfd8e0', [.008, 1.2, .008], [-.95, 1.62, B + .43], g, 0, [0, 0, Math.PI / 2]);
       box('#ffcc3d', [.08, .4, .2], [1.25, .95, -BACK + .1], g); box('#ffffff', [.1, .015, .22], [1.25, 1.16, -BACK + .1], g, undefined, .002); P(G.cyl(12), '#ffffff', [.14, .25, .14], [1.35, .2, B + .3], g); break; }
     case 'polos': break;
+    case 'gua': { // dalam gua: dinding batu gelap, stalaktit, batu, cahaya api
+      (wall.material as THREE.MeshToonMaterial).map = null; (wall.material as THREE.MeshToonMaterial).color.set('#6a5446'); (wall.material as THREE.MeshToonMaterial).needsUpdate = true;
+      for (const sd of [side, side2]) (sd.material as THREE.MeshToonMaterial).color.set('#5a463a'); { const fm = floor.material as THREE.MeshToonMaterial; fm.map = null; fm.color.set('#7a6452'); fm.needsUpdate = true; }
+      for (let k = 0; k < 9; k++) P(G.sphere(8), ['#7a6252', '#6a5446', '#84705e'][k % 3], [.5 + (k % 3) * .2, .4 + (k % 2) * .3, .3], [-2.2 + k * .55, .2 + (k % 4) * .5, -BACK + .1], g, .005);
+      for (let k = 0; k < 8; k++) P(G.cone(6), '#7a6252', [.06 + (k % 3) * .02, .25 + (k % 4) * .08, .06], [-1.8 + k * .5, 2.05, -BACK + .4 + (k % 3) * .3], g, .004, [Math.PI, 0, 0]);
+      for (let k = 0; k < 4; k++) P(G.sphere(8), '#8a7462', [.22, .14, .18], [-1.6 + k * 1.1, .07, B + .2 + (k % 2) * .3], g, .004);
+      const glow = new THREE.PointLight(0xff9a4a, 1.4, 3.5, 1.6); glow.position.set(.9, .5, B + .6); g.add(glow); break; }
     case 'bank': { for (let k = 0; k < 3; k++) { const x = -.9 + k * .9; box('#ffffff', [.8, .55, .35], [x, .275, B + .1], g); box('#3a7ac8', [.82, .05, .37], [x, .57, B + .1], g); box('#bfe6ff', [.7, .4, .02], [x, .85, B + .05], g, undefined, .003); sign(g, x, 1.15, .2, .1, String(k + 1), '#3a7ac8'); }
       sign(g, 0, 1.55, .7, .16, 'BANK', '#1f4fa8'); for (const x of [-.6, .6]) P(G.cyl(10), '#c0c8d0', [.02, .35, .02], [x, .175, B + .75], g); box('#e04848', [1.2, .015, .015], [0, .33, B + .75], g, undefined, 0); clock(g, 1.4, 1.4); plant(g, 1.55, B, 1.2); break; }
     case 'bandara': { for (let k = 0; k < 3; k++) windowAt(g, -1.1 + k * 1.1, 1.05, 1, 1.1, night); const pl = new THREE.Group(); pl.position.set(.4, 1.0, -BACK - .4); g.add(pl); P(G.capsule(), '#ffffff', [.08, .5, .08], [0, 0, 0], pl, .003, [0, 0, Math.PI / 2]); box('#ffffff', [.25, .015, .7], [0, 0, 0], pl, undefined, .002); box('#e04848', [.02, .14, .1], [-.5, .1, 0], pl, undefined, .002);

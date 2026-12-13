@@ -535,7 +535,7 @@ function drawPenHand(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
 }
 export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const F = frameOf(plan.orientation);
-  if (plan.dim === '3d' && RS.mode === 'flat' && !RS.wayang && RS.layer === 0 && drawFlat3D(ctx, plan, sc, t, F.W, F.H, F3H(F))) { if (sc.rain === 'out') drawRain(ctx, F, t); return; }
+  if (plan.dim === '3d' && RS.mode !== 'whiteboard' && !RS.wayang && RS.layer === 0 && drawFlat3D(ctx, plan, sc, t, F.W, F.H, F3H(F))) { if (sc.rain === 'out') drawRain(ctx, F, t); return; }
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;

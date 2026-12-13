@@ -7,7 +7,7 @@ import { THREE, G, part, span, ik2, toonU, outlineMat, lerp, clamp01 } from './c
 export type HairKind = 'short' | 'long' | 'bun' | 'pony' | 'quiff' | 'gray' | 'hijab' | 'baby' | 'bald' | 'curly' | 'cave';
 export interface PLook {
   skin: string; hair: HairKind; hairCol: string; top: string; bottom: string; shoe?: string; coat?: 'doctor' | 'nurse'; tie?: string; wide?: number; belly?: number; hunch?: number;
-  sleeve?: 'short' | 'long' | 'none'; /** panjang kaki relatif (chibi < 1) */ legK?: number; helmet?: boolean; head?: number; hs?: number; skirt?: boolean; beard?: boolean; glasses?: boolean; pelt?: boolean; barefoot?: boolean; steth?: boolean;
+  sleeve?: 'short' | 'long' | 'none'; /** panjang kaki relatif (chibi < 1) */ legK?: number; helmet?: boolean; head?: number; hs?: number; skirt?: boolean; beard?: boolean; glasses?: boolean; pelt?: boolean; barefoot?: boolean; steth?: boolean; /** tokoh lidi (Stickman 3D): badan & anggota tubuh tabung tipis */ stick?: boolean;
 }
 export interface PPose {
   hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; mouth: number; eyes: string; brow: number; sway?: number; held?: string;
@@ -30,7 +30,7 @@ export class Person {
   private ribMat = new THREE.MeshBasicMaterial({ color: 0xe8f8ff, transparent: true, opacity: 0, depthWrite: false });
   private boneSegs: [THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh] = [] as any;
   constructor(look: PLook, ow = .005) {
-    this.look = look; const L = look; this.legK = L.legK ?? .86; this.drop = (1 - this.legK) * .445; const R = this.root; R.add(this.upper); this.upper.add(this.head);
+    this.look = look; const L = look; this.th = L.stick ? .42 : 1; this.legK = L.legK ?? .86; this.drop = (1 - this.legK) * .445; const R = this.root; R.add(this.upper); this.upper.add(this.head);
     this.outl = outlineMat(ow, '#2b1d26').clone(); this.outl.uniforms = { w: { value: ow }, col: { value: new THREE.Color('#2b1d26') }, op: { value: 1 } };
     const M = (c: string) => { const m = toonU(c); this.mats.push(m); return m; };
     const HM = (c: string) => { const m = toonU(c); this.headMats.push(m); return m; };
@@ -38,20 +38,20 @@ export class Person {
     const skin = M(L.skin); this.skinMat = skin; const top = M(L.coat === 'doctor' ? '#ffffff' : L.top), bot = M(L.bottom), shoe = M(L.shoe ?? (L.barefoot ? L.skin : '#3a3440'));
     const wide = L.wide ?? 1;
     // badan
-    const torso = P(G.lathe('torso', [[0, -.035], [.07, -.03], [.088, .0], [.09, .05], [.085, .11], [.088, .16], [.097, .2], [.1, .235], [.092, .272], [.068, .298], [.036, .312], [0, .318]]), top, this.upper); torso.scale.set(wide, 1, .8 * Math.max(1, wide * .92)); torso.position.set(0, 0, 0);
+    const torso = P(G.lathe('torso', [[0, -.035], [.07, -.03], [.088, .0], [.09, .05], [.085, .11], [.088, .16], [.097, .2], [.1, .235], [.092, .272], [.068, .298], [.036, .312], [0, .318]]), top, this.upper); torso.scale.set(wide, 1, .8 * Math.max(1, wide * .92)); torso.position.set(0, 0, 0); if (L.stick) torso.scale.set(.36, 1, .36);
     if (L.coat === 'doctor') { const shirt = P(G.box(), M(L.top), this.upper); shirt.scale.set(.045, .18, .01); shirt.position.set(0, .63 - this.hipY, .079); shirt.rotation.x = -.08;
       const tail = P(G.taper(.82, 24), top, this.upper); tail.scale.set(.12 * wide, .2, .1); tail.position.set(0, .4 - this.hipY, 0);
       for (const sx of [-1, 1]) { const lap = P(G.box(), top, this.upper); lap.scale.set(.03, .14, .01); lap.position.set(sx * .035, .65 - this.hipY, .075); lap.rotation.set(-.12, 0, sx * .35); } }
     if (L.tie) { const tie = P(G.box(), M(L.tie), this.upper); tie.scale.set(.025, .13, .012); tie.position.set(0, .62 - this.hipY, .082); }
     if (L.belly) { const b = P(G.sphere(), L.coat ? top : M(L.top), this.upper); const r = .09 * (L.belly / .1); b.scale.set(r * 1.05, r, r); b.position.set(0, .54 - this.hipY, .05 + r * .25); }
     if (L.pelt) { const pe = P(G.cyl(9), M('#a8743a'), this.upper); pe.scale.set(.115 * wide, .16, .09); pe.position.set(0, .55 - this.hipY, 0); pe.rotation.z = .12; }
-    const pelvis = P(G.sphere(28), L.skirt ? top : bot, this.root); pelvis.scale.set(.095 * wide, .088, .08); pelvis.position.set(0, this.hipY, 0); this.pelvis = pelvis;
+    const pelvis = P(G.sphere(28), L.skirt ? top : bot, this.root); pelvis.scale.set(.095 * wide, .088, .08); pelvis.position.set(0, this.hipY, 0); if (L.stick) pelvis.scale.set(.036, .05, .036); this.pelvis = pelvis;
     if (L.skirt) { const sk = P(G.cone(20), M(L.bottom), this.root); sk.scale.set(.15, .26, .12); sk.position.set(0, .33, 0); this.skirt = sk; }
     const shadeOf = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
-    if (!L.pelt) { const topC = L.coat === 'doctor' ? L.top : L.top; const col = P(G.torus(Math.PI * 2, .32), M(shadeOf(topC, .86)), this.upper); col.scale.set(.042, .042, .036); col.rotation.x = Math.PI / 2; col.position.set(0, .765 - this.hipY, .004);
+    if (!L.pelt && !L.stick) { const topC = L.coat === 'doctor' ? L.top : L.top; const col = P(G.torus(Math.PI * 2, .32), M(shadeOf(topC, .86)), this.upper); col.scale.set(.042, .042, .036); col.rotation.x = Math.PI / 2; col.position.set(0, .765 - this.hipY, .004);
       if (!L.coat) { const hem = P(G.taper(.98, 28), M(shadeOf(L.top, .88)), this.upper); hem.scale.set(.092 * wide, .025, .074 * Math.max(1, wide * .92)); hem.position.set(0, -.022, 0);
         if (!L.skirt && !L.belly) { const pk = P(G.rbox(.3), M(shadeOf(L.top, .9)), this.upper); pk.scale.set(.026, .026, .006); pk.position.set(.042 * wide, .64 - this.hipY, .071); pk.rotation.set(-.12, .35, 0); } } }
-    if (!L.skirt && !L.pelt) { const belt = P(G.torus(Math.PI * 2, .12), M('#3a2a24'), this.root); belt.scale.set(.088 * wide, .073, .1); belt.rotation.x = Math.PI / 2; belt.position.set(0, this.hipY + .02, 0); this.belt = belt;
+    if (!L.skirt && !L.pelt && !L.stick) { const belt = P(G.torus(Math.PI * 2, .12), M('#3a2a24'), this.root); belt.scale.set(.088 * wide, .073, .1); belt.rotation.x = Math.PI / 2; belt.position.set(0, this.hipY + .02, 0); this.belt = belt;
       const bk = P(G.rbox(.3), M('#d8b060'), belt); bk.scale.set(.2, .16, .22); bk.position.set(0, 1.08, 0); bk.rotation.x = -Math.PI / 2; }
     const neck = P(G.cyl(), skin, this.upper); neck.scale.set(.03, .06, .03); neck.position.set(0, .79 - this.hipY, 0);
     // kepala
@@ -85,14 +85,14 @@ export class Person {
     const sleeveUp = L.sleeve === 'none' ? skin : top, sleeveLo = L.sleeve === 'long' ? top : skin;
     for (let i = 0; i < 2; i++) {
       const up = P(G.taper(.88), sleeveUp, this.root), lo = P(G.taper(.84), sleeveLo, this.root), hand = P(G.sphere(20), skin, this.root), sh = P(G.sphere(20), sleeveUp, this.root), el = P(G.sphere(16), L.sleeve === 'long' ? top : sleeveLo, this.root);
-      hand.scale.set(.03, .036, .021); sh.scale.setScalar(.037); el.scale.setScalar(.0315);
+      hand.scale.set(.03, .036, .021); sh.scale.setScalar(.037 * this.th); el.scale.setScalar(.0315 * this.th);
       const tb = P(G.sphere(12), skin, hand); tb.scale.set(.42, .45, .5); tb.position.set(-sx0(i) * .75, .15, .55);
       const fg = P(G.sphere(12), skin, hand); fg.scale.set(.3, .7, .38); fg.position.set(0, .95, .35); fg.visible = false; this.fingers.push(fg); this.thumbs.push(tb);
       if (L.sleeve !== 'none' && L.sleeve !== 'long') { const cuff = P(G.taper(.96), sleeveUp, up); cuff.scale.set(1.12, .16, 1.12); cuff.position.y = .42; }
       const bu = new THREE.Mesh(G.cyl(8), this.boneMat), bl = new THREE.Mesh(G.cyl(8), this.boneMat); this.bones.add(bu, bl);
       this.arms.push({ up, lo, hand, sh, el, bu, bl });
       const th = P(G.taper(.88), L.skirt ? skin : bot, this.root), sn = P(G.taper(.86), L.skirt || L.pelt ? skin : bot, this.root), sho = P(G.rbox(.4), shoe, this.root), kn = P(G.sphere(16), L.skirt ? skin : bot, this.root);
-      sho.scale.set(.068, .05, .115); kn.scale.setScalar(.048); const cf = P(G.taper(1.05, 20), L.skirt || L.pelt ? skin : M(shadeOf(L.bottom, .85)), this.root); cf.scale.set(.052, .03, .052); cf.visible = !L.skirt && !L.pelt;
+      sho.scale.set(.068, .05, .115); kn.scale.setScalar(.048 * this.th); if (L.stick) sho.scale.set(.05, .04, .085); const cf = P(G.taper(1.05, 20), L.skirt || L.pelt ? skin : M(shadeOf(L.bottom, .85)), this.root); cf.scale.set(.052, .03, .052); cf.visible = !L.skirt && !L.pelt && !L.stick;
       if (!L.barefoot) { const toe = P(G.sphere(14), M('#f4efe8'), sho); toe.scale.set(.7, .42, .28); toe.position.set(0, -.12, .78); }
       if (!L.barefoot) { const sole = P(G.rbox(.3), M('#f4efe8'), sho); sole.scale.set(1.04, .28, 1.03); sole.position.y = -.38; }
       const bt = new THREE.Mesh(G.cyl(8), this.boneMat), bs = new THREE.Mesh(G.cyl(8), this.boneMat); this.bones.add(bt, bs);
@@ -107,7 +107,7 @@ export class Person {
     R.traverse(o => { if ((o as THREE.Mesh).isMesh && o.name !== 'outline') { (o as THREE.Mesh).castShadow = true; } });
     const s = L.hs ?? 1; R.scale.setScalar(s);
   }
-  private pelvis!: THREE.Mesh; private skirt?: THREE.Mesh; private belt?: THREE.Mesh; upperBones = new THREE.Group();
+  private th = 1; private pelvis!: THREE.Mesh; private skirt?: THREE.Mesh; private belt?: THREE.Mesh; upperBones = new THREE.Group();
   private hair(L: PLook, HM: (c: string) => THREE.MeshToonMaterial) {
     const hm = HM(L.hair === 'gray' ? '#d8d8d8' : L.hairCol); const H = this.head; const add = (g: THREE.BufferGeometry, m = hm) => { const x = new THREE.Mesh(g, m); x.castShadow = true; const o = new THREE.Mesh(g, this.outl); o.name = 'outline'; x.add(o); H.add(x); return x; };
     const shell = (back = .62, tilt = -.5) => { const c = add(new THREE.SphereGeometry(1, 36, 20, 0, Math.PI * 2, 0, Math.PI * back)); c.scale.set(.114, .116, .11); c.rotation.x = tilt; c.position.set(0, .008, -.006); return c; };
@@ -166,7 +166,7 @@ export class Person {
       else if (walk) { const ph = P.walk! + (i ? Math.PI : 0); FT.set(sx * .06, .03 + Math.max(0, Math.sin(ph)) * st * .7, Math.cos(ph) * st); }
       else { const f = P.feet[i]; FT.set(sx * Math.max(.05, Math.abs(f[0])), .03 - f[1], 0); }
       const L = this.legs[i]; ik2(HP, FT, .22 * this.legK, .225 * this.legK, new THREE.Vector3(0, .3, 1), KN);
-      span(L.th, HP, KN, .056); span(L.sn, KN, FT, .048); L.kn.position.copy(KN); _hd.subVectors(KN, FT).normalize(); L.cf.position.copy(FT).addScaledVector(_hd, .045); L.cf.quaternion.setFromUnitVectors(_UP, _hd); L.shoe.position.set(FT.x, FT.y - .004, FT.z + .032); L.shoe.rotation.y = (i ? 1 : -1) * .12;
+      span(L.th, HP, KN, .056 * this.th); span(L.sn, KN, FT, .048 * this.th); L.kn.position.copy(KN); _hd.subVectors(KN, FT).normalize(); L.cf.position.copy(FT).addScaledVector(_hd, .045); L.cf.quaternion.setFromUnitVectors(_UP, _hd); L.shoe.position.set(FT.x, FT.y - .004, FT.z + .032); L.shoe.rotation.y = (i ? 1 : -1) * .12;
       L.shoe.rotation.x = walk ? Math.sin(P.walk! + (i ? Math.PI : 0)) * .3 : 0;
       span(L.bt, HP, KN, .011); span(L.bs, KN, FT, .01);
     }
@@ -180,7 +180,7 @@ export class Person {
         HA.set(Math.sign(x || sx) * Math.max(Math.abs(x), .02) * (Math.abs(x) < .06 ? 1 : wide), y + (P.handAbs ? 0 : dyS + (seat === 1 && y < .5 ? hy - hip : 0)), zf); if (Math.abs(x) < .06) HA.x = x;
         if (y < .5 && !walk) { HA.x += shift + Math.sin(t * .9 + i * 2 + seed) * .006; HA.z += Math.sin(t * .7 + i + seed) * .008; } }
       const A = this.arms[i]; ik2(SH, HA, .16, .155, new THREE.Vector3(sx * .4, -.5, -1), EL);
-      span(A.up, SH, EL, .036); span(A.lo, EL, HA, .0315); A.sh.position.copy(SH); A.el.position.copy(EL);
+      span(A.up, SH, EL, .036 * this.th); span(A.lo, EL, HA, .0315 * this.th); A.sh.position.copy(SH); A.el.position.copy(EL);
       _hd.subVectors(HA, EL).normalize(); A.hand.position.copy(HA).addScaledVector(_hd, .018); A.hand.quaternion.setFromUnitVectors(_UP, _hd); A.hand.rotateY(sx * .5);
       const ges = i === 1 ? P.held : undefined; this.fingers[i].visible = ges === 'tunjuk'; const tb = this.thumbs[i];
       if (ges === 'jempol') { tb.position.set(0, .95, .3); tb.scale.set(.42, .8, .5); A.hand.scale.set(.03, .03, .024); } else { tb.position.set(-sx0(i) * .75, .15, .55); tb.scale.set(.42, .45, .5); A.hand.scale.set(.03, ges && ges !== 'tunjuk' && ges !== 'busa' ? .031 : .036, .021); }

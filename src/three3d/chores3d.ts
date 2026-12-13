@@ -3,6 +3,7 @@
  * x = sisi kanan tokoh, z = depan, lantai y = 0. Satuan dunia (tinggi tokoh ±1,1).
  */
 import { THREE, G, part, span } from './core';
+import { makeCave3D } from './cave3d';
 
 type V3 = [number, number, number];
 const P = (g: THREE.BufferGeometry, c: string | THREE.Material, s: V3, p: V3, par: THREE.Object3D, r?: V3, ow = .004) => { const m = part(g, c, ow); m.scale.set(...s); m.position.set(...p); if (r) m.rotation.set(...r); m.castShadow = true; m.receiveShadow = true; par.add(m); return m; };
@@ -24,7 +25,8 @@ function chair(par: THREE.Object3D, z = -.08, col = WOOD) { box(col, [.24, .03, 
 function desk(par: THREE.Object3D, z: number, w = .7, h = .36, col = WOOD) { box(col, [w, .03, .32], [0, h, z], par); for (const sx of [-1, 1]) box('#8a6a48', [.03, h, .28], [sx * (w / 2 - .03), h / 2, z], par, undefined, .002); }
 const V = new THREE.Vector3(), V2 = new THREE.Vector3();
 
-export function makeChore3D(name: string): Chore3D | null {
+export function makeChore3D(name: string, cave = false): Chore3D | null {
+  if (cave) { const cv = makeCave3D(name); if (cv) return cv; }
   const g = new THREE.Group(); const c: Chore3D = { g, seat: 0 };
   switch (name) {
     case 'sweep': case 'mop': {
