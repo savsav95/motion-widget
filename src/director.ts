@@ -6,7 +6,7 @@
  */
 import {
   Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
-  SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS, autoSfx,
+  SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS, autoSfx, Scene,
 } from './motionlib';
 import { STYLES, STYLE_IDS, VISIBLE_STYLE_IDS, OPEN_STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
@@ -344,6 +344,45 @@ async function generatePlanParts(o: GenerateOptions): Promise<{ plan: Plan; warn
   const plan: Plan = { ...first!, duration: o.duration, voOffset: o.voOffset ?? 1, scenes, sfx, subtitles: buildSubtitles(S) };
   const fixed = tidyPlan(plan, S);
   return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw: raws, fit: fit! };
+}
+/**
+ * Buat ulang SATU adegan (indeks `index`) dengan Gemini, opsional dengan perintah tambahan dari pengguna.
+ * Kalimat sebelum & sesudahnya ikut dikirim sebagai konteks; hanya adegan dalam rentang waktu adegan itu yang diganti.
+ * Penampilan tokoh (look) disamakan dengan tokoh sejenis di rencana lama.
+ */
+export async function regenScene(o: Omit<GenerateOptions, 'sentences' | 'duration'> & { plan: Plan; index: number; instruction?: string }): Promise<Plan> {
+  const P = o.plan; const S = P.scenes; const sc = S[o.index]; if (!sc) return P;
+  const lo = sc.start, hi = sc.end; const inRange = (x: Scene) => { const m = (x.start + x.end) / 2; return m >= lo - .01 && m < hi + .01; };
+  // kalimat konteks: adegan sebelum & sesudah (teks berbeda)
+  const pick = (k: number) => S[k] && S[k].text && S[k].text !== sc.text ? S[k] : undefined;
+  let a = o.index - 1; while (a >= 0 && S[a].text === sc.text) a--; let b = o.index + 1; while (b < S.length && S[b].text === sc.text) b++;
+  const ctx = [pick(a), sc, pick(b)].filter(Boolean) as Scene[];
+  const sentences: Sentence[] = ctx.map(x => ({ text: x.text ?? '', start: x === sc ? lo : x.start, end: x === sc ? hi : x.end }));
+  const cast = Array.from(new Set(S.flatMap(x => x.actors.filter(q => q.kind === 'person').map(q => q.character ?? '')).filter(Boolean)));
+  const note = [o.notes, `UBAH SATU ADEGAN SAJA: hanya adegan untuk kalimat "${sc.text}" (${lo.toFixed(1)}–${hi.toFixed(1)} dtk) yang dipakai; kalimat lain hanya konteks.`,
+    o.instruction?.trim() ? `PERMINTAAN PENGGUNA untuk adegan ini (WAJIB diikuti): ${o.instruction.trim()}` : 'Buat versi berbeda dari sebelumnya (latar/kamera/benda lain yang tetap sesuai kalimat).',
+    cast.length ? `Tokoh yang sudah ada di video: ${cast.join(', ')} — pakai lagi bila perannya sama.` : ''].filter(Boolean).join('\n');
+  const r = await generatePlanOne({ ...o, sentences, duration: P.duration, voOffset: P.voOffset ?? 1, style: (P.style ?? o.style) as StyleId, orientation: P.orientation, notes: note, subtitles: P.showSubtitles !== false });
+  let fresh = r.plan.scenes.filter(inRange);
+  if (!fresh.length) { const best = r.plan.scenes.find(x => x.text === sc.text); if (best) fresh = [{ ...best, start: lo, end: hi }]; }
+  if (!fresh.length) throw new Error('Gemini tidak membuat adegan untuk kalimat ini. Coba lagi.');
+  // tokoh sejenis → penampilan sama dengan rencana lama
+  const looks = new Map<string, any>(); for (const x of S) for (const q of x.actors) if (q.kind === 'person' && q.look && !looks.has(q.character ?? '')) looks.set(q.character ?? '', q.look);
+  for (const x of fresh) for (const q of x.actors) if (q.kind === 'person' && looks.has(q.character ?? '')) q.look = looks.get(q.character ?? '');
+  // horor: jeda bab tetap
+  const oldH = (sc as any).horror; if (oldH?.gap) for (const x of fresh) if ((x as any).horror) (x as any).horror.gap = oldH.gap;
+  if (!o.instruction?.trim()) for (const x of fresh) { // tanpa perintah: latar tetap (cerita nyambung), isi adegan yang berganti
+    const ax = x as any, os = sc as any;
+    if (os.horror?.set && ax.horror) { ax.horror.set = os.horror.set; if (os.horror.look) ax.horror.look = os.horror.look; }
+    else if (os.health?.set && ax.health) ax.health.set = os.health.set;
+    else if (!sc.set && !x.set && x.bg !== 'plain' && sc.bg) { x.bg = sc.bg; x.bgVar = sc.bgVar; x.tod = sc.tod; }
+  }
+  fresh[0].start = lo; fresh[fresh.length - 1].end = hi;
+  const scenes = [...S.filter(x => x.end <= lo + .01), ...fresh, ...S.filter(x => x.start >= hi - .01)].filter((x, k, arr) => arr.indexOf(x) === k);
+  const keep = (P.sfx ?? []).filter(e => e.t < lo || e.t >= hi); const add = (r.plan.sfx ?? []).filter(e => e.t >= lo && e.t < hi);
+  const plan: Plan = { ...P, scenes };
+  plan.sfx = P.style === 'horror' ? autoSfx(plan) : [...keep, ...add].sort((x, y) => x.t - y.t);
+  return plan;
 }
 const TIME_KEYS = new Set(['start', 'end', 't', 'enterAt', 'exitAt', 'cameraAt', 'keywordAt']);
 /** geser semua waktu (start, end, t, enterAt, …) sebanyak dt detik */

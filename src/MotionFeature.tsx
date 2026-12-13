@@ -8,7 +8,7 @@ import { STYLE_GUIDE } from './style-guide';
 import { loadEdIcons } from './ed-icons';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
-  splitSentences, alignScript, generatePlan, tidyPlan, Sentence,
+  splitSentences, alignScript, generatePlan, tidyPlan, Sentence, regenScene, BACKGROUNDS,
   loadAudio, loadSfxBank, mixAudio, exportVideo, download,
   groupedStyles, isLocked, STYLES, StyleId, StyleDef, ensureFonts, StyleFit,
   generateScript, countWords, estimateSeconds, synthVoice, VOICES, STYLE_VOICE, TtsFn,
@@ -120,6 +120,11 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [result, setResult] = useState<{ url: string; blob: Blob; ext: string } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [fit, setFit] = useState<StyleFit | null>(null);
+  const [edOpen, setEdOpen] = useState(false);
+  const [edIdx, setEdIdx] = useState<number | null>(null);
+  const [instr, setInstr] = useState('');
+  const [regenAt, setRegenAt] = useState<number | null>(null);
+  const [thumbs, setThumbs] = useState<string[]>([]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const voBufRef = useRef<AudioBuffer | null>(null);
@@ -135,6 +140,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
   const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), ...(DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? { dim: '3d' as const } : {}), ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownRef = useRef(shownPlan); shownRef.current = shownPlan;
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
   // gerak bibir mengikuti keras-pelan suara VO
@@ -246,6 +252,32 @@ export default function MotionFeature(props: MotionFeatureProps) {
   }
 
   const sceneList = useMemo(() => plan?.scenes.map((s, i) => ({ i, s })) ?? [], [plan]);
+  // ---------- ubah satu adegan ----------
+  const ACTOR_STYLES = ['flat', 'stickman', 'papercut', 'caveman'];
+  const BG_LABEL: Record<string, string> = { plain: 'Polos', kitchen: 'Dapur', livingroom: 'Ruang tamu', bedroom: 'Kamar tidur', office: 'Kantor', bank: 'Bank', market: 'Pasar', hospital: 'Rumah sakit', classroom: 'Ruang kelas', palace: 'Istana', temple: 'Candi/kuil', desert: 'Gurun', village: 'Desa', battlefield: 'Medan perang', forest: 'Hutan', enchanted: 'Hutan ajaib', 'forest-night': 'Hutan malam', mountain: 'Gunung', volcano: 'Gunung berapi', river: 'Sungai', beach: 'Pantai', ocean: 'Laut', underwater: 'Bawah laut', 'sky-day': 'Langit siang', 'sky-night': 'Langit malam', space: 'Luar angkasa', graveyard: 'Kuburan', 'haunted-house': 'Rumah angker', 'dark-room': 'Ruang gelap', 'city-day': 'Kota siang', 'city-night': 'Kota malam', map: 'Peta', cave: 'Gua', prehistoric: 'Zaman purba', gang: 'Gang', 'gang-night': 'Gang malam', warung: 'Warung', 'pangkalan-ojek': 'Pangkalan ojek', kos: 'Kamar kos', sawah: 'Sawah', masjid: 'Masjid', sekolah: 'Sekolah', airport: 'Bandara', 'control-room': 'Ruang kontrol', 'plane-cabin': 'Kabin pesawat', train: 'Kereta' };
+  function commitPlan(p: Plan) { setPlan(p); setPlanText(JSON.stringify(p, null, 2)); resetResult(); }
+  function showAt(t: number) { stopPreview(); const c = canvasRef.current; const sp = shownRef.current; if (!c || !sp) return; const s = canvasSize(sp.orientation); c.width = s.width; c.height = s.height; ensureFonts().then(() => renderFrame(c.getContext('2d')!, shownRef.current ?? sp, t)); }
+  const midOf = (sc: Plan['scenes'][number]) => Math.min(sc.end - .05, sc.start + Math.max(.6, (sc.end - sc.start) * .6));
+  function editScene(i: number, f: (sc: any) => void) { if (!plan) return; const sc = JSON.parse(JSON.stringify(plan.scenes[i])); f(sc); const scenes = plan.scenes.slice(); scenes[i] = sc; commitPlan({ ...plan, scenes }); }
+  async function onRegen(i: number) {
+    if (!plan) return; setError(''); setRegenAt(i);
+    try {
+      if (!hostGen && !apiKey.trim()) throw new Error('Masukkan API key Gemini.');
+      abortRef.current = new AbortController();
+      const p = await regenScene({ plan, index: i, instruction: instr, apiKey: apiKey.trim(), generate: props.generate, model, notes, signal: abortRef.current.signal });
+      commitPlan(p); setInstr(''); const sc = p.scenes.find(x => x.start >= (plan.scenes[i]?.start ?? 0) - .01); if (sc) setTimeout(() => showAt(midOf(sc)), 50);
+    } catch (e: any) { setError(e?.message ?? String(e)); } finally { setRegenAt(null); }
+  }
+  // gambar kecil tiap adegan (dibuat saat daftar dibuka)
+  useEffect(() => {
+    if (!edOpen || !shownPlan) return; let live = true; const p = shownPlan; const s = canvasSize(p.orientation);
+    const big = document.createElement('canvas'); big.width = s.width; big.height = s.height; const sm = document.createElement('canvas'); const w = 96; sm.width = w; sm.height = Math.round(w * s.height / s.width);
+    (async () => { await ensureFonts(); const out: string[] = [];
+      for (let i = 0; i < p.scenes.length && live; i++) { try { renderFrame(big.getContext('2d')!, p, midOf(p.scenes[i])); sm.getContext('2d')!.drawImage(big, 0, 0, sm.width, sm.height); out[i] = sm.toDataURL('image/jpeg', .7); } catch { out[i] = ''; }
+        if (i % 3 === 2 || i === p.scenes.length - 1) { if (!live) return; setThumbs(out.slice()); await new Promise(r => setTimeout(r, 0)); } }
+    })();
+    return () => { live = false; };
+  }, [edOpen, shownPlan]); // eslint-disable-line react-hooks/exhaustive-deps
   const vertical = (plan?.orientation ?? orientation) === 'vertical';
 
   // ================= LANGKAH 1: PILIH GAYA =================
@@ -475,8 +507,30 @@ export default function MotionFeature(props: MotionFeatureProps) {
               <video src={result.url} controls style={{ width: '100%', maxWidth: vertical ? 340 : '100%', margin: '0 auto', display: 'block', borderRadius: 12 }} />
               <button style={st.btn} onClick={() => download(result.blob, `motion-${Date.now()}.${result.ext}`)}>💾 Download {result.ext.toUpperCase()}</button>
             </div>)}
-            <details style={st.small}><summary>Daftar adegan ({sceneList.length})</summary>
-              <ol>{sceneList.map(({ i, s }) => <li key={i}><b>{s.start.toFixed(1)}–{s.end.toFixed(1)}s</b> · {s.bg} · {s.actors.map(a => a.kind === 'person' ? `${a.character}(${a.pose})` : a.name).join(', ')}<br /><i>{s.text}</i></li>)}</ol>
+            <details style={st.small} onToggle={e => setEdOpen((e.target as HTMLDetailsElement).open)}><summary>✏️ Ubah adegan ({sceneList.length}) — perbaiki satu adegan tanpa membuat ulang semuanya</summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>{sceneList.map(({ i, s }) => { const on = edIdx === i; const props_ = s.actors.map((a, k) => ({ a, k })).filter(x => x.a.kind === 'prop'); const actorStyle = ACTOR_STYLES.includes(plan.style ?? 'flat'); return (
+                <div key={i} style={{ ...st.sceneRow, ...(on ? st.sceneRowOn : {}) }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }} onClick={() => { setEdIdx(on ? null : i); setInstr(''); showAt(midOf(s)); }}>
+                    <div style={{ ...st.sceneThumb, aspectRatio: vertical ? '9 / 16' : '16 / 9', width: vertical ? 54 : 96 }}>{thumbs[i] ? <img src={thumbs[i]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : null}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ color: K.cyan, fontWeight: 700 }}>Adegan {i + 1} · {s.start.toFixed(1)}–{s.end.toFixed(1)} dtk</div>
+                      <div style={{ color: K.text, lineHeight: 1.4 }}>{s.text}</div>
+                    </div>
+                    <span style={{ color: K.cyan }}>{on ? '▴' : '▾'}</span>
+                  </div>
+                  {on && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    <button style={st.btn2} onClick={() => showAt(midOf(s))}>👁 Lihat adegan ini di pratinjau</button>
+                    {actorStyle && !s.set && !s.interact && <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>Latar:
+                      <select style={{ ...st.input, flex: 1, padding: '6px 8px' }} value={s.bg} onChange={e => { editScene(i, sc => { sc.bg = e.target.value; delete sc.bgFlip; delete sc.bgVar; delete sc.bare; }); setTimeout(() => showAt(midOf(s)), 30); }}>
+                        {BACKGROUNDS.filter(b => b !== 'map').map(b => <option key={b} value={b}>{BG_LABEL[b] ?? b}</option>)}
+                      </select></label>}
+                    {actorStyle && props_.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>Benda:
+                      {props_.map(({ a, k }) => <button key={k} style={st.chipBtn} title="Hapus benda ini" onClick={() => { editScene(i, sc => { sc.actors.splice(k, 1); }); setTimeout(() => showAt(midOf(s)), 30); }}>{a.name} ✕</button>)}</div>}
+                    <textarea style={{ ...st.input, minHeight: 54 }} placeholder="Perintah (opsional), mis.: latarnya pasar, tokohnya ibu berhijab sedang belanja sayur" value={instr} onChange={e => setInstr(e.target.value)} />
+                    <button style={{ ...st.btn, ...(busy || regenAt !== null ? st.btnOff : {}) }} disabled={busy || regenAt !== null} onClick={() => onRegen(i)}>{regenAt === i ? '⏳ Membuat ulang…' : '🔄 Buat ulang adegan ini saja'}</button>
+                    <div style={{ color: K.muted }}>Adegan lain tidak berubah. Tanpa perintah, Gemini membuat versi lain yang tetap sesuai kalimat.</div>
+                  </div>}
+                </div>); })}</div>
             </details>
           </>)}
           <details style={st.small}>
@@ -493,6 +547,10 @@ export default function MotionFeature(props: MotionFeatureProps) {
 // warna senada aplikasi CineDigital Studio (navy gelap + biru/cyan)
 const K = { bg: '#071229', card: '#0C1A3A', card2: '#0A1631', line: '#1C3566', line2: '#26467F', text: '#EAF1FF', muted: '#93A6CC', blue: '#2F6BFF', blue2: '#3B82F6', cyan: '#22D3EE', glow: '0 0 0 1px rgba(34,211,238,.18), 0 8px 24px rgba(0,0,0,.35)' };
 const st: Record<string, React.CSSProperties> = {
+  sceneRow: { border: `1px solid ${K.line}`, borderRadius: 10, padding: 8, background: K.card2 },
+  sceneRowOn: { border: `1px solid ${K.cyan}`, boxShadow: K.glow },
+  sceneThumb: { flex: '0 0 auto', borderRadius: 6, overflow: 'hidden', background: '#000', border: `1px solid ${K.line2}` },
+  chipBtn: { padding: '4px 10px', borderRadius: 999, border: `1px solid ${K.line2}`, background: K.card, color: K.text, fontSize: 12.5, cursor: 'pointer' },
   wrap: { fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', color: K.text, padding: 16, maxWidth: 1100, margin: '0 auto', background: 'transparent' },
   h2: { margin: '0 0 8px', fontSize: 22, color: K.text, fontFamily: '"Poppins", system-ui, sans-serif' },
   lead: { margin: '0 0 16px', color: K.muted, fontSize: 15 },
