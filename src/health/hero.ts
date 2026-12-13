@@ -11,7 +11,12 @@ import { PROPS, drawProp } from './props';
 export const ORGAN_ACTS = ['pump', 'run', 'lift', 'cough', 'block', 'sugar', 'pressure', 'sleep', 'tired', 'drink', 'eat', 'shield', 'fight', 'stress', 'heal', 'hurt',
   'check', 'happy', 'meditate', 'dizzy', 'think', 'refuse', 'idle'] as const;
 export type OrganAct = typeof ORGAN_ACTS[number];
-export interface HeroSpec { id: string; state?: OState; act?: string; sub?: string; label?: string }
+/** hubungan dua organ dalam satu adegan: pass = mengirim zat (jantung → otak: darah), help = menolong/merawat, blame = menyalahkan,
+ *  chain = kerusakan menular (tensi tinggi → ginjal rusak), team = bekerja sama/tos, talk = mengobrol */
+export const ORGAN_RELS = ['pass', 'help', 'blame', 'chain', 'team', 'talk'] as const;
+export interface HeroWith { id: string; act?: string; state?: OState; rel?: string; label?: string }
+export interface HeroSpec { id: string; state?: OState; act?: string; sub?: string; label?: string; with?: HeroWith }
+const CARRY: Record<string, string> = { heart: 'blood', vessel: 'blood', blood: 'blood', lungs: 'oxygen', intestine: 'nutrient', stomach: 'nutrient', pancreas: 'insulin', kidney: 'water', bladder: 'water', liver: 'medicine', bone: 'calcium', muscle: 'protein' };
 interface PropL { id: string; act?: string }
 
 const BAD = new Set(['smoke', 'vapor', 'tar', 'sugar', 'fat', 'salt', 'alcohol', 'toxin', 'caffeine', 'microplastic', 'virus', 'bacteria']);
@@ -75,13 +80,28 @@ function bg(g: Ctx, W: number, H: number, t: number, act: string, U: number) {
 }
 
 /** adegan organ beraksi; kembalikan titik organ (untuk label) */
+const isAct = (a?: string) => (ORGAN_ACTS as readonly string[]).includes(a ?? '');
+const stOf = (act: string): OState => act === 'heal' ? 'heal' : act === 'hurt' ? 'damage' : act === 'cough' ? 'smoke' : act === 'block' ? 'block' : act === 'sugar' ? 'sugar' : act === 'pump' || act === 'lift' || act === 'run' ? 'strong' : act === 'pressure' ? 'strain' : 'normal';
 export function drawHero(g: Ctx, o: HeroSpec, props: PropL[], t: number, lt: number, dur: number, W: number, H: number, si: number) {
-  const U = Math.min(W, H), vert = H > W; const act = (ORGAN_ACTS as readonly string[]).includes(o.act ?? '') ? o.act! : 'idle';
+  const U = Math.min(W, H), vert = H > W; const act = isAct(o.act) ? o.act! : 'idle';
+  if (o.with && o.with.id) return drawPair(g, o, props, t, lt, dur, W, H, si, act);
   bg(g, W, H, t, act, U);
-  const s = U * (vert ? .2 : .19), cx = W / 2, cy = H * (vert ? .44 : .44); const k = ease(clamp((lt - .3) / Math.max(1.2, dur * .6)));
-  const P = poseFor(act, t, lt, s, si); const pairs = o.id === 'lungs' || o.id === 'kidney';
+  const s = U * (vert ? .2 : .19), cx = W / 2, cy = H * (vert ? .44 : .44);
   const ent = easeOut(clamp(lt / .5)); // masuk: membesar memantul
-  g.save(); g.translate(cx, cy + P.dy); g.scale(.6 + .4 * ent, .6 + .4 * ent);
+  g.save(); g.translate(cx, cy + poseFor(act, t, lt, s, si).dy); g.scale(.6 + .4 * ent, .6 + .4 * ent);
+  const st = figure(g, o, act, props, t, lt, dur, W, H, si, s, U);
+  g.restore();
+  // label & EKG
+  const lab = o.label ?? ORGAN_LABEL[o.id]; if (lab) text(g, lab, cx, cy - s * (vert ? 2.6 : 2.25), U * .05, PL.text, 'center');
+  return { bpm: o.id === 'heart' ? bpmOf('heart', act === 'run' || act === 'lift' || act === 'pressure' || act === 'stress' ? 'strain' : act === 'sleep' || act === 'meditate' ? 'heal' : st, k0(lt, dur)) : 0, alarm: act === 'hurt' && k0(lt, dur) > .7, beat: beatAt };
+}
+const k0 = (lt: number, dur: number) => ease(clamp((lt - .3) / Math.max(1.2, dur * .6)));
+
+/** satu organ bertangan-kaki di titik asal (sudah di-translate); reach = tangan sisi itu diarahkan ke titik lokal */
+function figure(g: Ctx, o: HeroSpec, act: string, props: PropL[], t: number, lt: number, dur: number, W: number, H: number, si: number, s: number, U: number, reach?: { side: number; x: number; y: number }[], st0?: OState, duo = false): OState {
+  const k = k0(lt, dur);
+  const P = poseFor(act, t, lt, s, si); const pairs = o.id === 'lungs' || o.id === 'kidney';
+  for (const r of reach ?? []) P.hands[r.side > 0 ? 1 : 0] = [r.x, r.y];
   // ---- di belakang tokoh
   if (act === 'sleep') { paint(g, R(-s * 2.2, s * .55, s * 4.4, s * .5, s * .15), '#ffffff'); paint(g, R(-s * 2.2, s * 1.0, s * 4.4, s * .35, s * .08), '#c8904a'); paint(g, R(-s * 2.3, s * .2, s * .9, s * .5, s * .2), '#ffffff'); }
   if (act === 'run') { for (let i = 0; i < 8; i++) { const x = ((i * s * .9 - t * s * 3.2) % (s * 7.2)) + s * 3.6; stroke(g, q => { q.beginPath(); q.moveTo(x, s * 1.72); q.lineTo(x + s * .35, s * 1.72); }, 'rgba(120,60,80,.35)', s * .05); }
@@ -95,7 +115,7 @@ export function drawHero(g: Ctx, o: HeroSpec, props: PropL[], t: number, lt: num
   if (!P.sit || act === 'meditate') for (let i = 0; i < 2; i++) leg(g, (i ? 1 : -1) * s * .3, hipY, P.feet[i][0], P.feet[i][1] - (act === 'meditate' ? 0 : 0), s);
   else if (act === 'sleep') for (let i = 0; i < 2; i++) leg(g, s * .5, (i ? 1 : -1) * s * .2, P.feet[i][0], P.feet[i][1], s);
   // lengan belakang (kiri) bila memegang pipa/barbel tetap di depan
-  const st: OState = o.state ?? (act === 'heal' ? 'heal' : act === 'hurt' ? 'damage' : act === 'cough' ? 'smoke' : act === 'block' ? 'block' : act === 'sugar' ? 'sugar' : act === 'pump' || act === 'lift' || act === 'run' ? 'strong' : act === 'pressure' ? 'strain' : 'normal');
+  const st: OState = st0 ?? o.state ?? stOf(act);
   drawOrgan(g, o.id, 0, 0, s, { t, state: st, k, face: true, hi: false, seed: si, mood: P.mood });
   if (act === 'heal') { g.save(); g.rotate(-.5); paint(g, R(-s * .45, -s * .12, s * .9, s * .24, s * .08), '#f0c89a'); paint(g, R(-s * .14, -s * .1, s * .28, s * .2, s * .04), '#e0b080', { lw: .5 }); g.restore(); }
   if (act === 'hurt' && k > .3) { stroke(g, q => { q.beginPath(); q.moveTo(-s * .1, -s * .55); q.lineTo(s * .05, -s * .25); q.lineTo(-s * .08, 0); q.lineTo(s * .1, s * .3); }, '#2a0a0a', s * .05, k); }
@@ -109,7 +129,7 @@ export function drawHero(g: Ctx, o: HeroSpec, props: PropL[], t: number, lt: num
     for (let i = 0; i < 4; i++) { const p = ((t * (.9 - k * .6) + i / 4) % 1); dot(g, lerp(-s * 1.6, s * 1.6, p), y, s * .06, '#e0203a'); } }
   if (act === 'sugar' || (act !== 'eat' && props.some(p => p.id === 'gula'))) { const n = Math.floor(6 + k * 10); for (let i = 0; i < n; i++) { const p = ((lt * .55 + hash(i + si) ) % 1); const x = (hash(i * 3) - .5) * s * 3.4, y = lerp(-H * .5, s * 1.4 - (i % 4) * s * .12, Math.min(1, p * 1.25));
       paint(g, R(x - s * .08, y - s * .08, s * .16, s * .16, s * .02), '#ffffff', { lw: .6 }); } }
-  if (act === 'pressure') { const gx = s * 1.9, gy = -s * .9, rr = s * .55; paint(g, E(gx, gy, rr, rr), '#ffffff'); for (let i = 0; i <= 6; i++) { const a = Math.PI * (1 + i / 6); stroke(g, q => { q.beginPath(); q.moveTo(gx + Math.cos(a) * rr * .8, gy + Math.sin(a) * rr * .8); q.lineTo(gx + Math.cos(a) * rr * .95, gy + Math.sin(a) * rr * .95); }, i >= 4 ? PL.bad : INK, s * .04); }
+  if (act === 'pressure') { const gx = duo ? -s * 1.2 : s * 1.9, gy = duo ? -s * 1.55 : -s * .9, rr = s * .55; paint(g, E(gx, gy, rr, rr), '#ffffff'); for (let i = 0; i <= 6; i++) { const a = Math.PI * (1 + i / 6); stroke(g, q => { q.beginPath(); q.moveTo(gx + Math.cos(a) * rr * .8, gy + Math.sin(a) * rr * .8); q.lineTo(gx + Math.cos(a) * rr * .95, gy + Math.sin(a) * rr * .95); }, i >= 4 ? PL.bad : INK, s * .04); }
     paint(g, q => { q.beginPath(); q.arc(gx, gy, rr * .9, Math.PI * 1.66, Math.PI * 2); q.arc(gx, gy, rr * .7, Math.PI * 2, Math.PI * 1.66, true); q.closePath(); }, PL.bad, { noStroke: true, a: .4 });
     const a = Math.PI * (1.1 + .85 * ease(k) + Math.sin(t * 9) * .02); stroke(g, q => { q.beginPath(); q.moveTo(gx, gy); q.lineTo(gx + Math.cos(a) * rr * .75, gy + Math.sin(a) * rr * .75); }, PL.bad, s * .06); dot(g, gx, gy, s * .07, INK);
     if (props.some(p => p.id === 'garam')) { g.save(); g.translate(-s * 1.2, -s * 1.9); g.rotate(2.6); drawProp(g, 'garam', 0, 0, s * .7, { t }); g.restore(); for (let i = 0; i < 10; i++) { const p = ((t * 1.2 + i / 10) % 1); dot(g, -s * 1.0 + (hash(i) - .5) * s * .2, -s * 1.6 + p * s * 1.3, s * .025, '#ffffff', 1 - p); } } }
@@ -144,8 +164,59 @@ export function drawHero(g: Ctx, o: HeroSpec, props: PropL[], t: number, lt: num
       else for (let j = 0; j < 5; j++) sparkle(g, tx + Math.cos(j * 1.25 + q * 3) * s * .5 * (1 + q), ty + Math.sin(j * 1.25 + q * 3) * s * .5 * (1 + q), s * .08 * (1 - q), '#ffd23f'); }
   });
   if (o.sub && BAD.has(o.sub) && !['cough', 'block', 'sugar'].includes(act)) for (let i = 0; i < 10; i++) { const p = ((lt * .4 + i / 10) % 1); const a = i * 2.4; drawSub(g, o.sub, lerp(-W * .55, Math.cos(a) * s * .4, easeOut(p)), lerp(Math.sin(a) * H * .25, Math.sin(a) * s * .3, easeOut(p)), U * .026, t, p < .85 ? 1 : (1 - p) / .15, i); }
-  g.restore();
-  // label & EKG
-  const lab = o.label ?? ORGAN_LABEL[o.id]; if (lab) text(g, lab, cx, cy - s * (vert ? 2.6 : 2.25), U * .05, PL.text, 'center');
-  return { bpm: o.id === 'heart' ? bpmOf('heart', act === 'run' || act === 'lift' || act === 'pressure' || act === 'stress' ? 'strain' : act === 'sleep' || act === 'meditate' ? 'heal' : st, k) : 0, alarm: act === 'hurt' && k > .7, beat: beatAt };
+  return st;
+}
+
+/** gelembung bicara kecil */
+function bubble(g: Ctx, x: number, y: number, w: number, h: number, tail: number, fill: string, draw: (q: Ctx) => void) {
+  paint(g, q => { q.beginPath(); q.roundRect(x - w / 2, y - h / 2, w, h, h * .45); q.moveTo(x + tail * w * .1, y + h * .4); q.lineTo(x + tail * w * .32, y + h * .95); q.lineTo(x + tail * w * .3, y + h * .4); q.closePath(); }, fill, { lw: .8 });
+  draw(g);
+}
+
+/** dua organ beraksi bersama: A (kiri) dan B (kanan) saling berinteraksi sesuai rel */
+function drawPair(g: Ctx, o: HeroSpec, props: PropL[], t: number, lt: number, dur: number, W: number, H: number, si: number, actA: string) {
+  const U = Math.min(W, H), vert = H > W; const w = o.with!; const rel = (ORGAN_RELS as readonly string[]).includes(w.rel ?? '') ? w.rel! : 'talk';
+  const k = k0(lt, dur), turn = clamp((k - .45) / .2);
+  // aksi default tiap organ per hubungan
+  let actB = isAct(w.act) ? w.act! : rel === 'pass' ? 'happy' : rel === 'help' ? 'idle' : rel === 'blame' ? 'stress' : rel === 'chain' ? (turn > 0 ? 'hurt' : 'idle') : rel === 'team' ? 'happy' : 'idle';
+  if (rel === 'chain' && !isAct(w.act)) actB = turn > 0 ? 'hurt' : 'think';
+  if (rel === 'team' && !isAct(o.act)) actA = 'happy';
+  bg(g, W, H, t, actA === 'sleep' && actB === 'sleep' ? 'sleep' : rel === 'chain' || rel === 'blame' ? 'stress' : rel === 'team' || rel === 'help' ? 'happy' : actA, U);
+  const s = U * (vert ? .14 : .155), gap = vert ? W * .23 : Math.min(W * .19, s * 2.9), cy = H * (vert ? .45 : .47);
+  const ax = W / 2 - gap, bx = W / 2 + gap; const d = (bx - ax);
+  const entA = easeOut(clamp(lt / .5)), entB = easeOut(clamp((lt - .25) / .5));
+  // titik tangan lokal menuju pasangan (lokal = s satuan sebelum skala masuk)
+  const five = rel === 'team' ? Math.abs(Math.sin(lt * Math.PI / 1.4)) : 0;
+  const reachA = rel === 'pass' || rel === 'blame' || rel === 'talk' ? [{ side: 1, x: s * 1.45, y: rel === 'blame' ? -s * .35 : s * .05 }] : rel === 'team' ? [{ side: 1, x: d / 2 - s * .15 * five, y: -s * 1.05 }] : [];
+  const reachB = rel === 'pass' ? [{ side: -1, x: -s * 1.4, y: s * .15 }] : rel === 'help' ? [{ side: -1, x: -(d - s * .75), y: -s * .45 }] : rel === 'team' ? [{ side: -1, x: -(d / 2 - s * .15 * five), y: -s * 1.05 }] : [];
+  const stB: OState | undefined = w.state ?? (rel === 'chain' ? (turn > 0 ? 'damage' : 'normal') : undefined);
+  const stA: OState | undefined = rel === 'help' && !o.state ? (k > .7 ? 'heal' : stOf(actA)) : undefined;
+  const aA = rel === 'help' && k > .7 && !isAct(o.act) ? 'heal' : actA;
+  const PA = poseFor(aA, t, lt, s, si), PB = poseFor(actB, t, lt, s, si + 3);
+  g.save(); g.translate(ax, cy + PA.dy); g.scale(.6 + .4 * entA, .6 + .4 * entA); const sa = figure(g, o, aA, props.slice(0, 2), t, lt, dur, W, H, si, s, U, reachA, stA, true); g.restore();
+  g.save(); g.translate(bx, cy + PB.dy); g.scale(.6 + .4 * entB, .6 + .4 * entB); const sb = figure(g, { id: w.id, label: w.label }, actB, [], t + .7, lt, dur, W, H, si + 3, s, U, reachB, stB, true); g.restore();
+  // ---- interaksi di antara keduanya
+  if (rel === 'pass') { const sub = CARRY[o.id] ?? o.sub ?? 'oxygen'; const x0 = ax + s * 1.45, x1 = bx - s * 1.4;
+    for (let i = 0; i < 5; i++) { const p = (lt * .7 + i / 5) % 1; if (lt < .6) break; const x = lerp(x0, x1, p), y = cy - Math.sin(p * Math.PI) * s * .9; drawSub(g, sub, x, y, U * .03, t, p < .85 ? 1 : (1 - p) / .15, i); }
+    stroke(g, q => { q.beginPath(); q.moveTo(x0, cy); q.quadraticCurveTo((x0 + x1) / 2, cy - s * 1.8, x1, cy); }, 'rgba(255,255,255,.55)', s * .05); }
+  if (rel === 'help') { for (let i = 0; i < 6; i++) { const p = (lt * .8 + i / 6) % 1; const x = lerp(bx - s * .8, ax + s * .3, p), y = cy - s * .5 - Math.sin(p * Math.PI) * s * .5; g.save(); g.globalAlpha *= 1 - p * .6; paint(g, Pp([x - s * .05, y - s * .15, x + s * .05, y - s * .15, x + s * .05, y - s * .05, x + s * .15, y - s * .05, x + s * .15, y + s * .05, x + s * .05, y + s * .05, x + s * .05, y + s * .15, x - s * .05, y + s * .15, x - s * .05, y + s * .05, x - s * .15, y + s * .05, x - s * .15, y - s * .05, x - s * .05, y - s * .05]), '#7be0a0', { lw: .5 }); g.restore(); }
+    if (k > .7) for (let j = 0; j < 4; j++) sparkle(g, ax + Math.cos(t * 2 + j * 1.6) * s * 1.1, cy - s * .2 + Math.sin(t * 2 + j * 1.6) * s * .9, s * .1, '#ffd23f'); }
+  if (rel === 'blame') { const by = cy - s * 1.75; if (lt > .5) bubble(g, ax + s * .3, by, s * 1.2, s * .65, 1, '#ffffff', q => { text(q, '!!', ax + s * .3, by + s * .1, s * .42, PL.bad, 'center'); });
+    for (let i = 0; i < 3; i++) { const p = (t * 1.5 + i / 3) % 1; stroke(g, q => { q.beginPath(); q.moveTo(ax + s * 1.6 + p * s * .4, cy - s * .35 - s * .2 + i * s * .2); q.lineTo(ax + s * 1.85 + p * s * .4, cy - s * .35 - s * .2 + i * s * .2); }, PL.bad, s * .05, 1 - p); }
+    if (lt > 1) for (let j = 0; j < 2; j++) { const p = (t * .9 + j / 2) % 1; paint(g, q => { const x = bx + s * (1.0 + j * .25), y = cy - s * 1.3 + p * s * .5; q.beginPath(); q.moveTo(x, y - s * .14); q.quadraticCurveTo(x + s * .1, y, x, y + s * .06); q.quadraticCurveTo(x - s * .1, y, x, y - s * .14); }, '#8fd0ff', { lw: .5, a: 1 - p }); } }
+  if (rel === 'chain') { // kerusakan berjalan dari A ke B lewat pembuluh
+    const x0 = ax + s * .9, x1 = bx - s * .9; stroke(g, q => { q.beginPath(); q.moveTo(x0, cy + s * .2); q.bezierCurveTo(x0 + d * .2, cy + s * 1.1, x1 - d * .2, cy + s * 1.1, x1, cy + s * .2); }, '#c02a40', s * .16); stroke(g, q => { q.beginPath(); q.moveTo(x0, cy + s * .2); q.bezierCurveTo(x0 + d * .2, cy + s * 1.1, x1 - d * .2, cy + s * 1.1, x1, cy + s * .2); }, '#ff6a80', s * .08);
+    const p = clamp((k - .1) / .4); const bez = (u: number) => { const m = 1 - u; return [m ** 3 * x0 + 3 * m * m * u * (x0 + d * .2) + 3 * m * u * u * (x1 - d * .2) + u ** 3 * x1, m ** 3 * (cy + s * .2) + 3 * m * m * u * (cy + s * 1.1) + 3 * m * u * u * (cy + s * 1.1) + u ** 3 * (cy + s * .2)]; };
+    if (p > 0 && p < 1) { const [x, y] = bez(p); glow(g, x, y, s * .5, '255,60,60', .6); for (let j = 0; j < 3; j++) { const [x2, y2] = bez(Math.max(0, p - j * .06)); dot(g, x2, y2, s * .1 * (1 - j * .25), PL.bad); } }
+    if (turn > 0) { const q = (t * 1.3) % 1; stroke(g, E(bx, cy, s * (1.2 + q * .6), s * (1.2 + q * .6)), PL.bad, LW * 1.4 * (1 - q), 1 - q); } }
+  if (rel === 'team' && five > .92) { const mx = W / 2, my = cy - s * 1.15; for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; stroke(g, q => { q.beginPath(); q.moveTo(mx + Math.cos(a) * s * .25, my + Math.sin(a) * s * .25); q.lineTo(mx + Math.cos(a) * s * .5, my + Math.sin(a) * s * .5); }, '#ffd23f', s * .06); } }
+  if (rel === 'talk' && o.id === 'brain') { const x0 = ax + s * 1.0, x1 = bx - s * .9; // sinyal saraf: kilat berjalan
+    for (let i = 0; i < 3; i++) { const p = (lt * .9 + i / 3) % 1; const x = lerp(x0, x1, p), y = cy - s * .9; g.save(); g.globalAlpha *= p < .85 ? 1 : (1 - p) / .15; paint(g, Pp([x - s * .2, y - s * .05, x + s * .02, y - s * .22, x - s * .02, y - s * .04, x + s * .2, y + s * .05, x - s * .02, y + s * .22, x + s * .02, y + s * .04]), '#ffd23f', { lw: .6 }); g.restore(); }
+    for (let i = 0; i < 3; i++) { const p = (t * 1.2 + i / 3) % 1; stroke(g, E(ax, cy - s * .2, s * (1 + p * .8), s * (1 + p * .8)), '#ffd23f', LW * (1 - p), 1 - p); } }
+  else if (rel === 'talk') { const who = Math.floor(lt / 1.3) % 2; const x = who ? bx - s * .2 : ax + s * .2, y = cy - s * 1.8; const n = 1 + Math.floor((lt * 3) % 3);
+    bubble(g, x, y, s * 1.1, s * .6, who ? -1 : 1, '#ffffff', q => { for (let j = 0; j < n; j++) dot(q, x - s * .25 + j * s * .25, y, s * .07, INK); }); }
+  // label
+  const ly = vert ? cy - s * 2.55 : cy + s * 2.05; text(g, o.label ?? ORGAN_LABEL[o.id] ?? '', ax, ly, U * .042, PL.text, 'center'); text(g, w.label ?? ORGAN_LABEL[w.id] ?? '', bx, ly, U * .042, PL.text, 'center');
+  const hs = o.id === 'heart' ? sa : w.id === 'heart' ? sb : undefined;
+  return { bpm: hs ? bpmOf('heart', hs, k) : 0, alarm: rel === 'chain' && turn > .8, beat: beatAt };
 }

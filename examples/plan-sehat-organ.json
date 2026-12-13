@@ -1,0 +1,119 @@
+{
+ "style": "health",
+ "orientation": "vertical",
+ "showSubtitles": true,
+ "voOffset": 2.2,
+ "duration": 37.3,
+ "scenes": [
+  {
+   "start": 2.2,
+   "end": 5.6,
+   "text": "Jantung dan otak ternyata satu tim.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 5.6,
+   "end": 9.0,
+   "text": "Jantung memompa darah ke otak setiap detik.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 9.0,
+   "end": 12.4,
+   "text": "Paru-paru memberi oksigen ke jantung.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 12.4,
+   "end": 15.8,
+   "text": "Otak mengirim sinyal ke jantung saat kamu kaget.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 15.8,
+   "end": 19.2,
+   "text": "Tekanan darah tinggi dari jantung lama-lama merusak ginjal.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 19.2,
+   "end": 22.6,
+   "text": "Hati membantu ginjal membersihkan racun.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 22.6,
+   "end": 26.0,
+   "text": "Lambung mengeluh gara-gara usus kebanyakan gorengan.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 26.0,
+   "end": 29.4,
+   "text": "Jantung dan paru-paru bekerja sama saat kamu berolahraga.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 29.4,
+   "end": 32.8,
+   "text": "Jaga semua organmu tetap sehat.",
+   "bg": "plain",
+   "actors": []
+  }
+ ],
+ "subtitles": [
+  {
+   "start": 2.2,
+   "end": 5.6,
+   "text": "Jantung dan otak ternyata satu tim."
+  },
+  {
+   "start": 5.6,
+   "end": 9.0,
+   "text": "Jantung memompa darah ke otak setiap detik."
+  },
+  {
+   "start": 9.0,
+   "end": 12.4,
+   "text": "Paru-paru memberi oksigen ke jantung."
+  },
+  {
+   "start": 12.4,
+   "end": 15.8,
+   "text": "Otak mengirim sinyal ke jantung saat kamu kaget."
+  },
+  {
+   "start": 15.8,
+   "end": 19.2,
+   "text": "Tekanan darah tinggi dari jantung lama-lama merusak ginjal."
+  },
+  {
+   "start": 19.2,
+   "end": 22.6,
+   "text": "Hati membantu ginjal membersihkan racun."
+  },
+  {
+   "start": 22.6,
+   "end": 26.0,
+   "text": "Lambung mengeluh gara-gara usus kebanyakan gorengan."
+  },
+  {
+   "start": 26.0,
+   "end": 29.4,
+   "text": "Jantung dan paru-paru bekerja sama saat kamu berolahraga."
+  },
+  {
+   "start": 29.4,
+   "end": 32.8,
+   "text": "Jaga semua organmu tetap sehat."
+  }
+ ]
+}

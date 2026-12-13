@@ -117,6 +117,15 @@ function organAct(s: string, raw: string, stop: boolean, organ: string): string 
   if (/\?\s*$/.test(raw.trim())) return 'think';
   return firstMatch(OACT.slice(1), s) ?? (organ === 'heart' ? 'pump' : 'idle');
 }
+// dua organ dalam satu kalimat → hubungan (urutan = prioritas)
+const REL_RULES: [RegExp, string][] = [
+  [/(bekerja sama|kerja sama|bersama-sama|kompak|satu tim|saling (membantu|bekerja|mendukung))/, 'team'],
+  [/(membantu|menolong|melindungi|merawat|memperbaiki|mendukung|meringankan)/, 'help'],
+  [/(menyalahkan|gara-gara|protes|mengeluh)/, 'blame'],
+  [/(sinyal|pesan|memberi tahu|memerintah|berkomunikasi|berbicara|mengobrol|perintah)/, 'talk'],
+  [/(memompa|mengalirkan|mengirim|membawa|menyalurkan|memasok|menyuplai|mengantar|menyerahkan|memberi(kan)? (darah|oksigen|nutrisi|gizi|insulin))|(oksigen|darah|nutrisi|insulin|hormon)\s.{0,25}\b(ke|menuju)\b/, 'pass'],
+  [/(merusak|membebani|menyerang|memicu|menyebabkan|berujung|berdampak|ikut (rusak|sakit|terganggu|lelah)|akibatnya|menjalar|menular ke|merembet|mengganggu)/, 'chain'],
+];
 const MOOD_HATI = /(suasana hati|sakit hati|patah hati|hati-hati|berhati|rendah hati|isi hati|dalam hati|hatinya)/g;
 const INTER_A = new Set(['stetho', 'tensi', 'syringe', 'give', 'usg', 'dentist', 'comfort', 'push']);
 const LIE_A = new Set(['sleep', 'insomnia', 'stretcher']);
@@ -223,6 +232,14 @@ export function enlivenHealth(plan: PlanL, r: R = Math.random): PlanL {
       if (!h.cast?.length && DOC_RE.test(s)) h.cast = [{ who: r() < .5 ? 'doctor' : 'doctor-w', act: 'point' }];
       h.trans = h.trans ?? (r() < .5 ? 'wipe' : 'pulse'); prevLay = 'info'; return; }
     if (heroOrg && (lay === 'body' || lay === 'duo') && !LIE_A.has(h.cast?.[0]?.act ?? '')) { lay = 'organ'; h.cast = undefined; h.xray = undefined; }
+    // dua organ + kata hubungan → dua organ beraksi bersama
+    { const ord = orgPos.slice().sort((a, b) => a[0] - b[0]).map(x => x[1]).filter((o, k, a) => a.indexOf(o) === k && o !== 'blood'); const rel = ord.length >= 2 ? firstMatch(REL_RULES, s) : undefined;
+      if (rel && !h.organ?.with && (lay === 'body' || lay === 'duo' || lay === 'organ') && !care && !stretch && !LIE_A.has(h.cast?.[0]?.act ?? '')) {
+        const vx = s.search(REL_RULES.find(([, r]) => r === rel)![0]); const pos2 = orgPos.filter(x => x[1] !== 'blood').sort((p, q) => p[0] - q[0]);
+        const before = pos2.filter(x => x[0] < vx).map(x => x[1]), after = pos2.filter(x => x[0] > vx).map(x => x[1]);
+        let [a, b] = ord; if (rel !== 'team' && before.length && after.some(o => o !== before[before.length - 1])) { a = before[before.length - 1]; b = after.find(o => o !== a)!; }
+        if (rel === 'help') [a, b] = [b, a]; lay = 'organ'; h.cast = undefined; h.xray = undefined;
+        const act = organAct(s, raw, !!stop, a); h.organ = { id: a, sub: habit?.sub, act: rel === 'team' ? 'happy' : act === 'think' || act === 'idle' ? (a === 'heart' ? 'pump' : 'idle') : act, with: { id: b, rel } }; } }
     h.layout = lay as any;
     if (lay === 'micro') { lastMicro = i; lastStory = micro ?? 'flow'; h.micro = h.micro ?? { story: micro ?? 'flow' }; if (i > 0 && !S[i - 1].health?.trans) S[i - 1].health!.trans = 'dive'; h.trans = h.trans ?? 'fade'; h.look = 'micro'; prevLay = 'micro'; return; }
     if (lay === 'organ') { const id = organ && organ !== heroOrg && organ !== 'vessel' && i > 0 ? organ : heroOrg ?? organ ?? 'heart';
