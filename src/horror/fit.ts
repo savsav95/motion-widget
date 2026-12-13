@@ -204,7 +204,7 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     // --- benda
     const props: HProp[] = (h.props ?? []).slice(); const ids = new Set(props.map(p => p.id));
     for (const [re, id, act] of PROP_ACT_RULES) if (re.test(s)) { const p = props.find(q => q.id === id); if (p) p.act = p.act ?? act; else if (!ids.has(id)) { props.push({ id, act }); ids.add(id); } }
-    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(sq) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (SETS[set].deco.some(d => d[0] === id)) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; props.push({ id }); ids.add(id); } }
+    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(sq) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (SETS[set].deco.some(d => d[0] === id)) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; if (id === 'senter' && cast.some(c => c.act === 'torch')) continue; props.push({ id }); ids.add(id); } }
     let px = .5; for (const p of props) { const def = PROPS[p.id]; if (!def) continue;
       if (isVehicle(p.id)) { if (p.id === rideV || inside) { p.id = ''; continue; }
         if (parked || !road) { p.act = 'off'; if (p.x == null) p.x = r() < .5 ? .2 : .8; }

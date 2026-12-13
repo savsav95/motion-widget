@@ -30,7 +30,7 @@ import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS,
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle, HIDDEN_STYLES } from './styles';
 declare const __ALL_STYLES__: boolean; // false saat build: 22 gaya tersembunyi tidak ikut dibundel
-import { HorrorSpec, renderHorror, horrorCues, cleanHorror, setHorrorTalk } from './horror';
+import { HorrorSpec, renderHorror, horrorCues, cleanHorror, setHorrorTalk, horrorSubs } from './horror';
 import { HealthSpec, renderHealth, healthCues, cleanHealth } from './health';
 import { setTalk as setHealthTalk } from './health/body';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
@@ -115,6 +115,7 @@ export interface Scene {
   /** (flat) variasi latar (warna dinding/perabot) supaya ruang yang sama tidak kembar */ bgVar?: number;
   /** (flat) lantai berantakan (pakaian, kertas, mainan berserakan) */ mess?: boolean;
   /** (flat) waktu: malam (gelap + lampu) / senja (jingga) */ tod?: 'night' | 'dusk';
+  /** (flat) waktu berlalu: siang-malam bergantian cepat + lembar kalender beterbangan */ timelapse?: boolean;
   /** (flat) hujan: 'out' = butir hujan di layar, 'in' = di dalam ruangan (redup + suara) */ rain?: 'in' | 'out';
   /** set besar interaktif (rumah berpintu, toko bertulisan, kapal, gua) */ stage?: StageSpec;
   /** set kedua di sisi lain (mis. toko A → toko B) */ stage2?: StageSpec;
@@ -538,7 +539,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   if (sc.interact && (RS.mode === 'flat' || RS.mode === 'paper')) { if (RS.wayang && LY(1)) drawWayangSet(ctx, F, sc.bg, t); if (LY(3)) drawInteract(ctx, F, sc, t); return; }
   const cam = cameraOf(F, sc, t);
   let col = sc.bgColor; for (const b of sc.beats ?? []) if (t >= b.t) col = b.color;
-  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else { if (sc.bgFlip && RS.mode === 'flat') { ctx.translate(F.W, 0); ctx.scale(-1, 1); } (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } if (sc.mess && !RS.wayang) drawMess(ctx, F, t); if (sc.tod || sc.rain) todTint(ctx, F, sc, true); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
+  if (LY(1)) { ctx.save(); applyCam(ctx, F, cam, sc.set ? .7 : .45); RS.bg = true; BGX.bare = !!sc.bare; BGX.variant = sc.bgVar ?? 0; try { if (sc.set) drawWideBg(ctx, F, sc, t, col); else if (RS.wayang) drawWayangSet(ctx, F, sc.bg, t); else { if (sc.bgFlip && RS.mode === 'flat') { ctx.translate(F.W, 0); ctx.scale(-1, 1); } (BG[sc.bg] ?? BG.plain)(ctx, F, t, col); } if (sc.mess && !RS.wayang) drawMess(ctx, F, t); if (sc.tod || sc.rain) todTint(ctx, F, sc, true); if (sc.timelapse) lapseTint(ctx, F, sc, t); } finally { RS.bg = false; BGX.bare = false; BGX.variant = 0; } ctx.restore(); }
   if (RS.layer === 1) return;
   ctx.save(); applyCam(ctx, F, cam, 1);
   if (RS.wayang && sc.kayon && LY(3)) drawKayonFx(ctx, F, sc.kayon, t, Math.min(easeOut(seg(t, sc.start, sc.start + .8)), 1 - easeIO(seg(t, sc.end - .5, sc.end))), drawGunungan);
@@ -575,8 +576,31 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   ctx.restore();
   if (sc.fg && sc.fg !== 'none' && sc.fg !== 'desk' && sc.fg !== 'counter' && LY(4)) { ctx.save(); applyCam(ctx, F, cam, 1.6); RS.bg = true; try { FG[sc.fg]?.(ctx, F, t); } finally { RS.bg = false; } ctx.restore(); }
   if (sc.rain === 'out' && LY(5)) drawRain(ctx, F, t);
+  if (sc.timelapse && LY(5)) lapsePages(ctx, F, sc, t);
 }
 
+/** waktu berlalu: latar berganti siang → senja → malam berulang cepat, bayangan cahaya jendela menyapu */
+function lapseTint(ctx: Ctx, F: Frame, sc: Scene, t: number) {
+  const k = Math.max(0, t - sc.start); const ph = k * 1.15; const night = .5 - .5 * Math.cos(ph * Math.PI * 2); const dusk = Math.max(0, Math.sin(ph * Math.PI * 2 + .6)) * .6;
+  const big = (fill: string) => { ctx.fillStyle = fill; ctx.fillRect(-F.W * 2, -F.H * 2, F.W * 5, F.H * 5); };
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .58 * night; big('#3B437E'); ctx.globalAlpha = .3 * dusk * (1 - night); big('#F29A5C'); ctx.restore();
+  // berkas cahaya matahari menyapu lantai/dinding (hanya saat siang)
+  const x = (((ph % 1) * 1.6) - .3) * F.W; ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .22 * (1 - night);
+  ctx.fillStyle = '#FFF3C4'; ctx.beginPath(); ctx.moveTo(x, -F.H); ctx.lineTo(x + F.W * .22, -F.H); ctx.lineTo(x - F.W * .05, F.H * 2); ctx.lineTo(x - F.W * .27, F.H * 2); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+/** lembar kalender lepas satu per satu dari pojok atas lalu melayang jatuh */
+function lapsePages(ctx: Ctx, F: Frame, sc: Scene, t: number) {
+  const k = t - sc.start; if (k < .3) return; const u = F.u; const n = Math.floor((k - .3) / .38);
+  const fade = Math.min(1, (sc.end - t) / .4);
+  for (let i = Math.max(0, n - 6); i <= n; i++) {
+    const lt = k - .3 - i * .38; if (lt < 0) continue; const x0 = F.W * (i % 2 ? .78 : .22), y0 = F.H * .12;
+    const x = x0 + Math.sin(lt * 2.4 + i) * 90 * u + (i % 2 ? 1 : -1) * lt * 120 * u, y = y0 + lt * lt * 260 * u + lt * 120 * u; if (y > F.H + 200 * u) continue;
+    ctx.save(); ctx.globalAlpha = fade * Math.min(1, lt * 4); ctx.translate(x, y); ctx.rotate(Math.sin(lt * 3 + i) * .6); const w = 120 * u, h = 140 * u;
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#2B2D42'; ctx.lineWidth = 5 * u; ctx.beginPath(); (ctx as any).roundRect ? (ctx as any).roundRect(-w / 2, -h / 2, w, h, 14 * u) : ctx.rect(-w / 2, -h / 2, w, h); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#EF7B6C'; ctx.fillRect(-w / 2 + 2.5 * u, -h / 2 + 2.5 * u, w - 5 * u, 34 * u);
+    ctx.fillStyle = '#2B2D42'; ctx.font = `800 ${Math.round(58 * u)}px Poppins, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(((i * 7) % 28) + 1), 0, 20 * u); ctx.restore();
+  }
+}
 /** suasana waktu (flat): malam = latar biru gelap + cahaya lampu hangat; senja = jingga. bg=true untuk lapisan latar, false = tokoh sedikit ikut gelap */
 function todTint(ctx: Ctx, F: Frame, sc: Scene, bg: boolean) {
   const big = (fill: string) => { ctx.fillStyle = fill; ctx.fillRect(-F.W * 2, -F.H * 2, F.W * 5, F.H * 5); };
@@ -809,7 +833,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
   if (plan.style === 'health') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setHealthTalk(mouthAt(t)); const ok = renderHealth(ctx, plan, t, F.W, F.H); const sty = STYLES['health']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'horror') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setVoice(plan.voiceEnv); setHorrorTalk(mouthAt(t)); const ok = renderHorror(ctx, plan, t, F.W, F.H); const sty = STYLES['horror']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'horror') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setVoice(plan.voiceEnv); setHorrorTalk(mouthAt(t)); const ok = renderHorror(ctx, plan, t, F.W, F.H); const sty = STYLES['horror']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, horrorSubs(plan), t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'scifi-toon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderScifi(ctx, plan, t, F.W, F.H); const sty = STYLES['scifi-toon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, edInfo(plan), (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }

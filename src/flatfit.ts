@@ -95,6 +95,8 @@ export function outdoorFor(kind: string, bg: string): BgName | undefined {
 }
 
 // ---------------- B/C/D/E/F/G ----------------
+/** kalimat penanda waktu berlalu */
+export const TIMEPASS_RE = /(\b(tahun|dekade|bulan|minggu|pekan|hari|abad|waktu|musim)(-\w+)?\s+(pun\s+|terus\s+)?(ber)?lalu|(bertahun|berbulan|berminggu|berhari)-(tahun|bulan|minggu|hari)\s+(kemudian|berlalu|lamanya)|(beberapa|\d+|satu|dua|tiga|lima|sepuluh|puluhan)\s+(tahun|bulan|minggu|hari|dekade)\s+kemudian|waktu terus berjalan|seiring berjalannya waktu)/i;
 const TIRED_RE = /(begadang|mengantuk|ngantuk|kelelahan|\blelah\b|capek|\bletih\b|\blesu\b|kurang tidur|terjaga semalaman)/i;
 const MESS_RE = /(berantakan|acak-acakan|berserakan|\bkotor\b|kapal pecah|sampah (di mana-mana|berserakan)|tidak terurus)/i;
 const Q_RE = /(\?|^\s*(kenapa|mengapa|bagaimana|apakah|apa yang|siapa|kapan|di mana|benarkah|bisakah)\b)/i;
@@ -158,7 +160,7 @@ function numberProp(tx: string): string | undefined {
 export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
   const S = plan.scenes; const all = S.map(sc => textOf(plan, sc)).join(' ');
   const mood = guessMood(all); const darkPlan = mood === 'sad' || mood === 'tense' || mood === 'horror';
-  const flat = style === 'flat';
+  const flat = style === 'flat' || style === 'stickman' || style === 'papercut';
   plan.sfx = plan.sfx ?? [];
   S.forEach((sc, i) => {
     if (sc.interact) return; const tx = textOf(plan, sc); const L = leadOf(sc);
@@ -285,6 +287,19 @@ export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
     a.flip = false; a.anim = 'walk-out-right'; a.exitAt = +(A.end - .05).toFixed(2); a.events = (a.events ?? []).filter(e => e.t < a.exitAt! - 1.3);
     b.flip = false; b.anim = 'walk-in-left'; b.enterAt = undefined; A.transitionOut = 'cut'; lastWalk = i;
   }
+  // ---- H. waktu berlalu ("satu dekade berlalu", "bertahun-tahun kemudian") → latar adegan sebelumnya + siang-malam cepat ----
+  S.forEach((sc, i) => {
+    if (sc.interact || !TIMEPASS_RE.test(textOf(plan, sc))) return;
+    const prev = [...S.slice(0, i)].reverse().find(p => !p.interact);
+    if (prev) { if (prev.set) { const last = prev.set.rooms[prev.set.to] ?? prev.set.rooms[prev.set.rooms.length - 1]; if (last) sc.bg = last; } else { sc.bg = prev.bg; sc.bgVar = prev.bgVar; sc.bgFlip = prev.bgFlip; sc.bare = prev.bare; } }
+    delete sc.set; delete sc.tod; delete sc.rain; delete sc.mess; sc.timelapse = true; sc.camera = 'dolly-in';
+    const keep = sc.actors.filter(a => a.kind === 'person' || ['clock', 'hourglass'].includes(canon(a)));
+    for (const p of keep) if (p.kind === 'person') { if (!p.chore) { p.pose = 'lookfar'; p.events = []; } delete p.emote; delete p.emoteAt; }
+    if (!keep.some(a => a.kind === 'prop')) keep.push({ kind: 'prop', name: 'clock', slot: keep.some(a => a.kind === 'person' && a.slot === 'center') ? 'top-right' : 'top', size: .75, anim: 'pop', enterAt: +(sc.start + .2).toFixed(2) } as Actor);
+    for (const a of keep) if (a.kind === 'prop') { a.enterAt = +(sc.start + .2).toFixed(2); a.anim = 'pop'; delete a.exit; delete a.exitAt; a.slot = keep.some(p => p.kind === 'person' && p.slot === 'center') ? 'top' : a.slot; }
+    sc.actors = keep;
+    for (let tt = sc.start + .3; tt < sc.end - .3; tt += .38) plan.sfx!.push({ t: +tt.toFixed(2), name: 'tick' as any, gain: .35 });
+  });
   // ---- G. benda penyambung: benda yang sama di adegan berurutan tetap di tempatnya (tidak keluar-masuk) ----
   for (let i = 1; i < S.length; i++) {
     const A = S[i - 1], B = S[i]; if (A.interact || B.interact || A.set || B.set) continue;

@@ -100,7 +100,8 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   const S = plan.scenes;
   const people = style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut';
   if (people) bindCast(plan);
-  if (style === 'flat') flatPlace(plan, textOf, r);
+  const flatLike = (style === 'flat' || style === 'stickman' || style === 'papercut') && plan.style !== 'shadow-puppet';
+  if (flatLike) flatPlace(plan, textOf, r);
 
   // ---------- 1. set interaktif (rumah, toko, bahtera, gua) ----------
   if (style === 'stickman' || style === 'caveman' || style === 'flat' || style === 'whiteboard') {
@@ -265,7 +266,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (people) castLock(plan);
 
   // ---------- 5d. (flat) adegan ikut kalimat: lelah, berantakan, bertanya, suasana, benda cocok, tidak kosong, lapisan depan, penyambung ----------
-  if (style === 'flat') flatAct(plan, textOf, r, style);
+  if (flatLike) flatAct(plan, textOf, r, style);
 
   // ---------- 6. kata penekanan (angka, uang, persen) bila Gemini tidak mengisi ----------
   if (style !== 'flat') S.forEach(sc => {

@@ -303,6 +303,28 @@ function post(g: Ctx, plan: PlanLike, sc: SceneLike, si: number, t: number, W: n
   grain(g, W, H, t, .22); vignette(g, W, H, .85);
 }
 
+// ------------------------------------------------------------------ subtitle tanpa kutipan
+const SUBS = new WeakMap<object, { start: number; end: number; text: string }[]>();
+const normQ = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u00C0-\u024F ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** subtitle untuk gaya horor: ucapan tokoh yang sudah ditulis di dekat kepala tidak diulang di subtitle */
+export function horrorSubs(plan: PlanLike) {
+  const cues = plan.subtitles ?? []; const hit = SUBS.get(cues); if (hit) return hit;
+  const out: { start: number; end: number; text: string }[] = [];
+  for (const c of cues) {
+    const mid = (c.start + c.end) / 2; const sc = plan.scenes.find(s => mid >= s.start && mid < s.end);
+    const says = (sc?.horror?.cast ?? []).map((q: HCast) => q.say).filter(Boolean) as string[];
+    let tx = c.text;
+    if (says.length) {
+      tx = tx.replace(/["\u201C\u201D][^"\u201C\u201D]*["\u201C\u201D]?/g, ' ');
+      for (const sy of says) { const n = normQ(sy); if (n.length > 3 && normQ(tx).includes(n)) { const re = new RegExp(sy.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); tx = tx.replace(re, ' '); } }
+      tx = tx.replace(/\s+/g, ' ').replace(/\s+([,.!?:;])/g, '$1').replace(/[\s,:;\u2014-]+$/, '').trim();
+      if (tx && !/[.!?\u2026]$/.test(tx)) tx += '\u2026';
+    }
+    if (normQ(tx).length >= 2) out.push({ ...c, text: tx });
+  }
+  SUBS.set(cues, out); return out;
+}
+
 // ------------------------------------------------------------------ transisi & render utama
 let bufC: AnyCanvas | null = null;
 function buf(W: number, H: number) { if (!bufC || (bufC as any).width !== W || (bufC as any).height !== H) bufC = mkCanvas(W, H); const q = ctxOf(bufC); q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; return q; }
