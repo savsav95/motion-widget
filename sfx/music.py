@@ -278,6 +278,173 @@ def horror_tension():  # tegang: denyut rendah, detak jantung, senar tremolo nai
 
 MOODS.update({'horror-drone': horror_drone, 'horror-jawa': horror_jawa, 'horror-tension': horror_tension})
 
+
+# ---------------- variasi per suasana (dipilih acak-tetap per video oleh trackFor di music.ts)
+def marimba(f, dur=.9):
+    t = np.arange(int(SR * dur)) / SR
+    return (np.sin(2 * np.pi * f * t) + .35 * np.sin(2 * np.pi * f * 4 * t) * np.exp(-t * 18)) * env_ad(len(t), .002, .32)
+
+
+def clap():
+    t = np.arange(int(SR * .18)) / SR; x = lowpass(rng.standard_normal(len(t)), 2600)
+    e = np.exp(-t * 30) + .6 * np.exp(-np.maximum(0, t - .012) * 40) * (t > .012) + .5 * np.exp(-np.maximum(0, t - .024) * 30) * (t > .024)
+    return x * e * .7
+
+
+def strings(freqs, dur, bright=1100, vib=5.2):
+    t = np.arange(int(SR * dur)) / SR; x = np.zeros(len(t))
+    for f in freqs:
+        for d in (-.003, 0, .003):
+            ph = 2 * np.pi * np.cumsum(f * (1 + d) * (1 + .004 * np.sin(2 * np.pi * vib * t))) / SR; x += (2 * ((ph / (2 * np.pi)) % 1) - 1) * .33
+    x = lowpass(x, bright); a = min(len(t) // 2, int(SR * 1.0))
+    e = np.ones(len(t)); e[:a] = np.linspace(0, 1, a) ** 1.5; e[-a:] = np.linspace(1, 0, a); return x * e / len(freqs)
+
+
+def epiano(f, dur=1.8):
+    t = np.arange(int(SR * dur)) / SR; m = np.sin(2 * np.pi * f * t) * 1.2 * np.exp(-t * 3)
+    return np.sin(2 * np.pi * f * t + m) * env_ad(len(t), .004, .9) * (1 + .15 * np.sin(2 * np.pi * 4.5 * t))
+
+
+def musicbox(f, dur=1.6):
+    t = np.arange(int(SR * dur)) / SR
+    return (np.sin(2 * np.pi * f * t) + .4 * np.sin(2 * np.pi * f * 3.01 * t) * np.exp(-t * 6) + .2 * np.sin(2 * np.pi * f * 5.2 * t) * np.exp(-t * 12)) * env_ad(len(t), .001, .55)
+
+
+def brass(f, dur):
+    t = np.arange(int(SR * dur)) / SR; ph = 2 * np.pi * f * t; x = sum(np.sin(ph * k) / k * (1 if k < 4 else .5) for k in range(1, 9))
+    br = lowpass(x, 1800); return br * env_ad(len(t), .06, dur * .9)
+
+
+def vinyl(dur):
+    n = int(SR * dur); x = lowpass(rng.standard_normal(n), 3000) * .03
+    for i in rng.integers(0, n, int(dur * 6)): x[i:i + 30] += rng.uniform(-.5, .5) * np.exp(-np.arange(min(30, n - i)) / 6)
+    return x
+
+
+def happy_2():  # marimba riang + tepuk tangan (tutorial, tips)
+    bpm = 118; b = 60 / bpm; prog = ['F', 'C', 'Dm', 'Bb', 'F', 'C', 'Bb', 'C']; T = Track(len(prog) * 4 * b)
+    CH.setdefault('Bb', [58, 62, 65])
+    for i, c in enumerate(prog):
+        t0 = i * 4 * b; nt = CH[c]
+        T.add(t0, bass(hz(nt[0] - 24), 2 * b), .45); T.add(t0 + 2.5 * b, bass(hz(nt[0] - 24), 1.5 * b), .35)
+        for k, j in enumerate([0, 2, 1, 2, 0, 2, 1, 2]): T.add(t0 + k * b / 2, marimba(hz(nt[j] + 12)), .4 if k % 2 == 0 else .28)
+        if i % 2 == 1: T.add(t0 + 3 * b, marimba(hz(nt[2] + 24), .6), .25); T.add(t0 + 3.5 * b, marimba(hz(nt[1] + 24), .6), .22)
+        for k in range(4): T.add(t0 + k * b, kick() if k % 2 == 0 else clap(), .45)
+        for k in range(8): T.add(t0 + k * b / 2 + b / 4, hat(), .1)
+    return T.buf
+
+
+def happy_3():  # gitar petik santai + piano ringan (vlog, keluarga)
+    bpm = 98; b = 60 / bpm; prog = ['G', 'D', 'Em', 'C']; T = Track(len(prog) * 2 * 4 * b)
+    CH.setdefault('D', [62, 66, 69]); CH.setdefault('Em', [64, 67, 71])
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]
+            T.add(t0, bass(hz(nt[0] - 24), 3 * b), .4)
+            for k, j in enumerate([0, 1, 2, 1, 2, 1, 0, 2]): T.add(t0 + k * b / 2, pluck(hz(nt[j]), .8), .38)
+            mel = [nt[2] + 12, nt[1] + 12, nt[0] + 12, nt[1] + 12]
+            if r == 1: T.add(t0 + b, piano(hz(mel[i % 4]), 1.4, .9), .18); T.add(t0 + 2.5 * b, piano(hz(mel[(i + 1) % 4]), 1.4, .9), .15)
+            for k in range(4): T.add(t0 + k * b, kick() * .8 if k in (0, 2) else snare() * .35, .35)
+    return T.buf
+
+
+def calm_2():  # lo-fi piano elektrik + derak piringan hitam (belajar, renungan)
+    bpm = 72; b = 60 / bpm; prog = ['Am', 'F', 'C', 'G']; T = Track(len(prog) * 2 * 4 * b)
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]
+            for k in range(3): T.add(t0 + k * .03, epiano(hz(nt[k]), 4 * b), .22)
+            T.add(t0 + 2.5 * b, epiano(hz(nt[2] + 12), 1.4), .14)
+            T.add(t0, bass(hz(nt[0] - 24), 3.5 * b), .35)
+            for k in range(4): T.add(t0 + k * b + (.03 if k % 2 else 0), kick() * .7 if k in (0, 2) else snare() * .25, .3)
+            for k in range(8): T.add(t0 + k * b / 2 + (.04 if k % 2 else 0), hat(), .07)
+    T.add(0, vinyl(T.n / SR), 1.0)
+    return T.buf
+
+
+def calm_3():  # dawai lembut + harpa (alam, kesehatan)
+    bpm = 64; b = 60 / bpm; prog = ['C', 'Am', 'F', 'G']; T = Track(len(prog) * 4 * b)
+    for i, c in enumerate(prog):
+        t0 = i * 4 * b; nt = CH[c]; T.add(t0, strings([hz(n) for n in nt], 4 * b + 1.0, 1000), .4)
+        for k, j in enumerate([0, 1, 2, 1, 2, 1]): T.add(t0 + k * b * 2 / 3, pluck(hz(nt[j] + 12), 1.6), .2)
+    return T.buf
+
+
+def sad_2():  # dawai sedih panjang + cello (duka, kehilangan)
+    bpm = 60; b = 60 / bpm; prog = ['Dm', 'Bb', 'F', 'C', 'Dm', 'Gm', 'Bb', 'A']; T = Track(len(prog) * 4 * b)
+    CH.setdefault('A', [57, 61, 64])
+    for i, c in enumerate(prog):
+        t0 = i * 4 * b; nt = CH[c]; T.add(t0, strings([hz(n) for n in nt], 4 * b + 1.2, 900, 4.6), .45)
+        T.add(t0, strings([hz(nt[0] - 24)], 4 * b + 1.0, 600, 4.0), .3)
+        if i % 2 == 0: T.add(t0 + b, piano(hz(nt[2] + 12), 3, .6), .16)
+    return T.buf
+
+
+def sad_3():  # kotak musik sendu (kenangan, anak, perpisahan)
+    bpm = 70; b = 60 / bpm; prog = ['Am', 'Em', 'F', 'E']; T = Track(len(prog) * 2 * 4 * b)
+    CH.setdefault('Em', [64, 67, 71]); CH.setdefault('E', [64, 68, 71])
+    mel = [[81, 79, 76, 79], [79, 76, 74, 76], [77, 76, 72, 74], [76, 74, 71, 68]]
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]; T.add(t0, pad([hz(n - 12) for n in nt], 4 * b + .6, 700), .22)
+            for k, n in enumerate(mel[i]): T.add(t0 + k * b, musicbox(hz(n - (12 if r else 0))), .32)
+    return T.buf
+
+
+def tense_2():  # detak jam + denyut synth (misteri, investigasi, tenggat)
+    bpm = 108; b = 60 / bpm; prog = ['Am', 'Am', 'F', 'E']; T = Track(len(prog) * 2 * 4 * b)
+    CH.setdefault('E', [64, 68, 71])
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]
+            for k in range(8): T.add(t0 + k * b / 2, marimba(hz(nt[0] + 12 + (7 if k % 4 == 2 else 0)), .25), .22)
+            for k in range(4): T.add(t0 + k * b, hat() * 2, .12)
+            T.add(t0, pad([hz(n - 12) for n in nt], 4 * b + .4, 1400), .25)
+            if r == 1: T.add(t0, kick(), .5); T.add(t0 + 2.5 * b, kick(), .35)
+            T.add(t0, bass(hz(nt[0] - 24), 4 * b), .35)
+    return T.buf
+
+
+def tense_3():  # pizzicato mengendap (rahasia, rencana, penipuan)
+    bpm = 120; b = 60 / bpm; prog = ['Dm', 'Dm', 'Gm', 'A']; T = Track(len(prog) * 2 * 4 * b)
+    CH.setdefault('A', [57, 61, 64])
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]
+            for k, j in enumerate([0, 1, 2, 1, 0, 2, 1, 2]): T.add(t0 + k * b / 2, pluck(hz(nt[j] - (12 if k % 2 == 0 else 0)), .35), .45 if k % 4 == 0 else .3)
+            T.add(t0, bass(hz(nt[0] - 24), b), .4); T.add(t0 + 2 * b, bass(hz(nt[0] - 24), b), .35)
+            if r == 1: T.add(t0, strings([hz(n) for n in nt], 4 * b + .5, 1600, 6), .2)
+    return T.buf
+
+
+def epic_2():  # drum sinematik + tiupan brass (sejarah, perang, prestasi)
+    bpm = 90; b = 60 / bpm; prog = ['Dm', 'Bb', 'F', 'C']; T = Track(len(prog) * 2 * 4 * b)
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]
+            T.add(t0, strings([hz(n - 12) for n in nt], 4 * b + .8, 1500, 5), .4)
+            for k, a in enumerate([0, .75, 1.5, 2, 3, 3.5]): T.add(t0 + a * b, tom() * 1.2 if k % 3 == 0 else tom() * .7, .5)
+            T.add(t0, kick(), .6)
+            if r == 1: T.add(t0, brass(hz(nt[0]), 1.6 * b), .3); T.add(t0 + 2 * b, brass(hz(nt[2]), 1.6 * b), .26)
+            T.add(t0, bass(hz(nt[0] - 24), 4 * b), .45)
+    return T.buf
+
+
+def epic_3():  # mayor heroik (inspirasi, keberhasilan, tokoh besar)
+    bpm = 96; b = 60 / bpm; prog = ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'G']; T = Track(len(prog) * 4 * b)
+    for i, c in enumerate(prog):
+        t0 = i * 4 * b; nt = CH[c]
+        T.add(t0, strings([hz(n) for n in nt] + [hz(nt[0] + 12)], 4 * b + .6, 2200, 5.5), .38)
+        for k in range(8): T.add(t0 + k * b / 2, piano(hz(nt[k % 3] + 12), .8, 1.1), .14)
+        for k in range(4): T.add(t0 + k * b, kick() if k % 2 == 0 else snare() * .6, .45)
+        if i >= 4: T.add(t0, brass(hz(nt[2] + 12), 3 * b), .22)
+        T.add(t0, bass(hz(nt[0] - 24), 4 * b), .45)
+    return T.buf
+
+
+MOODS.update({'happy-2': happy_2, 'happy-3': happy_3, 'calm-2': calm_2, 'calm-3': calm_3, 'sad-2': sad_2, 'sad-3': sad_3,
+              'tense-2': tense_2, 'tense-3': tense_3, 'epic-2': epic_2, 'epic-3': epic_3})
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     import sys; only = set(sys.argv[1:])
