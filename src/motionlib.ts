@@ -109,6 +109,7 @@ export interface Scene {
   /** gaya scifi-toon (Lemo-Opuscar) */ scifi?: ScifiSpec;
   /** latar luas bersambung */ set?: WideSet;
   /** whiteboard: efek pindah adegan */ wbFx?: 'erase' | 'line';
+  /** whiteboard: indeks aktor yang ditandai kata kunci (lingkaran benda / panah tokoh); -1 = tanpa tanda */ wbMark?: number;
   /** whiteboard: latar sketsa sederhana (rumah, kantor, taman, …) */ wbSet?: WbSetName;
   /** perabot besar latar (sofa/kasur) disembunyikan — tokoh memakai perabotnya sendiri */ bare?: boolean;
   /** (flat) variasi latar (warna dinding/perabot) supaya ruang yang sama tidak kembar */ bgVar?: number;
@@ -1013,12 +1014,15 @@ function boardLayout(F: Frame, n: number) {
   return Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols); let col = i % cols; if (row % 2) col = cols - 1 - col; return { x: col * (F.W + gx), y: row * (F.H * .82 + gy), row, col }; });
 }
 function wbTimeline(sc: Scene) {
-  const t0 = sc.start + (sc.wbSet || sc.stage ? 1.05 : .6); let auto = 0; const times = new Map<Actor, number>();
+  const dur = sc.end - sc.start, quick = dur < 2.6; // kalimat pendek → digambar lebih cepat supaya selesai sebelum adegan berganti
+  const t0 = sc.start + (sc.stage ? 1.05 : sc.wbSet ? (quick ? .42 : .72) : (quick ? .3 : .5)); let auto = 0; const times = new Map<Actor, number>();
   const order = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => (p.a.kind === 'person' ? 0 : 1) - (q.a.kind === 'person' ? 0 : 1) || p.i - q.i);
-  for (const { a } of order) times.set(a, a.enterAt != null ? Math.max(a.enterAt, t0) : t0 + (auto++) * .95);
-  const last = Math.max(t0, ...Array.from(times.values())) + .95;
-  const kw = sc.keyword ? Math.max(t0, Math.min(Math.max(sc.keywordAt ?? last, t0), sc.end - 2.1)) : 0;
-  return { times, kw };
+  const nAuto = order.filter(o => o.a.enterAt == null).length || 1; const step = clamp((sc.end - .5 - t0) / nAuto, .32, .95);
+  for (const { a } of order) times.set(a, a.enterAt != null ? Math.max(a.enterAt, t0) : t0 + (auto++) * step);
+  const draw = Math.min(.9, Math.max(.35, step * .95));
+  const last = Math.max(t0, ...Array.from(times.values())) + draw;
+  const kw = sc.keyword ? Math.max(t0, Math.min(Math.max(sc.keywordAt ?? last, t0), sc.end - Math.min(2.1, dur * .45))) : 0;
+  return { times, kw, draw };
 }
 function bez(p0: number[], p1: number[], p2: number[], k: number) { return [(1 - k) * (1 - k) * p0[0] + 2 * (1 - k) * k * p1[0] + k * k * p2[0], (1 - k) * (1 - k) * p0[1] + 2 * (1 - k) * k * p1[1] + k * k * p2[1]]; }
 function drawKeyword(ctx: Ctx, F: Frame, text: string, k: number, colorIdx: number, t: number): [number, number] {
@@ -1076,13 +1080,13 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
         const tip = bez(p0, p1, p2, k), pre = bez(p0, p1, p2, Math.max(0, k - .04)); if (k >= 1) { const ang = Math.atan2(tip[1] - pre[1], tip[0] - pre[0]); const L2 = 46 * F.u; line(ctx, `M${tip[0] - Math.cos(ang - .5) * L2},${tip[1] - Math.sin(ang - .5) * L2} L${tip[0]},${tip[1]} L${tip[0] - Math.cos(ang + .5) * L2},${tip[1] - Math.sin(ang + .5) * L2}`, 10); }
         if (k < 1) pen = toScreen(tip[0], tip[1]); }
     }
-    const { times, kw } = wbTimeline(sc);
+    const { times, kw, draw } = wbTimeline(sc);
     ctx.save(); ctx.translate(ox, oy);
     // penghapus menyapu area ini menjelang adegan berikutnya
     const nx = S[j + 1]; let ek = -1;
     if (nx?.wbFx === 'erase') { ek = seg(t, nx.start - .8, nx.start - .1); if (ek > 0) { ctx.beginPath(); ctx.rect(F.W * ek * 1.1 - 60, -F.H, F.W * 3, F.H * 3); ctx.clip(); } }
     // latar sketsa / rumah-toko digambar dulu, baru tokoh & benda
-    const bk = seg(t, sc.start + .1, sc.start + .95);
+    const bk = seg(t, sc.start + .05, sc.start + (sc.stage || sc.interact ? .95 : sc.end - sc.start < 2.6 ? .4 : .66));
     if (sc.interact) { // adegan interaktif digambar sebagai sketsa di dalam bingkai area ini
       if (bk > 0) { ctx.save(); ctx.beginPath(); ctx.rect(F.W * .04, F.H * .04, F.W * .92 * bk, F.H * .92); ctx.clip(); drawInteract(ctx, F, sc, t); ctx.restore();
         wbPen(ctx, `M${F.W * .04},${F.H * .04} L${F.W * .96 * Math.max(.05, bk)},${F.H * .04} M${F.W * .04},${F.H * .96} L${F.W * .96 * Math.max(.05, bk)},${F.H * .96} M${F.W * .04},${F.H * .04} L${F.W * .04},${F.H * .96}${bk >= 1 ? ` M${F.W * .96},${F.H * .04} L${F.W * .96},${F.H * .96}` : ''}`, 7);
@@ -1092,10 +1096,10 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
     else if (sc.stage && bk > 0) { const [bx, by, bw, bh] = stageBox(F, sc.stage); ctx.save(); if (bk < 1) { ctx.beginPath(); ctx.rect(bx, by, bw * bk, bh); ctx.clip(); } drawStage(ctx, F, sc.stage, t); ctx.restore();
       wbPen(ctx, `M${F.W * .02},${F.floor + 6} Q${F.W * .5},${F.floor + 14} ${F.W * .98},${F.floor + 4}`, 6);
       if (bk < 1) { const zig = Math.abs(((bk * 6) % 2) - 1); pen_ = toScreen(ox + bx + bw * bk, oy + by + bh * (.1 + .8 * zig)); } }
-    else if (sc.wbSet && bk > 0) { const p = drawWbSet(ctx, F, sc.wbSet, bk, t, sc.bare ? ['sofa', 'bed', 'counter'] : undefined); if (p) pen_ = toScreen(ox + p[0], oy + p[1]); }
+    else if (sc.wbSet && bk > 0) { const p = drawWbSet(ctx, F, sc.wbSet, bk, t, sc.bare || sc.actors.some(a => a.chore) ? ['sofa', 'bed', 'counter', 'desk', 'sdesk', 'hbed', 'bench'] : undefined); if (p) pen_ = toScreen(ox + p[0], oy + p[1]); }
     if (sc.crowd && t > sc.start + 1 && !sc.interact) drawCrowd(ctx, F, sc, t);
     for (const a of sc.interact ? [] : sc.actors) {
-      const rs = times.get(a)!; const k = seg(t, rs, rs + .9); if (k <= 0) continue;
+      const rs = times.get(a)!; const k = seg(t, rs, rs + draw); if (k <= 0) continue;
       if (a.exitAt != null && t > a.exitAt && a.anim !== 'vanish') continue;
       const doorLead = sc.stage?.enterAt != null && a === sc.actors.find(q => q.kind === 'person');
       if (k < 1 && !doorLead) {
@@ -1119,8 +1123,6 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   }
   ctx.restore();
   if (eraser) drawEraser(ctx, F, eraser[0], eraser[1], t);
-  // garis pindah adegan: goresan spidol tebal menyapu layar
-  if (cur.wbFx === 'line' && i > 0) { const k = seg(t, cur.start - .2, cur.start + .5), fo = 1 - seg(t, cur.start + .5, cur.start + .9); if (k > 0 && fo > 0) wbSweep(ctx, F, k, fo, i); }
   if (!WBP.white) chalkDust(ctx, F);
   if (pen) drawPenHand(ctx, F, pen[0], pen[1], t);
   const sty = STYLES[plan.style ?? 'flat'] ?? STYLES.flat;
@@ -1136,13 +1138,6 @@ function drawEraser(ctx: Ctx, F: Frame, x: number, y: number, t: number) {
     rect(ctx, -150, -60, 300, 80, 16, '#C8955F', true, 5); rect(ctx, -150, 20, 300, 44, 10, WBP.white ? '#3A3F4B' : '#E9E6DA', true, 5);
     line(ctx, 'M-120,-35 L120,-35', 4); sh(ctx, 'M-60,-60 Q-80,-140 -30,-170 Q20,-200 60,-150 Q90,-110 70,-60Z', '#F1C7A6', true, 5);
   }));
-}
-/** goresan lebar menyapu layar (pindah adegan) */
-function wbSweep(ctx: Ctx, F: Frame, k: number, fo: number, seed: number) {
-  ctx.save(); ctx.globalAlpha = fo; ctx.strokeStyle = WBP.white ? ['#2F6FD6', '#E0533D', '#2E9E5B'][seed % 3] : WBP.ink; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = 46 * F.u; ctx.beginPath(); const n = 40;
-  for (let q = 0; q <= n * k; q++) { const u = q / n; const x = -F.W * .1 + u * F.W * 1.2, y = F.H * (.5 + .22 * Math.sin(u * Math.PI * 2.4 + seed)); q ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-  ctx.stroke(); ctx.restore();
 }
 
 // =====================================================================
@@ -1809,7 +1804,9 @@ function boardSmudges(ctx: Ctx, L: { x: number; y: number }[], F: Frame) {
 function wbAnnotate(ctx: Ctx, F: Frame, sc: Scene, k: number, j: number, t: number): [number, number] | null {
   const prop = sc.actors.find(a => a.kind === 'prop' && PROPS_ALL[a.name ?? '']), per = sc.actors.find(a => a.kind === 'person');
   const col = accI(j + 2); const size = (F.v ? 118 : 96) * F.u; const ky = F.H * (F.v ? .2 : .14) + size * .8;
-  const useCircle = prop && (j % 2 === 0 || !per); const tgt = useCircle ? prop! : (per ?? prop); if (!tgt) return null;
+  let useCircle = prop && (j % 2 === 0 || !per); let tgt = useCircle ? prop! : (per ?? prop);
+  if (sc.wbMark != null) { const m = sc.actors[sc.wbMark]; if (!m) return null; tgt = m; useCircle = m.kind === 'prop'; }
+  if (!tgt) return null;
   const [bx, by, bw, bh] = actorBox(F, tgt); const cx = bx + bw / 2;
   if (useCircle) { // lingkaran coretan (1¼ putaran) di sekeliling benda
     const rx = bw * .58, ry = bh * .56, cy = by + bh / 2; const n = 40, tot = 1.2 * k; let d = ''; let last: [number, number] = [cx, cy];

@@ -244,7 +244,7 @@ export function drawChalkEmote(ctx: Ctx, name: string, t: number, u: number, top
 // =========================================================================================
 // LATAR SKETSA PER TEMPAT
 // =========================================================================================
-export const WB_SETS = ['home', 'bedroom', 'kitchen', 'office', 'school', 'hospital', 'park', 'street', 'village'] as const;
+export const WB_SETS = ['home', 'bedroom', 'kitchen', 'office', 'school', 'hospital', 'park', 'street', 'village', 'sky', 'night', 'sea', 'beach', 'space', 'airport', 'map'] as const;
 export type WbSetName = typeof WB_SETS[number];
 type Item = (ctx: Ctx, t: number) => void;
 const IT: Record<string, Item> = {
@@ -274,6 +274,18 @@ const IT: Record<string, Item> = {
   skyline: ctx => { const B: [number, number, number][] = [[-560, 180, 380], [-370, 150, 560], [-210, 200, 300], [-10, 160, 480], [160, 190, 340], [360, 170, 620]]; for (const [x, w, h] of B) { shape(ctx, `M${x},0 L${x + w},0 L${x + w},${-h} L${x},${-h}Z`, null, 5); for (let r = 1; r * 90 < h - 40; r++) for (let c = 0; c < 2; c++) pen(ctx, `M${x + 30 + c * (w / 2)},${-h + r * 90} l${w / 4},0 l0,40 l${-w / 4},0Z`, 3); } },
   hills: ctx => { shape(ctx, 'M-700,0 Q-460,-300 -180,-120 Q60,-320 360,-140 Q560,-260 720,-80 L720,0Z', accI(2), 5, 22); for (let i = 0; i < 6; i++) pen(ctx, `M${-640 + i * 220},-30 l40,-40 l40,40 M${-620 + i * 220},-30 l0,-30`, 3.5); },
   hut: ctx => { shape(ctx, 'M-150,0 L150,0 L150,-200 L-150,-200Z', null, 6); shape(ctx, 'M-200,-190 L0,-360 L200,-190Z', accI(6), 6, 10, 60); shape(ctx, 'M-40,0 L40,0 L40,-130 L-40,-130Z', null, 5); },
+  cloud: (ctx, t) => withT(ctx, Math.sin(t * .4) * 30, 0, 0, 1, () => { shape(ctx, 'M-200,40 Q-250,40 -240,-10 Q-230,-60 -170,-50 Q-150,-120 -70,-110 Q-20,-170 60,-130 Q130,-150 150,-80 Q230,-90 230,-20 Q240,40 180,40Z', null, 6); pen(ctx, 'M-150,-10 Q-110,-40 -60,-20 M30,-60 Q70,-90 110,-60', 3.5); }),
+  moon: (ctx, t) => { shape(ctx, 'M-20,-110 A110,110 0 1,0 90,60 A90,90 0 1,1 -20,-110Z', accI(3), 6, 12); for (let i = 0; i < 3; i++) dot(ctx, -40 + i * 26, -10 + (i % 2) * 40, 8 + i * 2, WBP.board); },
+  stars: (ctx, t) => { const P = [[-480, -60], [-300, 80], [-120, -120], [60, 40], [240, -90], [420, 60], [-380, 220], [330, 230], [0, 200]]; P.forEach(([x, y], i) => { const k = .55 + .45 * Math.abs(Math.sin(t * 2 + i * 1.3)); withT(ctx, x, y, i * 17, k, () => pen(ctx, 'M0,-26 Q3,-3 26,0 Q3,3 0,26 Q-3,3 -26,0 Q-3,-3 0,-26Z', 4, i % 3 ? WBP.ink : accI(3))); }); },
+  waves: (ctx, t) => { pen(ctx, 'M-720,-520 L720,-520', 6); for (let r = 0; r < 5; r++) { const y = -440 + r * 95, o = ((t * 40 + r * 60) % 160); let d = ''; for (let x = -760 + o - 160; x < 760; x += 160) d += `M${x},${y} q40,-${18 + r * 3} 80,0 q40,${18 + r * 3} 80,0 `; pen(ctx, d, 4 + r * .6, r === 2 ? accI(1) : WBP.ink); } },
+  sail: (ctx, t) => withT(ctx, Math.sin(t * .5) * 40, Math.sin(t * 1.6) * 6, Math.sin(t * 1.6) * 3, 1, () => { shape(ctx, 'M-110,0 L110,0 L80,50 L-80,50Z', accI(6), 5, 10); pen(ctx, 'M0,0 L0,-200', 5); shape(ctx, 'M6,-190 L100,-20 L6,-20Z', null, 5); shape(ctx, 'M-6,-160 L-80,-20 L-6,-20Z', accI(0), 4, 9); }),
+  palm: (ctx, t) => { const w = Math.sin(t * 1.4) * 4; pen(ctx, 'M0,0 Q20,-200 -10,-430', 22); pen(ctx, 'M0,0 Q20,-200 -10,-430', 12, WBP.board); for (let i = 0; i < 6; i++) pen(ctx, `M${-4 + i * 2},${-60 - i * 62} l18,-10`, 4); withT(ctx, -10, -430, w, 1, () => { for (const a of [-160, -120, -60, -20, 30, 80]) withT(ctx, 0, 0, a, 1, () => shape(ctx, 'M0,0 Q120,-70 260,0 Q120,-30 0,0Z', accI(2), 5, 10)); for (const x of [-20, 16]) shape(ctx, `M${x},10 m-18,0 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0`, accI(6), 4, 8); }); },
+  planet: (ctx, t) => { shape(ctx, 'M0,-120 A120,120 0 1,1 -.1,-120Z', accI(4), 6, 14); withT(ctx, 0, 0, -18, 1, () => { pen(ctx, 'M-230,0 Q0,90 230,0', 6); pen(ctx, 'M-230,0 Q-180,-40 -110,-50 M230,0 Q180,-40 110,-50', 4); }); pen(ctx, 'M-60,-60 Q-20,-80 20,-70', 4); },
+  tower: (ctx, t) => { pen(ctx, 'M-50,0 L-30,-520 M50,0 L30,-520 M-40,-200 L40,-200 M-36,-360 L36,-360', 7); shape(ctx, 'M-120,-520 L120,-520 L90,-640 L-90,-640Z', null, 6); hatch(ctx, 'M-100,-540 L100,-540 L80,-620 L-80,-620Z', accI(1), 16); shape(ctx, 'M-60,-640 L60,-640 L40,-680 L-40,-680Z', null, 5); pen(ctx, 'M0,-680 L0,-740', 5); const b = Math.sin(t * 5) > 0; if (b) dot(ctx, 0, -748, 12, accI(0)); },
+  runway: (ctx, t) => { pen(ctx, 'M-720,-60 L720,-60 M-720,-160 L720,-160', 6); let d = ''; for (let x = -680; x < 700; x += 150) d += `M${x},-110 l80,0 `; pen(ctx, d, 8, accI(3)); },
+  globe: (ctx, t) => { shape(ctx, 'M0,-220 A220,220 0 1,1 -.1,-220Z', accI(1), 6, 20, 30); pen(ctx, 'M-220,0 L220,0 M-190,-110 Q0,-90 190,-110 M-190,110 Q0,90 190,110', 3.5); withT(ctx, 0, 0, 0, 1, () => { const o = Math.sin(t * .6) * 60; pen(ctx, `M${o},-220 Q${o + 110},0 ${o},220 M${o - 90},-200 Q${o - 160},0 ${o - 90},200`, 3.5); }); shape(ctx, 'M-120,-80 Q-60,-150 10,-110 Q30,-50 -30,-20 Q-80,20 -120,-30Z', accI(2), 5, 10); shape(ctx, 'M40,30 Q110,0 140,60 Q120,130 60,120 Q20,80 40,30Z', accI(2), 5, 10); },
+  compass: (ctx, t) => { shape(ctx, 'M0,-110 A110,110 0 1,1 -.1,-110Z', null, 6); withT(ctx, 0, 0, Math.sin(t * 1.2) * 8, 1, () => { shape(ctx, 'M0,-90 L22,0 L-22,0Z', accI(0), 4, 8); shape(ctx, 'M0,90 L22,0 L-22,0Z', null, 4); }); hand(ctx, 'U', 46, 0, -140, WBP.ink); },
+  islands: (ctx, t) => { shape(ctx, 'M-560,-260 Q-470,-330 -360,-290 Q-300,-230 -380,-200 Q-480,-180 -560,-260Z', accI(2), 6, 14); shape(ctx, 'M-220,-120 Q-100,-200 40,-150 Q120,-90 20,-60 Q-120,-40 -220,-120Z', accI(2), 6, 14); shape(ctx, 'M220,-300 Q320,-380 470,-320 Q540,-250 420,-230 Q300,-220 220,-300Z', accI(2), 6, 14); shape(ctx, 'M260,-40 Q340,-90 420,-50 Q430,0 360,10 Q280,10 260,-40Z', accI(2), 6, 14); let d = ''; for (let x = -640; x < 660; x += 120) d += `M${x},${-470 + (x % 240 ? 10 : -10)} q30,-12 60,0 `; pen(ctx, d, 3.5, accI(1)); },
 };
 type Place = [string, 'floor' | 'wall' | 'sky', number, number];
 /** perabot yang sudah ada di latar sketsa (nama benda props) */
@@ -288,7 +300,15 @@ const SETS: Record<WbSetName, Place[]> = {
   park: [['tree', 'floor', .07, 1.1], ['tree', 'floor', .95, .85], ['bench', 'floor', .5, 1], ['sun', 'sky', .84, 1], ['birds', 'sky', .3, 1], ['bush', 'floor', .3, .8]],
   street: [['skyline', 'floor', .5, 1], ['post', 'floor', .06, 1], ['post', 'floor', .94, 1]],
   village: [['hills', 'floor', .5, 1], ['sun', 'sky', .2, .9], ['hut', 'floor', .86, 1], ['birds', 'sky', .6, 1]],
+  sky: [['cloud', 'sky', .22, 1], ['cloud', 'wall', .8, .7], ['sun', 'sky', .86, .9], ['birds', 'sky', .52, 1], ['cloud', 'floor', .5, .8]],
+  night: [['moon', 'sky', .8, 1], ['stars', 'sky', .5, 1], ['cloud', 'wall', .25, .7]],
+  sea: [['waves', 'floor', .5, 1], ['sun', 'sky', .82, .9], ['birds', 'sky', .3, 1], ['sail', 'floor', .82, .6]],
+  beach: [['waves', 'floor', .5, 1], ['palm', 'floor', .1, 1], ['sun', 'sky', .8, .9], ['birds', 'sky', .45, .9]],
+  space: [['stars', 'sky', .5, 1.1], ['stars', 'wall', .5, 1], ['planet', 'sky', .84, .9], ['moon', 'wall', .12, .6]],
+  airport: [['tower', 'floor', .14, 1], ['runway', 'floor', .5, 1], ['cloud', 'sky', .7, .8], ['birds', 'sky', .35, .8]],
+  map: [['islands', 'floor', .5, 1], ['compass', 'sky', .86, .8]],
 };
+const NO_FLOOR = new Set<string>(['sky', 'night', 'space', 'map', 'sea', 'beach']);
 /** latar sketsa (k 0→1 = tergambar dari kiri ke kanan). Kembalikan posisi ujung spidol. */
 export function drawWbSet(ctx: Ctx, F: { W: number; H: number; u: number; v: boolean; floor: number }, set: WbSetName, k: number, t: number, omit?: string[]): [number, number] | null {
   const S = SETS[set]; if (!S || k <= 0) return null; const u = F.u * (F.v ? 1 : .78);
@@ -296,7 +316,7 @@ export function drawWbSet(ctx: Ctx, F: { W: number; H: number; u: number; v: boo
   ctx.save(); if (k < 1) { ctx.beginPath(); ctx.rect(-50, -F.H, (F.W + 100) * k, F.H * 3); ctx.clip(); }
   ctx.globalAlpha *= WBP.white ? .55 : .5;
   // garis lantai
-  pen(ctx, `M${F.W * .01},${F.floor + 6} Q${F.W * .3},${F.floor + 14} ${F.W * .5},${F.floor + 4} Q${F.W * .75},${F.floor - 6} ${F.W * .99},${F.floor + 8}`, 6);
+  if (!NO_FLOOR.has(set)) pen(ctx, `M${F.W * .01},${F.floor + 6} Q${F.W * .3},${F.floor + 14} ${F.W * .5},${F.floor + 4} Q${F.W * .75},${F.floor - 6} ${F.W * .99},${F.floor + 8}`, 6);
   for (const [name, at, fx, sc] of S) { if (omit?.includes(name)) continue; const y = at === 'floor' ? F.floor : at === 'wall' ? wallY : skyY; withT(ctx, F.W * fx, y, 0, u * sc, () => IT[name](ctx, t)); }
   ctx.restore();
   return k < 1 ? [F.W * k, F.floor - (wallY < F.floor ? (F.floor - wallY) * (.3 + .6 * Math.abs(((k * 6) % 2) - 1)) : 0)] : null;

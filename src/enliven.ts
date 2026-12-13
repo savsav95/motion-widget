@@ -290,16 +290,24 @@ const WB_SET_RULES: [RegExp, WbSetName][] = [
   [/(taman|jalan-jalan|olahraga|lari pagi|piknik|udara segar|bermain di luar)/i, 'park'],
   [/(jalan raya|kota|macet|ojek|motor|mobil|jalanan|pasar|toko|perjalanan|belanja|indomaret|alfamart|minimarket|warung|kafe|apotek)/i, 'street'],
   [/(desa|sawah|kampung|petani|panen|ladang|kebun)/i, 'village'],
+  [/(bandara|bandar udara|lepas landas|mendarat|landasan|terminal keberangkatan)/i, 'airport'],
+  [/(pantai|pesisir|pasir putih|ombak|liburan ke laut)/i, 'beach'],
+  [/(laut|samudra|samudera|lautan|kapal|pelaut|nelayan|perairan|selat)/i, 'sea'],
+  [/(luar angkasa|antariksa|planet|astronot|galaksi|bintang-bintang|satelit|roket|bulan purnama)/i, 'space'],
+  [/(langit|awan|terbang|udara|cuaca|hujan|badai|pesawat)/i, 'sky'],
+  [/(peta|benua|negara-negara|pulau-pulau|wilayah|perbatasan|nusantara)/i, 'map'],
   [/(rumah|ruang tamu|keluarga|suami|istri|anak|orang tua|parenting|ayah|ibu|bayi|balita|menikah)/i, 'home'],
 ];
-const BG_SET: Partial<Record<string, WbSetName>> = { livingroom: 'home', kos: 'home', bedroom: 'bedroom', kitchen: 'kitchen', office: 'office', bank: 'office', classroom: 'school', sekolah: 'school', hospital: 'hospital', forest: 'park', river: 'park', 'city-day': 'street', 'city-night': 'street', gang: 'street', market: 'street', warung: 'street', village: 'village', sawah: 'village' };
-const STOP = new Set('yang dan atau di ke dari untuk dengan pada ini itu juga akan sudah belum tidak bukan ada adalah karena jadi saat ketika lalu kemudian maka agar supaya bisa dapat harus sangat lebih paling kita kami kamu anda mereka dia ia saya aku semua banyak sedikit setiap para sebuah seorang satu dua tiga hanya masih lagi pun begitu seperti tapi tetapi namun jika kalau bila hal cara apa siapa mengapa kenapa bagaimana sering selalu kadang punya membuat menjadi buat oleh tentang sampai hingga antara sebelum sesudah setelah'.split(' '));
+const BG_SET: Partial<Record<string, WbSetName>> = { livingroom: 'home', kos: 'home', bedroom: 'bedroom', kitchen: 'kitchen', office: 'office', bank: 'office', classroom: 'school', sekolah: 'school', hospital: 'hospital', forest: 'park', river: 'park', 'city-day': 'street', 'city-night': 'street', gang: 'street', market: 'street', warung: 'street', village: 'village', sawah: 'village', sky: 'sky', 'sky-night': 'night', night: 'night', ocean: 'sea', underwater: 'sea', sea: 'sea', beach: 'beach', pantai: 'beach', space: 'space', airport: 'airport', map: 'map' };
+const STOP = new Set('yang dan atau di ke dari untuk dengan pada ini itu juga akan sudah belum tidak bukan ada adalah karena jadi saat ketika lalu kemudian maka agar supaya bisa dapat harus sangat lebih paling kita kami kamu anda mereka dia ia saya aku semua banyak sedikit setiap para sebuah seorang satu dua tiga hanya masih lagi pun begitu seperti tapi tetapi namun jika kalau bila hal cara apa siapa mengapa kenapa bagaimana sering selalu kadang punya membuat menjadi buat oleh tentang sampai hingga antara sebelum sesudah setelah saja pula pun tadi nya sangatlah amat masing bersama secara tanpa tersebut hampir sekitar kira kurang terlalu agak benar mana sini sana situ sudahlah ya'.split(' '));
 const ROLE: [RegExp, string][] = [[/suami/i, 'Suami'], [/istri/i, 'Istri'], [/ayah/i, 'Ayah'], [/ibu/i, 'Ibu'], [/bayi/i, 'Bayi'], [/(balita|si kecil)/i, 'Si Kecil'], [/dokter/i, 'Dokter'], [/guru/i, 'Guru'], [/mahasiswa/i, 'Mahasiswa'], [/(bos|atasan)/i, 'Bos'], [/karyawan/i, 'Karyawan'], [/nenek/i, 'Nenek'], [/kakek/i, 'Kakek'], [/petani/i, 'Petani']];
 const ROLE_FIT: Record<string, string[]> = { Suami: ['man', 'youngman', 'businessman'], Ayah: ['man', 'youngman', 'businessman', 'elder'], Istri: ['woman', 'youngwoman', 'villager'], Ibu: ['woman', 'youngwoman', 'villager', 'elder'], Bayi: ['baby'], 'Si Kecil': ['toddler', 'kid'], Dokter: ['doctor'], Guru: ['man', 'woman', 'elder', 'youngwoman', 'youngman'], Mahasiswa: ['youngman', 'youngwoman'], Bos: ['businessman'], Karyawan: ['man', 'woman', 'youngman', 'youngwoman'], Nenek: ['elder'], Kakek: ['elder'], Petani: ['villager', 'man'] };
 /** kata kunci: angka/uang dulu, lalu kata benda (nama benda yang dikenal, bukan kata kerja ber-/me-/di-, bukan kata umum) */
 const WEAK = new Set('ruang ruangan tempat waktu kali orang hari benar bagian sesuatu semuanya sendiri banyak sekali hanya memang mulai cukup tetap terus pernah selalu mungkin biasanya akhirnya ternyata justru bahkan apalagi padahal sehingga ketika saat lain baru lama nyenyak bersih enak besar kecil cepat pelan lambat bagus baik buruk indah senang sedih lelah capek setiap sampai sambil dulu nanti sekarang kemarin besok pagi siang sore malam halaman tiba-tiba segera langsung sedang sudah lagi juga kembali benar-benar sama-sama'.split(' '));
 const VERB = /^(me[mnr]?|meng|meny|ber|ter|di|per|ke)[a-z]{3,}(kan|i|an)?$|^[a-z]+(kan|nya)$/;
+const MONTHS = 'januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember';
 function pickKeyword(tx: string): string | undefined {
+  const date = tx.match(new RegExp(`\\b(\\d{1,2}\\s+(${MONTHS})(\\s+\\d{4})?|(${MONTHS})\\s+\\d{4})\\b`, 'i')); if (date) return date[0];
   const num = tx.match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)?)/i);
   if (num && /\d/.test(num[0])) return num[0].trim();
   const ws = tx.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(w => (w.length > 3 || /^[A-Z]{2,}$/.test(w)) && !STOP.has(w.toLowerCase()) && !WEAK.has(w.toLowerCase()));
@@ -316,13 +324,30 @@ function pickKeyword(tx: string): string | undefined {
 function enlivenWhiteboard(plan: Plan, r: R) {
   const S = plan.scenes; let fx = 0; let prev: WbSetName | undefined; const named = new Set<string>();
   S.forEach((sc, i) => {
-    if (i > 0 && r() < .28 && fx < Math.ceil(S.length / 3)) { sc.wbFx = r() < .5 ? 'erase' : 'line'; fx++; }
+    if (i > 0 && S[i - 1].end - S[i - 1].start >= 2.6 && r() < .22 && fx < Math.ceil(S.length / 4)) { sc.wbFx = 'erase'; fx++; } // goresan 'line' lama terlihat kasar → hanya hapus
     const tx = textOf(plan, sc);
     // latar sketsa sederhana sesuai tempat yang disebut (atau melanjutkan tempat sebelumnya)
     if (!sc.wbSet) { let set: WbSetName | undefined = BG_SET[sc.bg]; if (!set) for (const [re, v] of WB_SET_RULES) if (re.test(tx)) { set = v; break; }
-      if (!set && prev && r() < .5) set = prev; const busy = sc.actors.filter(a => a.kind === 'prop').length >= 3; if (set && !busy) sc.wbSet = set; prev = set ?? prev; }
+      const OUT = /^(sky|night|sea|beach|space|airport|map|park|street|village)$/;
+      if (!set && prev && !OUT.test(prev) && /^(plain|livingroom|kos|bedroom|kitchen|office)$/.test(sc.bg) && r() < .5) set = prev;
+      if (set === 'sky' && /(malam|gelap|tengah malam)/i.test(tx)) set = 'night';
+      const busy = sc.actors.filter(a => a.kind === 'prop').length >= 3 && !(set && OUT.test(set)); if (set && !busy) sc.wbSet = set; prev = set ?? prev; }
+    // benda yang langsung keluar sebelum selesai digambar → tetap tinggal
+    for (const a of sc.actors) if (a.kind === 'prop' && a.exitAt != null && a.exitAt < sc.start + 1.6) a.exitAt = undefined;
+    // papan tulis: benda digambar di tempatnya (gerak terbang/naik/tenggelam membuat gambar keluar area)
+    for (const a of sc.actors) if (a.kind === 'prop' && /^(fly-lr|fly-rl|rise|sink|drop|fly-in-left|fly-in-right|swing-in|spin-in)$/.test(a.anim ?? '')) a.anim = 'float';
+    // adegan hanya berisi 1–2 benda → benda diperbesar supaya papan tidak terlihat kosong
+    const ps = sc.actors.filter(a => a.kind === 'prop'), pp = sc.actors.filter(a => a.kind === 'person');
+    if (!pp.length && ps.length === 1 && !sc.interact && !/^(sky|water|ground)/.test(ps[0].slot)) ps[0].slot = 'center' as any;
+    // kata kunci ditulis di atas: benda di baris atas turun ke tengah (selain gelembung pikiran / ikon kecil di atas kepala)
+    if (sc.keyword || pickKeyword(tx)) { const used = new Set(sc.actors.map(a => a.slot as string)); const pside = pp.length ? side(pp[0].slot as string) : ''; for (const a of ps) { if (a.name === 'thought' || !/^top/.test(a.slot)) continue; const to = a.slot === 'top' ? (pside === 'C' ? 'mid-right' : pside === 'L' ? 'mid-right' : pside === 'R' ? 'mid-left' : 'mid') : a.slot === 'top-left' ? 'mid-left' : 'mid-right'; if (!used.has(to)) { used.delete(a.slot); a.slot = to as any; used.add(to); } } }
+    if (!pp.length && ps.length && ps.length <= 2 && !sc.interact) for (const a of ps) if (!/^(warning|sparkle|heart|question)$/.test(a.name ?? '')) a.size = Math.max(a.size ?? 1, ps.length === 1 ? 1.5 : 1.2);
     // kata kunci tulisan tangan di setiap kalimat (bila Gemini tidak mengisi)
     if (!sc.keyword && tx) { const w = pickKeyword(tx); if (w) sc.keyword = (w.toUpperCase() + (/\?\s*$/.test(tx) ? '?' : /!\s*$/.test(tx) ? '!' : '')).slice(0, 18); }
+    // garis penanda kata kunci: lingkari benda yang disebut kata kunci, selain itu panah ke tokoh
+    { const kw = (sc.keyword ?? '').toLowerCase().replace(/[?!]/g, ''); const kp = kw ? kw.split(/\s+/).map(w => matchProp(w)).find(m => m && m !== 'question') : undefined;
+      const ix = kp ? sc.actors.findIndex(a => a.kind === 'prop' && a.name === kp) : -1;
+      sc.wbMark = ix >= 0 ? ix : pp.length ? sc.actors.indexOf(pp[0]) : ps.length === 1 ? sc.actors.indexOf(ps[0]) : -1; }
     // label peran di samping kepala tokoh (sekali per peran)
     for (const [re, name] of ROLE) { if (named.has(name) || !re.test(tx)) continue; const p = sc.actors.find(a => a.kind === 'person' && !a.label && (ROLE_FIT[name] ?? []).includes(a.character ?? 'man')); if (p) { p.label = name; named.add(name); } }
   });
