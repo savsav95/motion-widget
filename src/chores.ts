@@ -12,12 +12,13 @@ import { Ctx, C, SW, sh, line, circ, ell, rect, withT, clamp } from './core';
 import { CharState, armsOf } from './character';
 import { pen, shape, acc, accI, blank } from './wbart';
 
-export const CHORES = ['sweep', 'mop', 'iron', 'cook', 'tv', 'sleep', 'hang', 'washer', 'dishes', 'eat', 'brush', 'shower', 'study', 'pray', 'ride', 'checkout', 'call', 'jog', 'phone', 'laptop', 'drive', 'garden', 'washbike', 'cry', 'feed'] as const;
+export const CHORES = ['sweep', 'mop', 'iron', 'cook', 'tv', 'sleep', 'hang', 'washer', 'dishes', 'eat', 'brush', 'shower', 'study', 'pray', 'ride', 'checkout', 'call', 'jog', 'phone', 'laptop', 'drive', 'garden', 'washbike', 'cry', 'feed', 'hunt', 'fish', 'firemake', 'roast', 'paint', 'gather', 'knap', 'gnaw'] as const;
 export type ChoreName = typeof CHORES[number];
 /** pose tangan untuk tiap pekerjaan */
 export const CHORE_POSE: Record<ChoreName, string> = { sweep: 'sweep', mop: 'sweep', iron: 'iron', cook: 'cook', tv: 'remote', sleep: 'sleep', hang: 'hang', washer: 'present', dishes: 'scrub',
   eat: 'eat', brush: 'brushteeth', shower: 'shampoo', study: 'write', pray: 'raisehands', ride: 'ride', checkout: 'present', call: 'phone',
-  jog: 'run', phone: 'scroll', laptop: 'type', drive: 'steer', garden: 'water', washbike: 'scrub', cry: 'sleep', feed: 'feed' };
+  jog: 'run', phone: 'scroll', laptop: 'type', drive: 'steer', garden: 'water', washbike: 'scrub', cry: 'sleep', feed: 'feed',
+  hunt: 'spear', fish: 'sweep', firemake: 'scrub', roast: 'cook', paint: 'present', gather: 'hang', knap: 'scrub', gnaw: 'brushteeth' };
 /** benda rumah yang sudah digambar oleh pekerjaan ini (tidak perlu benda terpisah) */
 export const CHORE_PROPS: Record<ChoreName, string[]> = {
   sweep: ['broom'], mop: ['mop', 'bucket'], iron: ['iron'], cook: ['stove', 'pan', 'cooking-pot', 'gas-tank'], tv: ['tv', 'sofa', 'remote'],
@@ -26,14 +27,18 @@ export const CHORE_PROPS: Record<ChoreName, string[]> = {
   pray: ['prayer-mat'], ride: ['motor', 'helmet', 'motorbike'], checkout: ['cash-register', 'money', 'cart', 'basket', 'receipt'], call: ['phone', 'smartphone'],
   jog: ['shoes', 'sneakers'], phone: ['phone', 'smartphone'], laptop: ['laptop', 'computer', 'desk', 'table'], drive: ['car', 'steering-wheel'], garden: ['plant', 'flower', 'watering-can', 'pot-plant', 'tree'],
   washbike: ['motor', 'motorbike', 'bucket', 'sponge'], cry: ['bed', 'pillow', 'tissue'], feed: ['bowl', 'spoon', 'baby-food', 'high-chair'],
+  hunt: ['spear', 'deer', 'mammoth'], fish: ['spear', 'fish'], firemake: ['fire', 'campfire'], roast: ['campfire', 'fire', 'meat'], paint: ['cave-painting'], gather: ['berry-bush', 'basket', 'apple'], knap: ['stone-tools', 'stone-axe', 'rock'], gnaw: ['meat', 'bone'],
 };
 /** pekerjaan yang dilakukan sambil duduk (kursi/sofa/jok motor) */
 export const CHORE_SEATED = new Set<ChoreName>(['tv', 'eat', 'study', 'ride', 'laptop', 'drive']);
 /** pekerjaan dengan perabot di depan tokoh (tokoh sebaiknya di kiri, menghadap kanan) */
-export const CHORE_WIDE = new Set<ChoreName>(['iron', 'cook', 'tv', 'washer', 'dishes', 'checkout', 'laptop', 'garden', 'washbike', 'feed']);
+export const CHORE_WIDE = new Set<ChoreName>(['iron', 'cook', 'tv', 'washer', 'dishes', 'checkout', 'laptop', 'garden', 'washbike', 'feed', 'hunt', 'fish', 'roast', 'paint', 'gather']);
+/** kegiatan zaman purba (gaya Manusia Gua) */
+export const CAVE_CHORES = new Set<ChoreName>(['hunt', 'fish', 'firemake', 'roast', 'paint', 'gather', 'knap', 'gnaw', 'sleep', 'cry']);
 
 export interface ChoreEnv { wb: boolean; t: number; floor: number; prop: (name: string, x: number, floorY: number, k: number) => void; /** stickman: tangan lebih dekat ke badan */ stick?: boolean;
-  /** gambar balita duduk (menyuapi): pinggul di (x,y), skala k, mulut 0..1 */ kid?: (x: number, y: number, k: number, mouth: number) => void; }
+  /** gambar balita duduk (menyuapi): pinggul di (x,y), skala k, mulut 0..1 */ kid?: (x: number, y: number, k: number, mouth: number) => void;
+  /** gaya Manusia Gua (alas tidur kulit binatang) */ cave?: boolean; /** detik sejak kegiatan dimulai */ lt?: number; }
 
 // ---------- alat gambar ganda (flat ↔ sketsa) ----------
 function S(E: ChoreEnv, ctx: Ctx, d: string, fill: string | null, w = SW) { if (E.wb) shape(ctx, d, fill ? acc(fill) : null, Math.max(4, w * .75)); else sh(ctx, d, fill, true, w); }
@@ -52,11 +57,12 @@ let STICK = false;
 const hands = (st: CharState) => { const A = armsOf(st); const f = (p: [number, number]): [number, number] => STICK ? [p[0] * .76, p[1] + 8] : p; return { l: f(A.l.h), r: f(A.r.h) }; };
 
 // ---------- sapu & alat pel ----------
-function stick(E: ChoreEnv, ctx: Ctx, st: CharState, mop: boolean) {
+function stick(E: ChoreEnv, ctx: Ctx, st: CharState, mop: boolean, spear = false): [number, number] {
   const { l, r } = hands(st); let dx = r[0] - l[0], dy = r[1] - l[1]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
   const top: [number, number] = [l[0] - dx * 70, l[1] - dy * 70]; const k = (E.floor - 30 - top[1]) / Math.max(.3, dy); const end: [number, number] = [top[0] + dx * k, E.floor - 30];
-  if (E.wb) pen(ctx, `M${top[0]},${top[1]} L${end[0]},${end[1]}`, 9); else { line(ctx, `M${top[0]},${top[1]} L${end[0]},${end[1]}`, 22); line(ctx, `M${top[0]},${top[1]} L${end[0]},${end[1]}`, 12, mop ? '#7FA7E8' : '#D9A877'); }
+  if (!spear) { if (E.wb) pen(ctx, `M${top[0]},${top[1]} L${end[0]},${end[1]}`, 9); else { line(ctx, `M${top[0]},${top[1]} L${end[0]},${end[1]}`, 22); line(ctx, `M${top[0]},${top[1]} L${end[0]},${end[1]}`, 12, mop ? '#7FA7E8' : '#D9A877'); } }
   const [ex, ey] = end;
+  if (spear) { L(E, ctx, `M${top[0]},${top[1]} L${ex},${ey + 30}`, E.wb ? 9 : 14); if (!E.wb) line(ctx, `M${top[0]},${top[1]} L${ex},${ey + 30}`, 7, '#8A5A36'); const a = Math.atan2(ey + 30 - top[1], ex - top[0]) * 180 / Math.PI; withT(ctx, ex, ey + 30, a, 1, () => S(E, ctx, 'M0,-14 L48,0 L0,14 L8,0Z', '#9A948A', 5)); return end; }
   if (mop) { // kepala pel: tali-tali kain
     S(E, ctx, `M${ex - 60},${ey - 6} L${ex + 60},${ey - 6} L${ex + 54},${ey + 10} L${ex - 54},${ey + 10}Z`, '#8C9BB0', 6);
     for (let i = 0; i < 9; i++) { const x = ex - 64 + i * 16, sw = Math.sin(E.t * 6 + i) * 8; L(E, ctx, `M${x},${ey + 8} Q${x + sw},${ey + 26} ${x + sw * 1.6 - 6},${E.floor - 2}`, 7, '#F3F0E6'); }
@@ -301,6 +307,79 @@ function feedFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
   withT(ctx, r[0], r[1] - 6, 10 + reach * 6, 1, () => { L(E, ctx, 'M0,0 L80,0', 7); S(E, ctx, 'M80,-11 Q112,-12 112,0 Q112,12 80,11Z', '#C9D0E6', 4); if (reach < .6) O(E, ctx, 98, -8, 8, '#F7A65B'); });
 }
 
+
+// ---------- kegiatan zaman purba ----------
+const WOOD = '#8A5A36', ROCK = '#9A948A', FLAME = '#F7A65B', FLAME2 = '#FFD97A';
+function flame(E: ChoreEnv, ctx: Ctx, x: number, y: number, k: number) {
+  if (k <= 0) return; const f = (q: number) => Math.sin(E.t * 9 + q) * 10 * k;
+  withT(ctx, x, y, 0, k, () => { S(E, ctx, `M-60,0 Q-80,-50 -40,-90 Q${-20 + f(1)},-160 0,-200 Q${24 + f(2)},-150 40,-90 Q80,-50 60,0Z`, FLAME, 5); if (!E.wb) sh(ctx, `M-30,0 Q-40,-40 -14,-70 Q${f(3)},-110 6,-130 Q${24 + f(4)},-80 30,-40 Q40,-10 30,0Z`, FLAME2, false); });
+}
+function spearAt(E: ChoreEnv, ctx: Ctx, x0: number, y0: number, x1: number, y1: number) {
+  L(E, ctx, `M${x0},${y0} L${x1},${y1}`, E.wb ? 9 : 14); if (!E.wb) line(ctx, `M${x0},${y0} L${x1},${y1}`, 7, WOOD);
+  const a = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI; withT(ctx, x1, y1, a, 1, () => S(E, ctx, 'M0,-16 L54,0 L0,16 L10,0Z', ROCK, 5));
+}
+function huntFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { l, r } = hands(st); const dx = l[0] - r[0], dy = l[1] - r[1], n = Math.hypot(dx, dy) || 1;
+  spearAt(E, ctx, r[0] - dx / n * 150, r[1] - dy / n * 150, l[0] + dx / n * 90, l[1] + dy / n * 90);
+}
+function fishBack(E: ChoreEnv, ctx: Ctx) {
+  ctx.save(); ctx.globalAlpha *= .9; S(E, ctx, `M40,${E.floor - 10} Q300,${E.floor - 40} 640,${E.floor - 14} L660,${E.floor + 30} L20,${E.floor + 30}Z`, '#7FB8E8', 5); ctx.restore();
+  for (let i = 0; i < 3; i++) L(E, ctx, `M${120 + i * 160 + Math.sin(E.t * 2 + i) * 14},${E.floor + 6} q30,-12 60,0`, 4, '#FFFFFF');
+}
+function fishFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const [ex, ey] = stick(E, ctx, st, false, true); // tombak menusuk air
+  const k = (E.t * .55) % 1; if (k < .6) { const q = k / .6; const x = 420 - q * 220, y = E.floor - 20 - Math.sin(q * Math.PI) * 220; // ikan melompat
+    withT(ctx, x, y, -60 + q * 120, .8, () => { S(E, ctx, 'M-60,0 Q-20,-34 40,-10 L70,-30 L70,30 L40,10 Q-20,34 -60,0Z', '#9ECFEA', 5); O(E, ctx, -36, -6, 5, C.O); }); }
+  if (k > .55 && k < .75) puffs(E, ctx, ex, ey - 10, 4, 60, 12, '#FFFFFF', 2.4);
+}
+function firemakeFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { l, r } = hands(st); const mx = (l[0] + r[0]) / 2, my = Math.min(l[1], r[1]);
+  S(E, ctx, `M${mx - 120},${E.floor - 30} L${mx + 120},${E.floor - 30} L${mx + 110},${E.floor} L${mx - 110},${E.floor}Z`, WOOD, 5); // papan kayu
+  const tw = Math.sin(E.t * 18) * 6; L(E, ctx, `M${mx + tw},${my - 30} L${mx},${E.floor - 30}`, E.wb ? 8 : 12, E.wb ? undefined : WOOD);
+  const lt = E.lt ?? 0; const k = clamp((lt - 1.2) / 1.6); // asap dulu, lalu api kecil menyala
+  puffs(E, ctx, mx + 20, E.floor - 50, 5, 200, 18, '#D8D4CC', .7); flame(E, ctx, mx + 70, E.floor - 26, k * .55);
+}
+function roastFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { r } = hands(st); const fx = 330;
+  for (const [x, a] of [[-90, -12], [90, 12], [0, 0]] as const) withT(ctx, fx + x * .5, E.floor - 14, a * 3, 1, () => S(E, ctx, 'M-90,-14 L90,-14 L90,14 L-90,14Z', WOOD, 5));
+  for (let i = 0; i < 6; i++) { const an = i / 6 * Math.PI * 2; O(E, ctx, fx + Math.cos(an) * 110, E.floor - 4 + Math.sin(an) * 18, 18, ROCK); }
+  flame(E, ctx, fx, E.floor - 24, .9);
+  for (const x of [fx - 150, fx + 150]) L(E, ctx, `M${x},${E.floor} L${x},${r[1] - 10} M${x - 26},${r[1] - 46} L${x},${r[1] - 10} L${x + 26},${r[1] - 46}`, E.wb ? 7 : 10, E.wb ? undefined : WOOD);
+  L(E, ctx, `M${r[0]},${r[1]} L${fx + 190},${r[1] - 10}`, E.wb ? 7 : 10, E.wb ? undefined : WOOD); // tusuk sate besar
+  withT(ctx, fx, r[1] - 8, Math.sin(E.t * 2) * 20, 1, () => { S(E, ctx, 'M-90,-40 Q-120,30 -40,50 Q60,70 80,10 Q100,-50 20,-60 Q-60,-70 -90,-40Z', '#C86B4B', 5); S(E, ctx, 'M70,-6 L130,-10 Q150,-24 150,0 Q160,20 134,18 L70,14Z', '#F3EAD6', 4); });
+  puffs(E, ctx, fx, r[1] - 80, 4, 160, 16, '#D8D4CC', .6);
+}
+function paintBack(E: ChoreEnv, ctx: Ctx) {
+  S(E, ctx, `M220,${E.floor} L200,-560 Q260,-640 420,-620 Q600,-640 640,-540 L660,${E.floor}Z`, '#B9A588', 6);
+  const lt = E.lt ?? 99; const k = (i: number) => clamp((lt - .5 - i * .9) / .6);
+  const red = '#B5452F', blk = '#3D2B1F';
+  if (k(0) > 0) { ctx.save(); ctx.globalAlpha *= k(0); withT(ctx, 300, -440, -10, 1, () => { S(E, ctx, 'M-40,40 L-44,-20 L-30,-70 L-18,-20 L-12,-80 L0,-20 L8,-76 L16,-16 L30,-60 L34,0 Q40,40 0,56 Q-36,56 -40,40Z', red, 3); }); ctx.restore(); } // cap tangan
+  if (k(1) > 0) { ctx.save(); ctx.globalAlpha *= k(1); withT(ctx, 470, -330, 0, .7, () => { L(E, ctx, 'M-120,0 Q-100,-60 0,-60 Q100,-60 120,-10 L170,-70 M-90,0 L-110,90 M-50,0 L-40,90 M60,0 L50,90 M100,-10 L120,90 M150,-50 L190,-120 M150,-50 L210,-90', 9, E.wb ? undefined : blk); }); ctx.restore(); } // rusa
+  if (k(2) > 0) { ctx.save(); ctx.globalAlpha *= k(2); withT(ctx, 360, -170, 0, .55, () => { for (const x of [-80, 60]) { O(E, ctx, x, -120, 22, red); L(E, ctx, `M${x},-98 L${x},0 M${x},-70 L${x + 50},-110 M${x},-70 L${x - 40},-40 M${x},0 L${x - 30},70 M${x},0 L${x + 30},70`, 8, E.wb ? undefined : red); } L(E, ctx, 'M80,-110 L200,-160', 6, E.wb ? undefined : blk); }); ctx.restore(); } // pemburu
+}
+function paintFront(E: ChoreEnv, ctx: Ctx, st: CharState) { const { r } = hands(st); O(E, ctx, r[0] + 12, r[1] - 4, 12, '#B5452F'); }
+function gatherBack(E: ChoreEnv, ctx: Ctx) { E.prop('berry-bush', 330, E.floor + 10, .95); E.prop('basket', -230, E.floor + 20, .45); }
+function gatherFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { r } = hands(st); const k = (E.t * .7) % 1;
+  if (k < .35) O(E, ctx, r[0] + 10, r[1] + 6, 20, '#C94B6D'); // buah di tangan
+  else { const q = (k - .35) / .65; const x = r[0] + (-230 - r[0]) * q, y = r[1] + (E.floor - 110 - r[1]) * q - Math.sin(q * Math.PI) * 120; if (q < .95) O(E, ctx, x, y, 20, '#C94B6D'); }
+}
+function knapFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { l, r } = hands(st); S(E, ctx, `M${l[0] - 50},${l[1] + 10} Q${l[0] - 40},${l[1] - 50} ${l[0] + 10},${l[1] - 46} Q${l[0] + 60},${l[1] - 30} ${l[0] + 50},${l[1] + 14} Q${l[0]},${l[1] + 34} ${l[0] - 50},${l[1] + 10}Z`, ROCK, 5);
+  O(E, ctx, r[0], r[1] - 6, 30, '#7E7A72');
+  const k = (E.t * 1.4) % 1; if (k < .45) for (let i = 0; i < 4; i++) { const q = k / .45; withT(ctx, l[0] + 30 + q * (60 + i * 30), l[1] - 30 - Math.sin(q * Math.PI) * (60 + i * 20) + q * q * 120, q * 400, 1, () => S(E, ctx, 'M-10,-8 L12,-4 L6,10Z', ROCK, 3)); }
+  if (k < .12) for (let i = 0; i < 5; i++) L(E, ctx, `M${l[0] + 20},${l[1] - 40} l${Math.cos(i * 1.3) * 50},${-Math.abs(Math.sin(i * 1.3)) * 50}`, 4, FLAME2);
+}
+function gnawFront(E: ChoreEnv, ctx: Ctx, st: CharState) {
+  const { r } = hands(st); const bite = Math.max(0, Math.sin(E.t * 6)) * 10;
+  withT(ctx, r[0] + 60 - bite, r[1] + 20, -40, .4, () => { S(E, ctx, 'M60,40 L200,40 Q240,20 230,60 Q260,80 230,110 Q220,140 200,110 L60,100Z', '#F3EAD6', 5); S(E, ctx, 'M-170,80 Q-210,-60 -90,-120 Q40,-170 100,-60 Q140,40 60,110 Q-60,180 -170,80Z', '#C86B4B', 5); if (!E.wb) sh(ctx, 'M-170,0 Q-190,-30 -160,-60 Q-150,-30 -170,0Z', '#FFF1D6', false); });
+}
+function furBed(E: ChoreEnv, ctx: Ctx) { // alas tidur kulit binatang + batu bantal
+  const F = 0; S(E, ctx, `M-460,${F} Q-480,${F - 80} -380,${F - 96} Q-100,${F - 130} 200,${F - 110} Q440,${F - 120} 470,${F - 40} Q480,${F} 400,${F}Z`, '#B07A4A', 6);
+  for (let i = 0; i < 7; i++) L(E, ctx, `M${-360 + i * 110},${F - 60} q24,18 48,0`, 5, '#8A5A36');
+  S(E, ctx, `M-380,${F - 100} Q-380,${F - 170} -280,${F - 170} Q-170,${F - 170} -170,${F - 110}Z`, ROCK, 6);
+}
+
 /** lapisan belakang (sebelum tubuh) */
 export function choreBack(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) {
   STICK = !!E.stick;
@@ -316,6 +395,10 @@ export function choreBack(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) {
     case 'drive': carBack(E, ctx); break;
     case 'garden': gardenBack(E, ctx); break;
     case 'washbike': E.prop('bucket', -260, E.floor, .5); break;
+    case 'hunt': E.prop('deer', 380, E.floor + 10, .5); break;
+    case 'fish': fishBack(E, ctx); break;
+    case 'paint': paintBack(E, ctx); break;
+    case 'gather': gatherBack(E, ctx); break;
   }
 }
 /** lapisan depan (sesudah tubuh) */
@@ -344,6 +427,14 @@ export function choreFront(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) 
     case 'garden': gardenFront(E, ctx, st); break;
     case 'washbike': washbikeFront(E, ctx, st); break;
     case 'feed': feedFront(E, ctx, st); break;
+    case 'hunt': huntFront(E, ctx, st); break;
+    case 'fish': fishFront(E, ctx, st); break;
+    case 'firemake': firemakeFront(E, ctx, st); break;
+    case 'roast': roastFront(E, ctx, st); break;
+    case 'paint': paintFront(E, ctx, st); break;
+    case 'gather': gatherFront(E, ctx, st); break;
+    case 'knap': knapFront(E, ctx, st); break;
+    case 'gnaw': gnawFront(E, ctx, st); break;
   }
 }
 
@@ -351,6 +442,7 @@ export function choreFront(ctx: Ctx, ch: ChoreName, st: CharState, E: ChoreEnv) 
 export function drawSleep(ctx: Ctx, E: ChoreEnv, body: () => void, cry = false) { // tubuh: pinggul di (40,-200)
   const F = 0; // lantai
   const top = -150, br = Math.sin(E.t * 1.6) * 5;
+  if (E.cave) { furBed(E, ctx); withT(ctx, 0, 60, 0, 1, body); S(E, ctx, `M-140,${-110 + br} Q100,${-150 + br} 420,${-100 + br * .5} Q450,${-40} 430,${-6} L-160,${-6} Q-186,${-60} -140,${-90 + br}Z`, '#C48A5A', 6); for (let i = 0; i < 5; i++) L(E, ctx, `M${-80 + i * 110},${-80 + br} q24,18 48,0`, 5, '#8A5A36'); return; }
   // kepala ranjang & kaki ranjang
   S(E, ctx, `M-440,${F} L-440,${top - 210} Q-440,${top - 250} -400,${top - 250} L-370,${top - 250} Q-340,${top - 250} -340,${top - 210} L-340,${F}Z`, '#D9A877', 6);
   S(E, ctx, `M-400,${top + 40} L420,${top + 40} L420,${F - 30} L-400,${F - 30}Z`, '#D9A877', 6);

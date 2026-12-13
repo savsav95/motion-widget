@@ -25,6 +25,7 @@ import { enlivenEditorial } from './edfit';
 import { enlivenDataviz } from './dvfit';
 import { enlivenHorror } from './horror/fit';
 import { enlivenHealth } from './health/fit';
+import { enlivenCave } from './cavefit';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -274,6 +275,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
 
   // ---------- 7. adegan interaktif (jarum suntik ↔ lengan) ----------
   if (style === 'flat' || style === 'papercut' || style === 'whiteboard') autoInteractPlan(plan);
+  if (style === 'caveman') enlivenCave(plan, r, sc => textOf(plan, sc));
   if (/^(flat|whiteboard|stickman|papercut|caveman|shadow-puppet)$/.test(style)) dropInFrame(plan);
   if (plan.style === 'shadow-puppet') enlivenWayang(plan);
   return plan;

@@ -13,6 +13,11 @@ const LW = 13; // tebal garis tubuh
 
 function stickHair(ctx: Ctx, L: Look, cave: boolean) {
   const h = L.hair ?? 'tousled'; const c = cave ? '#3B2A1A' : INK;
+  if (cave && /^(bun|long|ponytail|wavy|hijab)$/.test(h)) { // perempuan purba: rambut panjang terurai + bunga
+    sh(ctx, 'M-86,110 Q-112,20 -92,-50 Q-100,-100 -50,-106 Q-10,-136 36,-110 Q90,-110 94,-50 Q114,20 88,110 Q74,60 70,10 Q66,-40 40,-56 Q0,-40 -40,-56 Q-66,-40 -70,10 Q-74,60 -86,110Z', c, true, 5);
+    for (let i = 0; i < 5; i++) circ(ctx, 52 + Math.cos(i * 1.256) * 16, -76 + Math.sin(i * 1.256) * 16, 11, '#F28CB1', true, 3); circ(ctx, 52, -76, 8, '#FFD97A', true, 3);
+    return;
+  }
   if (cave) { // rambut purba acak-acakan
     sh(ctx, 'M-78,10 Q-100,-40 -80,-70 Q-96,-100 -60,-104 Q-50,-130 -16,-112 Q0,-140 30,-114 Q64,-130 70,-96 Q104,-90 86,-50 Q104,-20 80,14 Q76,-30 56,-50 Q30,-40 10,-56 Q-14,-40 -40,-54 Q-64,-36 -78,10Z', c, true, 5);
     return;
@@ -30,8 +35,22 @@ function stickHair(ctx: Ctx, L: Look, cave: boolean) {
   }
 }
 
+/** bayi dibedong (kulit binatang untuk manusia purba) / balita di pinggang, di depan dada */
+function carriedBundle(ctx: Ctx, kind: 'baby' | 'toddler', st: CharState, cave: boolean) {
+  const t = st.t; const kid: CharState = { ...st, expr: kind === 'baby' && Math.sin(t * .7) > .4 ? 'sleepy' : 'happy', blink: (t % 3.1) > 2.95, look: [0, 0], mouth: 0 };
+  const wrap = cave ? '#B07A4A' : '#9ECFEA';
+  withT(ctx, 30, -96 + Math.sin(t * 2.5) * 3, -8, 1, () => {
+    if (kind === 'toddler') { line(ctx, 'M40,20 L40,-60 M40,20 Q0,70 -30,110 M40,20 Q70,70 60,120 M40,-50 Q-10,-70 -40,-110', LW - 3, INK); withT(ctx, 40, -120, 0, .6, () => { circ(ctx, 0, 0, 74, '#FFFFFF', true, 10); face(ctx, kid, { ...PRESET_KID }); if (cave) sh(ctx, 'M-60,-30 Q-50,-90 0,-84 Q50,-90 60,-30 Q30,-56 0,-50 Q-30,-56 -60,-30Z', '#3B2A1A', true, 5); }); return; }
+    sh(ctx, 'M-90,-14 Q-104,36 -50,52 L70,48 Q110,40 108,0 Q104,-40 64,-46 L-50,-44 Q-90,-40 -90,-14Z', wrap, true, 6);
+    if (cave) for (const [x, y] of [[-40, 0], [10, 20], [40, -20]]) ell(ctx, x, y, 12, 8, '#7A4E2A', false);
+    withT(ctx, 74, -16, -8, .5, () => { circ(ctx, 0, 0, 74, '#FFFFFF', true, 10); face(ctx, kid, { ...PRESET_KID }); line(ctx, 'M-4,-70 Q-10,-96 10,-100 Q24,-94 14,-82', 8, INK); });
+  });
+}
+const PRESET_KID = { hair: 'tuft', skin: '#FFFFFF' } as any as Look;
+
 /** Gambar stickman. (0,0) = pinggul; tinggi ±640 px. cave = varian manusia purba. */
 export function drawStickPerson(ctx: Ctx, L: Look, st: CharState, cave = false) {
+  if (L.carry) st = { ...st, pose: 'carry', prevPose: 'carry', poseK: 1 };
   const A = armsOf(st); const breathe = Math.sin(st.t * 3) * 2.5;
   const sw = st.walking || st.running ? Math.sin(st.walkPhase) * (st.running ? 38 : 24) : 0;
   const ghost = L.hair === 'ghost';
@@ -66,6 +85,7 @@ export function drawStickPerson(ctx: Ctx, L: Look, st: CharState, cave = false) 
       line(ctx, `M0,${shY} Q${lerp(0, ex, .55)},${lerp(shY, ey, .5)} ${ex},${ey} L${hx},${hy}`, LW, INK);
       circ(ctx, hx, hy, 11, ghost ? '#F4F4F8' : INK, true, 3);
     }
+    if (L.carry) carriedBundle(ctx, L.carry, st, cave);
     // kepala
     withT(ctx, 0, -296 + breathe * .4, A.tilt, .92, () => {
       if (ghost) stickHair(ctx, L, cave);

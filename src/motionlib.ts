@@ -36,7 +36,7 @@ import { setTalk as setHealthTalk } from './health/body';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
 import { EMOTES, EmoteName, EMOTE_EXPR, drawEmote } from './emote';
 import { drawFlat3D, F3Help } from './flat3d';
-import { CHORES, ChoreName, CHORE_POSE, CHORE_SEATED, ChoreEnv, choreBack, choreFront, drawSleep } from './chores';
+import { CHORES, ChoreName, CHORE_POSE, CHORE_SEATED, ChoreEnv, choreBack, choreFront, drawSleep, CAVE_CHORES } from './chores';
 
 export { BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, PROP_NAMES, PROP_GROUPS };
 export type { BgName, FgName, CharacterName, PoseName, ExprName, Look };
@@ -187,7 +187,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
 
 function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
-  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && (RS.mode === 'flat' || RS.mode === 'whiteboard' || RS.mode === 'paper' || (RS.mode === 'stick' && !RS.cave)) && !look.baby) look.carry = a.carry;
+  const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && (RS.mode === 'flat' || RS.mode === 'whiteboard' || RS.mode === 'paper' || RS.mode === 'stick') && !look.baby) look.carry = a.carry;
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
   const base = (F.v ? (side ? 1.1 : 1.25) : 1.0) * F.u * (a.size ?? 1) * (look.scale ?? 1) * (RS.mode === 'stick' ? 1.15 : 1);
@@ -235,9 +235,9 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   }
   // pekerjaan rumah: pose khusus + perabot/alat di sekitar tokoh
   const c0 = a.choreAt ?? t0 + (an.startsWith('walk-in') ? 1.2 : 0);
-  const chore = a.chore && !RS.cave && shot === 'full' && !doorClip && enterK === 0 && !(pan >= 0 && pan < 1) && !look.carry && t >= c0 ? a.chore : undefined;
+  const chore = a.chore && (!RS.cave || CAVE_CHORES.has(a.chore)) && shot === 'full' && !doorClip && enterK === 0 && !(pan >= 0 && pan < 1) && !look.carry && t >= c0 ? a.chore : undefined;
   if (chore) { const pz = CHORE_POSE[chore] as PoseName; if (st.pose !== pz) { st.prevPose = st.pose === 'walk' ? 'idle' : st.pose; st.pose = pz; st.poseK = easeBack(seg(t, c0, c0 + .4)); st.walking = false; } if (chore === 'sleep') { st.expr = 'sleepy'; st.mouth = 0; } if (chore === 'cry') { st.expr = 'sad'; st.mouth = .3 + .3 * Math.abs(Math.sin(t * 6)); } if (chore === 'jog') { st.walking = true; st.running = true; st.walkPhase = t * 12; } }
-  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', stick: RS.mode === 'stick', t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); },
+  const CE = (floor: number): ChoreEnv => ({ wb: RS.mode === 'whiteboard', stick: RS.mode === 'stick', cave: RS.cave, lt: t - c0, t, floor, prop: (name, px, fy, k) => { const fn = PROPS_ALL[name] ? propFn(name) : undefined; if (fn) withT(ctx, px, fy - 200 * k, 0, k, () => fn(ctx, t, { progress: 1 })); },
     kid: (kx, ky, k, m) => withT(ctx, kx, ky, 0, k, () => { ctx.scale(-1, 1); drawBody(ctx, { ...PRESETS.toddler, scale: 1 }, 'toddler', { pose: 'idle', prevPose: 'idle', poseK: 1, expr: m > .5 ? 'happy' : 'talk', look: [1, 0], blink: (t % 3.1) < .12, mouth: m, walkPhase: 0, walking: false, running: false, t }); }) });
   if (chore === 'sleep' || chore === 'cry') {
     const k = (F.v ? .62 : .72) * (RS.mode === 'whiteboard' ? 1.3 : 1); ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(s * flip * k, s * k);
@@ -284,7 +284,7 @@ function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (ajiK > 0 && LY(5)) { const [hx, hy] = handPoint(st); drawAji(ctx, x + flip * (hx + 40) * s, y - 262 * s + hy * s, t, ajiK, s * .55); drawAjiBeam(ctx, x + flip * (hx + 40) * s, y - 262 * s + hy * s, flip, t, ajiK, s, F.W); }
   // efek ekspresi (tidak ikut dicerminkan supaya tanda ?/!/Z tetap terbaca)
   const em = emoteAt(a, t, sc);
-  if (em && !RS.cave && shot !== 'close' && !doorClip && LY(RS.wayang ? 5 : 4)) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
+  if (em && shot !== 'close' && !doorClip && LY(RS.wayang ? 5 : 4)) { ctx.save(); ctx.globalAlpha *= alpha * (1 - enterK); ctx.translate(x, y - 262 * s + (seated ? 120 * s : 0)); ctx.rotate(rot * Math.PI / 180); ctx.scale(s, s); emoteOn(ctx, look, em[0], t, t - em[1], flip); ctx.restore(); }
   if (doorClip) { if (dark > 0 && LY(2)) { ctx.globalAlpha = dark * .92; ctx.fillStyle = RS.mode === 'whiteboard' ? (WBP.white ? '#3A3F4B' : '#0E1512') : '#2A2238'; ctx.fillRect(...doorClip); } ctx.restore(); }
 }
 const GEST_OK = new Set<PoseName>(['idle', 'present', 'point', 'wave', 'shrug', 'think', 'count']);
@@ -486,7 +486,7 @@ function cameraOf(F: Frame, sc: Scene, t: number) {
     default: return { z: 1, cx: mx, cy: my };
   }
 }
-const FACE_CHORES = new Set(['call', 'brush', 'eat', 'shower', 'phone']); const BODY_CHORES = new Set(['ride', 'tv', 'sleep', 'pray', 'study', 'jog', 'drive', 'laptop']);
+const FACE_CHORES = new Set(['call', 'brush', 'eat', 'shower', 'phone', 'gnaw']); const BODY_CHORES = new Set(['ride', 'tv', 'sleep', 'pray', 'study', 'jog', 'drive', 'laptop', 'hunt', 'gather', 'paint', 'fish']);
 /** titik aksi tokoh yang sedang berkegiatan (layar) + besar zoom */
 function actionPoint(F: Frame, a: Actor): [number, number, number] {
   const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) };

@@ -79,7 +79,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
     subtitle: { font: SANS, size: 58, color: '#FFF1D6', stroke: '#3B2A1A', strokeW: 14, y: .84 },
     promptRules: `- SEMUA tokoh otomatis menjadi manusia purba (baju kulit hewan, rambut acak). Pilih character sesuai peran: man, woman, elder, kid.
 - Latar utamakan: "cave", "prehistoric", "forest", "mountain", "volcano", "river", "beach", "plain". JANGAN latar modern (office, bank, city, hospital, livingroom).
-- Benda utamakan grup purba: stone-axe, club, spear, bone, meat, mammoth, dino, cave-painting, stone-wheel, fern, ditambah fire, rock, tree, sun, moon.
+- Benda utamakan grup purba: stone-axe, club, spear, bone, meat, mammoth, dino, cave-painting, stone-wheel, fern, campfire, deer, sabertooth, wolf, berry-bush, basket, leaf-hut, stone-tools, fur, ditambah fire, rock, tree, sun, moon.
+- Kegiatan purba (isi "chore" pada tokoh bila kalimat menyebutnya): hunt (berburu dengan tombak), fish (menombak ikan di sungai), firemake (membuat api dengan menggosok kayu), roast (memanggang daging di api unggun), paint (melukis dinding gua), gather (memetik buah beri), knap (membuat alat dari batu), gnaw (makan daging), sleep (tidur di alas kulit binatang), cry. Ibu boleh "carry":"baby" (bayi dibedong kulit binatang). Efek "emote" boleh dipakai.
 - Untuk konsep modern ("zaman dulu vs sekarang"), tampilkan benda modern (phone, laptop, money) sebagai benda ASING yang membuat tokoh purba bingung/kaget — itulah komedinya.
 - Nuansa KOMEDI, ganti pose/ekspresi sering (2–3 events per adegan). Transisi "cut" dan "zoom-through".`,
     sample: { orientation: 'vertical', duration: 4, style: 'caveman', scenes: [{ start: 0, end: 4, bg: 'cave', actors: [

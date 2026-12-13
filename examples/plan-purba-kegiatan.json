@@ -1,0 +1,188 @@
+{
+ "orientation": "vertical",
+ "duration": 43.2,
+ "style": "caveman",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3.6,
+   "text": "Seratus ribu tahun lalu, Ugo bangun di dalam gua yang dingin.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "sleepy"
+    }
+   ]
+  },
+  {
+   "start": 3.6,
+   "end": 7.2,
+   "text": "Pagi itu Ugo berburu rusa dengan tombak batu.",
+   "bg": "forest",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "angry"
+    }
+   ]
+  },
+  {
+   "start": 7.2,
+   "end": 10.8,
+   "text": "Sementara itu, Ika memetik buah beri di semak.",
+   "bg": "forest",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "left",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 10.8,
+   "end": 14.4,
+   "text": "Ika menggendong bayinya sambil bernyanyi.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 14.4,
+   "end": 18.0,
+   "text": "Kakek Bo membuat kapak dari batu.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "center",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 18.0,
+   "end": 21.6,
+   "text": "Ugo mencoba membuat api dengan menggosok kayu.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "neutral"
+    }
+   ]
+  },
+  {
+   "start": 21.6,
+   "end": 25.2,
+   "text": "Asap muncul, lalu api pertama menyala!",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "shock"
+    }
+   ]
+  },
+  {
+   "start": 25.2,
+   "end": 28.8,
+   "text": "Malamnya mereka memanggang daging di api unggun.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 28.8,
+   "end": 32.4,
+   "text": "Ugo melukis rusa di dinding gua.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 32.4,
+   "end": 36.0,
+   "text": "Si kecil memancing ikan di sungai.",
+   "bg": "river",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "kid",
+     "slot": "left",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 36.0,
+   "end": 39.6,
+   "text": "Lalu mereka makan daging bersama sampai kenyang.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 39.6,
+   "end": 43.2,
+   "text": "Akhirnya semua tidur lelap di dekat api.",
+   "bg": "cave",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "sleepy"
+    }
+   ]
+  }
+ ]
+}
