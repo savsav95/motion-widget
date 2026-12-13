@@ -39,10 +39,17 @@ function ghostAct(s: string, who: string): string {
   if (/berjalan|melangkah/.test(s)) return 'walk'; if (/menoleh|berbalik/.test(s)) return 'turn';
   return ['kuntilanak', 'noni', 'ghost-kid', 'sundel', 'wewe', 'kepala', 'banaspati'].includes(who) ? 'float' : 'stand';
 }
+const EMO_RULES: [RegExp, string][] = [
+  [/(menjerit|berteriak|teriak)/, 'scream'], [/(terkejut|kaget|tersentak|terperanjat|melotot|terbelalak)/, 'shock'],
+  [/(ketakutan|takut|gemetar|merinding|ngeri|cemas|gelisah|panik|bulu kuduk)/, 'fear'], [/(menangis|sedih|terisak|duka|berduka|pilu|meratap)/, 'sad'],
+  [/(marah|membentak|geram|kesal|murka)/, 'angry'], [/(berbisik|bisik)/, 'whisper'], [/(tenang|tersenyum|lega|pasrah|berdoa)/, 'calm'],
+];
+const FEM_NAME = /^(Sari|Dewi|Rina|Siti|Ayu|Putri|Nina|Lina|Maya|Rani|Tika|Wati|Yanti|Ani|Indah|Fitri|Lestari|Nur|Nurul|Dian|Wulan|Ratna|Sinta|Santi|Mega|Intan|Laras|Kartika|Ningsih|Asih|Sri|Tari|Nia|Vina|Dina|Ika|Eka|Lia|Mira|Nadia|Salsa|Aisyah|Annisa|Rara|Citra|Bunga|Melati|Anggun|Ayu|Suci|Endah|Yuni|Yuli|Novi|Desi|Lusi|Rika|Mita|Tasya|Sekar|Kinan|Ningrum|Fatimah|Aminah|Ijah|Inah|Tini|Sumi|Darmi|Painem|Tuminah|Juminten|Marni|Surti|Siska|Febri|Vira|Ayla|Hana|Keisha)$/;
+const SAY_RE = /(berkata|berbisik|bisiknya|katanya|ujarnya|berteriak|bertanya|tanyanya|menjawab|jawabnya|membalas|menyahut|memanggil|bergumam|berpesan|pesannya|bilang|mengatakan|menegur|memperingatkan|membentak)/;
 function humanAct(s: string): string {
   if (/dikejar|kabur|melarikan diri|berlari|lari\b|lari tunggang/.test(s)) return 'run'; if (/menoleh|ke belakang|berbalik/.test(s)) return 'look'; if (/bersembunyi|sembunyi/.test(s)) return 'hide';
   if (/senter|menyusuri|mencari|memeriksa|menerangi/.test(s)) return 'torch'; if (/lentera|petromaks|obor/.test(s)) return 'lantern'; if (/berdoa|mengaji|membaca doa|ayat|salat|sholat|wirid|bertapa|semedi/.test(s)) return 'pray';
-  if (/menjerit|berteriak|teriak/.test(s)) return 'scream'; if (/jatuh|terjatuh|pingsan|tersungkur/.test(s)) return 'fall'; if (/membangun|bekerja|kerja paksa|menggali|mencangkul/.test(s)) return 'dig'; if (/meninggal|tewas|mayat|terbaring|tergeletak|tidur|terlelap/.test(s)) return 'lie';
+  if (/menjerit|berteriak|teriak/.test(s)) return 'scream'; if (/jatuh|terjatuh|pingsan|tersungkur/.test(s)) return 'fall'; if (/membangun(?!kan)|bekerja|kerja paksa|menggali|mencangkul/.test(s)) return 'dig'; if (/meninggal|tewas|mayat|terbaring|tergeletak|tidur|terlelap/.test(s)) return 'lie';
   if (/gemetar|ketakutan|meringkuk|takut|merinding|terpaku|membeku/.test(s)) return 'cower'; if (/berlutut|bersimpuh/.test(s)) return 'kneel'; if (/duduk/.test(s)) return 'sit'; if (/menunjuk/.test(s)) return 'point';
   if (/mengintip|mengawasi/.test(s)) return 'peek'; if (/menggali/.test(s)) return 'dig'; if (/ponsel|hp\b|handphone|menelepon|merekam/.test(s)) return 'phone'; if (/naik motor|mengendarai motor|motor/.test(s)) return 'ride';
   if (/berjalan|melangkah|melewati|melintas|pulang|pergi|menyusuri|menuju|masuk/.test(s)) return 'walk'; return 'stand';
@@ -87,13 +94,13 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
   plan.music = plan.music || 'horror';
   const whole = nrm(S.map(s => s.text ?? '').join(' ') + ' ' + (plan.title ?? ''));
   const topicSet = setFor(nrm(plan.title ?? '')) ?? setFor(nrm(S.slice(0, 3).map(x => x.text ?? '').join(' '))) ?? setFor(whole) ?? 'kuburan';
-  let prevSet = topicSet, prevLook: Look = 'moon', prevCam: string = '', lastChapter = -9, lastWord = -9, scares = 0, lastScare = -9;
+  let prevSet = topicSet, prevLook: Look = 'moon', prevCam: string = '', lastChapter = -9, lastWord = -9, scares = 0, lastScare = -9; let lastSpeaker: string | undefined;
   const castMemo: Record<string, string> = {}; // makhluk utama cerita (supaya konsisten)
   const mainGhost = GHOST_RULES.find(([re]) => re.test(whole))?.[1];
   // nama orang: kata berhuruf besar di tengah kalimat (bukan tempat/hari/gelar)
   const NOT_NAME = /^(Belanda|Jawa|Sunda|Bali|Madura|Sumatra|Sumatera|Kalimantan|Sulawesi|Papua|Indonesia|Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Jogja|Solo|Tuhan|Allah|Nyi|Nyai|Ratu|Roro|Kanjeng|Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu|Malam|Jalan|Gunung|Sungai|Desa|Kampung|Alas|Hutan|Rumah|Pak|Bu|Mbah|Mas|Mbak|Kak|Bang|Si|Sang|Jepang|Cina|Tionghoa|Arab|Islam|Kristen|Ramadan|Lebaran|Suro|Syuro|Kliwon|Legi|Pahing|Pon|Wage|KRL|RS|SPBU|Tol)$/;
   const names: Record<string, string> = {};
-  for (const x of S) { const ws = (x.text ?? '').split(/\s+/); ws.forEach((w0, k) => { const w = w0.replace(/[^A-Za-z'-]/g, ''); if (k === 0 || !/^[A-Z][a-z]{2,}$/.test(w) || NOT_NAME.test(w)) return; const pv = (ws[k - 1] ?? '').toLowerCase(); if (/^(di|ke|dari|kota|desa|kampung|jalan|gunung|alas|hutan|sungai|pulau)$/.test(pv)) return; names[w] = /^(bu|ibu|mbak|nyai|neng|nona|nyonya|kak)$/.test(pv) ? 'woman' : 'man'; }); }
+  for (const x of S) { const ws = (x.text ?? '').split(/\s+/); ws.forEach((w0, k) => { const w = w0.replace(/[^A-Za-z'-]/g, ''); if (k === 0 || !/^[A-Z][a-z]{2,}$/.test(w) || NOT_NAME.test(w)) return; const pv = (ws[k - 1] ?? '').toLowerCase(); if (/^(di|ke|dari|kota|desa|kampung|jalan|gunung|alas|hutan|sungai|pulau)$/.test(pv)) return; names[w] = /^(bu|ibu|mbak|nyai|neng|nona|nyonya)$/.test(pv) || FEM_NAME.test(w) ? 'woman' : 'man'; }); }
   S.forEach((sc, i) => {
     const s = nrm(sc.text ?? ''); const h: HorrorSpec = sc.horror ?? {}; sc.horror = h; sc.bg = 'plain'; sc.actors = [];
     // --- latar
@@ -121,10 +128,19 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     // --- tokoh & makhluk
     const cast: HCast[] = (h.cast ?? []).slice();
     const want = (who: string) => cast.some(c => c.who === who);
-    for (const [re, who] of GHOST_RULES) if (re.test(s) && !cast.some(c => isGhost(c.who))) { const w = who === 'kuntilanak' && mainGhost && /hantu|arwah|sosok|penunggu|makhluk/.test(s) && !/kuntilanak/.test(s) ? mainGhost : who; cast.push({ who: w, act: ghostAct(s, w) }); castMemo.ghost = w; break; }
-    for (const [re, who] of HUMAN_RULES) if (re.test(s) && !cast.some(c => isHuman(c.who))) { cast.push({ who: castMemo[who] ?? who, act: humanAct(s) }); break; }
-    if (!cast.some(c => isHuman(c.who))) { const nm = Object.keys(names).find(n => new RegExp('\\b' + n + '\\b').test(sc.text ?? '')); if (nm) cast.push({ who: names[nm], act: humanAct(s) }); }
-    for (const [re, who] of ANIMAL_RULES) if (re.test(s) && !want(who)) { cast.push({ who, act: who === 'dog' ? 'howl' : who === 'bats' ? 'fly' : 'stand' }); break; }
+    const rawQ = (sc.text ?? '').replace(/["“”][^"“”]*["“”]/g, ' '); const sq = nrm(rawQ);
+    const nmAt = Object.keys(names).map(n => [rawQ.search(new RegExp('\\b' + n + '\\b')), n] as [number, string]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]);
+    // makhluk yang tadi muncul berbicara ("perempuan itu berkata …") → makhluk itu yang bicara
+    const ghostTalk = castMemo.ghost && S.slice(Math.max(0, i - 3), i).some(x => x.horror?.cast?.some(c => isGhost(c.who))) && /(sosok|perempuan|wanita|makhluk|hantu|suara|anak|kakek|nenek|lelaki|pria) (itu|tadi|tersebut)/.test(sq) && SAY_RE.test(sq);
+    if (ghostTalk && !cast.length) cast.push({ who: castMemo.ghost!, act: castMemo.ghost === 'pocong' ? 'stand' : 'float' });
+    for (const [re, who] of GHOST_RULES) if (re.test(sq) && !cast.some(c => isGhost(c.who))) { const w = who === 'kuntilanak' && mainGhost && /hantu|arwah|sosok|penunggu|makhluk/.test(s) && !/kuntilanak/.test(s) ? mainGhost : who; cast.push({ who: w, act: ghostAct(s, w) }); castMemo.ghost = w; break; }
+    const ghostSosok = cast.some(c => isGhost(c.who)) && /(sosok|bayangan|makhluk) (perempuan|wanita|gadis|anak|pria|lelaki|laki-laki|kakek|nenek)/.test(sq);
+    if (!ghostTalk) for (const [re, who] of HUMAN_RULES) { const m = sq.match(re); if (!m || cast.some(c => isHuman(c.who))) continue; if (ghostSosok && /perempuan|wanita|gadis|anak|pria|lelaki|nenek|kakek/.test(m[0])) continue;
+      const nmF = nmAt[0]; const useName = nmF && nmF[0] < (m.index ?? 0) && !/^(sopir|supir|dukun|penjaga|satpam)/.test(m[0]); cast.push({ who: useName ? names[nmF[1]] : castMemo[who] ?? who, act: humanAct(sq) }); break; }
+    if (ghostTalk && castMemo.hero) cast.push({ who: castMemo.hero, act: 'cower', emo: 'fear' });
+    if (!cast.some(c => isHuman(c.who)) && !ghostTalk) { const nm = nmAt[0]?.[1]; if (nm) cast.push({ who: names[nm], act: humanAct(sq) }); }
+    { const hu = cast.find(c => isHuman(c.who)); if (hu && !castMemo.hero) castMemo.hero = hu.who; }
+    for (const [re, who] of ANIMAL_RULES) if (re.test(sq) && !want(who)) { cast.push({ who, act: who === 'dog' ? 'howl' : who === 'bats' ? 'fly' : 'stand' }); break; }
     // adegan tanpa tokoh: penghuni latar
     if (!cast.length && !(driving && road && !inside)) { const amb = inside ? (r() < .5 ? 'eyes' : 'man') : road ? (['man', 'man', 'cat', 'dog'][Math.floor(r() * 4)]) : (['owl', 'crow', 'cat', 'man', 'eyes'][Math.floor(r() * 5)]); cast.push({ who: amb, act: amb === 'man' ? (r() < .5 ? 'walk' : 'look') : 'stand' }); }
     // banyak orang (ribuan pekerja, para warga) → tiga sosok
@@ -161,11 +177,34 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
       if (/dikejar|mengejar|kabur|lari/.test(s) && road.kind === 'persp') { const hu = cast.find(c => isHuman(c.who) && !c.veh), gh = cast.find(c => isGhost(c.who));
         if (hu) { hu.act = 'run'; hu.path = 'toward'; hu.lane = .1; hu.at = sc.start + .2; } if (gh && hu) { gh.act = gh.who === 'pocong' ? 'hop' : 'chase'; gh.path = 'toward'; gh.lane = .05; gh.at = sc.start + 1.1; delete gh.to; } }
     }
+    // --- ekspresi wajah & dialog
+    { const raw = sc.text ?? ''; const hums = cast.filter(c => isHuman(c.who) && !c.veh);
+      const emo = EMO_RULES.find(([re]) => re.test(s))?.[1];
+      const q = raw.match(/["“”]([^"“”]{2,90})["“”]/); const sayV = SAY_RE.exec(s); const reply = /(menjawab|jawab|membalas|balas|sahut|menyahut)/.test(s);
+      if (ghostTalk) { const gh = cast.find(c => isGhost(c.who)); if (gh) { gh.speak = true; if (q) gh.say = q[1].trim(); } }
+      else if (hums.length && (q || sayV)) {
+        for (const [, n] of nmAt) { const w = names[n]; if (!cast.some(c => isHuman(c.who) && c.who === w) && cast.filter(c => isHuman(c.who)).length < 2 && cast.length < 4) cast.push({ who: w, act: 'stand' }); }
+        // pembicara: nama yang disebut sebelum kata kerja bicara, atau yang menjawab = bukan pembicara sebelumnya
+        let sp = hums[0]; const nm = Object.keys(names).filter(n => new RegExp('\\b' + n + '\\b').test(raw)).sort((a, b) => raw.indexOf(a) - raw.indexOf(b));
+        if (nm.length >= 2 && hums.length < 2 && cast.length < 4) { const other = names[nm[1]] === hums[0].who ? (hums[0].who === 'man' ? 'woman' : 'man') : names[nm[1]]; cast.push({ who: other, act: 'stand' }); }
+        if (reply && lastSpeaker && !cast.some(c => c.who === lastSpeaker) && cast.filter(c => isHuman(c.who)).length < 2 && cast.length < 4) cast.push({ who: lastSpeaker, act: 'stand' });
+        const hs = cast.filter(c => isHuman(c.who) && !c.veh); const vIx = sayV ? rawQ.toLowerCase().search(SAY_RE) : -1; const before = nmAt.filter(x => x[0] < vIx).pop(); const pron = /^\s*(ia|dia|aku|saya|kami|mereka)\b/i.test(rawQ);
+        if (pron) sp = hs.find(c => c.who === castMemo.hero) ?? hs[0];
+        else if (before && vIx - before[0] < 40 && !/,/.test(rawQ.slice(before[0], vIx))) sp = hs.find(c => c.who === names[before[1]]) ?? sp;
+        else if (reply && lastSpeaker) sp = hs.find(c => c.who !== lastSpeaker) ?? sp;
+        sp.speak = true; if (q) sp.say = q[1].trim(); if (sp.act === 'walk' && !/(sambil berjalan|sambil melangkah)/.test(s)) { sp.act = 'stand'; delete sp.to; delete sp.path; }
+        if (/bisik/.test(s)) sp.emo = 'whisper'; else if (/(teriak|menjerit|membentak)/.test(s)) sp.emo = /membentak|marah/.test(s) ? 'angry' : 'scream';
+        // dua orang berbicara: berdiri berdekatan saling berhadapan
+        if (hs.length >= 2) { const a = hs[0], b = hs[1]; if (!a.path && !b.path) { a.x = .36; b.x = .62; a.z = a.z ?? .12; b.z = a.z; for (const c of [a, b]) { if (['walk', 'run'].includes(c.act ?? '')) { c.act = 'stand'; delete c.to; } } } }
+        lastSpeaker = sp.who; }
+      for (const c of cast) if (isHuman(c.who) && !c.emo && emo && (emo !== 'whisper' || c.speak)) c.emo = emo;
+      if (ghostSosok) for (const c of cast) if (isHuman(c.who) && ['sit', 'stand', 'dig'].includes(c.act ?? '')) c.act = 'look';
+      if (!q && !sayV) lastSpeaker = undefined; }
     h.cast = cast.slice(0, 4);
     // --- benda
     const props: HProp[] = (h.props ?? []).slice(); const ids = new Set(props.map(p => p.id));
     for (const [re, id, act] of PROP_ACT_RULES) if (re.test(s)) { const p = props.find(q => q.id === id); if (p) p.act = p.act ?? act; else if (!ids.has(id)) { props.push({ id, act }); ids.add(id); } }
-    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(s) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (SETS[set].deco.some(d => d[0] === id)) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; props.push({ id }); ids.add(id); } }
+    for (const [re, id] of PROP_SYN) { if (props.length >= 5) break; if (re.test(sq) && !ids.has(id)) { if ((id === 'makam' || id === 'nisan') && set === 'kuburan') continue; if (id === 'bulan' && inside) continue; if (SETS[set].deco.some(d => d[0] === id)) continue; if (id === 'kafan' && cast.some(c => c.who === 'pocong')) continue; props.push({ id }); ids.add(id); } }
     let px = .5; for (const p of props) { const def = PROPS[p.id]; if (!def) continue;
       if (isVehicle(p.id)) { if (p.id === rideV || inside) { p.id = ''; continue; }
         if (parked || !road) { p.act = 'off'; if (p.x == null) p.x = r() < .5 ? .2 : .8; }
@@ -187,6 +226,8 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     if (h.scare == null && SCARE_RE.test(s) && scares < 1 && i - lastScare >= 3 && i > 0) { const m = s.match(SCARE_RE)!; h.scare = Math.min(sc.end - .9, Math.max(sc.start + .5, phraseOnset(m[0], sc.text ?? '', sc.start, sc.end, sc.start + (sc.end - sc.start) * .5) + .15)); }
     if (h.scare != null) { scares++; lastScare = i; h.cam = 'crash'; if (!h.cast!.some(c => isGhost(c.who))) h.cast!.push({ who: mainGhost ?? 'kuntilanak', act: 'appear', x: .7, z: .35, at: h.scare }); if (h.word && Math.abs((wordTime(sc) ?? 0) - h.scare) < 1.5) delete h.word; }
     // --- kamera
+    if (!h.cam && h.scare == null) { const sp = h.cast!.find(c => c.speak); const em = h.cast!.find(c => isHuman(c.who) && c.emo && c.emo !== 'calm' && !['run', 'walk', 'chase'].includes(c.act ?? '') && !c.veh);
+      if (sp && !sp.veh) h.cam = 'talk'; else if (em && r() < .7 && prevCam !== 'face') h.cam = 'face'; }
     if (!h.cam || !(CAMS as readonly string[]).includes(h.cam)) {
       const moving = h.cast!.find(c => ['walk', 'run', 'chase'].includes(c.act ?? ''));
       const opts: Cam[] = /kerasukan|pusing|berputar/.test(s) ? ['spin'] : moving ? ['track', 'pov', 'drift'] : /mengintip|mengawasi|diawasi|memperhatikan/.test(s) ? ['peek'] : /pohon|beringin|tinggi|menjulang/.test(s) ? ['rise', 'creep'] : /bulan|langit|malam itu|tengah malam/.test(s) ? ['tilt-down', 'creep'] : /tanah|kubur|makam|bawah/.test(s) ? ['low', 'creep'] : h.chapter ? ['pull', 'drift'] : h.look === 'cctv' ? ['still', 'handheld'] : h.look === 'old' ? ['drift', 'pull', 'orbit'] : /takut|ngeri|tegang|panik|gemetar/.test(s) ? ['handheld', 'dutch', 'shake'] : ['creep', 'orbit', 'dutch', 'vertigo', 'handheld', 'drift', 'pull', 'whip'];

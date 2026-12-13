@@ -30,7 +30,7 @@ import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS,
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle, HIDDEN_STYLES } from './styles';
 declare const __ALL_STYLES__: boolean; // false saat build: 22 gaya tersembunyi tidak ikut dibundel
-import { HorrorSpec, renderHorror, horrorCues, cleanHorror } from './horror';
+import { HorrorSpec, renderHorror, horrorCues, cleanHorror, setHorrorTalk } from './horror';
 import { HealthSpec, renderHealth, healthCues, cleanHealth } from './health';
 import { setTalk as setHealthTalk } from './health/body';
 import { InteractSpec, cleanInteract, drawInteract, drawCalloutWords, mapAnchors } from './interact';
@@ -809,7 +809,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
   if (plan.style === 'health') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setHealthTalk(mouthAt(t)); const ok = renderHealth(ctx, plan, t, F.W, F.H); const sty = STYLES['health']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
-  if (plan.style === 'horror') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setVoice(plan.voiceEnv); const ok = renderHorror(ctx, plan, t, F.W, F.H); const sty = STYLES['horror']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
+  if (plan.style === 'horror') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setVoice(plan.voiceEnv); setHorrorTalk(mouthAt(t)); const ok = renderHorror(ctx, plan, t, F.W, F.H); const sty = STYLES['horror']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'scifi-toon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderScifi(ctx, plan, t, F.W, F.H); const sty = STYLES['scifi-toon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, edInfo(plan), (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }

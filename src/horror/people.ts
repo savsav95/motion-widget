@@ -21,7 +21,7 @@ export const HEIGHT: Record<string, number> = { man: 1, woman: .94, kid: .62, gi
   kuntilanak: 1.08, pocong: 1, genderuwo: 1.6, tuyul: .42, shadow: 1.45, banaspati: .34, leak: .3, kepala: .3, nenek: .86, 'ghost-kid': .6, noni: 1, suster: .45, sundel: 1.06, hands: .4, eyes: .25, wewe: 1.25, jenglot: .2, 'babi-ngepet': .42,
   cat: .2, dog: .32, crow: .12, crows: .4, owl: .2, bat: .1, bats: .5, snake: .1, rat: .07, spider: .09, moth: .08, frog: .07 };
 
-export interface Fig { who: string; act: Act | string; x: number; y: number; h: number; t: number; face: number; wind?: number; seed?: number; /** 0..1 kemajuan aksi (jatuh, bangkit) */ k?: number; rim?: boolean; }
+export interface Fig { who: string; act: Act | string; x: number; y: number; h: number; t: number; face: number; wind?: number; seed?: number; /** 0..1 kemajuan aksi (jatuh, bangkit) */ k?: number; rim?: boolean; /** ekspresi wajah manusia: fear/shock/scream/sad/calm/whisper/angry */ emo?: string; /** mulut bicara 0..1 */ talk?: number; }
 export interface FigOut { torch?: { x: number; y: number; a: number }; light?: { x: number; y: number; r: number; rgb: string; a: number }; eyes?: [number, number][]; }
 
 // ===================================================================== manusia
@@ -62,6 +62,38 @@ function limb(g: Ctx, x: number, y: number, a: number, k: number, l1: number, l2
   const kx = x + Math.sin(a) * l1, ky = y + Math.cos(a) * l1; const b = a - k * dir; const fx = kx + Math.sin(b) * l2, fy = ky + Math.cos(b) * l2;
   g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(kx, ky); g.lineTo(fx, fy); g.stroke(); return [fx, fy];
 }
+export const EMOS = ['fear', 'shock', 'scream', 'sad', 'calm', 'whisper', 'angry'] as const;
+const EMO_OF: Record<string, string> = { scream: 'scream', cower: 'fear', hide: 'fear', fall: 'shock', pray: 'calm', peek: 'fear', kneel: 'sad' };
+/** wajah di siluet (koordinat kepala, menghadap +x): putih mata berkilau, alis & mulut dari cahaya tepi, air mata, keringat, uap napas */
+function face(g: Ctx, hr: number, emo: string | undefined, talk: number, t: number, seed: number) {
+  if (!emo && talk <= 0) emo = 'calm';
+  const ex = hr * .5, ey = -hr * .14, big = emo === 'fear' || emo === 'shock' || emo === 'scream';
+  const blink = ((t * .37 + seed) % 1) < .035 && !big; const half = emo === 'whisper' || emo === 'sad' || emo === 'angry';
+  g.save(); g.lineCap = 'round';
+  // putih mata
+  const rw = hr * (big ? .2 : .14), rh = blink ? hr * .015 : hr * (big ? .2 : half ? .08 : .12);
+  g.fillStyle = P.eye; g.globalAlpha *= .92; g.beginPath(); g.ellipse(ex, ey, rw, rh, 0, 0, 7); g.fill(); g.globalAlpha /= .92;
+  if (!blink) { const jit = big ? Math.sin(t * 23 + seed) * hr * .02 : 0; g.fillStyle = P.ink; g.beginPath(); g.arc(ex + rw * .35 + jit, ey + (half ? rh * .2 : 0), hr * (big ? .045 : .06), 0, 7); g.fill(); }
+  // alis
+  g.strokeStyle = P.rim; g.lineWidth = hr * .09; g.beginPath();
+  const by = ey - hr * (big ? .34 : .26);
+  if (emo === 'fear' || emo === 'sad' || emo === 'scream') { g.moveTo(ex - hr * .24, by + hr * .1); g.lineTo(ex + hr * .2, by - hr * .08); }
+  else if (emo === 'angry') { g.moveTo(ex - hr * .24, by - hr * .08); g.lineTo(ex + hr * .2, by + hr * .1); }
+  else if (emo === 'shock') { g.moveTo(ex - hr * .22, by); g.quadraticCurveTo(ex, by - hr * .14, ex + hr * .22, by); }
+  else { g.moveTo(ex - hr * .2, by); g.lineTo(ex + hr * .2, by - hr * .02); }
+  g.stroke();
+  // mulut
+  const mx = hr * .7, my = hr * .5; const o = Math.max(talk * .75, emo === 'scream' ? .85 + Math.sin(t * 30) * .05 : emo === 'shock' ? .6 : emo === 'fear' ? .18 : 0);
+  if (o > .06) { g.fillStyle = '#1c0606'; g.lineWidth = hr * .06; g.beginPath(); g.ellipse(mx, my, hr * (.1 + o * .06), hr * (.04 + o * .2), 0, 0, 7); g.fill(); g.stroke(); }
+  else { g.lineWidth = hr * .06; g.beginPath(); if (emo === 'sad' || emo === 'angry') { g.moveTo(mx - hr * .14, my + hr * .05); g.quadraticCurveTo(mx, my - hr * .06, mx + hr * .1, my + hr * .04); } else { g.moveTo(mx - hr * .14, my); g.quadraticCurveTo(mx - hr * .02, my + hr * .06, mx + hr * .1, my - hr * .01); } g.stroke(); }
+  // air mata
+  if (emo === 'sad') for (let i = 0; i < 2; i++) { const p = (t * .6 + i * .5 + seed) % 1; g.globalAlpha = (1 - p) * .85; g.fillStyle = P.eye; g.beginPath(); g.ellipse(ex - hr * .05, ey + hr * .15 + p * hr * 1.1, hr * .045, hr * .07, 0, 0, 7); g.fill(); }
+  // keringat dingin
+  if (emo === 'fear' || emo === 'shock') { const p = (t * .5 + seed) % 1; g.globalAlpha = (1 - p) * .8; g.fillStyle = P.eye; g.beginPath(); g.moveTo(-hr * .2, -hr * .85 + p * hr * .9); g.quadraticCurveTo(-hr * .1, -hr * .62 + p * hr * .9, -hr * .2, -hr * .58 + p * hr * .9); g.quadraticCurveTo(-hr * .3, -hr * .62 + p * hr * .9, -hr * .2, -hr * .85 + p * hr * .9); g.fill(); }
+  // uap napas saat berbisik/bicara di malam dingin
+  if (talk > .15 || emo === 'whisper') for (let i = 0; i < 3; i++) { const p = (t * .8 + i / 3) % 1; g.globalAlpha = (1 - p) * .22; g.fillStyle = P.eye; g.beginPath(); g.arc(mx + hr * (.3 + p * 1.6), my - p * hr * .5, hr * (.12 + p * .35), 0, 7); g.fill(); }
+  g.restore();
+}
 function human(g: Ctx, f: Fig, col: string, out: FigOut, dx = 0) {
   const who = f.who, h = f.h, act = f.act, kid = who === 'kid' || who === 'girl';
   const p = poseOf(act, f.t, f.k ?? 1, f.seed ?? 0);
@@ -90,6 +122,7 @@ function human(g: Ctx, f: Fig, col: string, out: FigOut, dx = 0) {
   if (who === 'driver' || who === 'guard') { g.beginPath(); g.ellipse(0, -hr * .55, hr * .98, hr * .5, 0, Math.PI, 0); g.fill(); g.fillRect(0, -hr * .6, hr * 1.6, hr * .22); }
   if (who === 'man') { g.beginPath(); g.ellipse(-hr * .05, -hr * .4, hr * .95, hr * .65, 0, Math.PI, 0); g.fill(); }
   if (who === 'elder') { g.fillRect(-hr * .9, -hr * 1.05, hr * 1.8, hr * .55); } // peci
+  if (dx === 0 && col === P.ink && p.head > -.5 && act !== 'lie' && act !== 'sleep') face(g, hr, f.emo ?? EMO_OF[act], f.talk ?? 0, f.t, f.seed ?? 0);
   g.restore();
   // lengan
   const arms = p.arms; let hand: number[] = [0, 0];

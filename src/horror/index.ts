@@ -4,14 +4,18 @@
  * Satu kalimat = satu adegan; isi adegan ada di `scene.horror` (diisi Gemini lalu dirapikan `enlivenHorror`).
  */
 import { Ctx, AnyCanvas, LOOKS, Look, setLook, P, LOOK, clamp, ease, easeOut, easeIn, lerp, noise1, hash, grain, vignette, fog, glow, mkCanvas, ctxOf, rgba, rnd } from './kit';
-import { drawFig, FigOut, ACTS, WHO, isGhost, isHuman, HEIGHT } from './people';
+import { drawFig, FigOut, ACTS, WHO, isGhost, isHuman, HEIGHT, EMOS } from './people';
+import { TYPE_FONT } from './text';
 import { PROPS, PropOut, matchHProp } from './props';
 import { SETS, LAYER_DEPTH, Layer, zYOf, yRefOf, U_OF as UOF } from './sets';
 import { drawVehicle, isVehicle, VEH_SPEED, OPEN_RIDE, roadGeo, roadAt, View, VehOut } from './vehicles';
 import { drawTitle, drawChapter, drawWord, drawOutro, H_FONTS, CHAPTER_FX, ChapterFx } from './text';
 import { phraseOnset } from '../wordsync';
 
-export const CAMS = ['still', 'creep', 'pull', 'drift', 'handheld', 'dutch', 'crash', 'whip', 'peek', 'pov', 'vertigo', 'rise', 'tilt-down', 'orbit', 'shake', 'spin', 'track', 'low'] as const;
+let TALK = 0; /** bukaan mulut dari suara narator (diisi renderFrame) */
+export function setHorrorTalk(v: number) { TALK = v; }
+
+export const CAMS = ['still', 'creep', 'pull', 'drift', 'handheld', 'dutch', 'crash', 'whip', 'peek', 'pov', 'vertigo', 'rise', 'tilt-down', 'orbit', 'shake', 'spin', 'track', 'low', 'talk', 'face'] as const;
 export type Cam = typeof CAMS[number];
 export const H_TRANS = ['cut', 'black', 'flicker', 'glitch', 'flash', 'smoke', 'blood'] as const;
 export type HTrans = typeof H_TRANS[number];
@@ -19,7 +23,7 @@ export const H_FX = ['wind', 'rain', 'lightning', 'fog', 'leaves', 'flicker', 'h
 
 export const PATHS = ['toward', 'away', 'along'] as const;
 export type HPath = typeof PATHS[number];
-export interface HCast { who: string; act?: string; x?: number; to?: number; z?: number; at?: number; dur?: number; face?: number; size?: number; /** naik kendaraan */ veh?: string; /** jalur di jalan */ path?: HPath; lane?: number; }
+export interface HCast { who: string; act?: string; x?: number; to?: number; z?: number; at?: number; dur?: number; face?: number; size?: number; /** naik kendaraan */ veh?: string; /** jalur di jalan */ path?: HPath; lane?: number; /** ekspresi wajah */ emo?: string; /** tokoh ini yang berbicara di kalimat ini */ speak?: boolean; /** kata-kata yang diucapkan (kutipan) */ say?: string; }
 export interface HProp { id: string; x?: number; to?: number; z?: number; act?: string; at?: number; dur?: number; size?: number; text?: string; path?: HPath; lane?: number; /** pengendara (who) */ rider?: string; }
 export interface HorrorSpec {
   look?: Look; set?: string; cam?: Cam; cast?: HCast[]; props?: HProp[]; noDeco?: boolean; fx?: string[];
@@ -32,7 +36,7 @@ const num = (v: any) => v != null && isFinite(+v) ? +v : undefined;
 const pick = <T extends string>(arr: readonly T[], v: any): T | undefined => (arr as readonly string[]).includes(v) ? v : undefined;
 export function cleanHorror(h: any): HorrorSpec | undefined {
   if (!h || typeof h !== 'object') return undefined;
-  const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && WHO.includes(String(c.who).toLowerCase())).slice(0, 5).map((c: any) => ({ who: String(c.who).toLowerCase(), act: pick(ACTS, c.act) ?? 'stand', x: num(c.x) != null ? clamp(+c.x, -.3, 1.3) : undefined, to: num(c.to) != null ? clamp(+c.to, -.4, 1.4) : undefined, z: num(c.z) != null ? clamp(+c.z, -.3, 1) : undefined, at: num(c.at), dur: num(c.dur), face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .3, 3) : undefined, veh: typeof c.veh === 'string' && isVehicle(matchHProp(c.veh) ?? '') ? matchHProp(c.veh) : undefined, path: pick(PATHS, c.path), lane: num(c.lane) != null ? clamp(+c.lane, -1.2, 1.2) : undefined }));
+  const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && WHO.includes(String(c.who).toLowerCase())).slice(0, 5).map((c: any) => ({ who: String(c.who).toLowerCase(), act: pick(ACTS, c.act) ?? 'stand', x: num(c.x) != null ? clamp(+c.x, -.3, 1.3) : undefined, to: num(c.to) != null ? clamp(+c.to, -.4, 1.4) : undefined, z: num(c.z) != null ? clamp(+c.z, -.3, 1) : undefined, at: num(c.at), dur: num(c.dur), face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .3, 3) : undefined, veh: typeof c.veh === 'string' && isVehicle(matchHProp(c.veh) ?? '') ? matchHProp(c.veh) : undefined, path: pick(PATHS, c.path), lane: num(c.lane) != null ? clamp(+c.lane, -1.2, 1.2) : undefined, emo: pick(EMOS, c.emo), speak: c.speak || (typeof c.say === 'string' && c.say.trim()) ? true : undefined, say: typeof c.say === 'string' && c.say.trim() ? c.say.trim().replace(/^["“”']+|["“”']+$/g, '').slice(0, 90) : undefined }));
   const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchHProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p.x) != null ? clamp(+p.x, -.5, 1.5) : undefined, to: num(p.to) != null ? clamp(+p.to, -.8, 1.8) : undefined, z: num(p.z) != null ? clamp(+p.z, 0, 1) : undefined, act: typeof p.act === 'string' ? p.act : undefined, at: num(p.at), dur: num(p.dur), size: num(p.size) != null ? clamp(+p.size, .3, 3) : undefined, text: typeof p.text === 'string' ? p.text.slice(0, 18) : undefined, path: pick(PATHS, p.path), lane: num(p.lane) != null ? clamp(+p.lane, -1.2, 1.2) : undefined, rider: typeof p.rider === 'string' && WHO.includes(p.rider.toLowerCase()) ? p.rider.toLowerCase() : undefined } : null; }).filter(Boolean).slice(0, 8) as HProp[];
   const str = (v: any, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined;
   return { look: pick(LOOKS, h.look), set: SETS[h.set] ? h.set : undefined, cam: pick(CAMS, h.cam), cast, props, noDeco: h.noDeco ? true : undefined, fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 5),
@@ -96,6 +100,8 @@ function camera(sc: SceneLike, t: number, W: number, H: number, focus: [number, 
     case 'spin': z = 1.15 + .2 * k; r = .3 * k; break;
     case 'track': z = 1.2; x = trackX != null ? lerp(W / 2, trackX, .75) : W / 2; break;
     case 'low': z = 1.22 + .08 * k; y = H * .6; break;
+    case 'talk': z = 1.55 + .2 * k; x = lerp(W / 2, fx, .8); y = lerp(H / 2, fy, .7); x += Math.sin(t * .4) * W * .004; break; // dialog: dekat ke pembicara
+    case 'face': { const a = easeOut(clamp((t - sc.start) / Math.min(1.2, dur * .5))); z = 1.3 + .75 * a; x = lerp(W / 2, fx, .4 + .55 * a); y = lerp(H / 2, fy, .3 + .6 * a); break; } // ekspresi: dorong ke wajah
   }
   return { x, y, z, r };
 }
@@ -167,6 +173,10 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
     if (i === 0 || isGhost(c.who)) focus = [x, y - hh * .7]; if ((moving || rp || veh) && trackX == null && (!rp || rp.view === 'side')) trackX = x;
     return { c, x, y, z, hh, face, alpha, k, at, act, veh, moving: !!(moving || rp || (veh && c.to != null)) };
   });
+  // dialog: pembicara & pendengar saling berhadapan; kamera ke pembicara
+  { const sp = cast.find(q => q.c.speak && isHuman(q.c.who)); if (sp) { const ls = cast.filter(q => q !== sp && isHuman(q.c.who) && !q.moving && !q.veh);
+      for (const l of ls) { if (l.c.face == null) l.face = Math.sign(sp.x - l.x) || 1; } const near = ls[0]; if (near && !sp.moving && sp.c.face == null) sp.face = Math.sign(near.x - sp.x) || 1; focus = [sp.x, sp.y - sp.hh * .8]; }
+    else if (h.cam === 'face') { const e = cast.find(q => q.c.emo && isHuman(q.c.who)); if (e) focus = [e.x, e.y - e.hh * .85]; } }
   const cam = camera(sc, t, W, H, focus, trackX);
   // langit & lapisan jauh
   const layers: Layer[] = ['sky', 'far', 'mid', 'ground'];
@@ -203,14 +213,29 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   for (const q of cast) items.push({ z: q.z, draw: () => { if (q.alpha <= 0) return; g.save(); g.globalAlpha = q.alpha * (isGhost(q.c.who) && LOOK === 'cctv' ? .85 + noise1(t * 20) * .15 : 1);
     if (q.veh) { const out: VehOut = {}; g.translate(q.x, q.y); drawVehicle(g, q.veh.kind, q.hh / (HEIGHT[q.c.who] ?? 1), q.veh.view, { t: t + hash(q.x) * 9, moving: q.moving && q.k < 1, rider: q.c.who, face: q.face }, out); g.restore();
       for (const l of out.light ?? []) lights.push({ x: q.x + l.x, y: q.y + l.y, r: l.r, rgb: l.rgb, a: l.a }); if (out.beam) beams.push({ x: q.x + out.beam.x, y: q.y + out.beam.y, a: out.beam.a, len: out.beam.len }); return; }
-    const out: FigOut = drawFig(g, { who: q.c.who, act: q.act, x: q.x, y: q.y, h: q.hh, t: t + hash(q.x) * 9, face: q.face, wind, seed: hash(q.x * 3), k: q.k });
+    const out: FigOut = drawFig(g, { who: q.c.who, act: q.act, x: q.x, y: q.y, h: q.hh, t: t + hash(q.x) * 9, face: q.face, wind, seed: hash(q.x * 3), k: q.k, emo: q.c.emo, talk: q.c.speak && t >= sc.start && t < sc.end ? TALK : 0 });
     g.restore(); if (out.torch) torches.push(out.torch); if (out.light) lights.push(out.light); } });
   items.sort((a, b) => b.z - a.z);
-  g.save(); applyCam(g, cam, 1, W, H); for (const it of items) if (it.z >= 0) it.draw();
+  const M0 = g.getTransform(); g.save(); applyCam(g, cam, 1, W, H); for (const it of items) if (it.z >= 0) it.draw();
   // cahaya: senter (kerucut), lampu kendaraan, lilin/lentera
   for (const b of [...beams, ...torches.map(q => ({ x: q.x, y: q.y, a: q.a, len: U * 3.2 }))]) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.len); gr.addColorStop(0, rgba(P.lightRGB, .32)); gr.addColorStop(1, rgba(P.lightRGB, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(b.x, b.y); g.arc(b.x, b.y, b.len, b.a - .22, b.a + .22); g.closePath(); g.fill(); g.restore(); }
   for (const l of lights) glow(g, l.x, l.y, l.r, l.rgb, l.a * .55);
   for (const it of items) if (it.z < 0) it.draw();
+  // kutipan dialog: tulisan mesin ketik kecil di dekat kepala pembicara, muncul saat diucapkan
+  for (const q of cast) { const say = q.c.say; if (!say || q.alpha <= 0) continue; const ws = say.split(/\s+/);
+    const on = phraseOnset(ws.slice(0, 2).join(' '), sc.text ?? '', sc.start, sc.end, sc.start + .3), off = phraseOnset(ws.slice(-1)[0], sc.text ?? '', sc.start, sc.end, sc.end - .4) + .35;
+    if (t < on) continue; const n = Math.ceil(say.length * clamp((t - on) / Math.max(.4, off - on))); const a = clamp((sc.end + .15 - t) / .35) * clamp((t - on) / .2); if (a <= 0) continue;
+    const Mi = M0.inverse().multiply(g.getTransform()); const scr = (x: number, y: number) => { const p = new DOMPoint(x, y).matrixTransform(Mi); return [p.x, p.y]; };
+    const [hx, hy] = scr(q.x + q.face * q.hh * .12, q.y - q.hh * 1.12), [mx2, my2] = scr(q.x + q.face * q.hh * .04, q.y - q.hh * .9), [cx2] = scr(q.x + q.face * q.hh * .05, 0);
+    const MN = Math.min(W, H), px = MN * .042; g.save(); g.setTransform(M0); g.font = `italic ${px}px ${TYPE_FONT}`; const maxW = MN * .62; const lines: string[] = []; let cur = '';
+    for (const w of ('“' + say + '”').split(/\s+/)) { const tryL = cur ? cur + ' ' + w : w; if (g.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tryL; } if (cur) lines.push(cur);
+    let left = n + 1; const shown = lines.map(l => { const r = l.slice(0, Math.max(0, left)); left -= l.length + 1; return r; });
+    const bw = Math.max(...lines.map(l => g.measureText(l).width)), lh = px * 1.3; let bx = hx, by = hy - lines.length * lh;
+    bx = clamp(bx - bw / 2, MN * .05, W - bw - MN * .05); by = Math.max(H * .1, by);
+    g.globalAlpha = a; g.textAlign = 'left'; g.textBaseline = 'top'; g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = px * .5; g.fillStyle = P.text;
+    shown.forEach((l, k) => g.fillText(l, bx, by + k * lh));
+    // garis tipis ke mulut pembicara
+    g.shadowBlur = 0; g.strokeStyle = rgba('255,255,255', .25 * a); g.lineWidth = Math.max(1, px * .06); g.beginPath(); g.moveTo(clamp(cx2, bx, bx + bw), by + lines.length * lh + px * .2); g.lineTo(mx2, my2); g.stroke(); g.restore(); }
   g.restore();
   // kabut depan & cuaca
   if (!set.inside || look === 'mist' || FX_ON(h, 'fog')) { g.save(); applyCam(g, cam, 1.25, W, H); fog(g, W, gy - H * .02, gy + H * .16, look === 'mist' ? .85 : FX_ON(h, 'fog') ? .75 : .38, t, seed + 5, 30, 8); g.restore(); }
