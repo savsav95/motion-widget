@@ -9,7 +9,7 @@ import { Road, RoadP, RoadS, roadGeo, roadAt } from './vehicles';
 
 export type Layer = 'sky' | 'far' | 'mid' | 'ground';
 export const LAYER_DEPTH: Record<Layer, number> = { sky: .12, far: .35, mid: .65, ground: 1 };
-export interface SetDef { ground: number; inside?: boolean; sky?: boolean; /** jalan: perspektif (maju/menjauh) atau samping (kiri↔kanan) */ road?: Road; deco: [string, number, number, string?][]; /** [benda, x 0..1, kedalaman 0..1, gerak] */ draw: (g: Ctx, L: Layer, W: number, H: number, t: number, wind: number, seed: number) => void; label: string; }
+export interface SetDef { /** suara suasana */ amb?: string; /** sub niche */ niche?: string; ground: number; inside?: boolean; sky?: boolean; /** jalan: perspektif (maju/menjauh) atau samping (kiri↔kanan) */ road?: Road; deco: [string, number, number, string?, string?][]; /** [benda, x 0..1, kedalaman 0..1, gerak] */ draw: (g: Ctx, L: Layer, W: number, H: number, t: number, wind: number, seed: number) => void; label: string; }
 
 const X0 = (W: number) => -W * .45, X1 = (W: number) => W * 1.45;
 function sky(g: Ctx, W: number, H: number, gy: number, t: number, moon = true, seed = 1) {
@@ -186,6 +186,8 @@ export const SETS: Record<string, SetDef> = {
 };
 function line2(g: Ctx, x: number, y: number, h: number) { g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke(); g.fillStyle = '#6a1010'; g.fillRect(x, y - h, h * .3, h * .18); }
 export const SET_IDS = Object.keys(SETS);
+/** alat gambar latar untuk niches.ts */
+export const SET_KIT = { sky, hills, treeline, groundFill, deadTrees, room, corridor, proad, sroad, guardrail, polesAlong, alleyWalls, chevrons, stalks, X0, X1 };
 /** kata di kalimat → latar */
 export const SET_RULES: [RegExp, string][] = [
   [/\b(?:warung (remang|remang-remang|kopi pinggir|pinggir jalan|malam)|warung remang)/, 'warung-remang'], [/\b(?:(gedung|bekas) rumah sakit|rumah sakit (tua|angker|terbengkalai|kosong|mangkrak))/, 'rs-angker'],

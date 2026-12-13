@@ -8,6 +8,7 @@ import { drawFig, FigOut, ACTS, WHO, isGhost, isHuman, HEIGHT, EMOS } from './pe
 import { TYPE_FONT } from './text';
 import { PROPS, PropOut, matchHProp } from './props';
 import { SETS, LAYER_DEPTH, Layer, zYOf, yRefOf, U_OF as UOF } from './sets';
+import './niches';
 import { drawVehicle, isVehicle, VEH_SPEED, OPEN_RIDE, roadGeo, roadAt, View, VehOut } from './vehicles';
 import { drawTitle, drawChapter, drawWord, drawOutro, H_FONTS, CHAPTER_FX, ChapterFx } from './text';
 import { phraseOnset } from '../wordsync';
@@ -26,7 +27,7 @@ export type HPath = typeof PATHS[number];
 export interface HCast { who: string; act?: string; x?: number; to?: number; z?: number; at?: number; dur?: number; face?: number; size?: number; /** naik kendaraan */ veh?: string; /** jalur di jalan */ path?: HPath; lane?: number; /** ekspresi wajah */ emo?: string; /** tokoh ini yang berbicara di kalimat ini */ speak?: boolean; /** kata-kata yang diucapkan (kutipan) */ say?: string; }
 export interface HProp { id: string; x?: number; to?: number; z?: number; act?: string; at?: number; dur?: number; size?: number; text?: string; path?: HPath; lane?: number; /** pengendara (who) */ rider?: string; }
 export interface HorrorSpec {
-  look?: Look; set?: string; cam?: Cam; cast?: HCast[]; props?: HProp[]; noDeco?: boolean; fx?: string[];
+  look?: Look; set?: string; /** variasi latar 0..7 (cermin, acak) */ setVar?: number; cam?: Cam; cast?: HCast[]; props?: HProp[]; noDeco?: boolean; fx?: string[];
   chapter?: string; chapterSub?: string; chapterFx?: ChapterFx; /** jeda suara (dtk) untuk kartu bab: narator diam selama ini */ gap?: number; word?: string; wordAt?: number; wordFx?: ChapterFx; scare?: number; trans?: HTrans;
 }
 interface SceneLike { start: number; end: number; text?: string; horror?: HorrorSpec }
@@ -39,7 +40,7 @@ export function cleanHorror(h: any): HorrorSpec | undefined {
   const cast = (Array.isArray(h.cast) ? h.cast : []).filter((c: any) => c && WHO.includes(String(c.who).toLowerCase())).slice(0, 5).map((c: any) => ({ who: String(c.who).toLowerCase(), act: pick(ACTS, c.act) ?? 'stand', x: num(c.x) != null ? clamp(+c.x, -.3, 1.3) : undefined, to: num(c.to) != null ? clamp(+c.to, -.4, 1.4) : undefined, z: num(c.z) != null ? clamp(+c.z, -.3, 1) : undefined, at: num(c.at), dur: num(c.dur), face: c.face === -1 || c.face === 'left' ? -1 : c.face === 1 || c.face === 'right' ? 1 : undefined, size: num(c.size) != null ? clamp(+c.size, .3, 3) : undefined, veh: typeof c.veh === 'string' && isVehicle(matchHProp(c.veh) ?? '') ? matchHProp(c.veh) : undefined, path: pick(PATHS, c.path), lane: num(c.lane) != null ? clamp(+c.lane, -1.2, 1.2) : undefined, emo: pick(EMOS, c.emo), speak: c.speak || (typeof c.say === 'string' && c.say.trim()) ? true : undefined, say: typeof c.say === 'string' && c.say.trim() ? c.say.trim().replace(/^["“”']+|["“”']+$/g, '').slice(0, 90) : undefined }));
   const props = (Array.isArray(h.props) ? h.props : []).map((p: any) => { const id = matchHProp(typeof p === 'string' ? p : p?.id); return id ? { id, x: num(p.x) != null ? clamp(+p.x, -.5, 1.5) : undefined, to: num(p.to) != null ? clamp(+p.to, -.8, 1.8) : undefined, z: num(p.z) != null ? clamp(+p.z, 0, 1) : undefined, act: typeof p.act === 'string' ? p.act : undefined, at: num(p.at), dur: num(p.dur), size: num(p.size) != null ? clamp(+p.size, .3, 3) : undefined, text: typeof p.text === 'string' ? p.text.slice(0, 18) : undefined, path: pick(PATHS, p.path), lane: num(p.lane) != null ? clamp(+p.lane, -1.2, 1.2) : undefined, rider: typeof p.rider === 'string' && WHO.includes(p.rider.toLowerCase()) ? p.rider.toLowerCase() : undefined } : null; }).filter(Boolean).slice(0, 8) as HProp[];
   const str = (v: any, n: number) => typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined;
-  return { look: pick(LOOKS, h.look), set: SETS[h.set] ? h.set : undefined, cam: pick(CAMS, h.cam), cast, props, noDeco: h.noDeco ? true : undefined, fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 5),
+  return { look: pick(LOOKS, h.look), set: SETS[h.set] ? h.set : undefined, setVar: num(h.setVar) != null ? Math.abs(Math.round(+h.setVar)) % 8 : undefined, cam: pick(CAMS, h.cam), cast, props, noDeco: h.noDeco ? true : undefined, fx: (Array.isArray(h.fx) ? h.fx : []).filter((f: any) => (H_FX as readonly string[]).includes(f)).slice(0, 5),
     chapter: str(h.chapter, 28), chapterSub: str(h.chapterSub, 30), chapterFx: pick(CHAPTER_FX, h.chapterFx), gap: num(h.gap) != null ? clamp(+h.gap, 0, 5) : undefined, word: str(h.word, 22), wordAt: num(h.wordAt), wordFx: pick(CHAPTER_FX, h.wordFx), scare: num(h.scare), trans: pick(H_TRANS, h.trans) };
 }
 
@@ -124,7 +125,7 @@ let darkC: AnyCanvas | null = null;
 function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H: number) {
   const sc = plan.scenes[si]; const h = sc.horror ?? {}; const look = h.look ?? 'moon'; setLook(look);
   const set = SETS[h.set ?? 'kuburan'] ?? SETS.kuburan; const gy = H * set.ground; const U = U_OF(W, H); const vert = H > W;
-  const wind = FX_ON(h, 'wind') ? .8 : set.inside ? .05 : .25; const seed = si * 17 + 3; const lt = t - sc.start; const dur = sc.end - sc.start;
+  const wind = FX_ON(h, 'wind') ? .8 : set.inside ? .05 : .25; const sv = h.setVar ?? 0; const seed = si * 17 + 3 + sv * 101; const lt = t - sc.start; const dur = sc.end - sc.start;
   // posisi tokoh lebih dulu (fokus kamera & track)
   type Item = { z: number; draw: () => void };
   const items: Item[] = []; const lights: { x: number; y: number; r: number; rgb: string; a: number }[] = []; const beams: { x: number; y: number; a: number; len: number }[] = []; const torches: { x: number; y: number; a: number }[] = [];
@@ -182,7 +183,7 @@ function drawSceneAt(g: Ctx, plan: PlanLike, si: number, t: number, W: number, H
   const layers: Layer[] = ['sky', 'far', 'mid', 'ground'];
   for (const L of layers) { g.save(); applyCam(g, cam, LAYER_DEPTH[L], W, H, h.cam === 'vertigo' ? clamp(lt / dur) * .35 : 0); set.draw(g, L, W, H, t, wind, seed); if (L === 'far' && !set.inside) fog(g, W, gy - H * .08, gy + H * .02, look === 'mist' ? .9 : .45, t, seed, 14, 7); g.restore(); }
   // benda: hiasan bawaan + benda adegan
-  const given = h.props ?? []; const deco = h.noDeco ? [] : set.deco.filter(([id]) => !given.some(p => p.id === id)).map(([id, x, z, act]) => ({ id, x, z, act } as HProp));
+  const given = h.props ?? []; const deco = h.noDeco ? [] : set.deco.filter(([id]) => !given.some(p => p.id === id)).map(([id, x, z, act, text]) => ({ id, x: sv % 2 ? 1 - x : x, z, act: act || undefined, text } as HProp));
   const all = [...deco.map(p => ({ ...p, deco: true })), ...given.map(p => ({ ...p, deco: false }))];
   all.forEach((p, i) => { const def = PROPS[p.id]; if (!def) return; const tag = def.tag; let z = p.z ?? (tag === 'back' ? .7 : tag === 'wall' ? .95 : tag === 'sky' ? 1 : .25); let s = U * (p.size ?? 1) * zS(Math.min(z, .95));
     const at = p.at ?? sc.start + .4, pd = p.dur ?? (['open', 'close', 'slam'].includes(p.act ?? '') ? 1.2 : Math.max(.6, sc.end - at)); const k = clamp((t - at) / pd);
@@ -376,7 +377,7 @@ export function horrorCues(plan: PlanLike): HCue[] {
   const { titleEnd, outroStart } = horrorTimes(plan);
   if (plan.title) { add(0, 'riser', .5); add(.55, 'sting', .85); add(Math.max(1.2, titleEnd - .5), 'whoosh', .5); }
   plan.scenes.forEach((sc, i) => { const h = sc.horror ?? {}; const s0 = sc.start, d = sc.end - sc.start; const set = h.set ?? 'kuburan';
-    const amb = FX_ON(h, 'rain') ? 'rain' : OUTDOOR_AMB[set] ?? (SETS[set]?.inside ? (set === 'kamar-mandi' ? 'drip' : 'hum') : 'wind'); for (let k = 0; k < d - .5; k += 3) add(s0 + .05 + k, amb, .3);
+    const amb = FX_ON(h, 'rain') ? 'rain' : SETS[set]?.amb ?? OUTDOOR_AMB[set] ?? (SETS[set]?.inside ? (set === 'kamar-mandi' ? 'drip' : 'hum') : 'wind'); for (let k = 0; k < d - .5; k += 3) add(s0 + .05 + k, amb, .3);
     if (i > 0) { const tr = plan.scenes[i - 1].horror?.trans ?? 'black'; add(s0 - .25, tr === 'glitch' ? 'glitch' : tr === 'flash' ? 'thunder' : tr === 'blood' ? 'drip' : 'whoosh-soft', tr === 'flash' ? .7 : .45); }
     if (h.chapter) { add(s0 + .02, h.chapterFx === 'type' ? 'typing' : 'boom', .6); if (h.chapterFx === 'glitch') add(s0 + .05, 'glitch', .4); }
     const wt = wordTime(sc); if (h.word && wt != null) add(wt, 'hit', .7);

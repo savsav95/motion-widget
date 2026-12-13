@@ -6,6 +6,7 @@
 import { HorrorSpec, HCast, HProp, CAMS, Cam, HTrans, horrorCues, wordTime } from './index';
 import { Look } from './kit';
 import { setFor, SETS } from './sets';
+import { storyNiche, nicheScores, placeIn, genericOf, nicheById, nicheOfSet, movesTo } from './niches';
 import { PROP_SYN, PROPS } from './props';
 import { isVehicle, OPEN_RIDE } from './vehicles';
 import { isGhost, isHuman } from './people';
@@ -94,7 +95,9 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
   plan.music = plan.music || 'horror';
   const whole = nrm(S.map(s => s.text ?? '').join(' ') + ' ' + (plan.title ?? ''));
   const topicSet = setFor(nrm(plan.title ?? '')) ?? setFor(nrm(S.slice(0, 3).map(x => x.text ?? '').join(' '))) ?? setFor(whole) ?? 'kuburan';
-  let prevSet = topicSet, prevLook: Look = 'moon', prevCam: string = '', lastChapter = -9, lastWord = -9, scares = 0, lastScare = -9; let lastSpeaker: string | undefined;
+  // sub niche cerita (gunung, pantai, bandara…): semua latar dipilih dari niche ini, kecuali kalimat jelas pindah tempat
+  const storyN = storyNiche(nrm(plan.title ?? ''), S.map(x => nrm(x.text ?? ''))); let curN = storyN; const usedSet: Record<string, number> = {}; let prevVar = 0;
+  let prevSet = storyN ? (placeIn(storyN, nrm(plan.title ?? '') + ' ' + nrm(S[0]?.text ?? '')) ?? genericOf(storyN)[0] ?? topicSet) : topicSet, prevLook: Look = 'moon', prevCam: string = '', lastChapter = -9, lastWord = -9, scares = 0, lastScare = -9; let lastSpeaker: string | undefined;
   const castMemo: Record<string, string> = {}; // makhluk utama cerita (supaya konsisten)
   const mainGhost = GHOST_RULES.find(([re]) => re.test(whole))?.[1];
   // nama orang: kata berhuruf besar di tengah kalimat (bukan tempat/hari/gelar)
@@ -104,19 +107,28 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
   S.forEach((sc, i) => {
     const s = nrm(sc.text ?? ''); const h: HorrorSpec = sc.horror ?? {}; sc.horror = h; sc.bg = 'plain'; sc.actors = [];
     // --- latar
-    let set = h.set && SETS[h.set] ? h.set : setFor(s);
-    if (set && !h.set && SETS[topicSet].inside && !SETS[set].inside && !/(keluar|halaman|pekarangan|luar rumah|kabur ke|lari ke)/.test(s) && /(kampung|jalan-desa|kota-malam)/.test(set)) set = undefined;
+    let set: string | undefined; const gem = h.set && SETS[h.set] ? h.set : undefined;
+    if (storyN) {
+      const sc2 = nicheScores(s); if (!(curN && sc2[curN])) { const mv = movesTo(s); if (mv && mv !== curN) curN = mv; }
+      set = placeIn(curN!, s) ?? (gem && nicheOfSet(gem) === curN ? gem : undefined);
+    } else set = gem ?? setFor(s);
+    if (set && !storyN && !h.set && SETS[topicSet].inside && !SETS[set].inside && !/(keluar|halaman|pekarangan|luar rumah|kabur ke|lari ke)/.test(s) && /(kampung|jalan-desa|kota-malam)/.test(set)) set = undefined;
     // kendaraan di kalimat → latar harus punya jalan
     const vehs = PROP_SYN.filter(([re, id]) => isVehicle(id) && re.test(s)).map(([, id]) => id).filter((v, k, a) => a.indexOf(v) === k);
     if (vehs.includes('ojek')) { const k = vehs.indexOf('motor'); if (k >= 0) vehs.splice(k, 1); }
     const parked = /(parkir|terparkir|mogok|ditinggal|terbengkalai|bangkai)/.test(s);
     const driving = vehs.length > 0 && !parked && !(vehs[0] === 'pesawat' && /(terbang|di langit|melintas di atas|jatuh)/.test(s));
     const wantSet = set;
-    if (driving && !h.set && !(set && SETS[set].road) && !(set && SETS[set].inside && /(di dalam|dalam) (mobil|bus|angkot|kereta|pesawat)/.test(s))) {
+    if (storyN && driving && !(set && SETS[set].road && !SETS[set].inside) && !(set && SETS[set].inside && /(di dalam|dalam) (mobil|bus|angkot|kereta|pesawat|kabin|gerbong)/.test(s))) { const rp = placeIn(curN!, s, true) ?? nicheById(curN)?.road; if (rp) set = rp; }
+    if (!storyN && driving && !h.set && !(set && SETS[set].road) && !(set && SETS[set].inside && /(di dalam|dalam) (mobil|bus|angkot|kereta|pesawat)/.test(s))) {
       const v = vehs[0]; set = v === 'kereta' ? (wantSet === 'stasiun' ? 'stasiun' : 'rel') : v === 'pesawat' ? 'bandara' : SETS[prevSet]?.road && !SETS[prevSet].inside ? prevSet : SETS[topicSet]?.road && !SETS[topicSet].inside ? topicSet : (r() < .5 ? 'jalan-raya' : 'jalan-hutan');
       if (wantSet === 'kampung' || wantSet === 'jalan-desa') set = r() < .5 ? 'jalan-kampung' : 'jalan-desa'; if (wantSet === 'sawah') set = 'jalan-sawah'; if (wantSet === 'alas') set = r() < .5 ? 'jalan-hutan' : 'tikungan'; if (wantSet === 'kota-malam') set = r() < .5 ? 'kota-malam' : 'jalan-raya';
     }
+    if (!set && storyN) { // kalimat tanpa kata tempat: tetap di tempat sebelumnya, atau latar umum lain di niche yang sama
+      const pool = genericOf(curN!); const keep = nicheOfSet(prevSet) === curN && (i === 0 || SETS[prevSet].inside || r() < .55);
+      if (keep || !pool.length) set = nicheOfSet(prevSet) === curN || !pool.length ? prevSet : pool[0]; else { const min = Math.min(...pool.map(id => usedSet[id] ?? 0)); const cand = pool.filter(id => (usedSet[id] ?? 0) === min && id !== prevSet); set = (cand.length ? cand : pool)[Math.floor(r() * (cand.length || pool.length))]; } }
     if (!set) set = i === 0 ? topicSet : (r() < .75 ? prevSet : topicSet);
+    usedSet[set] = (usedSet[set] ?? 0) + 1; if (h.setVar == null) h.setVar = set === prevSet ? (prevVar + 1 + Math.floor(r() * 3)) % 8 : Math.floor(r() * 8); prevVar = h.setVar;
     h.set = set; const inside = !!SETS[set].inside; const road = SETS[set].road;
     // --- tampilan
     if (!h.look) { const hit = LOOK_RULES.find(([re]) => re.test(s)); h.look = hit ? hit[1] : (prevLook === 'old' || prevLook === 'cctv') && r() < .5 ? prevLook : (r() < .18 ? 'mist' : 'moon'); }
