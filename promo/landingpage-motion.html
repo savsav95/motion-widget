@@ -423,6 +423,39 @@
   .motion-vid-title { font-size: clamp(17px, 2.4vw, 22px); font-weight: 700; margin-bottom: 14px; }
   .motion-yt { position: relative; }
   .motion-yt-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #5f7aa3; font-size: 15px; border: 1px dashed #38bdf8; border-radius: 16px; }
+  .isi { display: inline-block; background: #facc15; color: #111827; font-weight: 800; font-size: .9em; padding: 2px 8px; border-radius: 6px; outline: 2px dashed #f59e0b; outline-offset: 2px; }
+  .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; max-width: 900px; margin: 0 auto 26px; text-align: left; }
+  .path { background: #0c1a30; border: 1px solid #1e4a7a; border-radius: 14px; padding: 14px 16px; }
+  .path-k { font-family: ui-monospace, Consolas, monospace; font-size: 11px; letter-spacing: 1px; margin-bottom: 6px; }
+  .path b { display: block; font-size: 15px; color: #e6f0ff; margin-bottom: 4px; }
+  .path p { font-size: 13px; line-height: 1.5; color: #8fa3c4; }
+  .path.free .path-k { color: #22c55e; } .path.opt .path-k { color: #f59e0b; }
+  .paths-title { font-size: 14px; color: #8fa3c4; margin-bottom: 12px; }
+  .cost { padding: 60px 6% 0; text-align: center; }
+  .cost-tag, .tut-tag { font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: 1px; color: #38bdf8; margin-bottom: 12px; }
+  .cost h2, .tut h2 { font-size: clamp(20px, 3vw, 28px); font-weight: 700; line-height: 1.3; max-width: 760px; margin: 0 auto 12px; }
+  .cost-sub, .tut-sub { font-size: 15px; line-height: 1.6; color: #8fa3c4; max-width: 640px; margin: 0 auto 24px; }
+  .cost-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; max-width: 1100px; margin: 0 auto; text-align: left; }
+  .cost-card { background: #0c1a30; border: 1px solid #1e4a7a; border-top: 4px solid #22c55e; border-radius: 14px; padding: 18px; }
+  .cost-card.blue { border-top-color: #38bdf8; } .cost-card.orange { border-top-color: #f59e0b; }
+  .cost-label { font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 1px; margin-bottom: 12px; color: #22c55e; }
+  .cost-card.blue .cost-label { color: #38bdf8; } .cost-card.orange .cost-label { color: #f59e0b; }
+  .cost-card ul { list-style: none; }
+  .cost-card li { font-size: 14px; line-height: 1.5; color: #8fa3c4; padding: 8px 0; border-bottom: 1px dashed #1e4a7a; }
+  .cost-card li:last-child { border-bottom: 0; }
+  .cost-card li b { color: #e6f0ff; }
+  .cost-note { max-width: 760px; margin: 20px auto 0; font-size: 14px; line-height: 1.6; color: #cfe3ff; background: #0c1a30; border: 1px dashed #38bdf8; border-radius: 12px; padding: 14px 18px; }
+  .tut { padding: 60px 6% 0; text-align: center; }
+  .tut-box { max-width: 640px; margin: 0 auto; background: #0c1a30; border: 2px solid #22c55e; border-radius: 16px; padding: 10px 20px; text-align: left; box-shadow: 0 0 0 4px rgba(34,197,94,.15); position: relative; }
+  .tut-lock { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 11px; letter-spacing: 1px; color: #052e16; background: #22c55e; border-radius: 6px; padding: 3px 8px; margin: 8px 0 4px; }
+  .tut-box li { list-style: none; display: flex; gap: 10px; font-size: 15px; line-height: 1.5; color: #cfe3ff; padding: 9px 0; border-bottom: 1px dashed #1e4a7a; }
+  .tut-box li:last-child { border-bottom: 0; }
+  .tut-end { margin-top: 16px; font-size: 15px; color: #8fa3c4; }
+  .tut-end b { color: #22c55e; }
+  .faq-group { font-family: ui-monospace, Consolas, monospace; font-size: 12px; letter-spacing: 1px; color: #38bdf8; margin: 22px 0 10px; }
+  .terms-note { font-size: 12px; color: #5f7aa3; text-align: center; margin-top: 10px; }
+  .terms-note a, .foot a { color: #38bdf8; text-decoration: underline; }
+  @media (max-width: 600px) { .cost, .tut { padding-left: 3%; padding-right: 3%; } .cost-card li, .tut-box li, .cost-sub, .tut-sub, .cost-note, .path p { font-size: 16px; } .path b { font-size: 18px; } .faq-group { font-size: 14px; } .terms-note { font-size: 14px; } }
   .feat-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; height: 100%; padding: 4px; }
   .feat-trio img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; }
   @media (max-width: 900px) { .motion-grid { grid-template-columns: repeat(4, 1fr); } }
@@ -454,7 +487,7 @@
     <h1>Ketik 1 Judul.<br><span class="grad">Video 1 - 30 Menit</span> Jadi Sendiri dan siap upload.</h1>
 
     <p class="sub">
-      Ketik ide, pilih durasi, generate, lalu render. <strong>Semua proses hanya di aplikasi Cinedigital Studio.</strong> Generate konten <strong>sesukamu</strong>, tanpa biaya langganan. Tugasmu hanya upload rutin.
+      Ketik ide, pilih durasi, generate, lalu render. <strong>Semua proses hanya di aplikasi Cinedigital Studio.</strong> Bisa <strong>100% gratis</strong> pakai API key gratismu sendiri, tanpa biaya langganan. Tugasmu hanya upload rutin.
     </p>
 
 
@@ -533,14 +566,16 @@
   <section class="perks">
     <h2>Ini yang <span class="vgrad">Kamu Dapatkan</span></h2>
     <ul>
-      <li><span class="perk-icon">♾️</span><span><b>Generate konten sesukamu</b>, tanpa biaya langganan</span></li>
+      <li><span class="perk-icon">♾️</span><span><b>Tanpa biaya langganan.</b> Naskah, suara, gambar &amp; Motion memakai API key gratismu sendiri</span></li>
       <li><span class="perk-icon">🎬</span><span><b>Generate visual langsung di dalam Cinedigital Studio.</b> Gak perlu pindah-pindah tools</span></li>
       <li><span class="perk-icon">✍️</span><span><b>Cukup ketik ide</b>, naskahnya dibuatkan otomatis</span></li>
       <li><span class="perk-icon">🎙️</span><span><b>Voice over langsung</b> dari dalam aplikasi</span></li>
       <li><span class="perk-icon">🌍</span><span><b>Tersedia 14 bahasa dunia</b> untuk kontenmu</span></li>
       <li><span class="perk-icon">🧩</span><span><b>Penggabungan bahan otomatis</b>, tanpa perlu aplikasi lain</span></li>
       <li><span class="perk-icon">📤</span><span><b>Tersedia 16 gaya visual</b>: stickman, realistis, anime, sketsa, dll</span></li>
+      <li><span class="perk-icon">🖼️</span><span><b>Gambar AI dengan efek gerak otomatis.</b> Video tetap hidup tanpa perlu video gerak</span></li>
       <li><span class="perk-icon">🎞️</span><span><b>Fitur Motion <span class="motion-new">BARU</span></b>: 12 gaya video animasi bergerak (kartun, horor, kesehatan, peta sejarah, dll)</span></li>
+      <li><span class="perk-icon">🎓</span><span><b>Video tutorial lengkap untuk pemula</b>, khusus pembeli</span></li>
       <li><span class="perk-icon">🎥</span><span><b>Video langsung jadi.</b> Tinggal render, download dan upload ke berbagai platform</span></li>
     </ul>
   </section>
@@ -680,17 +715,23 @@
 
   <section class="how">
     <div class="how-tag">// cara pakai</div>
-    <h2>Tiga Langkah Sampai Video Siap Upload</h2>
+    <h2>Begini Cara Kerja Cinedigital Studio</h2>
     <div class="how-steps">
       <div class="how-step"><div class="how-icon">✍️</div><div class="how-label">Ketik ide</div></div>
       <div class="how-arrow">→</div>
-      <div class="how-step"><div class="how-icon">📜</div><div class="how-label">Naskah otomatis</div></div>
+      <div class="how-step"><div class="how-icon">📜</div><div class="how-label">Naskah &amp; suara</div></div>
       <div class="how-arrow">→</div>
-      <div class="how-step"><div class="how-icon">🎨</div><div class="how-label">Visual / animasi dibuat</div></div>
+      <div class="how-step"><div class="how-icon">🎨</div><div class="how-label">Pilih jalur visual</div></div>
       <div class="how-arrow">→</div>
-      <div class="how-step"><div class="how-icon">🎬</div><div class="how-label">Video jadi</div></div>
+      <div class="how-step"><div class="how-icon">🎬</div><div class="how-label">Render &amp; gabung</div></div>
       <div class="how-arrow">→</div>
       <div class="how-step"><div class="how-icon">📤</div><div class="how-label">Download &amp; upload</div></div>
+    </div>
+    <div class="paths-title">Pilih jalur visual sesukamu:</div>
+    <div class="paths">
+      <div class="path free"><div class="path-k">GRATIS</div><b>🖼️ Gambar + efek gerak otomatis</b><p>Gambar AI otomatis diberi gerakan, jadi tidak diam.</p></div>
+      <div class="path free"><div class="path-k">GRATIS SEPUASNYA</div><b>🎞️ Motion</b><p>Video animasi bergerak penuh, 12 gaya.</p></div>
+      <div class="path opt"><div class="path-k">OPSIONAL</div><b>🎬 Video gerak AI</b><p>Gratis: salin prompt, buat klip di video generator pakai akun gratismu, lalu upload. Atau otomatis pakai token.</p></div>
     </div>
     <div class="how-cards">
       <div class="how-card">
@@ -703,7 +744,7 @@
         <div class="how-slot"><img src="https://cdn.scalev.com/uploads/1795278301/HtJr-kWZ4Q9ZFQkZ6qA4Pw/1795278019946-visual.webp" alt="Langkah 2 visual" style="width:100%;height:100%;object-fit:contain;display:block"></div>
         <div class="how-kicker">LANGKAH 02 · PILIH GAYA</div>
         <div class="how-title">Pilih gaya, generate visual</div>
-        <p>Pilih dari 16 gaya visual gambar AI, atau buka menu <b style="color:#e6f0ff">Motion</b> dan pilih 1 dari 12 gaya animasi. Semua dibuat langsung di dalam aplikasi.</p>
+        <p>Pilih dari 16 gaya visual gambar AI (otomatis diberi efek gerak), atau buka menu <b style="color:#e6f0ff">Motion</b> dan pilih 1 dari 12 gaya animasi.</p>
       </div>
       <div class="how-card">
         <div class="how-slot"><img src="https://cdn.scalev.com/uploads/1795278296/mG4SnjtyKzZJOx88wGCymw/1795278015253-render.webp" alt="Langkah 3 render" style="width:100%;height:100%;object-fit:contain;display:block"></div>
@@ -734,7 +775,7 @@
         <div class="feat-slot"><img src="https://cdn.scalev.com/uploads/1795278301/HtJr-kWZ4Q9ZFQkZ6qA4Pw/1795278019946-visual.webp" alt="Visual" style="width:100%;height:100%;object-fit:contain;display:block"></div>
         <div class="feat-tag">VISUAL</div>
         <div class="feat-title">16 gaya visual</div>
-        <p>Pilih gaya visual, lalu generate langsung di dalam aplikasi.</p>
+        <p>Pilih gaya visual, lalu generate langsung di dalam aplikasi. Gambar otomatis diberi efek gerak.</p>
       </div>
       <div class="feat-card">
         <div class="feat-slot"><img src="https://cdn.scalev.com/uploads/1795278968/Uuo5_r1H9NuCtMJc9f137Q/1795278686580-penggabungan.webp" alt="Gabung" style="width:100%;height:100%;object-fit:contain;display:block"></div>
@@ -757,8 +798,8 @@
       <div class="feat-card">
         <div class="feat-slot"><img src="https://cdn.scalev.com/uploads/1795278959/xRuQQ2Or4Y5EZn5x_u3lYQ/1795278677500-video-gerak.webp" alt="Gerak" style="width:100%;height:100%;object-fit:contain;display:block"></div>
         <div class="feat-tag">GERAK</div>
-        <div class="feat-title">Generate video gerak</div>
-        <p>Visual diubah jadi video bergerak langsung di dalam aplikasi.</p>
+        <div class="feat-title">Video gerak AI (opsional)</div>
+        <p>Gratis lewat upload klip dari video generator, atau otomatis di aplikasi pakai token.</p>
       </div>
       <div class="feat-card">
         <div class="feat-slot"><img loading="lazy" src="https://cdn.jsdelivr.net/gh/savsav95/motion-widget@40819d2986c81f0304e349a808bf45260531256b/promo/motion-gaya.webp" alt="Gaya animasi Motion" style="width:100%;height:100%;object-fit:cover;object-position:center 3%;display:block;border-radius:8px"></div>
@@ -768,6 +809,38 @@
       </div>
     </div>
     <div class="feat-hint">Geser ke samping untuk melihat lainnya <span class="feat-arrow">→</span></div>
+  </section>
+
+  <!-- ===== BAGIAN BARU: GRATIS vs TOKEN ===== -->
+  <section class="cost">
+    <div class="cost-tag">// transparan dari awal</div>
+    <h2>Apa yang <span class="vgrad">Gratis</span>, Apa yang Pakai Token?</h2>
+    <p class="cost-sub">Kamu bisa bikin video utuh tanpa keluar uang sepeser pun. Token hanya untuk yang mau video gerak AI secara otomatis.</p>
+    <div class="cost-grid">
+      <div class="cost-card">
+        <div class="cost-label">🟢 GRATIS SEPUASNYA</div>
+        <ul>
+          <li><b>Fitur Motion</b>: 12 gaya animasi, render tanpa batas</li>
+          <li>Hanya butuh <b>API key Google gratis</b> untuk naskah &amp; suara</li>
+        </ul>
+      </div>
+      <div class="cost-card blue">
+        <div class="cost-label">🔵 GRATIS, SESUAI JATAH HARIAN API KEY</div>
+        <ul>
+          <li><b>Naskah, prompt, voice over</b>, judul, deskripsi, tag (API key Google)</li>
+          <li><b>Gambar AI dengan efek gerak otomatis</b> (API key Cloudflare)</li>
+          <li><b>Bisa pasang lebih dari 1 API key.</b> Saat satu mencapai batas harian, aplikasi memakai API key berikutnya</li>
+        </ul>
+      </div>
+      <div class="cost-card orange">
+        <div class="cost-label">🟠 OPSIONAL: VIDEO GERAK AI</div>
+        <ul>
+          <li><b>Cara gratis:</b> salin prompt dari aplikasi → buat klip di video generator pakai jatah akun gratismu → upload klip → digabung otomatis</li>
+          <li><b>Cara otomatis:</b> langsung di dalam aplikasi, pakai token. Harga token: <span class="isi">ISI: harga token, contoh Rp10.000 = 20 klip</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="cost-note">Tanpa video gerak pun, videomu tetap hidup: gambar diberi efek gerak otomatis, atau pakai fitur Motion yang animasinya bergerak penuh. Saat ini memang tidak ada layanan gratis yang memberi jatah video AI tanpa batas, karena itu video gerak AI bersifat opsional.</p>
   </section>
 
   <section class="plat">
@@ -808,6 +881,27 @@
     </ul>
   </section>
 
+  <!-- ===== BAGIAN BARU: TUTORIAL PEMBELI ===== -->
+  <section class="tut">
+    <div class="tut-tag">// ramah pemula</div>
+    <h2>Gaptek? Tenang, Setelah Beli Kamu <span class="vgrad">Langsung Dibimbing</span></h2>
+    <p class="tut-sub">Pembeli mendapat akses video tutorial langkah demi langkah, dari nol sampai video pertama jadi.</p>
+    <div class="tut-box">
+      <span class="tut-lock">🔒 KHUSUS PEMBELI</span>
+      <ul>
+        <li><span class="ok">✓</span><span>Cara membuat API key Google gratis</span></li>
+        <li><span class="ok">✓</span><span>Cara membuat API key Cloudflare gratis</span></li>
+        <li><span class="ok">✓</span><span>Cara memasang API key (termasuk lebih dari 1)</span></li>
+        <li><span class="ok">✓</span><span>Cara membuat video pertama sampai download</span></li>
+        <li><span class="ok">✓</span><span>Cara membuat video 100% gratis (gambar + efek gerak / Motion)</span></li>
+        <li><span class="ok">✓</span><span>Cara membuat konten Motion</span></li>
+        <li><span class="ok">✓</span><span>Cara video gerak gratis: salin prompt → upload klip</span></li>
+        <li><span class="ok">✓</span><span>Cara top up token untuk video gerak otomatis</span></li>
+      </ul>
+    </div>
+    <p class="tut-end">Tinggal ikuti videonya, <b>gak perlu skill teknis.</b></p>
+  </section>
+
   <section class="price">
     <h2 style="font-size:clamp(18px,2.6vw,24px);font-weight:600;margin-bottom:10px">Mulai Produksi Konten Pertamamu <span class="vgrad">Hari Ini</span></h2>
     <div class="price-tag">// harga</div>
@@ -825,13 +919,15 @@
       <div class="price-note">6 hari lagi · Harga berikutnya Rp249.000</div>
       <ul class="price-list">
         <li><span class="chk">✓</span><span>Naskah otomatis dari ide</span></li>
-        <li><span class="chk">✓</span><span>Generate visual dengan 16 gaya</span></li>
+        <li><span class="chk">✓</span><span>Generate visual 16 gaya + efek gerak otomatis</span></li>
         <li><span class="chk">✓</span><span>Fitur Motion: 12 gaya video animasi <span class="motion-new">BARU</span></span></li>
         <li><span class="chk">✓</span><span>Voice over langsung dari aplikasi</span></li>
         <li><span class="chk">✓</span><span>Penggabungan bahan otomatis</span></li>
+        <li><span class="chk">✓</span><span>Video tutorial lengkap untuk pemula</span></li>
         <li><span class="chk">✓</span><span>Tanpa biaya langganan</span></li>
       </ul>
       <a class="price-cta" id="beli" href="https://cinedigital.myscalev.com/checkout-cinedigital-studio-2">Dapatkan Sekarang</a>
+      <p class="terms-note">Dengan membeli, kamu setuju dengan <a href="#">Syarat &amp; Ketentuan</a></p>
     </div>
     <div class="price-side next">
       <div class="price-icon">🔒</div>
@@ -847,17 +943,19 @@
       <div class="offer-badge">🔥 BATCH 2</div>
       <div class="offer-head">SEMUA YANG KAMU DAPAT</div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Naskah otomatis dari ide</b><span>Ketik ide, pilih durasi, naskah dipecah per adegan.</span></div><em>Termasuk</em></div>
-      <div class="offer-row"><span class="offer-chk">✓</span><div><b>16 gaya visual</b><span>Stickman, anime, sketsa, realistis, horor, dan lainnya, langsung di dalam aplikasi.</span></div><em>Termasuk</em></div>
-      <div class="offer-row"><span class="offer-chk">✓</span><div><b>Generate video gerak</b><span>Visual diubah jadi video bergerak tanpa keluar dari aplikasi.</span></div><em>Termasuk</em></div>
+      <div class="offer-row"><span class="offer-chk">✓</span><div><b>16 gaya visual + efek gerak otomatis</b><span>Stickman, anime, sketsa, realistis, horor, dan lainnya. Gambar otomatis diberi gerakan, jadi tidak diam.</span></div><em>Termasuk</em></div>
+      <div class="offer-row"><span class="offer-chk">✓</span><div><b>Video gerak AI (opsional)</b><span>Gratis lewat upload klip dari video generator, atau otomatis di aplikasi pakai token.</span></div><em>Tersedia</em></div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Fitur Motion <span class="motion-new">BARU</span></b><span>12 gaya video animasi: kartun, wayang, horor, kesehatan, whiteboard, peta sejarah, data, dan lainnya. Tersedia tampilan 2D &amp; 3D.</span></div><em>Termasuk</em></div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Voice over langsung</b><span>Suara AI dari dalam aplikasi, tanpa rekam sendiri.</span></div><em>Termasuk</em></div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Tersedia 14 bahasa dunia</b><span>Untuk naskah, suara, dan kontenmu.</span></div><em>Termasuk</em></div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Penggabungan bahan otomatis</b><span>Semua bahan digabung otomatis, tanpa perlu aplikasi lain.</span></div><em>Termasuk</em></div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Format short dan upload</b><span>Format vertikal untuk Shorts, TikTok, dan Reels.</span></div><em>Termasuk</em></div>
+      <div class="offer-row"><span class="offer-chk">✓</span><div><b>Video tutorial lengkap</b><span>Panduan langkah demi langkah untuk pemula, dari API key sampai video jadi.</span></div><em>Termasuk</em></div>
       <div class="offer-row"><span class="offer-chk">✓</span><div><b>Tanpa biaya langganan</b><span>Tidak ada tagihan bulanan untuk memakai aplikasi.</span></div><em>Termasuk</em></div>
       <div class="offer-price">Rp99.000</div>
       <div class="offer-note">6 hari lagi · Batch 2 segera ditutup</div>
       <a class="offer-cta" href="https://cinedigital.myscalev.com/checkout-cinedigital-studio-2">Dapatkan Batch 2 Sekarang</a>
+      <p class="terms-note">Dengan membeli, kamu setuju dengan <a href="#">Syarat &amp; Ketentuan</a></p>
     </div>
   </section>
 
@@ -866,7 +964,7 @@
       <div class="guar-circle"><b>7</b><small>HARI</small></div>
       <div>
         <div class="guar-title">Garansi Uang Kembali</div>
-        <p>Jika aplikasi tidak bisa digunakan selama lebih dari seminggu!</p>
+        <p>Jika aplikasi tidak bisa digunakan selama lebih dari seminggu! Tidak berlaku untuk token yang sudah dipakai.</p>
       </div>
     </div>
   </section>
@@ -890,6 +988,11 @@
         <p>Dari realistis, anime, sampai lukisan cat, ditambah animasi kartun, horor, kesehatan, peta, dan data. Pilih yang paling cocok untuk videomu.</p>
       </div>
       <div class="prep-card">
+        <div class="prep-icon">🔑</div>
+        <div class="prep-title">Akun Google &amp; Cloudflare (gratis)</div>
+        <p>Untuk membuat API key gratis. Cara membuatnya ada di video tutorial pembeli.</p>
+      </div>
+      <div class="prep-card">
         <div class="prep-icon">📶</div>
         <div class="prep-title">Internet</div>
         <p>Dipakai selama proses generate dan render berjalan.</p>
@@ -908,42 +1011,75 @@
   <section class="faq">
     <h2>Pertanyaan yang Sering Ditanyakan</h2>
     <div class="faq-list">
+      <div class="faq-group">// umum</div>
       <details>
         <summary>Apa itu Cinedigital Studio?</summary>
         <p>Aplikasi untuk membuat video dari naskah sampai jadi. Naskah, visual, animasi Motion, voice over, dan penggabungan bahan dikerjakan dalam satu aplikasi.</p>
       </details>
       <details>
         <summary>Apakah saya perlu aplikasi lain?</summary>
-        <p>Tidak. Semua proses dilakukan di dalam Cinedigital Studio, termasuk penggabungan bahan.</p>
+        <p>Tidak. Semua proses dilakukan di dalam Cinedigital Studio. Satu-satunya pengecualian: jika memilih video gerak AI cara gratis, klip dibuat di video generator luar lalu diupload ke aplikasi.</p>
       </details>
       <details>
-        <summary>Apakah bisa membuat konten selain bahasa Indonesia?</summary>
-        <p>Bisa. Selain bahasa Inggris, tersedia 14 bahasa dunia untuk kontenmu.</p>
-      </details>
-      <details>
-        <summary>Apakah ada biaya langganan?</summary>
-        <p>Tidak ada biaya langganan. Pemakaian gambar dan voice over mengikuti jatah harian dari akun Cloudflare masing-masing.</p>
-      </details>
-      <details>
-        <summary>Gaya visual apa saja yang tersedia?</summary>
-        <p>Ada 16 gaya visual gambar AI, seperti stickman, anime, sketsa, realistis, horor, dan lainnya. Ditambah 12 gaya animasi di fitur Motion (lihat pertanyaan di bawah).</p>
-      </details>
-      <details>
-        <summary>Apa itu fitur Motion? Apakah bayar lagi?</summary>
-        <p>Fitur baru untuk membuat video animasi bergerak langsung dari naskah. Ada 12 gaya: Kartun Flat, Stickman, Paper Cut, Manusia Purba, Wayang Bayangan, Cerita Horor, Cerita Kesehatan, Whiteboard, Editorial, Data Storytelling, Peta Sejarah, dan Kinetic Text. Tokoh, peta, grafik, dan teks bergerak mengikuti suara, lengkap dengan musik latar dan sound effect. Fitur Motion sudah termasuk dalam pembelian, tanpa biaya tambahan.</p>
-      </details>
-      <details>
-        <summary>Apa bedanya Motion dengan Generate video gerak?</summary>
-        <p>Generate video gerak menghidupkan gambar AI yang sudah dibuat. Motion membuat animasi lengkap dari nol: tokoh berjalan dan berekspresi, peta terbang ke lokasi, angka jadi grafik, semuanya pas dengan suara narasi.</p>
+        <summary>Saya gaptek, bisa pakai?</summary>
+        <p>Bisa. Setelah membeli, kamu mendapat video tutorial langkah demi langkah, dari membuat API key gratis sampai video pertama jadi.</p>
       </details>
       <details>
         <summary>Bahasa apa saja yang tersedia?</summary>
-        <p>Tersedia 14 bahasa dunia untuk kontenmu.</p>
+        <p>Tersedia 14 bahasa dunia untuk naskah, suara, dan kontenmu, termasuk bahasa Inggris.</p>
+      </details>
+      <div class="faq-group">// biaya, api key &amp; token</div>
+      <details>
+        <summary>Apakah bisa bikin video tanpa keluar biaya sama sekali?</summary>
+        <p>Bisa. Pakai gambar AI yang otomatis diberi efek gerak, atau fitur Motion. Keduanya gratis memakai API key gratismu. Token hanya untuk video gerak AI otomatis, dan itu opsional.</p>
       </details>
       <details>
-        <summary>Bisakah membuat video gerak?</summary>
-        <p>Bisa, dengan dua cara: visual gambar AI dapat diubah menjadi video bergerak, atau pakai fitur Motion untuk membuat video animasi penuh. Semuanya langsung di dalam aplikasi.</p>
+        <summary>Apakah ada biaya langganan?</summary>
+        <p>Tidak ada biaya langganan. Pemakaian naskah, suara, dan gambar mengikuti jatah harian API key gratis milikmu (Google dan Cloudflare).</p>
       </details>
+      <details>
+        <summary>Apa itu API key? Kenapa harus pakai milik sendiri?</summary>
+        <p>API key adalah kunci akses gratis dari Google dan Cloudflare. Karena memakai milikmu sendiri, aplikasi ini tidak perlu biaya langganan. Cara membuatnya ada di video tutorial pembeli.</p>
+      </details>
+      <details>
+        <summary>Bagaimana kalau API key kena batas harian?</summary>
+        <p>Kamu bisa mengganti dengan API key lain atau menambah API key. Aplikasi bisa memakai lebih dari 1 API key: saat satu mencapai batas harian, aplikasi memakai API key berikutnya.</p>
+      </details>
+      <details>
+        <summary>Apa itu token? Bagaimana cara top up?</summary>
+        <p>Token dipakai hanya untuk video gerak AI otomatis di dalam aplikasi. Harga token: <span class="isi">ISI: harga token</span>. Cara top up: <span class="isi">ISI: cara top up</span>.</p>
+      </details>
+      <details>
+        <summary>Apakah token bisa hangus atau dikembalikan?</summary>
+        <p><span class="isi">ISI: aturan token: hangus atau tidak, bisa refund atau tidak</span></p>
+      </details>
+      <div class="faq-group">// gambar &amp; video gerak</div>
+      <details>
+        <summary>Apakah gambarnya diam saja?</summary>
+        <p>Tidak. Setiap gambar otomatis diberi efek gerak, jadi videomu tetap hidup.</p>
+      </details>
+      <details>
+        <summary>Apakah video gerak AI bisa gratis?</summary>
+        <p>Bisa. Salin prompt dari aplikasi, buat klip di video generator memakai jatah akun gratismu, lalu upload klipnya ke aplikasi. Aplikasi akan menggabungkannya otomatis.</p>
+      </details>
+      <details>
+        <summary>Format klip apa yang bisa diupload?</summary>
+        <p><span class="isi">ISI: format &amp; batas klip, contoh MP4 maks. 50 MB</span></p>
+      </details>
+      <details>
+        <summary>Apa bedanya video gerak AI dengan Motion?</summary>
+        <p>Video gerak AI menghidupkan gambar AI menjadi klip video. Motion membuat animasi lengkap dari nol: tokoh berjalan dan berekspresi, peta terbang ke lokasi, angka jadi grafik, semuanya pas dengan suara narasi. Motion gratis sepuasnya.</p>
+      </details>
+      <div class="faq-group">// fitur motion</div>
+      <details>
+        <summary>Apa itu fitur Motion? Apakah bayar lagi?</summary>
+        <p>Fitur untuk membuat video animasi bergerak langsung dari naskah, dengan 12 gaya: Kartun Flat, Stickman, Paper Cut, Manusia Purba, Wayang Bayangan, Cerita Horor, Cerita Kesehatan, Whiteboard, Editorial, Data Storytelling, Peta Sejarah, dan Kinetic Text. Sudah termasuk dalam pembelian, tanpa biaya tambahan.</p>
+      </details>
+      <details>
+        <summary>Benarkah Motion gratis sepuasnya? Butuh API key apa?</summary>
+        <p>Benar. Render Motion tidak dibatasi. Yang dibutuhkan hanya API key Google gratis untuk membuat naskah dan suara.</p>
+      </details>
+      <div class="faq-group">// perangkat, lisensi &amp; garansi</div>
       <details>
         <summary>Bisakah dipakai di HP?</summary>
         <p>Bisa dibuka lewat browser di laptop atau HP. Gunakan Google Chrome versi terbaru (atau Safari terbaru di iPhone/iPad). Untuk video panjang dan tampilan 3D, laptop akan terasa lebih lancar.</p>
@@ -958,11 +1094,15 @@
       </details>
       <details>
         <summary>Bagaimana dengan garansi?</summary>
-        <p>Lihat bagian garansi di atas. Jika aplikasi tidak bisa digunakan selama lebih dari seminggu.</p>
+        <p>Garansi uang kembali 7 hari jika aplikasi tidak bisa digunakan selama lebih dari seminggu. Tidak berlaku untuk token yang sudah dipakai.</p>
+      </details>
+      <details>
+        <summary>Butuh bantuan?</summary>
+        <p>Hubungi kami di <span class="isi">ISI: nomor WA / email bantuan</span>.</p>
       </details>
     </div>
   </section>
-  <footer class="foot">© 2025 Cinedigital Studio. All rights reserved.</footer>
+  <footer class="foot">© 2025 Cinedigital Studio. All rights reserved.<br><a href="#">Syarat &amp; Ketentuan</a> · Bantuan: <span class="isi">ISI: WA / email</span></footer>
   <div class="float-buy">
     <div>
       <div class="float-label">BATCH 2 · TERMASUK MOTION</div>
