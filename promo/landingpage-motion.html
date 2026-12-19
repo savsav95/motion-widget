@@ -422,6 +422,14 @@
   .motion-vid { margin: 30px auto 0; }
   .motion-vid-title { font-size: clamp(17px, 2.4vw, 22px); font-weight: 700; margin-bottom: 14px; }
   .motion-yt { position: relative; }
+  .vid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 1000px; margin: 0 auto; }
+  .vid2 .video-box { max-width: 100%; margin: 0; }
+  .vcol-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: #e6f0ff; }
+  .vcol-title small { display: block; font-size: 12px; font-weight: 500; color: #8fa3c4; margin-top: 2px; }
+  .vshorts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px auto 0; max-width: 560px; }
+  .motion-vid .vlong { max-width: 820px; margin: 0 auto; }
+  .vshorts .video-box { aspect-ratio: 9 / 16; max-width: 100%; margin: 0; }
+  @media (max-width: 640px) { .vid2 { grid-template-columns: 1fr; } .vshorts { gap: 10px; } .vcol-title { font-size: 14px; } }
   .motion-yt-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #5f7aa3; font-size: 15px; border: 1px dashed #38bdf8; border-radius: 16px; }
   .isi { display: inline-block; background: #facc15; color: #111827; font-weight: 800; font-size: .9em; padding: 2px 8px; border-radius: 6px; outline: 2px dashed #f59e0b; outline-offset: 2px; }
   .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; max-width: 900px; margin: 0 auto 26px; text-align: left; }
@@ -483,12 +491,12 @@
   </header>
 
   <section class="hero">
-    <a class="badge" href="#motion"><b>Baru</b> Fitur Motion: video animasi bergerak otomatis, langsung dari naskah →</a>
+    <a class="badge" href="#motion"><b>Baru</b> Fitur Motion: video animasi bergerak otomatis, langsung dari ide →</a>
 
     <h1>Ketik 1 Judul.<br><span class="grad">Video 1 - 30 Menit</span> Jadi Sendiri dan siap upload.</h1>
 
     <p class="sub">
-      Ketik ide, pilih durasi, generate, lalu render. <strong>Semua proses hanya di aplikasi Cinedigital Studio.</strong> Bisa <strong>100% gratis</strong> pakai API key gratismu sendiri, tanpa biaya langganan. Tugasmu hanya upload rutin.
+      Ketik ide, pilih durasi, generate, lalu render. <strong>Semua proses hanya di aplikasi Cinedigital Studio.</strong> Bisa <strong>100% gratis</strong> pakai API key gratisan, tanpa biaya langganan. Tugasmu hanya upload rutin.
     </p>
 
 
@@ -511,8 +519,20 @@
 
   <section class="video">
     <h2>Contoh hasil video dari <span class="vgrad">Cinedigital Studio</span></h2>
-    <div class="video-box">
-      <iframe src="https://www.youtube.com/embed/dy_0F5YYIls" title="Contoh hasil video Cinedigital Studio" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <div class="vid2">
+      <div>
+        <div class="vcol-title">🖼️ Konten AI<small>Gambar AI dengan efek gerak otomatis</small></div>
+        <div class="video-box">
+          <iframe src="https://www.youtube.com/embed/dy_0F5YYIls" title="Contoh hasil Konten AI Cinedigital Studio" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+      </div>
+      <div>
+        <div class="vcol-title">🎞️ Konten Motion<small>Animasi bergerak penuh</small></div>
+        <!-- Tempel link YouTube contoh Konten Motion di data-yt="..." -->
+        <div class="video-box motion-yt" data-yt="">
+          <div class="motion-yt-empty">▶ Video segera hadir</div>
+        </div>
+      </div>
     </div>
     <p class="vcap">Naskah, suara AI, dan semua adegan dikerjakan Cinedigital Studio</p>
   </section>
@@ -666,9 +686,24 @@
          Cukup tempel link YouTube di antara tanda kutip data-yt="..." di bawah ini.
          Bisa link biasa (youtube.com/watch?v=...), youtu.be/..., atau Shorts. -->
     <div class="motion-vid">
-      <div class="motion-vid-title">Demo dan Contoh <span class="vgrad">Video Motion</span></div>
-      <div class="video-box motion-yt" data-yt="">
-        <div class="motion-yt-empty">▶ Video demo segera hadir</div>
+      <div class="motion-vid-title">Contoh <span class="vgrad">Video Motion</span></div>
+      <div class="vcol-title">📺 Video Panjang<small>Format mendatar 16:9 untuk YouTube</small></div>
+      <div class="video-box vlong motion-yt" data-yt="">
+        <div class="motion-yt-empty">▶ Video segera hadir</div>
+      </div>
+      <div class="vshorts">
+        <div>
+          <div class="vcol-title">📱 Video Short 1<small>Tegak 9:16 untuk Shorts, TikTok, Reels</small></div>
+          <div class="video-box motion-yt" data-yt="">
+            <div class="motion-yt-empty">▶ Segera hadir</div>
+          </div>
+        </div>
+        <div>
+          <div class="vcol-title">📱 Video Short 2<small>Tegak 9:16 untuk Shorts, TikTok, Reels</small></div>
+          <div class="video-box motion-yt" data-yt="">
+            <div class="motion-yt-empty">▶ Segera hadir</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -826,6 +861,7 @@
         <ul>
           <li><b>Konten Motion</b>: 12 gaya animasi, <b>render tanpa batas</b>, tanpa token</li>
           <li>Hanya butuh <b>API key Google gratis</b> untuk naskah &amp; suara</li>
+          <li><b>Gratis generate tanpa batas</b> dengan maksimal <b>10 API key</b> yang bisa digonta-ganti sepuasnya</li>
         </ul>
       </div>
       <div class="cost-card blue">
@@ -1044,6 +1080,10 @@
         <p>Konten AI: 2x render gratis per hari. Render ke-3 dan seterusnya di hari yang sama memakai 14 token (setara Rp2.500) per render. Kalau mau tetap gratis, tunggu hari berikutnya, jatah render gratis kembali lagi. Konten Motion: render gratis sepuasnya, tanpa batas.</p>
       </details>
       <details>
+        <summary>Apa itu render?</summary>
+        <p>Render adalah proses terakhir untuk menggabungkan semua bahan (gambar atau animasi, suara narator, subtitle, musik latar, dan efek suara) menjadi satu file video MP4 yang siap didownload dan diupload. Jadi, generate = membuat bahan-bahannya, render = menjadikannya video utuh. Kamu tetap bisa generate dan mengedit bahan sepuasnya sebelum render.</p>
+      </details>
+      <details>
         <summary>Apakah ada biaya langganan?</summary>
         <p>Tidak ada biaya langganan. Pemakaian naskah, suara, dan gambar mengikuti jatah harian API key gratis milikmu (Google dan Cloudflare).</p>
       </details>
@@ -1149,7 +1189,7 @@ document.querySelectorAll('.motion-yt').forEach(function (box) {
   var u = (box.getAttribute('data-yt') || '').trim();
   var m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
   if (!m) return;
-  box.innerHTML = '<iframe src="https://www.youtube.com/embed/' + m[1] + '" title="Demo dan contoh video Motion" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
+  box.innerHTML = '<iframe src="https://www.youtube.com/embed/' + m[1] + '" title="Contoh video Cinedigital Studio" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
 });
 </script>
 </body>
