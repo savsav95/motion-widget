@@ -2,6 +2,7 @@
  * 3D Sinematik — perabot & benda dunia. Tiap pembuat menggambar di titik asal (0,0,0), lantai y=0, bagian depan menghadap +z,
  * lalu mengembalikan ukuran tapak [lebar x, dalam z] (dipakai untuk penghalang kamera). Opsi warna lewat `o`.
  */
+import { moreFurn } from './furniture2';
 import { THREE, Env, mat, glowMat, tex, texMat, T, textT, box, rb, rb2, cyl, sph, cone, M, PLN, CYL, group, rng, pick, glassMat, signBoard, V3 } from './kit';
 
 export interface FO { col?: string; col2?: string; text?: string; sub?: string; seed?: number; n?: number; on?: boolean; w?: number; d?: number; h?: number }
@@ -150,3 +151,4 @@ export const FURN: Record<string, Furn> = {
 /** nama sinonim perabot (dari naskah) → kunci FURN */
 export const FURN_SYN: Record<string, string> = { kursi: 'chair', meja: 'desk', kasur: 'bed', ranjang: 'bed', lemari: 'wardrobe', kulkas: 'fridge', sofa: 'sofa', tv: 'tv-stand', televisi: 'tv-stand', rak: 'bookshelf', motor: 'motorbike', mobil: 'car', gerobak: 'coffee-cart', bangku: 'bench', halte: 'halte', 'lampu merah': 'traffic-light', papan: 'whiteboard', kipas: 'fan', jendela: 'window', cermin: 'mirror', jam: 'clock', tanaman: 'plant', pohon: 'round-tree', toilet: 'toilet', 'mesin cuci': 'washer-row', kompor: 'kitchen', kasir: 'counter', etalase: 'display-case' };
 export { V3 };
+Object.assign(FURN, moreFurn());

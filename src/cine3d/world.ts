@@ -21,7 +21,7 @@ export interface LotSpec { type: string; sign?: string; interior?: boolean; id?:
 export interface WorldSpec { street: string; lots: LotSpec[]; opp?: string[]; seed?: number }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-export function addObst(W: World, o: THREE.Object3D, pad = .04) { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || b.max.y - b.min.y < .02) return; b.expandByScalar(pad); W.obst.push(b); }
+export function addObst(W: World, o: THREE.Object3D, pad = .04) { o.updateWorldMatrix(true, true); const b = new THREE.Box3(); o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; let k: THREE.Object3D | null = q; while (k && k !== o) { if (k.userData.noObst) return; k = k.parent; } b.expandByObject(m); }); if (b.isEmpty() || b.max.y - b.min.y < .02) return; b.expandByScalar(pad); W.obst.push(b); }
 
 /** dinding (kotak) sepanjang x di z tertentu, berlubang pintu */
 export function wallX(par: THREE.Object3D, m: THREE.Material, x0: number, x1: number, z: number, h: number, holes: { x: number; w: number; h: number }[], th = .08) {
@@ -56,8 +56,8 @@ function buildRoom(W: World, lot: Lot, spec: RoomSpec, zf: number, last: boolean
   spec.furnish(ctx);
   if (spec.doorKind === 'lift' && !last) FURN.lift(group(g, spec.door ?? 0, 0, -d + .07), W, {});
   for (const o of obst) addObst(W, o);
-  const id = lot.id + '/' + spec.id; const pl: Place = { id, name: spec.name, kind: spec.open ? 'out' : 'in', min: V(lot.x - w / 2 + .14, .22, zf - d + .14), max: V(lot.x + w / 2 - .14, h - .12, zf - .12), spots: {}, words: spec.words, lot: lot.id, type: lot.type, h };
-  if (spec.open) { pl.min.y = .3; pl.max.y = 4; pl.max.z = zf + .5; }
+  const id = lot.id + '/' + spec.id; const pl: Place = { id, name: spec.name, kind: spec.open && !spec.h ? 'out' : 'in', min: V(lot.x - w / 2 + .14, .22, zf - d + .14), max: V(lot.x + w / 2 - .14, h - .12, zf - .12), spots: {}, words: spec.words, lot: lot.id, type: lot.type, h };
+  if (spec.open) { pl.min.y = .3; pl.max.y = spec.h ? spec.h - .15 : 4; if (zf === 0) pl.max.z = zf + .5; }
   for (const [k, s] of Object.entries(spots)) pl.spots[k] = { id: k, place: id, p: V(lot.x + s.x, 0, zf + s.z), face: s.face, act: s.act ?? 'stand', seat: s.seat, npc: s.npc };
   return pl;
 }
@@ -70,7 +70,7 @@ function buildLot(W: World, lot: Lot, R: () => number, col: string) {
   const open0 = !!def.rooms[0].open;
   const depth = lot.interior ? def.rooms.reduce((s, r) => s + r.d, 0) : 5;
   if (!lot.interior && !open0) box(mat('#8a7a6a', .9), [lot.w - .12, (def.h ?? 1.9) + .05, depth - .3], [0, ((def.h ?? 1.9) + .05) / 2, -depth / 2 - .1], g);
-  W.solids.push(new THREE.Box3(V(lot.x - lot.w / 2, -1, -depth - .2), V(lot.x + lot.w / 2, 30, open0 ? -4.6 : .02)));
+  const allOpen = def.rooms.every(r => r.open); W.solids.push(allOpen && lot.interior ? new THREE.Box3(V(lot.x - lot.w / 2, -1, -depth - 1.2), V(lot.x + lot.w / 2, 30, -depth - .1)) : new THREE.Box3(V(lot.x - lot.w / 2, -1, -depth - .2), V(lot.x + lot.w / 2, 30, open0 ? -4.6 : .02)));
   if (!lot.interior) return;
   let zf = 0; const rs = def.rooms; let prev = W.out;
   rs.forEach((spec, i) => {

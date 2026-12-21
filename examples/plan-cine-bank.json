@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 21.3,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Pak Budi datang ke bank untuk mengajukan pinjaman modal usaha."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Ia mengambil nomor antrean lalu duduk menunggu."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Teller memanggil nomornya dan Pak Budi menyetor tabungan."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Kemudian pegawai bank mengajaknya ke ruang kredit."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Pinjamannya disetujui, Pak Budi tersenyum lega."
+  }
+ ]
+}

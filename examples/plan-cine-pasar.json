@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 21.3,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Pagi-pagi Bu Sari pergi ke pasar tradisional dekat rumahnya."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Ia berhenti di lapak sayur dan menawar harga kepada penjual."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Lalu Bu Sari memilih buah segar di lapak sebelah."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Di los ikan, ia membeli ikan untuk makan siang."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Bu Sari pulang dengan senyum, belanjaannya lengkap."
+  }
+ ]
+}

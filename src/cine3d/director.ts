@@ -37,8 +37,11 @@ export function lookFor(name: string, role: string, seed: number): PLook {
     barista: { top: '#3a2a22', bottom: '#2a2f45' }, kasir: { top: pick(R, ['#c83a3a', '#2a5ab8']), bottom: '#2a2f45' }, petugas: { top: '#c83a3a', bottom: '#2a2f45' }, montir: { top: '#2a4a8a', bottom: '#2a4a8a' },
     apoteker: { top: '#ffffff', coat: 'doctor', bottom: '#5a6a8a' }, resepsionis: { top: '#1c2a44', bottom: '#1c2a44' }, bos: { top: '#2a2f3a', bottom: '#2a2f3a', tie: '#c83a3a', belly: .1 }, rekan: { top: pick(R, ['#e8eef4', '#c8d8f0', '#f4e8d8', '#d8e8d0']), bottom: pick(R, ['#2a2f45', '#3a3a3e', '#4a3a2a']), tie: R() > .6 ? '#2a5ab8' : undefined },
     klien: { top: '#3a3a4a', bottom: '#2a2a3a', tie: '#8a2a2a' }, 'tukang cukur': { top: '#f4f4f4', bottom: '#2a2f45' }, penjual: { top: pick(R, ['#e8a040', '#4a9a5a', '#c84a6a']), bottom: '#3a3a4a' }, tamu: {},
+    dokter: { top: '#e8eef4', coat: 'doctor', bottom: '#3a4a6a', steth: true }, perawat: { top: '#e8f4f4', bottom: '#e8f4f4', coat: 'nurse' }, guru: { top: pick(R, ['#c8a070', '#8a6a4a', '#5a7a5a']), bottom: '#2a2f3a' },
+    siswa: { top: '#f8f8f8', bottom: pick(R, ['#8a8f98', '#8a8f98', '#2a4a8a']), sleeve: 'short' }, teller: { top: '#f4f4f4', bottom: '#1c4a8a', tie: '#1c4a8a' }, cs: { top: '#1c4a8a', bottom: '#1c4a8a' }, 'pegawai bank': { top: '#f4f4f4', bottom: '#2a2f3a', tie: '#1c4a8a' },
+    satpam: { top: '#f4f4f4', bottom: '#1a1a1e', tie: '#1a1a1e' }, pasien: { top: '#a8c8e8', bottom: '#a8c8e8', sleeve: 'short' }, 'ibu kos': { top: '#c86a8a', bottom: '#5a3a4a' }, nasabah: {}, pembeli: {}, pengunjung: {},
   };
-  const base: PLook = { skin, hair: fem ? pick(R, ['long', 'hijab', 'bun', 'pony'] as const) : pick(R, ['short', 'quiff', 'short', 'curly'] as const), hairCol: pick(R, ['#2a2230', '#3a2a22', '#1a1a1e', '#4a3020']),
+  const base: PLook = { skin, hair: fem ? pick(R, ['long', 'hijab', 'hijab', 'long', 'bun', 'pony'] as const) : pick(R, ['short', 'quiff', 'short', 'curly'] as const), hairCol: pick(R, ['#2a2230', '#3a2a22', '#1a1a1e', '#4a3020']),
     top: pick(R, ['#2f8a7a', '#c84a3a', '#3a6ac8', '#e8a030', '#8a4ac8', '#f2f2f2', '#4a9a5a', '#e86a8a', '#2a3a5a']), bottom: pick(R, ['#2a2f45', '#3a3a3e', '#4a3a2a', '#5a6a8a', '#2a2a2a']), shoe: pick(R, ['#f4f4f4', '#2a2a2e', '#8a5a3a']),
     sleeve: R() > .4 ? 'short' : 'long', legK: .84, head: 1.1, skirt: false };
   if (base.hair === 'hijab') base.hairCol = pick(R, ['#e8a0b0', '#3a5a8a', '#f2e2c8', '#5a8a6a', '#2a2a2e', '#c8a0d8']);
@@ -52,12 +55,12 @@ const CAT = catalog();
 const OUT_RE = /\b(keluar|ke luar|di luar|trotoar|pinggir jalan|tepi jalan|di jalan|menyeberang|halte|lampu merah|teras|halaman|depan rumah|depan toko|depan kantor|berjalan kaki|jalan kaki|menunggu bus|naik bus|ojek)\b/;
 const HOME_RE = /\b(pulang|di rumah|ke rumah|sampai rumah|tiba di rumah)\b/;
 function matchPlace(text: string, prevB: string | null): { b: string; room: string } | 'out' | null {
-  const t = low(text); let best: Cand | null = null, bs = 0;
+  let t = low(text); const pu = /^(.{12,}?)\s+untuk\s.*$/.exec(t); if (pu) t = pu[1]; let best: Cand | null = null, bs = 0;
   for (const c of CAT) { let s = 0; for (const w of c.words) if (has(t, w)) s += (w.length > 5 ? 2 : 1) + (c.room !== BUILDINGS[c.b].rooms[0].id && c.words.indexOf(w) < BUILDINGS[c.b].rooms.find(r => r.id === c.room)!.words.length ? .5 : 0);
-    if (c.b === prevB) s += .4; if (s > bs) { bs = s; best = c; } }
+    if (c.b === prevB) s += s > 0 ? 1.2 : .4; if (s > bs) { bs = s; best = c; } }
   const out = OUT_RE.test(t);
   if (/\b(di|ke|menuju) (halte|trotoar|pinggir jalan|tepi jalan|jalan raya|seberang jalan)\b|\bdepan (gedung|kantor|toko|rumah|kedai|warung|ruko)\b/.test(t) && !/\b(masuk|memasuki)\b/.test(t)) return 'out';
-  if (HOME_RE.test(t) && (!best || best.b !== 'rumah')) return { b: 'rumah', room: /\b(tidur|kamar)\b/.test(t) ? 'kamar' : /\b(makan|dapur|masak)\b/.test(t) ? 'dapur' : 'ruang-tamu' };
+  if (HOME_RE.test(t.replace(/rumah sakit/g, ' ')) && (!best || (best.b !== 'rumah' && !(best.b === 'kos' && bs >= 1)))) return { b: 'rumah', room: /\b(tidur|kamar)\b/.test(t) ? 'kamar' : /\b(makan|dapur|masak)\b/.test(t) ? 'dapur' : 'ruang-tamu' };
   if (out && (!best || bs < 2.5 || /\b(keluar|ke luar)\b/.test(t) && !/\bmasuk\b/.test(t))) return 'out';
   return best && bs >= 1 ? { b: best.b, room: best.room } : null;
 }
@@ -78,20 +81,28 @@ const EXPR_RULES: [RegExp, ExprName][] = [[/\b(senang|bahagia|tersenyum|gembira|
 const ACT_POSE: Record<SpotAct, PoseName> = { stand: 'idle', sit: 'sit', cook: 'cook', type: 'type', lie: 'sleep', serve: 'present', wash: 'scrub', pray: 'pray', read: 'hold', shop: 'think', wait: 'idle', look: 'lookfar', eat: 'eat', fix: 'scrub', talk: 'present' };
 const SEATED_ACTS = new Set<SpotAct>(['sit', 'type', 'eat']);
 const TOD_RULES: [RegExp, number][] = [[/\b(tengah malam|larut malam|malam hari|malam itu|malam)\b/, 2], [/\b(magrib|maghrib|senja|petang|matahari terbenam)\b/, 1.25], [/\b(sore)\b/, .95], [/\b(siang)\b/, 0], [/\b(pagi|subuh|fajar)\b/, .05]];
-const NAME_STOP = new Set(['Setiap', 'Saat', 'Ketika', 'Lalu', 'Kemudian', 'Hari', 'Pagi', 'Siang', 'Sore', 'Malam', 'Di', 'Ke', 'Dari', 'Dia', 'Ia', 'Mereka', 'Kami', 'Kita', 'Tapi', 'Namun', 'Akhirnya', 'Sejak', 'Setelah', 'Sebelum', 'Sampai', 'Hingga', 'Tidak', 'Bukan', 'Inilah', 'Itulah', 'Ini', 'Itu', 'Rp', 'Bus', 'Apotek', 'Kedai', 'Warung', 'Toko', 'Kantor', 'Jalan', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu', 'Tuhan', 'Allah', 'Indonesia', 'Jakarta']);
+const NAME_STOP = new Set(['Setiap', 'Saat', 'Ketika', 'Lalu', 'Kemudian', 'Hari', 'Pagi', 'Siang', 'Sore', 'Malam', 'Di', 'Ke', 'Dari', 'Dia', 'Ia', 'Mereka', 'Kami', 'Kita', 'Tapi', 'Namun', 'Akhirnya', 'Sejak', 'Setelah', 'Sebelum', 'Sampai', 'Hingga', 'Tidak', 'Bukan', 'Inilah', 'Itulah', 'Ini', 'Itu', 'Rp', 'Bus', 'Apotek', 'Kedai', 'Warung', 'Toko', 'Kantor', 'Jalan', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu', 'Tuhan', 'Allah', 'Indonesia', 'Jakarta', 'Esok', 'Besok', 'Kemarin', 'Suatu', 'Dengan', 'Sambil', 'Saat', 'Waktu', 'Sementara', 'Begitu', 'Selama', 'Usai', 'Sesudah', 'Selesai', 'Pasar', 'Bank', 'Mall', 'Sekolah', 'Kelas', 'Dokter', 'Perawat', 'Guru', 'Teller', 'Rumah', 'Sakit', 'Kos', 'Wali', 'Pegawai', 'Petugas', 'Ibu', 'Bapak', 'Beberapa', 'Banyak', 'Semua', 'Para', 'Seorang', 'Sebuah', 'Ayah', 'Istri', 'Suami', 'Anak', 'Teman', 'Kakak', 'Adik', 'Nenek', 'Kakek', 'Keesokan', 'Sepulang', 'Pukul', 'Jam']);
 const ROLE_RE = /\b(istrinya|istri|suaminya|suami|ibunya|ibu|ayahnya|ayah|anaknya|anak|temannya|teman|sahabatnya|sahabat|pelanggan|pembeli|bosnya|atasan|atasannya|rekan kerja|rekannya|pacarnya|pacar|kakaknya|adiknya|tetangga|tetangganya|klien)\b/;
-function namesIn(text: string): string[] { const out: string[] = []; const ws = text.split(/\s+/); ws.forEach((w, i) => { const m = w.replace(/[^A-Za-z]/g, ''); if (/^[A-Z][a-z]{2,}$/.test(m) && !NAME_STOP.has(m) && !/(nya|lah|kah)$/.test(m) && !/^(Pak|Bu|Bapak|Ibu|Mas|Mbak|Kak|Bang|Om|Tante)$/.test(m)) out.push(m); }); return out; }
+function namesIn(text: string): string[] { const out: string[] = []; const ws = text.split(/\s+/); ws.forEach((w, i) => { const m = w.replace(/[^A-Za-z]/g, ''); if (!/[A-Za-z]-[A-Za-z]/.test(w) && /^[A-Z][a-z]{2,}$/.test(m) && !NAME_STOP.has(m) && !/(nya|lah|kah)$/.test(m) && !/^(Pak|Bu|Bapak|Ibu|Mas|Mbak|Kak|Bang|Om|Tante)$/.test(m)) out.push(m); }); return out; }
 
 // ------------------------------------------------------------------ dunia dari naskah
+/** papan nama bangunan dari naskah: "SMA Negeri 3", "kos putri", "Puskesmas", "Bank ..." */
+function signFor(b: string, all: string): string | undefined {
+  if (b === 'sekolah') { const m = /\b(sd|smp|sma|smk|mts|ma)\s*(negeri|n)?\s*(\d+)?/.exec(all); if (m) return (m[1].toUpperCase() + ' NEGERI ' + (m[3] ?? '1')); if (/sekolah dasar/.test(all)) return 'SD NEGERI 1'; }
+  if (b === 'kos') return /\b(putri|perempuan|cewek)\b/.test(all) ? 'KOS PUTRI' : /\b(putra|cowok)\b/.test(all) ? 'KOS PUTRA' : undefined;
+  if (b === 'rs') return /\bpuskesmas\b/.test(all) ? 'PUSKESMAS' : /\bklinik\b/.test(all) ? 'KLINIK SEHAT' : undefined;
+  if (b === 'pasar') { const m = /\bpasar ([a-z]+)\b/.exec(all); if (m && !/^(tradisional|ikan|pagi|malam|yang|itu|ini|dan|untuk|di|ke)$/.test(m[1])) return 'PASAR ' + m[1].toUpperCase(); }
+  return undefined;
+}
 export function worldFor(plan: PlanLike): { spec: WorldSpec; places: ({ b: string; room: string } | 'out' | null)[] } {
   let prevB: string | null = null; const places = plan.scenes.map(s => { const fixed = s.cine?.place; let m: { b: string; room: string } | 'out' | null = null;
     if (fixed) { if (/^(jalan|luar|out|trotoar)$/.test(fixed)) m = 'out'; else { const [b, room] = fixed.split('/'); if (BUILDINGS[b]) m = { b, room: room && BUILDINGS[b].rooms.some(r => r.id === room) ? room : BUILDINGS[b].rooms[0].id }; else m = matchPlace(fixed, prevB); } }
     if (!m) m = matchPlace(s.text, prevB); if (m && m !== 'out') prevB = m.b; return m; });
   const all = low(plan.scenes.map(s => s.text).join(' ')); const used: string[] = []; for (const p of places) if (p && p !== 'out' && !used.includes(p.b)) used.push(p.b);
-  let street = plan.cine?.street && STREETS[plan.cine.street] ? plan.cine.street : RAYA_RE.test(all) || used.includes('kantor') || used.includes('pom-bensin') ? 'raya' : used.includes('rumah') ? 'perumahan' : 'kota';
+  let street = plan.cine?.street && STREETS[plan.cine.street] ? plan.cine.street : RAYA_RE.test(all) || ['kantor', 'pom-bensin', 'mall', 'rs', 'bank'].some(b => used.includes(b)) ? 'raya' : used.every(b => b === 'rumah' || b === 'kos') && used.length ? 'perumahan' : 'kota';
   if (!used.length) used.push(street === 'perumahan' ? 'rumah' : 'kedai-kopi');
   const st = STREETS[street]; const fill = st.fill.filter(f => !used.includes(f)); const R = rng(hashStr(all));
-  const lots: LotSpec[] = used.map(b => ({ type: b, interior: true }));
+  const lots: LotSpec[] = used.map(b => ({ type: b, interior: true, sign: signFor(b, all) }));
   // pengisi kiri-kanan: 2–3 di kiri, sisanya di kanan, total ±7
   const nFill = Math.max(3, 7 - lots.length); const left: LotSpec[] = [], right: LotSpec[] = [];
   const bag = fill.slice().sort(() => R() - .5); for (let i = 0; i < nFill; i++) { const ty = street === 'perumahan' && R() > .35 ? 'rumah' : bag.length ? bag[i % bag.length] : 'rumah'; (i % 2 ? right : left).push({ type: ty }); }
@@ -120,7 +131,8 @@ function trailAt(keys: WalkKey[], s: number): THREE.Vector3 { let d = 0; for (le
 function inBox(b: THREE.Box3, p: THREE.Vector3, pad = 0) { return p.x > b.min.x - pad && p.x < b.max.x + pad && p.y > b.min.y - pad && p.y < b.max.y + pad && p.z > b.min.z - pad && p.z < b.max.z + pad; }
 function fixPos(W: World, pos: THREE.Vector3, heroPlace: string): THREE.Vector3 {
   const p = pos.clone(); let pl = W.places[placeAt(W, p)];
-  if (pl.id === W.out && W.places[heroPlace].kind === 'in' && placeAt(W, p) === W.out && p.z < .2) pl = W.places[heroPlace];
+  const hp = W.places[heroPlace]; const hl = hp.lot ? W.lots.find(l => l.id === hp.lot) : undefined; const seeThru = !!hl && !!hl.def.glassFront && hl.rooms[0] === heroPlace;
+  if (pl.id === W.out && hp.kind === 'in' && placeAt(W, p) === W.out && (p.z < .2 || !seeThru)) pl = hp;
   p.x = Math.min(pl.max.x, Math.max(pl.min.x, p.x)); p.z = Math.min(pl.max.z, Math.max(pl.min.z, p.z)); p.y = Math.min(pl.max.y, Math.max(pl.min.y, p.y));
   for (let it = 0; it < 3; it++) for (const b of W.obst) { if (!inBox(b, p, .14)) continue; if (b.max.y < .95 && p.y < b.max.y + .45) { p.y = b.max.y + .45; continue; }
     const dx1 = p.x - (b.min.x - .14), dx2 = (b.max.x + .14) - p.x, dz1 = p.z - (b.min.z - .14), dz2 = (b.max.z + .14) - p.z; const m = Math.min(dx1, dx2, dz1, dz2);
@@ -128,6 +140,8 @@ function fixPos(W: World, pos: THREE.Vector3, heroPlace: string): THREE.Vector3 
   if (pl.id === W.out) for (const s of W.solids) if (inBox(s, p)) p.z = Math.max(p.z, s.max.z + .25);
   return p;
 }
+/** jarak titik c ke ruas a→b (hanya bagian tengah ruas: u0..1-u0) */
+function segDist(c: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, u0 = .05) { const ab = b.clone().sub(a); const L2 = ab.lengthSq() || 1; const u = c.clone().sub(a).dot(ab) / L2; if (u < u0 || u > 1 - u0) return 9; return a.clone().addScaledVector(ab, u).distanceTo(c); }
 const _ray = new THREE.Ray(); const _hit = new THREE.Vector3();
 function blocked(W: World, from: THREE.Vector3, to: THREE.Vector3): boolean {
   const dir = to.clone().sub(from); const L = dir.length(); dir.normalize(); _ray.set(from, dir);
@@ -136,7 +150,8 @@ function blocked(W: World, from: THREE.Vector3, to: THREE.Vector3): boolean {
 }
 
 // ------------------------------------------------------------------ sutradara
-const NPC_ROLE: [RegExp, string][] = [[/\b(bos|bosnya|atasan|atasannya|direktur|manajer|pimpinan)\b/, 'bos'], [/\b(rekan|rekannya|rekan kerja)\b/, 'rekan'], [/\bkasir\b/, 'kasir'], [/\bbarista\b/, 'barista'], [/\bresepsionis\b/, 'resepsionis'], [/\bpetugas\b/, 'petugas'], [/\bapoteker\b/, 'apoteker'], [/\b(montir|mekanik)\b/, 'montir'], [/\b(penjual|pedagang)\b/, 'penjual'], [/\b(tukang cukur|kapster)\b/, 'tukang cukur']];
+const NPC_ROLE: [RegExp, string][] = [[/\b(pegawai bank|petugas bank|petugas kredit|marketing bank|account officer)\b/, 'pegawai bank'], [/\bteller\b/, 'teller'], [/\b(satpam|security|sekuriti)\b/, 'satpam'], [/\b(customer service|cs)\b/, 'cs'],
+  [/\b(dokter|dokternya|dr)\b/, 'dokter'], [/\b(perawat|suster)\b/, 'perawat'], [/\b(guru|gurunya|wali kelas|bu guru|pak guru)\b/, 'guru'], [/\b(siswa|murid|teman sekelas|teman-temannya)\b/, 'siswa'], [/\b(ibu kos|bapak kos|pemilik kos)\b/, 'ibu kos'], [/\b(pasien lain|pasien)\b/, 'pasien'], [/\b(nasabah)\b/, 'nasabah'], [/\b(pembeli)\b/, 'pembeli'],[/\b(bos|bosnya|atasan|atasannya|direktur|manajer|pimpinan)\b/, 'bos'], [/\b(rekan|rekannya|rekan kerja)\b/, 'rekan'], [/\bkasir\b/, 'kasir'], [/\bbarista\b/, 'barista'], [/\bresepsionis\b/, 'resepsionis'], [/\bpetugas\b/, 'petugas'], [/\bapoteker\b/, 'apoteker'], [/\b(montir|mekanik)\b/, 'montir'], [/\b(penjual|pedagang)\b/, 'penjual'], [/\b(tukang cukur|kapster)\b/, 'tukang cukur']];
 const npcRoleOf = (t: string) => NPC_ROLE.find(([re]) => re.test(t))?.[1];
 export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: string; room: string } | 'out' | null)[]): Direction {
   const sc = plan.scenes; const dur = plan.duration ?? (sc.length ? sc[sc.length - 1].end + .6 : 6); const R = rng(spec.seed ?? 1);
@@ -154,7 +169,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     if (!place) place = W.out;
     const P = W.places[place];
     // kegiatan
-    const tAct = low(s.text.replace(/^\s*(setelah|sesudah|usai|selesai|seusai)\b[^,]*,/i, ' ')); let act: SpotAct = 'stand'; let pose: PoseName | undefined; for (const [re, a, ps] of ACT_RULES) if (re.test(tAct)) { act = a; pose = ps; break; }
+    const tAct = low(s.text.replace(/^\s*(setelah|sesudah|usai|selesai|seusai)\b[^,]*,/i, ' ').replace(/^(.{12,}?)\s+untuk\s.*$/i, '$1')); let act: SpotAct = 'stand'; let pose: PoseName | undefined; for (const [re, a, ps] of ACT_RULES) if (re.test(tAct)) { act = a; pose = ps; break; }
     if (s.cine?.act) { const a = s.cine.act as SpotAct; if (ACT_POSE[a]) { act = a; pose = undefined; } }
     // titik: cocokkan kegiatan, hindari titik NPC, utamakan titik yang sama bila tempat sama
     const spots = Object.values(P.spots).filter(q => !q.npc);
@@ -164,10 +179,11 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
       if (curPlace === W.out && /\b(berjalan|jalan kaki|melangkah|menyusuri)\b/.test(t)) { const p = curP.clone(); p.x += 3.2; p.z = Math.min(1.6, Math.max(.9, p.z)); spot = { id: 'jalan-' + i, place, p, face: Math.PI / 2, act: 'look' }; }
     } else {
       const own = act === 'serve' ? Object.values(P.spots).find(q => q.npc && q.act === 'serve') : undefined; if (own) heroTook.add(own.place + '#' + own.id);
-      const named = spots.filter(q => q.id.length > 2 && new RegExp('\\b' + q.id.replace(/-/g, ' ') + '\\b').test(t)).sort((p, q) => (/^(meja|tengah)$/.test(q.id) ? 0 : 1) - (/^(meja|tengah)$/.test(p.id) ? 0 : 1) || q.id.length - p.id.length)[0];
-      const nr = npcRoleOf(t); const npcHere = nr ? Object.values(P.spots).find(q => q.npc === nr) : undefined; const talkSp = npcHere && !own ? spots.find(q => q.act === 'talk' && q.p.distanceTo(npcHere.p) < 2.6) ?? spots.filter(q => q.act === 'sit' && q.p.distanceTo(npcHere.p) < 2.6).sort((p, q) => p.p.distanceTo(npcHere.p) - q.p.distanceTo(npcHere.p))[0] : undefined;
+      const tn = t.replace(/\b(menjenguk|samping (ranjang|kasur|tempat tidur))\b/g, ' jenguk '); const named = spots.filter(q => q.id.length > 2 && new RegExp('\\b' + q.id.replace(/-/g, ' ') + '\\b').test(tn)).sort((p, q) => (/^(meja|tengah)$/.test(q.id) ? 0 : 1) - (/^(meja|tengah)$/.test(p.id) ? 0 : 1) || q.id.length - p.id.length)[0];
+      const nr = npcRoleOf(t); const npcHere = nr ? Object.values(P.spots).find(q => q.npc === nr) : undefined; const npcSubj = !!npcHere && new RegExp('(^|\\s)' + nr + '\\s+(me|mem|men|meng|ber|di)[a-z]+').test(t); const listen = npcSubj ? spots.filter(q => q.act === 'sit' && q.seat && q.p.distanceTo(npcHere!.p) < 5).sort((p, q) => p.p.distanceTo(npcHere!.p) - q.p.distanceTo(npcHere!.p))[0] : undefined; const talkSp = listen ?? (npcHere && !own ? spots.find(q => q.act === 'talk' && q.p.distanceTo(npcHere.p) < 2.6) ?? spots.filter(q => q.act === 'sit' && q.p.distanceTo(npcHere.p) < 2.6).sort((p, q) => p.p.distanceTo(npcHere.p) - q.p.distanceTo(npcHere.p))[0] : undefined);
       const stay = curPlace === place && act === 'stand' && !named && !talkSp && !own && prevSpot && !/\b(berjalan|melangkah|menuju|mendekati|pindah)\b/.test(t) ? prevSpot : undefined;
-      spot = stay ?? own ?? named ?? talkSp ?? spots.find(q => q.act === act && !used.has(q.id + place)) ?? spots.find(q => q.act === act) ?? (curPlace === place ? spots.find(q => q.p.distanceTo(curP) < .05) : undefined) ?? (act === 'stand' ? spots.find(q => q.id === 'tengah') : undefined) ?? spots.find(q => SEATED_ACTS.has(act) === SEATED_ACTS.has(q.act) && q.act !== 'lie') ?? spots[0];
+      const waitSp = /\b(menunggu|antre|mengantre|antrean)\b/.test(t) ? spots.find(q => q.act === 'wait') : undefined;
+      spot = stay ?? own ?? named ?? waitSp ?? talkSp ?? spots.find(q => q.act === act && !used.has(q.id + place)) ?? spots.find(q => q.act === act) ?? (curPlace === place ? spots.find(q => q.p.distanceTo(curP) < .05) : undefined) ?? (act === 'stand' ? spots.find(q => q.id === 'tengah') : undefined) ?? spots.find(q => SEATED_ACTS.has(act) === SEATED_ACTS.has(q.act) && q.act !== 'lie') ?? spots[0];
     }
     if (!spot) spot = { id: 'x', place, p: V(0, 0, 1.2), face: 0, act: 'stand' };
     used.add(spot.id + place); prevSpot = spot;
@@ -209,13 +225,13 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     // ekspresi berubah di tengah kalimat bila panjang & ada kata perasaan di akhir
     curPlace = place; curP = lie ? V(spot.p.x, 0, spot.p.z + .55) : seat ? spot.p.clone() : goal.clone(); curFace = spot.face;
     // tokoh lain yang disebut (nama/peran) → muncul di dekat tokoh utama, saling berhadapan
-    let other: Actor | undefined; const nm = namesIn(s.text).find(n => n !== heroName); const role = t.match(ROLE_RE)?.[1];
+    let other: Actor | undefined; const nm = namesIn(s.text).find(n => n !== heroName); const role = t.match(ROLE_RE)?.[1]?.replace(/nya$/, '');
     const key = s.cine?.with ?? nm ?? role ?? (/\b(mereka|keduanya|berdua|bersama)\b/.test(t) ? lastOther : undefined); if (key) lastOther = key; if (key && !(place === W.out && /\b(menelepon|telepon)\b/.test(t))) {
       other = others.get(key); if (!other) { other = { id: 'o' + others.size, name: key, look: lookFor(key, /bos|atasan/.test(key) ? 'bos' : /rekan|klien/.test(key) ? 'rekan' : '', hashStr(key) + 11), keys: [], segs: [], talk: [] }; others.set(key, other); actors.push(other); }
-      const alt = Object.values(P.spots).find(q => q.id !== spot!.id && SEATED_ACTS.has(q.act) === !!seat && q.p.distanceTo(spot!.p) < 2.2 && q.p.distanceTo(spot!.p) > .4);
-      let op: THREE.Vector3, of: number, oseat = 0; const nr2 = npcRoleOf(low(key)) ?? npcRoleOf(t); const npcSp = place !== W.out && nr2 ? Object.values(P.spots).find(q => q.npc === nr2 && !heroTook.has(place + '#' + q.id)) : undefined;
+      const busy = npcRoleOf(t); const alt = Object.values(P.spots).filter(q => q.id !== spot!.id && SEATED_ACTS.has(q.act) === !!seat && q.p.distanceTo(spot!.p) < 2.2 && q.p.distanceTo(spot!.p) > .4 && !(q.npc && q.npc === busy)).sort((p, q) => (p.npc ? 1 : 0) - (q.npc ? 1 : 0))[0];
+      let op: THREE.Vector3, of: number, oseat = 0; const nr2 = npcRoleOf(low(key)) ?? (ROLE_RE.test(low(key)) ? undefined : npcRoleOf(t)); const npcSp = place !== W.out && nr2 ? Object.values(P.spots).find(q => q.npc === nr2 && !heroTook.has(place + '#' + q.id)) : undefined;
       if (npcSp) { op = npcSp.p.clone(); of = npcSp.face; oseat = SEATED_ACTS.has(npcSp.act) && npcSp.seat ? 1 : 0; heroTook.add(place + '#' + npcSp.id); if (!other.keys.length) other.look = lookFor(key, nr2!, hashStr(key) + 11); }
-      else if (alt && seat) { op = alt.p.clone(); of = alt.face; oseat = 1; } else { const side = V(Math.cos(spot.face), 0, -Math.sin(spot.face)); op = curP.clone().addScaledVector(fwd, .75).addScaledVector(side, .35); of = Math.atan2(curP.x - op.x, curP.z - op.z); }
+      else if (alt && seat) { op = alt.p.clone(); of = alt.face; oseat = 1; if (alt.npc) heroTook.add(place + '#' + alt.id); } else { const side = V(Math.cos(spot.face), 0, -Math.sin(spot.face)); op = curP.clone().addScaledVector(fwd, .75).addScaledVector(side, .35); of = Math.atan2(curP.x - op.x, curP.z - op.z); }
       if (place !== W.out) { const pl = W.places[place]; op.x = Math.min(pl.max.x - .1, Math.max(pl.min.x + .1, op.x)); op.z = Math.min(pl.max.z - .1, Math.max(pl.min.z + .1, op.z)); }
       if (!oseat && !npcSp) of = Math.atan2(curP.x - op.x, curP.z - op.z);
       const enter = other.keys.length ? other.keys[other.keys.length - 1] : null;
@@ -234,7 +250,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
   hero.keys.sort((p, q) => p.t - q.t); hero.segs.sort((p, q) => p.t - q.t); if (!hero.segs.length || hero.segs[0].t > 0) hero.segs.unshift({ t: 0, pose: 'idle', expr: 'neutral', seat: 0 });
   // NPC di tempat yang dikunjungi
   const visited = new Set(beats.map(bt => bt.place));
-  for (const pid of visited) for (const sp of Object.values(W.places[pid].spots)) if (sp.npc && !heroTook.has(pid + '#' + sp.id)) { const seat = SEATED_ACTS.has(sp.act) && sp.seat ? 1 : 0; const a2: Actor = { id: 'npc-' + pid + sp.id, name: sp.npc, look: lookFor(sp.npc, sp.npc, hashStr(pid + sp.id)), keys: [{ t: 0, p: sp.p.clone(), face: sp.face }], segs: [{ t: 0, pose: seat ? (sp.act === 'type' ? 'type' : sp.act === 'eat' ? 'eat' : 'sit') : sp.act === 'serve' ? 'idle' : sp.act === 'fix' ? 'scrub' : 'idle', expr: 'neutral', seat, face: sp.face }], talk: [], npc: true };
+  for (const pid of visited) for (const sp of Object.values(W.places[pid].spots)) if (sp.npc && !heroTook.has(pid + '#' + sp.id)) { const seat = SEATED_ACTS.has(sp.act) && sp.seat ? 1 : 0; const nl = sp.act === 'lie'; const a2: Actor = { id: 'npc-' + pid + sp.id, name: sp.npc, look: lookFor(sp.npc, sp.npc, hashStr(pid + sp.id)), keys: [{ t: 0, p: nl ? V(sp.p.x, 0, sp.p.z + .55) : sp.p.clone(), face: sp.face }], segs: [{ t: nl ? -2 : 0, lie: nl, pose: nl ? 'sleep' : seat ? (sp.act === 'type' ? 'type' : sp.act === 'eat' ? 'eat' : 'sit') : sp.act === 'serve' ? 'idle' : sp.act === 'fix' ? 'scrub' : 'idle', expr: 'neutral', seat, face: sp.face }], talk: [], npc: true };
     // NPC melayani: menghadap & bicara saat tokoh utama berinteraksi di tempat itu
     for (const bt of beats) if (bt.place === pid && (bt.act === 'talk' || bt.act === 'shop' || bt.act === 'serve') && bt.spot.p.distanceTo(sp.p) < 2.4 && !seat) { a2.segs.push({ t: bt.a + .3, pose: 'present', expr: 'happy', seat: 0, face: Math.atan2(bt.spot.p.x - sp.p.x, bt.spot.p.z - sp.p.z) }); a2.talk.push([bt.a + (bt.b - bt.a) * .5, bt.b - .2]); a2.segs.push({ t: bt.b, pose: 'idle', expr: 'neutral', seat: 0, face: sp.face }); }
     actors.push(a2); }
@@ -258,16 +274,23 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
   const bestView = (p: THREE.Vector3, place: string, pref: THREE.Vector3, faceDir: THREE.Vector3, avoid: THREE.Vector3[] = [], at?: number) => { const head = p.clone().add(V(0, .85, 0)); let best: THREE.Vector3 | null = null, bs = -1e9;
     if (at != null) for (const a of actors) if (a !== hero && a.keys.length) { const q = walkAt(a.keys, at).p; if (q.y > -50 && placeAt(W, q.clone().setY(.5)) === place) avoid = [...avoid, q.clone().setY(0)]; }
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; const d = V(Math.sin(a), 0, Math.cos(a)); for (const r of [1.9, 1.5]) { const q = fixPos(W, p.clone().addScaledVector(d, r).add(V(0, 1.1, 0)), place); const dist = q.clone().setY(0).distanceTo(p.clone().setY(0));
-      if (placeAt(W, q) !== place && W.places[place].kind === 'in') continue; const sc = Math.min(dist, 1.8) * 2 + d.dot(pref) * 1.2 + d.dot(faceDir) * 1.0 - (blocked(W, q, head) ? 6 : 0) - (dist < 1.1 ? 5 : 0) - (avoid.some(a => a.distanceTo(q.clone().setY(0)) < .8) ? 9 : 0); if (sc > bs) { bs = sc; best = q; } } }
+      if (placeAt(W, q) !== place && W.places[place].kind === 'in') continue; const sc = Math.min(dist, 1.8) * 2 + d.dot(pref) * 1.2 + d.dot(faceDir) * 1.0 - (blocked(W, q, head) ? 6 : 0) - (dist < 1.1 ? 5 : 0) - (avoid.some(a => a.distanceTo(q.clone().setY(0)) < .8) ? 9 : 0) - (avoid.some(a => segDist(a.clone().setY(.9), q, head) < .3) ? 7 : 0); if (sc > bs) { bs = sc; best = q; } } }
     return best ?? p.clone().addScaledVector(pref, 1.5).add(V(0, 1.1, 0)); };
   /** arah pandang kamera: bila depan tokoh sempit (menghadap dinding/meja), ambil dari belakang-samping */
-  const vface = (p: THREE.Vector3, head: THREE.Vector3, face: number, place: string) => { const pl = W.places[place]; if (!pl || pl.kind !== 'in') return face; const q = p.clone().addScaledVector(dirOf(face), 1.5).add(V(0, 1.2, 0)); const pad = .25;
-    const out = q.x < pl.min.x + pad || q.x > pl.max.x - pad || q.z < pl.min.z + pad || q.z > pl.max.z - pad; return out || blocked(W, q, head) ? face + Math.PI - .75 * side : face; };
+  const vface = (p: THREE.Vector3, head: THREE.Vector3, face: number, place: string) => { const pl = W.places[place]; if (!pl || pl.kind !== 'in') return face; const pad = .25;
+    for (const da of [0, .6 * side, -.6 * side, 1.1 * side, -1.1 * side, 1.5 * side, -1.5 * side]) { const f = face + da; const q = p.clone().addScaledVector(dirOf(f), 1.5).add(V(0, 1.2, 0));
+      const out = q.x < pl.min.x + pad || q.x > pl.max.x - pad || q.z < pl.min.z + pad || q.z > pl.max.z - pad; if (!out && !blocked(W, q, head)) return f; }
+    return face + Math.PI - .75 * side; };
   /** gerak kamera saat tokoh diam (dari waktu t0 sampai t1) */
   const still = (mv: CamMove, t0: number, t1: number, bt: Beat, isOut: boolean, last: boolean) => {
     const h = heroAt(Math.min(t1 - .05, t0 + 1)); if (bt.spot && bt.spot.face != null) h.face = bt.spot.face;
     h.face = vface(h.p, h.head, h.face, bt.place);
     const F = dirOf(h.face), Rt = rightOf(h.face); const sit = !!segAt(hero.segs, t0 + .3).cur.seat; const hy = sit ? .66 : .78;
+    // berbincang dengan NPC di dekatnya (penjual, teller, dokter…): dua tembakan dari balik bahu
+    if (!bt.other && (bt.act === 'talk' || bt.act === 'shop' || (sit && bt.act !== 'type' && bt.act !== 'eat')) && mv !== 'establish' && t1 - t0 > 1.2 && bt.place !== W.out) { const ns = Object.values(W.places[bt.place].spots).filter(q => q.npc && !heroTook.has(bt.place + '#' + q.id) && q.act !== 'lie' && q.p.distanceTo(h.p) < 2.4 && dirOf(bt.spot?.face ?? h.face).dot(q.p.clone().sub(h.p).setY(0).normalize()) > .2).sort((p, q) => p.p.distanceTo(h.p) - q.p.distanceTo(h.p))[0];
+      if (ns) { const ny = SEATED_ACTS.has(ns.act) && ns.seat ? .92 : 1.08; const s1 = ots(ns.p, h.p, ny, bt.place, sit ? .92 : 1.08), s2 = ots(h.p, ns.p, sit ? .92 : 1.08, bt.place, ny);
+        if (s1.ok && s2.ok && s1.pos.distanceTo(s2.pos) > .5) { const mid = t0 + (t1 - t0) * .5; K(t0, s1.pos, s1.at, 44); K(mid, s1.pos.clone().lerp(s1.at, .07), s1.at, 42); K(mid + .02, s2.pos, s2.at, 44, true); K(t1, s2.pos.clone().lerp(s2.at, .07), s2.at, 42); cuts.push(mid + .02); return; }
+        const sh = s1.ok ? s1 : s2; if (sh.ok) { K(t0, sh.pos, sh.at, 46); K(t1, sh.pos.clone().lerp(sh.at, .1), sh.at, 42); return; } } }
     if (mv === 'orbit') { const n = Math.max(2, Math.round((t1 - t0) / 1.1)); const r = isOut ? 2.3 : 1.65; const a0 = h.face - side * .95, a1 = h.face + side * .55;
       for (let k = 0; k <= n; k++) { const u = k / n; const ang = a0 + (a1 - a0) * u; const t = t0 + (t1 - t0) * u; const hh = heroAt(t); K(t, hh.p.clone().add(V(Math.sin(ang) * r, hy - .2 + u * .2, Math.cos(ang) * r)), hh.head.clone().add(V(0, -.1, 0)), 50); } }
     else if (mv === 'crane') { const top = isOut ? 3.3 : Math.min(W.places[bt.place].max.y, 1.75); K(t0, h.p.clone().addScaledVector(F, 1.8).addScaledVector(Rt, .5 * side).add(V(0, hy - .1, 0)), h.head, 50); K(t1, h.p.clone().addScaledVector(F, isOut ? 4.4 : 2.3).addScaledVector(Rt, 1.1 * side).add(V(0, top, 0)), h.p.clone().add(V(0, isOut ? .3 : .5, 0)), isOut ? 58 : 54); }
@@ -307,7 +330,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
       let early: THREE.Vector3 | null = null;
       const step = .5; for (let t = ck && ck.t <= w0 + .03 ? ck.t + .003 : w0; t <= w1 + .01; t += step) { const h = heroAt(t); const ws = walkAt(hero.keys, t);
         if (wm === 'reveal') { if (t < tDoor - .05 && (hold || pre0)) { K(t, hold ?? pre0!, h.head, hold ? prevK!.fov : 52); continue; } K(t, arr, h.head.clone().add(V(0, -.1, 0)), 52, !arrCut); if (!arrCut) cuts.push(t); arrCut = true; continue; }
-        if (wm === 'push') { const g = bt.spot.p.clone().addScaledVector(dirOf(sf), 2.1).addScaledVector(rightOf(sf), .6 * side).add(V(0, 1.0, 0)); K(t, g, h.head.clone().add(V(0, -.1, 0)), 52); continue; }
+        if (wm === 'push') { const g = W.places[bt.place].kind === 'in' ? arr : bt.spot.p.clone().addScaledVector(dirOf(sf), 2.1).addScaledVector(rightOf(sf), .6 * side).add(V(0, 1.0, 0)); K(t, g, h.head.clone().add(V(0, -.1, 0)), 52); continue; }
         if (wm === 'follow') { if (hold && hold.clone().setY(0).distanceTo(h.p.clone().setY(0)) > 1.1 && !(ck && t >= ck.t) && (h.p.distanceTo(hold) < 2.1 || ws.s < 2.1)) { K(t, hold, h.head, prevK!.fov); continue; } if (ws.s - sCut < 2.2) { const f = ws.face; const pl = placeAt(W, h.p); const bk = dirOf(f).negate(); if (!early || early.clone().setY(0).distanceTo(h.p.clone().setY(0)) < 1.1 || placeAt(W, early) !== pl) early = W.places[pl].kind === 'in' ? bestView(h.p, pl, bk, bk, [], t) : h.p.clone().addScaledVector(bk, 2.0).addScaledVector(rightOf(f), .5 * side).add(V(0, 1.12, 0)); K(t, early, h.head.clone().add(V(0, -.2, 0)), 54, !!ck && Math.abs(t - ck.t) < step + .01 && t >= ck.t); continue; } const tr = trailAt(hero.keys, Math.max(0, ws.s - 2.2)); const ahead = heroAt(Math.min(w1, t + .6)).head; K(t, tr.add(V(0, 1.12, 0)), ahead.clone().add(V(0, -.2, 0)), 54); }
         else if (wm === 'lead') { const f = ws.walking ? ws.face : h.face; K(t, h.p.clone().addScaledVector(dirOf(f), 2.0).addScaledVector(rightOf(f), .35 * side).add(V(0, .78, 0)), h.head, 52); }
         else K(t, h.p.clone().add(V(.4, .72, 2.2)), h.head, 54); }
@@ -323,9 +346,18 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     if (cutHere && i > 0 && cam.length > c0) cam[c0].cut = true;
   });
   cam.sort((p, q) => p.t - q.t);
+  // kamera di dalam/terlalu dekat kepala orang lain atau pandangan tertutup kepala → pindah ke sudut lain
+  const headOf = (ac: Actor, t: number) => { const w = walkAt(ac.keys, t); if (w.p.y < -50) return null; const sg = segAt(ac.segs, t).cur; const sit = sg.seat && !w.walking, lie = sg.lie && !w.walking; const hd = w.p.clone().add(V(0, lie ? .45 : sit ? .78 : .92, 0)); if (lie) hd.z -= .45; return { hd, p: w.p, back: w.walking || lie ? null : dirOf(sg.face ?? w.face) }; };
+  for (let k = 0; k < cam.length; k++) { const K0 = cam[k]; const hs = actors.map(ac => headOf(ac, K0.t)).filter(Boolean) as { hd: THREE.Vector3; p: THREE.Vector3; back: THREE.Vector3 | null }[]; if (!hs.length) continue;
+    const tgt = hs.reduce((m, h) => h.hd.distanceTo(K0.at) < m.hd.distanceTo(K0.at) ? h : m); if (tgt.hd.distanceTo(K0.at) > .6) continue; const pl = placeAt(W, tgt.p); if (W.places[pl]?.kind !== 'in') continue;
+    const bad = hs.some(h => h !== tgt && (h.hd.distanceTo(K0.pos) < .42 || h.p.clone().setY(0).distanceTo(K0.pos.clone().setY(0)) < .45 || segDist(h.hd, K0.pos, K0.at, .02) < (h.hd.distanceTo(K0.pos) < .95 ? .36 : .24))) || tgt.hd.distanceTo(K0.pos) < .55 || (!!tgt.back && tgt.back.dot(K0.pos.clone().sub(tgt.p).setY(0).normalize()) < -.45);
+    if (!bad) continue; const pref = K0.pos.clone().sub(tgt.p).setY(0); if (pref.lengthSq() < 1e-4) pref.set(0, 0, 1); pref.normalize();
+    const avoid = hs.filter(h => h !== tgt).map(h => h.p.clone().setY(0)); const fd = tgt.back ?? pref; const q = bestView(tgt.p, pl, fd.dot(pref) < 0 ? fd : pref, fd, avoid); const prev = cam[k - 1];
+    const moved = q.distanceTo(K0.pos) > .6; K0.pos = q; K0.at = tgt.hd.clone().add(V(0, -.08, 0)); if (moved && prev && !K0.cut) { K0.cut = true; cuts.push(K0.t); }
+    const nx = cam[k + 1]; if (nx && !nx.cut && nx.pos.distanceTo(q) > .6) { nx.cut = true; cuts.push(nx.t); } }
   // gerak kamera terlalu cepat antar kunci (menyapu menembus perabot) → jadikan potongan
   for (let k = 1; k < cam.length; k++) { const A = cam[k - 1], B = cam[k]; if (B.cut) continue; const dt = Math.max(.05, B.t - A.t); const d = A.pos.distanceTo(B.pos);
-    const va = A.at.clone().sub(A.pos).normalize(), vb = B.at.clone().sub(B.pos).normalize(); if ((d > 1.1 && d / dt > 2.2) || (va.dot(vb) < -.1 && dt < 1.6) || blocked(W, A.pos.clone().lerp(B.pos, .5), B.at)) { if (d > .6) { B.cut = true; cuts.push(B.t); } } }
+    const va = A.at.clone().sub(A.pos).normalize(), vb = B.at.clone().sub(B.pos).normalize(); const ang = Math.acos(Math.max(-1, Math.min(1, va.dot(vb)))); if (ang > .75 && ang / dt > 1.1 && !(A.cut && dt < .7)) { B.cut = true; cuts.push(B.t); continue; } if ((d > 1.1 && d / dt > 2.2) || (va.dot(vb) < -.1 && dt < 1.6) || blocked(W, A.pos.clone().lerp(B.pos, .5), B.at)) { if (d > .6) { B.cut = true; cuts.push(B.t); } } }
   // waktu & hujan (bertahap 2,5 dtk di awal kalimat yang mengubahnya)
   const todK: [number, number][] = [[0, beats[0]?.tod ?? 0]]; const rainK: [number, number][] = [[0, beats[0]?.rain ?? 0]];
   for (const bt of beats) { if (bt.tod !== todK[todK.length - 1][1]) { todK.push([bt.a, todK[todK.length - 1][1]]); todK.push([bt.a + 2.5, bt.tod]); } if (bt.rain !== rainK[rainK.length - 1][1]) { rainK.push([bt.a, rainK[rainK.length - 1][1]]); rainK.push([bt.a + 2, bt.rain]); } }

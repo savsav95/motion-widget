@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 21.3,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Rina dan temannya jalan-jalan ke mall akhir pekan ini."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Mereka duduk sebentar di bangku dekat taman di atrium."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Rina masuk ke toko baju dan memilih kemeja baru."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Ia membayar di kasir dengan senyum lebar."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Setelah itu mereka makan siang di food court."
+  }
+ ]
+}

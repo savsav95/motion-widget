@@ -5,6 +5,7 @@
  */
 import { THREE, Env, mat, glowMat, tex, texMat, T, textT, box, rb, cyl, sph, M, PLN, group, rng, pick, glassMat, signBoard } from './kit';
 import { FURN, FO } from './furniture';
+import { moreBuildings } from './buildings2';
 
 export type SpotAct = 'stand' | 'sit' | 'cook' | 'type' | 'lie' | 'serve' | 'wash' | 'pray' | 'read' | 'shop' | 'wait' | 'look' | 'eat' | 'fix' | 'talk';
 export interface SpotDef { x: number; z: number; face: number; act?: SpotAct; seat?: number; npc?: string; words?: string[] }
@@ -33,9 +34,9 @@ export interface BuildingDef {
 }
 
 // ================================================================= fasad
-const H1 = 1.9;
+export const H1 = 1.9;
 /** ruko 2 lantai: kaca depan + pintu kaca (bila ada ruang dalam) atau rolling door / etalase menyala */
-function rukoFacade(c: LotCtx, opt: { awning?: string; floors?: number } = {}) {
+export function rukoFacade(c: LotCtx, opt: { awning?: string; floors?: number } = {}) {
   const { g, E, w, R } = c; const fl = opt.floors ?? 2; const H2 = 1.6;
   const wall = texMat(T.plaster(c.col), .9);
   box(wall, [w, H2 * (fl - 1), .18], [0, H1 + H2 * (fl - 1) / 2 + .12, -.09], g);
@@ -62,7 +63,7 @@ function rukoFacade(c: LotCtx, opt: { awning?: string; floors?: number } = {}) {
   }
 }
 /** rumah 1 lantai: dinding bata/plester, pintu kayu, 2 jendela, atap genteng pelana, teras berpagar */
-function houseFacade(c: LotCtx, opt: { roof?: string; fence?: boolean; porch?: number } = {}) {
+export function houseFacade(c: LotCtx, opt: { roof?: string; fence?: boolean; porch?: number } = {}) {
   const { g, E, w, R } = c; const H = 1.9; const wall = texMat(T.plaster(c.col), .92); const dx = c.doorX, dw = .7, dh = 1.4;
   // dinding depan berlubang pintu & jendela (dibuat potongan)
   const wins = [-w / 4 - .1, w / 4 + .1].filter(x => Math.abs(x - dx) > .8);
@@ -94,7 +95,7 @@ function houseFacade(c: LotCtx, opt: { roof?: string; fence?: boolean; porch?: n
   const lampG = glowMat(E, '#fff4d8', '#ffd890', 1); sph(lampG, [.05, .05, .05], [dx + .5, 1.55, .06], g); (g.userData.lamps ??= []).push([dx + .5, 1.45, .3, '#ffd8a0', 1.2, 3, true]);
 }
 /** gedung kantor kaca bertingkat */
-function towerFacade(c: LotCtx) {
+export function towerFacade(c: LotCtx) {
   const { g, E, w } = c; const fl = 6, FH = 1.7; const glass = new THREE.MeshStandardMaterial({ color: '#7aa8c8', roughness: .08, metalness: .6, transparent: true, opacity: .78 });
   for (let f = 1; f < fl; f++) { box(glass, [w - .2, FH - .12, .06], [0, H1 + (f - .5) * FH, -.06], g); box(mat('#d8dce0', .5), [w, .12, .3], [0, H1 + f * FH - FH, -.04], g);
     for (let k = 1; k < Math.round(w / .9); k++) box(mat('#c8ccd2', .4, .4), [.04, FH, .1], [-w / 2 + k * w / Math.round(w / .9), H1 + (f - .5) * FH, -.02], g);
@@ -113,11 +114,11 @@ function pumpFacade(c: LotCtx) { const { g, E, w } = c; FURN['pump-canopy'](grou
   const kiosk = group(g, -w / 2 + 1.2, 0, -4.4); rb('#f4f4f4', [2, 1.6, 1.2], [0, .8, 0], kiosk); box(glowMat(E, '#fff4d8', '#ffe8b0', .5), [1.4, .9, .02], [0, .75, .61], kiosk); signBoard(E, kiosk, 'MINI', c.signCol, '#ffffff', [1, .25, .05], [0, 1.45, .62]); }
 
 // ================================================================= ruangan
-const tile = (c = '#e9e1d2', n = 4) => () => texMat(T.tile(c, n), .35, [2, 2]);
-const woodF = (c = '#b8885a') => () => texMat(T.wood(c), .6, [2, 2]);
-const marbleF = () => () => texMat(T.marble(), .25, [3, 3]);
-const carpetF = (c: string) => () => texMat(T.carpet(c), .95, [1, 1]);
-const concF = () => () => texMat(T.concrete(), .85, [2, 2]);
+export const tile = (c = '#e9e1d2', n = 4) => () => texMat(T.tile(c, n), .35, [2, 2]);
+export const woodF = (c = '#b8885a') => () => texMat(T.wood(c), .6, [2, 2]);
+export const marbleF = () => () => texMat(T.marble(), .25, [3, 3]);
+export const carpetF = (c: string) => () => texMat(T.carpet(c), .95, [1, 1]);
+export const concF = () => () => texMat(T.concrete(), .85, [2, 2]);
 
 const R_CAFE: RoomSpec = { id: 'kedai', name: 'dalam kedai', d: 5.2, words: ['kedai', 'kafe', 'cafe', 'kopi', 'warkop', 'coffee'], floor: tile(), wall: '#f3efe6', wall2: '#e8dcc6', ceil: '#f4f1ea',
   furnish: c => { const { w, d } = c; c.wall('coffee-bar', 'back', -.1, {}, 1.2); c.wall('menu-board', 'back', -.1, { text: c.sign === 'KEDAI KOPI' ? 'MENU HARI INI' : c.sign }); c.wall('wall-shelf', 'back', .75);
@@ -164,7 +165,7 @@ const R_KITCHEN: RoomSpec = { id: 'dapur', name: 'dapur', d: 3.4, door: -.9, wor
 const R_BED: RoomSpec = { id: 'kamar', name: 'kamar tidur', d: 3.4, door: .9, words: ['kamar', 'tidur', 'bangun', 'kasur', 'ranjang', 'begadang', 'istirahat'], floor: woodF('#c8986a'), wall: '#e8e4f0', wall2: '#a8b8d8', ceil: '#f8f8fc',
   furnish: c => { const { w, d, R } = c; c.wall('bed', 'back', -.35, { col: pick(R, ['#c8d8f0', '#f0c8c8', '#d8f0c8']), w: 1.1 }); c.wall('wardrobe', 'right', -.4); c.wall('desk', 'right', .55); c.put('office-chair', w / 2 - .72, -1.04, -Math.PI / 2); c.wall('window', 'back', .55, { w: .6, h: .6, col: '#8aa8d8' }); c.put('ceiling-lamp', -.2, -1.6, 0, { col: '#f4f4f0' });
     c.spot('kasur', -.35 * (w / 2 - .6), -d + .75, 0, 'lie', { seat: .3 }); c.spot('tepi-kasur', -.35 * (w / 2 - .6), -d + 1.35, 0, 'sit', { seat: .3 }); c.spot('meja', w / 2 - .74, -1.04, Math.PI / 2, 'type', { seat: .3 }); c.spot('lemari', w / 2 - .8, -d + 1.0, -Math.PI / 2, 'look'); c.spot('tengah', 0, -.9, 0); } };
-const R_BATH: RoomSpec = { id: 'kamar-mandi', name: 'kamar mandi', d: 2.4, words: ['kamar mandi', 'mandi', 'wc', 'toilet', 'sikat gigi', 'cuci muka'], floor: tile('#c8dce8', 6), wall: '#e8f2f8', wall2: '#8ac0d8', ceil: '#ffffff',
+export const R_BATH: RoomSpec = { id: 'kamar-mandi', name: 'kamar mandi', d: 2.4, words: ['kamar mandi', 'mandi', 'wc', 'toilet', 'sikat gigi', 'cuci muka'], floor: tile('#c8dce8', 6), wall: '#e8f2f8', wall2: '#8ac0d8', ceil: '#ffffff',
   furnish: c => { const { w, d } = c; c.wall('basin', 'back', -.4); c.wall('toilet', 'back', .45); c.wall('shower', 'left', -.3); c.put('ceiling-panel', 0, -1.2);
     c.spot('wastafel', -.4 * (w / 2 - .3), -d + .62, Math.PI, 'wash'); c.spot('shower', -w / 2 + .5, -1.0, Math.PI / 2, 'wash'); c.spot('tengah', .3, -.8, 0); } };
 
@@ -209,5 +210,6 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     facade: c => towerFacade(c), rooms: [R_LOBBY, R_OFFICE, R_MEET, R_PANTRY, R_BOSS] },
   'pom-bensin': { name: 'pom bensin', w: 6.4, words: R_PUMP.words, sign: 'SPBU', signCol: '#c83a3a', cols: ['#e8e8e8'], glassFront: true, facade: c => pumpFacade(c), rooms: [R_PUMP] },
 };
+Object.assign(BUILDINGS, moreBuildings());
 export { R_CAFE };
 void sph; void tex; void textT;

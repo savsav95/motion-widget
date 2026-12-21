@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 21.3,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Dimas pulang ke kosan setelah kuliah seharian."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Di lorong kos, ibu kos menyapanya dengan ramah."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Dimas masuk ke kamar kos yang sempit tapi rapi."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Ia mengerjakan skripsi di laptop sampai larut malam."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Akhirnya ia rebahan di kasur karena lelah."
+  }
+ ]
+}
