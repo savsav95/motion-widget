@@ -56,6 +56,12 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     avoid: 'Cerita panjang dengan banyak tokoh.',
     tips: ['Kalimat pendek dan bertenaga paling bagus untuk teks bergerak.'],
   },
+  cine3d: {
+    fit: ['Kisah usaha kecil / UMKM (kedai kopi, warung, laundry, bengkel)', 'Keuangan pribadi lewat cerita tokoh', 'Kisah inspiratif & perjuangan', 'Kehidupan sehari-hari di rumah', 'Cerita kantor & karier', 'Cerita moral & keluarga'],
+    topics: ['Kedai Kopi yang Hampir Tutup', 'Sari dan Gaji Pertamanya', 'Andi Naik Jabatan', 'Pelanggan Setia Warung Bu Ani', 'Malam Terakhir Sebelum Pindah Rumah'],
+    avoid: 'Sejarah, peta, data/angka berat, horor, alam liar, luar angkasa — tempat yang belum ada di dunia 3D.',
+    tips: ['Sebut tempat & kegiatan di tiap kalimat: "Raka keluar dari kedai dan berdiri di trotoar."', 'Beri nama tokoh; tokoh kedua yang disebut akan muncul dan diajak bicara.', 'Gunakan kata waktu (pagi, sore, malam, hujan) untuk mengubah cahaya.'],
+  },
   health: {
     fit: ['Bahaya kebiasaan buruk (rokok, vape, gula, alkohol, begadang)', 'Cara kerja organ tubuh', 'Penyakit & pencegahannya (diabetes, hipertensi, stroke)', 'Manfaat olahraga, air putih, sayur & buah', 'Sistem imun, virus & vaksin', 'Tips hidup sehat & fakta medis', 'Kesehatan jiwa (cemas, stres, sulit tidur)', 'Kehamilan, gigi, mata, tulang', 'Periksa ke dokter: tensi, stetoskop, suntik, USG'],
     topics: ['Bahaya Rokok bagi Jantung', 'Apa yang Terjadi Jika Kamu Begadang Tiap Malam?', 'Minuman Manis dan Diabetes', 'Kenapa Harus Minum Air Putih?', 'Cara Sel Darah Putih Melawan Virus', 'Olahraga 30 Menit Sehari', 'Gorengan dan Pembuluh Darah', 'Bahaya Vape bagi Paru-paru', 'Saat Cemas Tak Kunjung Hilang', 'Kapan Harus ke Dokter?', 'Gizi Penting Saat Hamil'],

@@ -6,7 +6,7 @@
 import { syncCues } from './wordsync';
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'dataviz', 'shadow-puppet', 'scifi-toon', 'horror', 'health'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'dataviz', 'shadow-puppet', 'scifi-toon', 'horror', 'health', 'cine3d'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; /** posisi untuk video mendatar (bila beda) */ yH?: number; upper?: boolean; /** 'wayang' = pelat kulit berukir (ujung lancip, tepi emas, lubang tatah) */ plate?: 'wayang'; }
@@ -255,6 +255,16 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Jangan sadis berlebihan: tanpa luka terbuka/organ; teror lewat bayangan, suara, dan kemunculan.`,
     sample: { orientation: 'vertical', duration: 5, style: 'horror', title: '', scenes: [{ start: 0, end: 5, text: 'Dia berdiri di ujung makam.', bg: 'plain', actors: [], horror: { look: 'moon', set: 'kuburan', cam: 'creep', cast: [{ who: 'woman', act: 'look', x: .28, z: .05 }, { who: 'kuntilanak', act: 'float', x: .72, z: .45 }], props: [{ id: 'lilin-3', x: .5, z: .1 }], fx: ['wind', 'fog'] } }] }, sampleT: 2.6,
   },
+  cine3d: {
+    id: 'cine3d', name: '3D Sinematik', tagline: 'Tokoh 3D berjalan antar tempat, kamera bergerak', ready: true, subtitles: true,
+    desc: 'Cerita bertokoh di dunia 3D yang bisa dijelajahi: deretan ruko (kedai kopi, warung, laundry, apotek, toko HP, bengkel, minimarket, toko roti, pangkas rambut, fotokopi), rumah (ruang tamu, dapur, kamar, kamar mandi), gedung kantor (lobi, lift, ruang kerja, rapat, pantry, ruang direktur), jalan kota, perumahan & jalan raya. Tokoh berjalan keluar-masuk pintu dalam satu tarikan, kamera mengikuti, mengitari, over-the-shoulder saat dialog. Siang–senja–malam, hujan, lalu lintas, subtitle kata per kata.',
+    subtitle: { font: '800 {s}px "Poppins", sans-serif', size: 52, color: '#FFFFFF', stroke: '#111111', strokeW: 9, y: .66, yH: .86 },
+    promptRules: `- Video ini 3D SINEMATIK: tiap kalimat = satu adegan. actors kosong, bg "plain". Tokoh, tempat, kegiatan & kamera dibaca OTOMATIS dari kalimat; isi objek "cine" hanya bila perlu memastikan.
+- Tulis kalimat yang jelas menyebut TEMPAT (kedai kopi, warung makan, laundry, apotek, toko HP, bengkel, minimarket, toko roti, pangkas rambut, fotokopi, rumah/ruang tamu/dapur/kamar/kamar mandi, teras, kantor/lobi/lift/ruang kerja/ruang rapat/pantry/ruang direktur, trotoar, halte, jalan raya, pom bensin), KEGIATAN (duduk, berdiri, berjalan, meracik kopi, melayani, memasak, makan, tidur, mengetik, rapat, menghitung uang, menunggu, menatap jalan, menelepon) dan NAMA tokoh (Raka, Dina, Pak Budi) serta waktu (pagi/sore/malam, hujan).
+- Objek "cine" (opsional): {"place":"kedai-kopi/kedai | rumah/dapur | kantor/ruang-rapat | jalan","act":"sit|stand|serve|cook|eat|lie|type|talk|wait|look","cam":"establish|follow|lead|side|orbit|push|pull|crane|slide|over|low|detail|reveal","mood":"happy|sad|worry|angry|shock|neutral","with":"nama tokoh kedua","time":"pagi|siang|sore|malam"}.
+- Tingkat atas: "cine": {"street":"kota|perumahan|raya","hero":"nama tokoh utama"} bila jelas. Tanpa teks layar & tanpa ikon.`,
+    sample: { orientation: 'vertical', duration: 5, style: 'cine3d', title: '', scenes: [{ start: .3, end: 4.8, text: 'Setiap pagi Raka meracik kopi di kedainya.', bg: 'plain', actors: [] }] } as any, sampleT: 3,
+  },
   health: {
     id: 'health', name: 'Cerita Kesehatan', tagline: 'Tubuh tembus pandang: lihat efeknya ke organ', ready: true, subtitles: true,
     desc: 'Edukasi kesehatan yang bercerita dalam satu bingkai: tokoh berkegiatan (merokok, minum manis, begadang, olahraga…), lalu saat organ disebut tubuhnya tembus pandang, zat mengalir ke organ, organ bekerja keras atau rusak, kamera mendekat — bahkan menyelam ke dunia mikro (sel darah, virus, plak). Naskah tentang satu organ (mis. jantung) diperankan langsung oleh organ lucu bertangan-kaki yang beraksi sesuai kalimat (memompa, batuk asap, tersumbat lemak, angkat beban, tidur, sembuh…). 200+ benda, 20 latar, papan angka/daftar/boleh-jangan, SFX & musik.',
@@ -303,7 +313,7 @@ for (const [id, txt] of Object.entries(EXTRA)) STYLES[id as StyleId].promptRules
 export const STYLE_LIST: StyleDef[] = STYLE_IDS.map(id => STYLES[id]);
 /** kelompok di menu pilih gaya (gaya yang belum masuk kelompok tampil di "Lainnya") */
 export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
-  { name: 'Kartun & Cerita', ids: ['flat', 'stickman', 'papercut', 'caveman', 'shadow-puppet'] },
+  { name: 'Kartun & Cerita', ids: ['cine3d', 'flat', 'stickman', 'papercut', 'caveman', 'shadow-puppet'] },
   { name: 'Horor & Misteri', ids: ['horror'] },
   { name: 'Kesehatan', ids: ['health'] },
   { name: 'Edukasi, Data & Peta', ids: ['whiteboard', 'editorial', 'dataviz', 'map', 'kinetic'] },
@@ -312,7 +322,7 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
 export const HIDDEN_STYLES = new Set<string>(['scifi-toon']);
 export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
 /** gaya yang sudah dirapikan & boleh dipakai; gaya lain di menu dikunci (ikon roda gigi "sedang diperbaiki") */
-export const OPEN_STYLES = new Set<string>(['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz', 'horror', 'health']);
+export const OPEN_STYLES = new Set<string>(['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz', 'horror', 'health', 'cine3d']);
 export const isLocked = (id: string) => !OPEN_STYLES.has(id);
 export const OPEN_STYLE_IDS = VISIBLE_STYLE_IDS.filter(id => OPEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {

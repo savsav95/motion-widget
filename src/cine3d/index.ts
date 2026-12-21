@@ -104,3 +104,25 @@ export function drawWords(g: CanvasRenderingContext2D, W: number, H: number, wor
     g.save(); g.translate(x + widths[i] / 2, y); g.scale(s, s); g.lineWidth = fs * .2; g.strokeStyle = 'rgba(10,10,14,.95)'; g.strokeText(w.w, -widths[i] / 2, 0);
     g.fillStyle = active ? '#ffd23a' : '#ffffff'; g.fillText(w.w, -widths[i] / 2, 0); g.restore(); x += widths[i] + gap; });
 }
+
+// ------------------------------------------------------------------ penyambung widget
+const MOVES = ['establish', 'follow', 'lead', 'side', 'orbit', 'push', 'pull', 'crane', 'slide', 'over', 'low', 'detail', 'reveal'];
+/** rapikan isian Gemini untuk satu adegan */
+export function cleanCine(c: any): import('./director').CineScene | undefined {
+  if (!c || typeof c !== 'object') return undefined; const o: any = {}; const str = (v: any, n = 40) => typeof v === 'string' && v.trim() ? v.trim().toLowerCase().slice(0, n) : undefined;
+  o.place = str(c.place); o.act = str(c.act, 20); o.mood = str(c.mood, 16); o.with = typeof c.with === 'string' && c.with.trim() ? c.with.trim().slice(0, 30) : undefined; o.time = str(c.time, 12);
+  if (MOVES.includes(c.cam)) o.cam = c.cam; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return Object.keys(o).length ? o : undefined;
+}
+/** SFX otomatis: langkah kaki saat berjalan, pintu/lift saat lewat, suasana jalan di luar, hujan */
+export function cineCues(plan: PlanLike & { voiceEnv?: number[] }): { t: number; name: string; g: number }[] {
+  const c = prepareCine(plan, 540, 960); if (!c) return []; const { W, D } = c; const hero = D.actors[0]; const out: { t: number; name: string; g: number }[] = [];
+  let lastPl = '', lastStep = -9; const dur = D.dur;
+  for (let t = 0; t < dur; t += .1) { const w = walkAt(hero.keys, t); if (w.p.y < -50) continue; let pl = W.out; for (const p of Object.values(W.places)) if (p.id !== W.out && w.p.x >= p.min.x - .16 && w.p.x <= p.max.x + .16 && w.p.z >= p.min.z - .16 && w.p.z <= p.max.z + .14) { pl = p.id; break; }
+    if (w.walking && t - lastStep > 2.3) { out.push({ t, name: 'steps', g: .3 }); lastStep = t; }
+    if (lastPl && pl !== lastPl) { const d = W.doors.find(d => (d.a === pl && d.b === lastPl) || (d.b === pl && d.a === lastPl)); if (d) out.push({ t: t - .35, name: d.kind === 'lift' ? 'ping' : d.kind === 'swing' ? 'creak' : 'whoosh-soft', g: d.kind === 'swing' ? .22 : .25 }); }
+    lastPl = pl; }
+  for (const b of D.beats) if (b.place === W.out) out.push({ t: b.a + .1, name: 'hum', g: .18 });
+  let pr = 0; for (const [t, v] of D.rain) { if (v > .5 && pr <= .5) out.push({ t, name: 'rain', g: .3 }); pr = v; }
+  for (const t of D.cuts) if (t > .5) out.push({ t: t - .05, name: 'whoosh-soft', g: .12 });
+  return out.sort((a, b) => a.t - b.t);
+}
