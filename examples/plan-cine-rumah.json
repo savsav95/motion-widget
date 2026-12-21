@@ -1,0 +1,9 @@
+{ "style": "cine3d", "orientation": "vertical", "duration": 25,
+  "scenes": [
+    { "start": 0.3, "end": 4.2, "text": "Pagi itu Sari duduk di sofa ruang tamu sambil membaca buku." },
+    { "start": 4.3, "end": 8.4, "text": "Ia lalu berjalan ke dapur dan memasak nasi goreng." },
+    { "start": 8.5, "end": 12.6, "text": "Setelah makan, Sari keluar rumah dan berdiri di teras." },
+    { "start": 12.7, "end": 16.8, "text": "Tetangganya, Pak Budi, lewat dan menyapanya dengan ramah." },
+    { "start": 16.9, "end": 20.8, "text": "Malam harinya Sari masuk ke kamar dan belajar di meja." },
+    { "start": 20.9, "end": 24.8, "text": "Akhirnya ia tidur dengan tenang." }
+  ] }

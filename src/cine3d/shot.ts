@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { Person, PLook, PPose } from '../three3d/person';
-import { buildWorld, setTime, setRain, World } from './world';
+import { buildWorld, setTime, setRain, World } from './proto-world';
 
 /** Person → tampilan sinematik: bahan toon diganti standar, garis tepi dibuang */
 export function cinePerson(look: PLook): Person {

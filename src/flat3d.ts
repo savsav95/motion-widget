@@ -53,7 +53,7 @@ const SEATED = new Set<PoseName>(['sit', 'type', 'remote', 'eat', 'write', 'ride
 const DESK = new Set<PoseName>(['type', 'write', 'eat']);
 const EXP: Record<ExprName, [string, number, number]> = { neutral: ['open', 0, 0], happy: ['happy', 0, 0], talk: ['open', 0, .25], shock: ['wide', .2, .7], scared: ['wide', .6, .35], think: ['half', .25, 0],
   sad: ['down', 0, 0], angry: ['squint', 1, 0], worry: ['open', .6, 0], wink: ['happy', 0, 0], smirk: ['open', 0, 0], sleepy: ['half', 0, 0] };
-function toPPose(st: CharState, flip: number, seat: number, drop: number): PPose {
+export function toPPose(st: CharState, flip: number, seat: number, drop: number): PPose {
   const arm = (p: PoseName, side: number) => { const d = POSE[p] ?? POSE.idle; return animArm(p, side < 0 ? d.l : d.r, side, st.t); };
   const k = clamp01(st.poseK); const p1 = st.pose, p0 = st.prevPose;
   const hand = (side: number): [number, number] => { const a = arm(p0, side), b = arm(p1, side); const hx = lerp(a.h[0], b.h[0], k), hy = lerp(a.h[1], b.h[1], k);

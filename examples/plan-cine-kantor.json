@@ -1,0 +1,9 @@
+{ "style": "cine3d", "orientation": "vertical", "duration": 25,
+  "scenes": [
+    { "start": 0.3, "end": 4.2, "text": "Andi menunggu di halte depan gedung kantor yang tinggi." },
+    { "start": 4.3, "end": 8.4, "text": "Ia masuk ke lobi dan naik lift ke lantai atas." },
+    { "start": 8.5, "end": 12.6, "text": "Di ruang kerja, Andi mengetik laporan di komputer." },
+    { "start": 12.7, "end": 16.8, "text": "Siang itu ia rapat bersama Bu Rina di ruang rapat." },
+    { "start": 16.9, "end": 20.8, "text": "Bosnya memanggil Andi ke ruangannya dan memberi kabar baik." },
+    { "start": 20.9, "end": 24.8, "text": "Andi tersenyum lebar, kerja kerasnya terbayar." }
+  ] }

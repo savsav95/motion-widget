@@ -1,0 +1,348 @@
+/**
+ * 3D Sinematik — sutradara otomatis. Naskah (kalimat + waktu) → dunia (jalan + bangunan), jalur tokoh, pose, tokoh pendukung,
+ * jalur kamera (tanpa menembus dinding/perabot), waktu (pagi→malam), hujan.
+ * Setiap kalimat = satu "beat": tempat tujuan + titik + kegiatan + gerak kamera. Semua beat bersambung dalam satu dunia.
+ */
+import { THREE, hashStr, rng, pick } from './kit';
+import { BUILDINGS, SpotAct } from './buildings';
+import { STREETS } from './streets';
+import { World, WorldSpec, LotSpec, Spot, route, placeAt } from './world';
+import type { PLook } from '../three3d/person';
+import type { PoseName, ExprName } from '../character';
+
+export type CamMove = 'establish' | 'follow' | 'lead' | 'side' | 'orbit' | 'push' | 'pull' | 'crane' | 'slide' | 'over' | 'low' | 'detail' | 'reveal';
+export const CAM_MOVES: CamMove[] = ['establish', 'follow', 'lead', 'side', 'orbit', 'push', 'pull', 'crane', 'slide', 'over', 'low', 'detail', 'reveal'];
+export interface CineScene { place?: string; act?: string; cam?: CamMove; mood?: string; with?: string; time?: string }
+export interface SceneLike { start: number; end: number; text: string; cine?: CineScene }
+export interface PlanLike { scenes: SceneLike[]; duration?: number; cine?: { street?: string; hero?: string } ; title?: string }
+
+export interface WalkKey { t: number; p: THREE.Vector3; face?: number; cut?: boolean }
+export interface PoseSeg { t: number; pose: PoseName; expr: ExprName; seat: number; lie?: boolean; face?: number; at?: THREE.Vector3 }
+export interface Actor { id: string; name: string; look: PLook; keys: WalkKey[]; segs: PoseSeg[]; talk: [number, number][]; npc?: boolean }
+export interface CamKey { t: number; pos: THREE.Vector3; at: THREE.Vector3; fov: number; cut?: boolean }
+export interface Beat { a: number; b: number; text: string; place: string; spot: Spot; act: SpotAct; pose: PoseName; expr: ExprName; cam: CamMove; walk: [number, number] | null; other?: Actor; tod: number; rain: number }
+export interface Direction { spec: WorldSpec; actors: Actor[]; cam: CamKey[]; cuts: number[]; tod: [number, number][]; rain: [number, number][]; beats: Beat[]; dur: number }
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const low = (s: string) => ' ' + s.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f ]+/g, ' ') + ' ';
+const has = (t: string, w: string) => t.includes(' ' + w);
+
+// ------------------------------------------------------------------ penampilan tokoh
+const SKINS = ['#f1c9a5', '#e8b48a', '#d8a070', '#c88a5a', '#f4d0b0'];
+const FEM_RE = /\b(rina|sari|dewi|siti|ani|ayu|putri|nisa|lina|maya|fitri|indah|wati|tari|rani|dina|mega|ratna|yuni|lestari|citra|intan|nia|tika|dian|wulan|lia|mira|sinta|santi|susi|ika|novi|desi|rika|vina|anisa|aisyah|zahra|salsa|nabila|bunga|nurul|rahma|yanti|eva|tina|lisa|dinda|nayla|keisha|kirana|alya|laras|amel|tasya|ibu|istri|mbak|nenek|wanita|perempuan|gadis|ratu|kakak perempuan)\b/i;
+export function lookFor(name: string, role: string, seed: number): PLook {
+  const R = rng(seed); const fem = FEM_RE.test(name) || FEM_RE.test(role);
+  const skin = pick(R, SKINS);
+  const U: Record<string, Partial<PLook>> = {
+    barista: { top: '#3a2a22', bottom: '#2a2f45' }, kasir: { top: pick(R, ['#c83a3a', '#2a5ab8']), bottom: '#2a2f45' }, petugas: { top: '#c83a3a', bottom: '#2a2f45' }, montir: { top: '#2a4a8a', bottom: '#2a4a8a' },
+    apoteker: { top: '#ffffff', coat: 'doctor', bottom: '#5a6a8a' }, resepsionis: { top: '#1c2a44', bottom: '#1c2a44' }, bos: { top: '#2a2f3a', bottom: '#2a2f3a', tie: '#c83a3a', belly: .1 }, rekan: { top: pick(R, ['#e8eef4', '#c8d8f0', '#f4e8d8', '#d8e8d0']), bottom: pick(R, ['#2a2f45', '#3a3a3e', '#4a3a2a']), tie: R() > .6 ? '#2a5ab8' : undefined },
+    klien: { top: '#3a3a4a', bottom: '#2a2a3a', tie: '#8a2a2a' }, 'tukang cukur': { top: '#f4f4f4', bottom: '#2a2f45' }, penjual: { top: pick(R, ['#e8a040', '#4a9a5a', '#c84a6a']), bottom: '#3a3a4a' }, tamu: {},
+  };
+  const base: PLook = { skin, hair: fem ? pick(R, ['long', 'hijab', 'bun', 'pony'] as const) : pick(R, ['short', 'quiff', 'short', 'curly'] as const), hairCol: pick(R, ['#2a2230', '#3a2a22', '#1a1a1e', '#4a3020']),
+    top: pick(R, ['#2f8a7a', '#c84a3a', '#3a6ac8', '#e8a030', '#8a4ac8', '#f2f2f2', '#4a9a5a', '#e86a8a', '#2a3a5a']), bottom: pick(R, ['#2a2f45', '#3a3a3e', '#4a3a2a', '#5a6a8a', '#2a2a2a']), shoe: pick(R, ['#f4f4f4', '#2a2a2e', '#8a5a3a']),
+    sleeve: R() > .4 ? 'short' : 'long', legK: .84, head: 1.1, skirt: false };
+  if (base.hair === 'hijab') base.hairCol = pick(R, ['#e8a0b0', '#3a5a8a', '#f2e2c8', '#5a8a6a', '#2a2a2e', '#c8a0d8']);
+  return { ...base, ...(U[role] ?? {}) } as PLook;
+}
+
+// ------------------------------------------------------------------ pembaca naskah: tempat
+interface Cand { b: string; room: string; words: string[] }
+function catalog(): Cand[] { const out: Cand[] = []; for (const [b, def] of Object.entries(BUILDINGS)) def.rooms.forEach((r, i) => out.push({ b, room: r.id, words: [...r.words, ...(i === 0 ? def.words : [])] })); return out; }
+const CAT = catalog();
+const OUT_RE = /\b(keluar|ke luar|di luar|trotoar|pinggir jalan|tepi jalan|di jalan|menyeberang|halte|lampu merah|teras|halaman|depan rumah|depan toko|depan kantor|berjalan kaki|jalan kaki|menunggu bus|naik bus|ojek)\b/;
+const HOME_RE = /\b(pulang|di rumah|ke rumah|sampai rumah|tiba di rumah)\b/;
+function matchPlace(text: string, prevB: string | null): { b: string; room: string } | 'out' | null {
+  const t = low(text); let best: Cand | null = null, bs = 0;
+  for (const c of CAT) { let s = 0; for (const w of c.words) if (has(t, w)) s += (w.length > 5 ? 2 : 1) + (c.room !== BUILDINGS[c.b].rooms[0].id && c.words.indexOf(w) < BUILDINGS[c.b].rooms.find(r => r.id === c.room)!.words.length ? .5 : 0);
+    if (c.b === prevB) s += .4; if (s > bs) { bs = s; best = c; } }
+  const out = OUT_RE.test(t);
+  if (/\b(di|ke|menuju) (halte|trotoar|pinggir jalan|tepi jalan|jalan raya|seberang jalan)\b|\bdepan (gedung|kantor|toko|rumah|kedai|warung|ruko)\b/.test(t) && !/\b(masuk|memasuki)\b/.test(t)) return 'out';
+  if (HOME_RE.test(t) && (!best || best.b !== 'rumah')) return { b: 'rumah', room: /\b(tidur|kamar)\b/.test(t) ? 'kamar' : /\b(makan|dapur|masak)\b/.test(t) ? 'dapur' : 'ruang-tamu' };
+  if (out && (!best || bs < 2.5 || /\b(keluar|ke luar)\b/.test(t) && !/\bmasuk\b/.test(t))) return 'out';
+  return best && bs >= 1 ? { b: best.b, room: best.room } : null;
+}
+const RAYA_RE = /\b(halte|bus|lampu merah|jalan raya|macet|menyeberang|pom bensin|spbu|bensin|angkot)\b/;
+// kegiatan dari kata kerja
+const ACT_RULES: [RegExp, SpotAct, PoseName?][] = [
+  [/\b(tidur|terlelap|rebahan|berbaring)\b/, 'lie', 'sleep'], [/\b(duduk|bersantai|santai)\b/, 'sit', 'sit'], [/\b(makan|sarapan|menyantap|mencicipi)\b/, 'eat', 'eat'],
+  [/\b(masak|memasak|menggoreng)\b/, 'cook', 'cook'], [/\b(mengetik|laptop|komputer|bekerja|lembur|mengerjakan|menulis laporan)\b/, 'type', 'type'], [/\b(mencuci|cuci)\b/, 'wash', 'scrub'],
+  [/\b(membayar|bayar|membeli|beli|memesan|pesan|kasir)\b/, 'talk', 'present'], [/\b(menunggu|antre|mengantre)\b/, 'wait', 'idle'], [/\b(memperbaiki|servis|membetulkan)\b/, 'fix', 'scrub'],
+  [/\b(berdoa|salat|sholat)\b/, 'pray', 'pray'], [/\b(menatap|melihat|memandang|memperhatikan)\b/, 'look', 'lookfar'], [/\b(berbicara|bicara|berkata|mengobrol|ngobrol|bertanya|menjelaskan|presentasi|rapat|diskusi)\b/, 'talk', 'present'],
+  [/\b(melayani|menyajikan|meracik)\b/, 'serve', 'present'], [/\b(berbelanja|belanja|memilih)\b/, 'shop', 'think'],
+];
+const POSE_RULES: [RegExp, PoseName][] = [[/\b(menelepon|telepon|ditelepon)\b/, 'phone'], [/\b(main hp|ponsel|media sosial|scroll|notifikasi|chat)\b/, 'scroll'], [/\b(berpikir|bingung|memikirkan|merenung|ragu)\b/, 'think'],
+  [/\b(melambai|menyapa)\b/, 'wave'], [/\b(menunjuk)\b/, 'point'], [/\b(menghitung|uang|untung|omzet)\b/, 'count'], [/\b(bersorak|berhasil|sukses|menang)\b/, 'cheer'], [/\b(tepuk tangan)\b/, 'clap'],
+  [/\b(sedih|kecewa|menangis|bangkrut|rugi)\b/, 'sad'], [/\b(kaget|terkejut)\b/, 'shock'], [/\b(menguap|mengantuk|lelah|capek)\b/, 'yawn'], [/\b(menggaruk)\b/, 'scratch']];
+const EXPR_RULES: [RegExp, ExprName][] = [[/\b(senang|bahagia|tersenyum|gembira|berhasil|sukses|tertawa|lega|bangga|ramai)\b/, 'happy'], [/\b(sedih|kecewa|menangis|bangkrut|rugi|sepi)\b/, 'sad'], [/\b(kaget|terkejut|kaget)\b/, 'shock'],
+  [/\b(marah|kesal|jengkel)\b/, 'angry'], [/\b(cemas|khawatir|takut|gelisah|bingung|ragu)\b/, 'worry'], [/\b(berpikir|merenung|memikirkan)\b/, 'think'], [/\b(lelah|capek|mengantuk|lembur)\b/, 'sleepy']];
+const ACT_POSE: Record<SpotAct, PoseName> = { stand: 'idle', sit: 'sit', cook: 'cook', type: 'type', lie: 'sleep', serve: 'present', wash: 'scrub', pray: 'pray', read: 'hold', shop: 'think', wait: 'idle', look: 'lookfar', eat: 'eat', fix: 'scrub', talk: 'present' };
+const SEATED_ACTS = new Set<SpotAct>(['sit', 'type', 'eat']);
+const TOD_RULES: [RegExp, number][] = [[/\b(tengah malam|larut malam|malam hari|malam itu|malam)\b/, 2], [/\b(magrib|maghrib|senja|petang|matahari terbenam)\b/, 1.25], [/\b(sore)\b/, .95], [/\b(siang)\b/, 0], [/\b(pagi|subuh|fajar)\b/, .05]];
+const NAME_STOP = new Set(['Setiap', 'Saat', 'Ketika', 'Lalu', 'Kemudian', 'Hari', 'Pagi', 'Siang', 'Sore', 'Malam', 'Di', 'Ke', 'Dari', 'Dia', 'Ia', 'Mereka', 'Kami', 'Kita', 'Tapi', 'Namun', 'Akhirnya', 'Sejak', 'Setelah', 'Sebelum', 'Sampai', 'Hingga', 'Tidak', 'Bukan', 'Inilah', 'Itulah', 'Ini', 'Itu', 'Rp', 'Bus', 'Apotek', 'Kedai', 'Warung', 'Toko', 'Kantor', 'Jalan', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu', 'Tuhan', 'Allah', 'Indonesia', 'Jakarta']);
+const ROLE_RE = /\b(istrinya|istri|suaminya|suami|ibunya|ibu|ayahnya|ayah|anaknya|anak|temannya|teman|sahabatnya|sahabat|pelanggan|pembeli|bosnya|atasan|atasannya|rekan kerja|rekannya|pacarnya|pacar|kakaknya|adiknya|tetangga|tetangganya|klien)\b/;
+function namesIn(text: string): string[] { const out: string[] = []; const ws = text.split(/\s+/); ws.forEach((w, i) => { const m = w.replace(/[^A-Za-z]/g, ''); if (/^[A-Z][a-z]{2,}$/.test(m) && !NAME_STOP.has(m) && !/(nya|lah|kah)$/.test(m) && !/^(Pak|Bu|Bapak|Ibu|Mas|Mbak|Kak|Bang|Om|Tante)$/.test(m)) out.push(m); }); return out; }
+
+// ------------------------------------------------------------------ dunia dari naskah
+export function worldFor(plan: PlanLike): { spec: WorldSpec; places: ({ b: string; room: string } | 'out' | null)[] } {
+  let prevB: string | null = null; const places = plan.scenes.map(s => { const fixed = s.cine?.place; let m: { b: string; room: string } | 'out' | null = null;
+    if (fixed) { if (/^(jalan|luar|out|trotoar)$/.test(fixed)) m = 'out'; else { const [b, room] = fixed.split('/'); if (BUILDINGS[b]) m = { b, room: room && BUILDINGS[b].rooms.some(r => r.id === room) ? room : BUILDINGS[b].rooms[0].id }; else m = matchPlace(fixed, prevB); } }
+    if (!m) m = matchPlace(s.text, prevB); if (m && m !== 'out') prevB = m.b; return m; });
+  const all = low(plan.scenes.map(s => s.text).join(' ')); const used: string[] = []; for (const p of places) if (p && p !== 'out' && !used.includes(p.b)) used.push(p.b);
+  let street = plan.cine?.street && STREETS[plan.cine.street] ? plan.cine.street : RAYA_RE.test(all) || used.includes('kantor') || used.includes('pom-bensin') ? 'raya' : used.includes('rumah') ? 'perumahan' : 'kota';
+  if (!used.length) used.push(street === 'perumahan' ? 'rumah' : 'kedai-kopi');
+  const st = STREETS[street]; const fill = st.fill.filter(f => !used.includes(f)); const R = rng(hashStr(all));
+  const lots: LotSpec[] = used.map(b => ({ type: b, interior: true }));
+  // pengisi kiri-kanan: 2–3 di kiri, sisanya di kanan, total ±7
+  const nFill = Math.max(3, 7 - lots.length); const left: LotSpec[] = [], right: LotSpec[] = [];
+  const bag = fill.slice().sort(() => R() - .5); for (let i = 0; i < nFill; i++) { const ty = street === 'perumahan' && R() > .35 ? 'rumah' : bag.length ? bag[i % bag.length] : 'rumah'; (i % 2 ? right : left).push({ type: ty }); }
+  return { spec: { street, lots: [...left, ...lots, ...right], seed: hashStr(all) }, places };
+}
+
+// ------------------------------------------------------------------ jalur & pose
+export function walkAt(keys: WalkKey[], t: number): { p: THREE.Vector3; face: number; walking: boolean; phase: number; s: number } {
+  if (t <= keys[0].t) return { p: keys[0].p.clone(), face: keys[0].face ?? 0, walking: false, phase: 0, s: 0 };
+  let dist = 0;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1]; const seg = b.cut ? 0 : a.p.distanceTo(b.p);
+    if (t < b.t || (i === keys.length - 2 && t <= b.t)) { if (a.p.y < -50) return { p: a.p.clone(), face: a.face ?? 0, walking: false, phase: 0, s: dist }; const u = (t - a.t) / Math.max(1e-4, b.t - a.t); const moving = seg > .02; const p = a.p.clone().lerp(b.p, moving ? u : 0);
+      const face = moving ? Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) : (a.face ?? b.face ?? 0); return { p, face, walking: moving, phase: (dist + seg * u) / .17 * Math.PI, s: dist + seg * u }; }
+    dist += seg;
+  }
+  const L = keys[keys.length - 1]; return { p: L.p.clone(), face: L.face ?? 0, walking: false, phase: 0, s: dist };
+}
+export function segAt(segs: PoseSeg[], t: number): { cur: PoseSeg; prev: PoseSeg; k: number } {
+  let i = 0; while (i < segs.length - 1 && t >= segs[i + 1].t) i++; const cur = segs[i], prev = segs[Math.max(0, i - 1)]; return { cur, prev, k: Math.min(1, Math.max(0, (t - cur.t) / .45)) };
+}
+/** titik di sepanjang jalur tokoh pada jarak s */
+function trailAt(keys: WalkKey[], s: number): THREE.Vector3 { let d = 0; for (let i = 0; i < keys.length - 1; i++) { const a = keys[i], b = keys[i + 1]; const seg = b.cut ? 0 : a.p.distanceTo(b.p); if (d + seg >= s && seg > 0) return a.p.clone().lerp(b.p, (s - d) / seg); d += seg; } return keys[keys.length - 1].p.clone(); }
+
+// ------------------------------------------------------------------ kamera: batas & penghalang
+function inBox(b: THREE.Box3, p: THREE.Vector3, pad = 0) { return p.x > b.min.x - pad && p.x < b.max.x + pad && p.y > b.min.y - pad && p.y < b.max.y + pad && p.z > b.min.z - pad && p.z < b.max.z + pad; }
+function fixPos(W: World, pos: THREE.Vector3, heroPlace: string): THREE.Vector3 {
+  const p = pos.clone(); let pl = W.places[placeAt(W, p)];
+  if (pl.id === W.out && W.places[heroPlace].kind === 'in' && placeAt(W, p) === W.out && p.z < .2) pl = W.places[heroPlace];
+  p.x = Math.min(pl.max.x, Math.max(pl.min.x, p.x)); p.z = Math.min(pl.max.z, Math.max(pl.min.z, p.z)); p.y = Math.min(pl.max.y, Math.max(pl.min.y, p.y));
+  for (let it = 0; it < 3; it++) for (const b of W.obst) { if (!inBox(b, p, .14)) continue; if (b.max.y < .95 && p.y < b.max.y + .45) { p.y = b.max.y + .45; continue; }
+    const dx1 = p.x - (b.min.x - .14), dx2 = (b.max.x + .14) - p.x, dz1 = p.z - (b.min.z - .14), dz2 = (b.max.z + .14) - p.z; const m = Math.min(dx1, dx2, dz1, dz2);
+    if (m === dx1) p.x = b.min.x - .15; else if (m === dx2) p.x = b.max.x + .15; else if (m === dz1) p.z = b.min.z - .15; else p.z = b.max.z + .15; }
+  if (pl.id === W.out) for (const s of W.solids) if (inBox(s, p)) p.z = Math.max(p.z, s.max.z + .25);
+  return p;
+}
+const _ray = new THREE.Ray(); const _hit = new THREE.Vector3();
+function blocked(W: World, from: THREE.Vector3, to: THREE.Vector3): boolean {
+  const dir = to.clone().sub(from); const L = dir.length(); dir.normalize(); _ray.set(from, dir);
+  for (const b of W.obst) { if (inBox(b, to, .05) || inBox(b, from, .05)) continue; if (_ray.intersectBox(b, _hit) && _hit.distanceTo(from) < L - .2 && _hit.y > .05) return true; }
+  return false;
+}
+
+// ------------------------------------------------------------------ sutradara
+const NPC_ROLE: [RegExp, string][] = [[/\b(bos|bosnya|atasan|atasannya|direktur|manajer|pimpinan)\b/, 'bos'], [/\b(rekan|rekannya|rekan kerja)\b/, 'rekan'], [/\bkasir\b/, 'kasir'], [/\bbarista\b/, 'barista'], [/\bresepsionis\b/, 'resepsionis'], [/\bpetugas\b/, 'petugas'], [/\bapoteker\b/, 'apoteker'], [/\b(montir|mekanik)\b/, 'montir'], [/\b(penjual|pedagang)\b/, 'penjual'], [/\b(tukang cukur|kapster)\b/, 'tukang cukur']];
+const npcRoleOf = (t: string) => NPC_ROLE.find(([re]) => re.test(t))?.[1];
+export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: string; room: string } | 'out' | null)[]): Direction {
+  const sc = plan.scenes; const dur = plan.duration ?? (sc.length ? sc[sc.length - 1].end + .6 : 6); const R = rng(spec.seed ?? 1);
+  const allNames = sc.flatMap(s => namesIn(s.text)); const heroName = plan.cine?.hero ?? allNames[0] ?? 'Tokoh';
+  const hero: Actor = { id: 'hero', name: heroName, look: lookFor(heroName, '', hashStr(heroName) + 3), keys: [], segs: [], talk: [] };
+  const actors: Actor[] = [hero]; const beats: Beat[] = [];
+  const lotOf = (b: string) => W.lots.find(l => l.type === b && l.interior) ?? W.lots.find(l => l.type === b);
+  let prevSpot: Spot | undefined; let curPlace = '', curP = new THREE.Vector3(), curFace = 0, curLot: string | null = null; let tod = 0, rain = 0; const used = new Set<string>();
+  const others = new Map<string, Actor>(); const heroTook = new Set<string>(); let lastOther: string | undefined;
+  sc.forEach((s, i) => {
+    const t = low(s.text); const pm = places[i];
+    // tempat tujuan
+    let place = curPlace; let spot: Spot | undefined;
+    if (pm === 'out' || (!pm && !curPlace)) { place = W.out; } else if (pm) { const lot = lotOf(pm.b); if (lot) { place = lot.rooms.find(r => r.endsWith('/' + pm.room)) ?? lot.rooms[0] ?? W.out; curLot = lot.id; } }
+    if (!place) place = W.out;
+    const P = W.places[place];
+    // kegiatan
+    const tAct = low(s.text.replace(/^\s*(setelah|sesudah|usai|selesai|seusai)\b[^,]*,/i, ' ')); let act: SpotAct = 'stand'; let pose: PoseName | undefined; for (const [re, a, ps] of ACT_RULES) if (re.test(tAct)) { act = a; pose = ps; break; }
+    if (s.cine?.act) { const a = s.cine.act as SpotAct; if (ACT_POSE[a]) { act = a; pose = undefined; } }
+    // titik: cocokkan kegiatan, hindari titik NPC, utamakan titik yang sama bila tempat sama
+    const spots = Object.values(P.spots).filter(q => !q.npc);
+    if (place === W.out) { const want = RAYA_RE.test(t) && /\b(halte|bus|angkot)\b/.test(t) ? 'halte' : /\bmenyeberang\b/.test(t) ? 'zebra' : /\b(duduk|bangku)\b/.test(t) ? 'bangku' : /\b(gerobak|jajan)\b/.test(t) ? 'gerobak' : null;
+      spot = (want && P.spots[want]) || (curLot && curPlace !== W.out ? P.spots[curLot + '/depan'] : undefined) || (curPlace === W.out ? undefined : P.spots['trotoar'] || spots[0]);
+      if (!spot && curPlace === W.out) spot = { id: 'jalan-' + i, place, p: curP.clone(), face: curFace, act: 'look' };
+      if (curPlace === W.out && /\b(berjalan|jalan kaki|melangkah|menyusuri)\b/.test(t)) { const p = curP.clone(); p.x += 3.2; p.z = Math.min(1.6, Math.max(.9, p.z)); spot = { id: 'jalan-' + i, place, p, face: Math.PI / 2, act: 'look' }; }
+    } else {
+      const own = act === 'serve' ? Object.values(P.spots).find(q => q.npc && q.act === 'serve') : undefined; if (own) heroTook.add(own.place + '#' + own.id);
+      const named = spots.filter(q => q.id.length > 2 && new RegExp('\\b' + q.id.replace(/-/g, ' ') + '\\b').test(t)).sort((p, q) => (/^(meja|tengah)$/.test(q.id) ? 0 : 1) - (/^(meja|tengah)$/.test(p.id) ? 0 : 1) || q.id.length - p.id.length)[0];
+      const nr = npcRoleOf(t); const npcHere = nr ? Object.values(P.spots).find(q => q.npc === nr) : undefined; const talkSp = npcHere && !own ? spots.find(q => q.act === 'talk' && q.p.distanceTo(npcHere.p) < 2.6) ?? spots.filter(q => q.act === 'sit' && q.p.distanceTo(npcHere.p) < 2.6).sort((p, q) => p.p.distanceTo(npcHere.p) - q.p.distanceTo(npcHere.p))[0] : undefined;
+      const stay = curPlace === place && act === 'stand' && !named && !talkSp && !own && prevSpot && !/\b(berjalan|melangkah|menuju|mendekati|pindah)\b/.test(t) ? prevSpot : undefined;
+      spot = stay ?? own ?? named ?? talkSp ?? spots.find(q => q.act === act && !used.has(q.id + place)) ?? spots.find(q => q.act === act) ?? (curPlace === place ? spots.find(q => q.p.distanceTo(curP) < .05) : undefined) ?? (act === 'stand' ? spots.find(q => q.id === 'tengah') : undefined) ?? spots.find(q => SEATED_ACTS.has(act) === SEATED_ACTS.has(q.act) && q.act !== 'lie') ?? spots[0];
+    }
+    if (!spot) spot = { id: 'x', place, p: V(0, 0, 1.2), face: 0, act: 'stand' };
+    used.add(spot.id + place); prevSpot = spot;
+    if (act === 'stand' || (place !== W.out && !SEATED_ACTS.has(act) && SEATED_ACTS.has(spot.act))) act = spot.act;
+    if (!pose) pose = ACT_POSE[act]; for (const [re, ps] of POSE_RULES) if (re.test(t)) { if (!(SEATED_ACTS.has(act) && ['wave', 'cheer', 'clap', 'shock'].includes(ps))) pose = SEATED_ACTS.has(act) && ps !== 'phone' && ps !== 'scroll' && ps !== 'think' ? pose : ps; break; }
+    let expr: ExprName = /\b(berbicara|berkata|mengobrol|bertanya|menjelaskan)\b/.test(t) ? 'talk' : 'neutral'; for (const [re, e] of EXPR_RULES) if (re.test(t)) { expr = e; break; }
+    if (s.cine?.mood) expr = (s.cine.mood as ExprName) ?? expr;
+    for (const [re, v] of TOD_RULES) if (re.test(t)) { tod = v; break; } if (s.cine?.time) { const m = TOD_RULES.find(([re]) => re.test(' ' + s.cine!.time + ' ')); if (m) tod = m[1]; }
+    if (/\bhujan\b/.test(t) && !/\b(reda|berhenti)\b/.test(t)) rain = 1; else if (/\b(reda|cerah)\b/.test(t)) rain = 0;
+    // perjalanan tokoh utama
+    const a = s.start, b = s.end; let walk: [number, number] | null = null;
+    const seat = SEATED_ACTS.has(act) && spot.seat ? 1 : 0; const lie = act === 'lie';
+    const fwd = V(Math.sin(spot.face), 0, Math.cos(spot.face)); const goal = seat || lie ? spot.p.clone().addScaledVector(fwd, lie ? .9 : .42) : spot.p.clone();
+    if (i === 0) { const start = place === W.out && /\b(berjalan|melangkah|datang|tiba)\b/.test(t) ? goal.clone().add(V(-3, 0, .2)) : goal.clone();
+      hero.keys.push({ t: 0, p: start, face: spot.face }); if (start.distanceTo(goal) > .05) { const wt = start.distanceTo(goal) / .9; hero.keys.push({ t: a + .3 + wt, p: goal.clone() }); walk = [a + .3, a + .3 + wt]; } }
+    else if (goal.distanceTo(curP) > .08) {
+      const fromPlace = placeAt(W, curP) === curPlace ? curPlace : placeAt(W, curP); const rt = route(W, fromPlace, curP, place, goal); const pts = rt.pts;
+      let len = 0; for (let k = 1; k < pts.length; k++) len += pts[k].distanceTo(pts[k - 1]);
+      const prevStatic = hero.keys[hero.keys.length - 1].t; const pre = Math.min(1.2, Math.max(0, a - .6 - prevStatic)); const room = Math.max(1.2, (b - a) * .55 + pre); let speed = 1.1; if (len / speed > room) speed = Math.min(1.7, len / room);
+      // melewati ≥2 pintu dalam: potong ke ruangan tujuan (cut on action)
+      let forceKeep = 0; const inDoors = rt.doors.filter(d => d.kind !== 'open'); if (inDoors.length >= 2) { const ld = inDoors[inDoors.length - 1]; let bi = 0, bd = 1e9; pts.forEach((q, k) => { const dd = q.distanceTo(ld.p); if (dd < bd) { bd = dd; bi = k; } }); let acc = 0; for (let k = bi + 1; k < pts.length; k++) acc += pts[k].distanceTo(pts[k - 1]); forceKeep = acc + .7; }
+      let t0 = a + .2 - (len / 1.1 > (b - a) - .5 ? pre : 0); const lastT = hero.keys[hero.keys.length - 1].t; t0 = Math.max(t0, lastT + .05);
+      if (forceKeep || len / speed > room + .4) { // terlalu jauh: lompat potong ke dekat tujuan
+        const keep = forceKeep ? Math.min(forceKeep, Math.max(1.6, room * speed)) : Math.max(1.6, room * speed); if (forceKeep) speed = 1.1; let acc = 0, k0 = pts.length - 1; while (k0 > 0 && acc + pts[k0].distanceTo(pts[k0 - 1]) < keep) { acc += pts[k0].distanceTo(pts[k0 - 1]); k0--; }
+        const u = (keep - acc) / Math.max(1e-3, pts[k0].distanceTo(pts[k0 + 1] ?? pts[k0])); const st = pts[k0 + 1] ? pts[k0 + 1].clone().lerp(pts[k0], Math.min(1, u)) : pts[k0].clone();
+        hero.keys.push({ t: a, p: curP.clone(), face: curFace }); hero.keys.push({ t: a + .001, p: st, cut: true }); pts.splice(0, k0 + 1, st); t0 = a + .05;
+      } else hero.keys.push({ t: t0, p: curP.clone(), face: curFace });
+      let tt = t0; for (let k = 1; k < pts.length; k++) { const d = pts[k].distanceTo(pts[k - 1]); if (d < .01) continue; tt += d / speed; hero.keys.push({ t: tt, p: pts[k].clone() }); }
+      walk = [t0, tt];
+      // lift: potong saat masuk lift
+      for (const d of rt.doors) if (d.kind === 'lift') { const k = hero.keys.findIndex(q => q.t > t0 && q.p.distanceTo(d.p) < .6 && q.p.z < d.p.z); if (k > 0) hero.keys[k].cut = true; }
+    }
+    const tArrive = walk ? walk[1] : a;
+    // pose: berjalan → tiba → kegiatan
+    if (walk) hero.segs.push({ t: walk[0], pose: 'walk', expr: expr === 'sad' ? 'sad' : 'neutral', seat: 0 });
+    if (seat || lie) { hero.keys.push({ t: tArrive + .45, p: lie ? V(spot.p.x, 0, spot.p.z + .55) : spot.p.clone(), face: spot.face }); }
+    else hero.keys.push({ t: tArrive + .3, p: goal.clone(), face: spot.face });
+    hero.segs.push({ t: tArrive + (walk ? .05 : 0), pose, expr, seat, lie, face: spot.face });
+    // ekspresi berubah di tengah kalimat bila panjang & ada kata perasaan di akhir
+    curPlace = place; curP = lie ? V(spot.p.x, 0, spot.p.z + .55) : seat ? spot.p.clone() : goal.clone(); curFace = spot.face;
+    // tokoh lain yang disebut (nama/peran) → muncul di dekat tokoh utama, saling berhadapan
+    let other: Actor | undefined; const nm = namesIn(s.text).find(n => n !== heroName); const role = t.match(ROLE_RE)?.[1];
+    const key = s.cine?.with ?? nm ?? role ?? (/\b(mereka|keduanya|berdua|bersama)\b/.test(t) ? lastOther : undefined); if (key) lastOther = key; if (key && !(place === W.out && /\b(menelepon|telepon)\b/.test(t))) {
+      other = others.get(key); if (!other) { other = { id: 'o' + others.size, name: key, look: lookFor(key, /bos|atasan/.test(key) ? 'bos' : /rekan|klien/.test(key) ? 'rekan' : '', hashStr(key) + 11), keys: [], segs: [], talk: [] }; others.set(key, other); actors.push(other); }
+      const alt = Object.values(P.spots).find(q => q.id !== spot!.id && SEATED_ACTS.has(q.act) === !!seat && q.p.distanceTo(spot!.p) < 2.2 && q.p.distanceTo(spot!.p) > .4);
+      let op: THREE.Vector3, of: number, oseat = 0; const nr2 = npcRoleOf(low(key)) ?? npcRoleOf(t); const npcSp = place !== W.out && nr2 ? Object.values(P.spots).find(q => q.npc === nr2 && !heroTook.has(place + '#' + q.id)) : undefined;
+      if (npcSp) { op = npcSp.p.clone(); of = npcSp.face; oseat = SEATED_ACTS.has(npcSp.act) && npcSp.seat ? 1 : 0; heroTook.add(place + '#' + npcSp.id); if (!other.keys.length) other.look = lookFor(key, nr2!, hashStr(key) + 11); }
+      else if (alt && seat) { op = alt.p.clone(); of = alt.face; oseat = 1; } else { const side = V(Math.cos(spot.face), 0, -Math.sin(spot.face)); op = curP.clone().addScaledVector(fwd, .75).addScaledVector(side, .35); of = Math.atan2(curP.x - op.x, curP.z - op.z); }
+      if (place !== W.out) { const pl = W.places[place]; op.x = Math.min(pl.max.x - .1, Math.max(pl.min.x + .1, op.x)); op.z = Math.min(pl.max.z - .1, Math.max(pl.min.z + .1, op.z)); }
+      if (!oseat && !npcSp) of = Math.atan2(curP.x - op.x, curP.z - op.z);
+      const enter = other.keys.length ? other.keys[other.keys.length - 1] : null;
+      other.keys.push({ t: a - .01, p: enter ? enter.p.clone() : op.clone(), face: of, cut: !!enter && enter.p.distanceTo(op) > 3 }); if (enter && enter.p.distanceTo(op) <= 3) other.keys.push({ t: a + .9, p: op.clone(), face: of }); else if (!enter && npcSp) other.keys[other.keys.length - 1].t = 0; else if (enter) other.keys.push({ t: a, p: op.clone(), face: of, cut: true });
+      other.keys.push({ t: b, p: op.clone(), face: of }); other.segs.push({ t: npcSp && other.segs.length === 0 ? 0 : a, pose: oseat ? 'sit' : 'idle', expr: 'neutral', seat: oseat, face: of });
+      if (!seat && !lie && act !== 'type') { const hf = Math.atan2(op.x - curP.x, op.z - curP.z); hero.segs[hero.segs.length - 1].face = hf; const lk = hero.keys[hero.keys.length - 1]; lk.face = hf; curFace = hf; if (pose === 'lookfar' || pose === 'idle') hero.segs[hero.segs.length - 1].pose = 'present'; }
+      const mid = a + (b - a) * .55; if (/\b(berkata|bertanya|menjawab|berbicara|mengobrol|menjelaskan|bilang)\b/.test(t)) { hero.talk.push([a + .2, mid]); other.talk.push([mid, b - .1]); }
+    }
+    // tokoh lain yang tidak disebut lagi: keluar (hilang) di awal kalimat berikutnya
+    for (const o of others.values()) if (o !== other && o.keys.length && o.keys[o.keys.length - 1].t >= a - .02 && o.keys[o.keys.length - 1].t < b) { /* tetap */ } else if (o !== other && o.keys.length) { const lk = o.keys[o.keys.length - 1]; if (lk.t < a && !(lk.p.y < -50)) o.keys.push({ t: a, p: V(lk.p.x, -100, lk.p.z), cut: true }); }
+    if (/\b(berkata|bertanya|bicara|berbicara|menjelaskan|menelepon|telepon)\b/.test(t) && !other) hero.talk.push([a + .2, b - .2]);
+    beats.push({ a, b, text: s.text, place, spot, act, pose, expr, cam: s.cine?.cam ?? 'push', walk, other, tod, rain });
+  });
+  if (!hero.keys.length) hero.keys.push({ t: 0, p: V(0, 0, 1), face: 0 });
+  hero.keys.push({ t: dur + 1, p: hero.keys[hero.keys.length - 1].p.clone(), face: hero.keys[hero.keys.length - 1].face });
+  hero.keys.sort((p, q) => p.t - q.t); hero.segs.sort((p, q) => p.t - q.t); if (!hero.segs.length || hero.segs[0].t > 0) hero.segs.unshift({ t: 0, pose: 'idle', expr: 'neutral', seat: 0 });
+  // NPC di tempat yang dikunjungi
+  const visited = new Set(beats.map(bt => bt.place));
+  for (const pid of visited) for (const sp of Object.values(W.places[pid].spots)) if (sp.npc && !heroTook.has(pid + '#' + sp.id)) { const seat = SEATED_ACTS.has(sp.act) && sp.seat ? 1 : 0; const a2: Actor = { id: 'npc-' + pid + sp.id, name: sp.npc, look: lookFor(sp.npc, sp.npc, hashStr(pid + sp.id)), keys: [{ t: 0, p: sp.p.clone(), face: sp.face }], segs: [{ t: 0, pose: seat ? (sp.act === 'type' ? 'type' : sp.act === 'eat' ? 'eat' : 'sit') : sp.act === 'serve' ? 'idle' : sp.act === 'fix' ? 'scrub' : 'idle', expr: 'neutral', seat, face: sp.face }], talk: [], npc: true };
+    // NPC melayani: menghadap & bicara saat tokoh utama berinteraksi di tempat itu
+    for (const bt of beats) if (bt.place === pid && (bt.act === 'talk' || bt.act === 'shop' || bt.act === 'serve') && bt.spot.p.distanceTo(sp.p) < 2.4 && !seat) { a2.segs.push({ t: bt.a + .3, pose: 'present', expr: 'happy', seat: 0, face: Math.atan2(bt.spot.p.x - sp.p.x, bt.spot.p.z - sp.p.z) }); a2.talk.push([bt.a + (bt.b - bt.a) * .5, bt.b - .2]); a2.segs.push({ t: bt.b, pose: 'idle', expr: 'neutral', seat: 0, face: sp.face }); }
+    actors.push(a2); }
+  for (const o of actors) { if (!o.keys.length) o.keys.push({ t: 0, p: V(0, -100, 0) }); o.keys.sort((p, q) => p.t - q.t); o.segs.sort((p, q) => p.t - q.t); if (o.keys[0].t > 0) o.keys.unshift({ t: 0, p: V(o.keys[0].p.x, -100, o.keys[0].p.z), face: o.keys[0].face }); if (!o.segs.length || o.segs[0].t > 0) o.segs.unshift({ t: 0, pose: 'idle', expr: 'neutral', seat: 0 }); }
+  // ---------------------------------------------------------------- kamera
+  const heroAt = (t: number) => { const w = walkAt(hero.keys, t); const sg = segAt(hero.segs, t).cur; const sit = sg.seat && !w.walking; const lie = sg.lie && !w.walking;
+    const head = w.p.clone().add(V(0, lie ? .45 : sit ? .78 : .92, 0)); if (lie) head.z -= .45; const face = w.walking ? w.face : (sg.face ?? w.face); return { ...w, face, head, place: placeAt(W, w.p) }; };
+  const cam: CamKey[] = []; const cuts: number[] = [];
+  const K = (t: number, pos: THREE.Vector3, at: THREE.Vector3, fov: number, cut = false) => { const h = heroAt(t); let p = fixPos(W, pos, h.place);
+    if (blocked(W, p, at)) { const L = V(at.z - p.z, 0, p.x - at.x).normalize(); for (const [dy, lat] of [[.3, 0], [.6, 0], [.25, .6], [.25, -.6], [.55, 1], [.55, -1], [.9, 0]]) { const q = fixPos(W, p.clone().add(V(0, dy, 0)).addScaledVector(L, lat), h.place); if (!blocked(W, q, at)) { p = q; break; } } }
+    cam.push({ t, pos: p, at: at.clone(), fov, cut }); };
+  const dirOf = (f: number) => V(Math.sin(f), 0, Math.cos(f)); const rightOf = (f: number) => V(Math.cos(f), 0, -Math.sin(f));
+  let side = 1; const N = beats.length;
+  const hy0 = (t: number) => segAt(hero.segs, t).cur.seat && !walkAt(hero.keys, t).walking ? .92 : 1.08;
+  /** over-the-shoulder: kamera di belakang bahu A memandang B; bila punggung A mepet dinding → dibalik (belakang B memandang A) */
+  const ots = (A: THREE.Vector3, B: THREE.Vector3, ay: number, place: string, by: number) => { const try1 = (P: THREE.Vector3, Q: THREE.Vector3, py: number, qy: number) => { const d = Q.clone().sub(P).setY(0); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize(); const Rr = V(d.z, 0, -d.x);
+      const raw = P.clone().addScaledVector(d, -.95).addScaledVector(Rr, .45 * side).add(V(0, py, 0)); const q = fixPos(W, raw, place); const ok = q.clone().setY(0).distanceTo(P.clone().setY(0)) > .6 && !blocked(W, q, Q.clone().add(V(0, qy - .12, 0)));
+      return { pos: q, at: Q.clone().add(V(0, qy - .12, 0)), ok }; };
+    const a = try1(A, B, ay, by); if (a.ok) return a; const b2 = try1(B, A, by, ay); return b2.ok ? b2 : a; };
+  /** posisi kamera terbaik di sekitar titik: jauh ≥1,2, tidak terhalang, condong ke arah pref (dan arah wajah) */
+  const bestView = (p: THREE.Vector3, place: string, pref: THREE.Vector3, faceDir: THREE.Vector3, avoid: THREE.Vector3[] = [], at?: number) => { const head = p.clone().add(V(0, .85, 0)); let best: THREE.Vector3 | null = null, bs = -1e9;
+    if (at != null) for (const a of actors) if (a !== hero && a.keys.length) { const q = walkAt(a.keys, at).p; if (q.y > -50 && placeAt(W, q.clone().setY(.5)) === place) avoid = [...avoid, q.clone().setY(0)]; }
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; const d = V(Math.sin(a), 0, Math.cos(a)); for (const r of [1.9, 1.5]) { const q = fixPos(W, p.clone().addScaledVector(d, r).add(V(0, 1.1, 0)), place); const dist = q.clone().setY(0).distanceTo(p.clone().setY(0));
+      if (placeAt(W, q) !== place && W.places[place].kind === 'in') continue; const sc = Math.min(dist, 1.8) * 2 + d.dot(pref) * 1.2 + d.dot(faceDir) * 1.0 - (blocked(W, q, head) ? 6 : 0) - (dist < 1.1 ? 5 : 0) - (avoid.some(a => a.distanceTo(q.clone().setY(0)) < .8) ? 9 : 0); if (sc > bs) { bs = sc; best = q; } } }
+    return best ?? p.clone().addScaledVector(pref, 1.5).add(V(0, 1.1, 0)); };
+  /** arah pandang kamera: bila depan tokoh sempit (menghadap dinding/meja), ambil dari belakang-samping */
+  const vface = (p: THREE.Vector3, head: THREE.Vector3, face: number, place: string) => { const pl = W.places[place]; if (!pl || pl.kind !== 'in') return face; const q = p.clone().addScaledVector(dirOf(face), 1.5).add(V(0, 1.2, 0)); const pad = .25;
+    const out = q.x < pl.min.x + pad || q.x > pl.max.x - pad || q.z < pl.min.z + pad || q.z > pl.max.z - pad; return out || blocked(W, q, head) ? face + Math.PI - .75 * side : face; };
+  /** gerak kamera saat tokoh diam (dari waktu t0 sampai t1) */
+  const still = (mv: CamMove, t0: number, t1: number, bt: Beat, isOut: boolean, last: boolean) => {
+    const h = heroAt(Math.min(t1 - .05, t0 + 1)); if (bt.spot && bt.spot.face != null) h.face = bt.spot.face;
+    h.face = vface(h.p, h.head, h.face, bt.place);
+    const F = dirOf(h.face), Rt = rightOf(h.face); const sit = !!segAt(hero.segs, t0 + .3).cur.seat; const hy = sit ? .66 : .78;
+    if (mv === 'orbit') { const n = Math.max(2, Math.round((t1 - t0) / 1.1)); const r = isOut ? 2.3 : 1.65; const a0 = h.face - side * .95, a1 = h.face + side * .55;
+      for (let k = 0; k <= n; k++) { const u = k / n; const ang = a0 + (a1 - a0) * u; const t = t0 + (t1 - t0) * u; const hh = heroAt(t); K(t, hh.p.clone().add(V(Math.sin(ang) * r, hy - .2 + u * .2, Math.cos(ang) * r)), hh.head.clone().add(V(0, -.1, 0)), 50); } }
+    else if (mv === 'crane') { const top = isOut ? 3.3 : Math.min(W.places[bt.place].max.y, 1.75); K(t0, h.p.clone().addScaledVector(F, 1.8).addScaledVector(Rt, .5 * side).add(V(0, hy - .1, 0)), h.head, 50); K(t1, h.p.clone().addScaledVector(F, isOut ? 4.4 : 2.3).addScaledVector(Rt, 1.1 * side).add(V(0, top, 0)), h.p.clone().add(V(0, isOut ? .3 : .5, 0)), isOut ? 58 : 54); }
+    else if (mv === 'low') { K(t0, h.p.clone().addScaledVector(F, 1.7).addScaledVector(Rt, .9 * side).add(V(0, .24, 0)), h.head.clone().add(V(0, .05, 0)), 56); K(t1, h.p.clone().addScaledVector(F, 1.35).addScaledVector(Rt, .4 * side).add(V(0, .3, 0)), h.head, 50); }
+    else if (mv === 'slide') { K(t0, h.p.clone().addScaledVector(F, 1.75).addScaledVector(Rt, -1.0 * side).add(V(0, hy, 0)), h.head, 50); K(t1, h.p.clone().addScaledVector(F, 1.75).addScaledVector(Rt, 1.0 * side).add(V(0, hy, 0)), h.head, 50); }
+    else if (mv === 'detail') { const hand = h.p.clone().addScaledVector(F, .22).add(V(0, sit ? .5 : .6, 0)); K(t0, h.p.clone().addScaledVector(F, 1.15).addScaledVector(Rt, .55 * side).add(V(0, hy + .12, 0)), hand, 44); K(t1, h.p.clone().addScaledVector(F, 1.5).addScaledVector(Rt, .35 * side).add(V(0, hy + .08, 0)), h.head, 46); }
+    else if (mv === 'over' && bt.other) { const o = walkAt(bt.other.keys, t0 + .5); const to = h.p.clone().sub(o.p).setY(0); if (to.lengthSq() < 1e-4) to.set(0, 0, 1); to.normalize(); const Ro = V(to.z, 0, -to.x); const oy = segAt(bt.other.segs, t0 + .5).cur.seat ? .92 : 1.08;
+      const mid = t0 + (t1 - t0) * .52; const inside = W.places[bt.place].kind === 'in'; const back = o.p.clone().add(V(0, oy - .14, 0));
+      const A1 = inside ? bestView(h.p, bt.place, to.clone().negate(), to.clone().negate(), [], t0 + .5) : o.p.clone().addScaledVector(to, -.95).addScaledVector(Ro, .5 * side).add(V(0, oy, 0));
+      const B1 = inside ? bestView(o.p, bt.place, to, to, [h.p.clone().setY(0)], t0 + .5) : h.p.clone().addScaledVector(to, .95).addScaledVector(Ro, -.5 * side).add(V(0, hy + .3, 0));
+      K(t0, A1, h.head, 42); K(mid, A1.clone().lerp(h.head, .08), h.head, 40);
+      K(mid + .02, B1, back, 42, true); K(t1, B1.clone().lerp(back, .08), back, 40); cuts.push(mid + .02); }
+    else if (mv === 'reveal') { K(t0, h.p.clone().addScaledVector(F, 1.8).add(V(0, 1.4, 0)), h.p.clone().addScaledVector(F, -1).add(V(0, 1.6, 0)), 54); K(t1, h.p.clone().addScaledVector(F, 1.6).add(V(0, hy, 0)), h.head, 50); }
+    else if (mv === 'establish') { const big = isOut ? 1 : .55; K(t0, h.p.clone().addScaledVector(F, 3.4 * big + .8).addScaledVector(Rt, 1.4 * side * big).add(V(0, isOut ? 2.6 : 1.45, 0)), h.head.clone().add(V(0, -.25, 0)), 58);
+      K(t0 + Math.min((t1 - t0) * .7, 3.2), h.p.clone().addScaledVector(F, 1.9).addScaledVector(Rt, .7 * side).add(V(0, hy, 0)), h.head, 50); K(t1, h.p.clone().addScaledVector(F, 1.6).addScaledVector(Rt, .55 * side).add(V(0, hy - .04, 0)), h.head, 48); }
+    else { const pull = mv === 'pull' || last; const ang = .6 * side; const D = V(Math.sin(h.face + ang), 0, Math.cos(h.face + ang));
+      K(t0, h.p.clone().addScaledVector(D, pull ? 1.4 : 2.3).add(V(0, pull ? hy - .04 : hy + .06, 0)), h.head, pull ? 46 : 50); K(t1, h.p.clone().addScaledVector(D, pull ? 2.6 : 1.45).add(V(0, pull ? hy + .3 : hy - .04, 0)), h.head, pull ? 52 : 46); }
+  };
+  beats.forEach((bt, i) => {
+    const a = bt.a, b = bt.b; const isOut = bt.place === W.out; side = -side; const c0 = cam.length; const last = i === N - 1;
+    const cutHere = hero.keys.some(k => k.cut && k.t >= a - .01 && k.t <= b && k.p.y > -50); if (cutHere && i > 0) cuts.push(a);
+    const fixed = sc[i].cine?.cam;
+    let stillMv: CamMove = fixed && !['follow', 'lead', 'side'].includes(fixed) ? fixed : i === 0 ? 'establish' : bt.other ? 'over' : last ? (isOut ? 'crane' : 'pull') : isOut ? pick(R, ['orbit', 'orbit', 'low', 'crane', 'slide'] as CamMove[]) : pick(R, ['push', 'slide', 'push', 'detail', 'orbit'] as CamMove[]);
+    let t0 = a;
+    if (bt.walk && bt.walk[1] - bt.walk[0] > .8) {
+      const w0 = bt.walk[0], w1 = bt.walk[1]; const doorWalk = placeAt(W, walkAt(hero.keys, w0 + .05).p) !== placeAt(W, walkAt(hero.keys, w1 - .05).p);
+      const p0 = placeAt(W, walkAt(hero.keys, w0 + .05).p), p1 = placeAt(W, walkAt(hero.keys, w1 - .05).p); const inIn = doorWalk && W.places[p1].kind === 'in';
+      const wm: CamMove = fixed && ['follow', 'lead', 'side'].includes(fixed) ? fixed : inIn ? 'reveal' : doorWalk ? 'follow' : isOut ? pick(R, ['side', 'lead', 'follow'] as CamMove[]) : 'push';
+      const ck = hero.keys.find(k => k.cut && k.t >= w0 - .05 && k.t <= w1 && k.p.y > -50); const sCut = ck ? walkAt(hero.keys, ck.t + .002).s : -9;
+      let tDoor = w0; if (inIn) { while (tDoor < w1 && placeAt(W, walkAt(hero.keys, tDoor).p) !== p1) tDoor += .05; }
+      const sf = vface(bt.spot.p, bt.spot.p.clone().add(V(0, .85, 0)), bt.spot.face, bt.place); const ent = walkAt(hero.keys, Math.min(w1, tDoor + .1)).p; const away = bt.spot.p.clone().sub(ent).setY(0); if (away.lengthSq() < .01) away.copy(dirOf(sf)); away.normalize(); const path: THREE.Vector3[] = []; for (let u = tDoor; u <= w1; u += .1) path.push(walkAt(hero.keys, u).p.setY(0)); const arr = bestView(bt.spot.p, bt.place, away, dirOf(sf), path, b - .1);
+      const te0 = (ck && ck.t <= w0 + .03 ? ck.t + .003 : w0) + .02; const e0 = walkAt(hero.keys, te0); const mv0 = walkAt(hero.keys, Math.min(tDoor, te0 + .4)); const md = mv0.p.clone().sub(e0.p).setY(0); if (md.lengthSq() < 1e-4) md.set(0, 0, -1); md.normalize();
+      const pre0 = inIn && tDoor > w0 + .3 ? bestView(e0.p.clone().addScaledVector(md, .8), p0, md, md, []) : null; let arrCut = false; void p0;
+      // buang kunci beat sebelumnya yang bertabrakan dengan awal jalan
+      for (let k = cam.length - 1; k >= 0; k--) if (cam[k].t > w0 - .15 && k < c0) cam.splice(k, 1);
+      const prevK = cam[cam.length - 1]; const hold = prevK && placeAt(W, prevK.pos) === placeAt(W, walkAt(hero.keys, w0 + .05).p) ? prevK.pos.clone() : null;
+      let early: THREE.Vector3 | null = null;
+      const step = .5; for (let t = ck && ck.t <= w0 + .03 ? ck.t + .003 : w0; t <= w1 + .01; t += step) { const h = heroAt(t); const ws = walkAt(hero.keys, t);
+        if (wm === 'reveal') { if (t < tDoor - .05 && (hold || pre0)) { K(t, hold ?? pre0!, h.head, hold ? prevK!.fov : 52); continue; } K(t, arr, h.head.clone().add(V(0, -.1, 0)), 52, !arrCut); if (!arrCut) cuts.push(t); arrCut = true; continue; }
+        if (wm === 'push') { const g = bt.spot.p.clone().addScaledVector(dirOf(sf), 2.1).addScaledVector(rightOf(sf), .6 * side).add(V(0, 1.0, 0)); K(t, g, h.head.clone().add(V(0, -.1, 0)), 52); continue; }
+        if (wm === 'follow') { if (hold && hold.clone().setY(0).distanceTo(h.p.clone().setY(0)) > 1.1 && !(ck && t >= ck.t) && (h.p.distanceTo(hold) < 2.1 || ws.s < 2.1)) { K(t, hold, h.head, prevK!.fov); continue; } if (ws.s - sCut < 2.2) { const f = ws.face; const pl = placeAt(W, h.p); const bk = dirOf(f).negate(); if (!early || early.clone().setY(0).distanceTo(h.p.clone().setY(0)) < 1.1 || placeAt(W, early) !== pl) early = W.places[pl].kind === 'in' ? bestView(h.p, pl, bk, bk, [], t) : h.p.clone().addScaledVector(bk, 2.0).addScaledVector(rightOf(f), .5 * side).add(V(0, 1.12, 0)); K(t, early, h.head.clone().add(V(0, -.2, 0)), 54, !!ck && Math.abs(t - ck.t) < step + .01 && t >= ck.t); continue; } const tr = trailAt(hero.keys, Math.max(0, ws.s - 2.2)); const ahead = heroAt(Math.min(w1, t + .6)).head; K(t, tr.add(V(0, 1.12, 0)), ahead.clone().add(V(0, -.2, 0)), 54); }
+        else if (wm === 'lead') { const f = ws.walking ? ws.face : h.face; K(t, h.p.clone().addScaledVector(dirOf(f), 2.0).addScaledVector(rightOf(f), .35 * side).add(V(0, .78, 0)), h.head, 52); }
+        else K(t, h.p.clone().add(V(.4, .72, 2.2)), h.head, 54); }
+      t0 = w1 + .35; if (cam.length > c0) cam[c0].cut = cam[c0].cut || false;
+      if (b - t0 < 1.3) { const h = heroAt(b); const vf = vface(h.p, h.head, h.face, bt.place); const F = dirOf(vf), Rt = rightOf(vf); const tk = Math.min(b, w1 + .9);
+        if (bt.other) { const o = walkAt(bt.other.keys, b); const oy = segAt(bt.other.segs, b).cur.seat ? .92 : 1.08; const sh = ots(o.p, h.p, oy, bt.place, hy0(b)); K(tk, sh.pos, sh.at, 42); }
+        else if (W.places[bt.place].kind === 'in') { const q = bestView(h.p, bt.place, F, F, [], b); K(tk, q, h.head, 50); }
+        else K(tk, h.p.clone().addScaledVector(F, 1.8).addScaledVector(Rt, .6 * side).add(V(0, .8, 0)), h.head, 50); return; }
+      if (stillMv === 'establish') stillMv = 'push';
+    }
+    const ci = cam.length; still(stillMv, t0, b, bt, isOut, last); bt.cam = stillMv;
+    if (ci > 0 && ci < cam.length && !cam[ci].cut) { const hd = heroAt(cam[ci].t).head; const u = cam[ci - 1].pos.clone().sub(hd).setY(0).normalize(), v = cam[ci].pos.clone().sub(hd).setY(0).normalize(); if (u.dot(v) < .25) { cam[ci].cut = true; cuts.push(cam[ci].t); } }
+    if (cutHere && i > 0 && cam.length > c0) cam[c0].cut = true;
+  });
+  cam.sort((p, q) => p.t - q.t);
+  // gerak kamera terlalu cepat antar kunci (menyapu menembus perabot) → jadikan potongan
+  for (let k = 1; k < cam.length; k++) { const A = cam[k - 1], B = cam[k]; if (B.cut) continue; const dt = Math.max(.05, B.t - A.t); const d = A.pos.distanceTo(B.pos);
+    const va = A.at.clone().sub(A.pos).normalize(), vb = B.at.clone().sub(B.pos).normalize(); if ((d > 1.1 && d / dt > 2.2) || (va.dot(vb) < -.1 && dt < 1.6) || blocked(W, A.pos.clone().lerp(B.pos, .5), B.at)) { if (d > .6) { B.cut = true; cuts.push(B.t); } } }
+  // waktu & hujan (bertahap 2,5 dtk di awal kalimat yang mengubahnya)
+  const todK: [number, number][] = [[0, beats[0]?.tod ?? 0]]; const rainK: [number, number][] = [[0, beats[0]?.rain ?? 0]];
+  for (const bt of beats) { if (bt.tod !== todK[todK.length - 1][1]) { todK.push([bt.a, todK[todK.length - 1][1]]); todK.push([bt.a + 2.5, bt.tod]); } if (bt.rain !== rainK[rainK.length - 1][1]) { rainK.push([bt.a, rainK[rainK.length - 1][1]]); rainK.push([bt.a + 2, bt.rain]); } }
+  return { spec, actors, cam, cuts, tod: todK, rain: rainK, beats, dur };
+}
+export function keyAt(k: [number, number][], t: number) { if (t <= k[0][0]) return k[0][1]; for (let i = 0; i < k.length - 1; i++) if (t < k[i + 1][0]) { const u = (t - k[i][0]) / Math.max(1e-3, k[i + 1][0] - k[i][0]); const s = u * u * (3 - 2 * u); return k[i][1] + (k[i + 1][1] - k[i][1]) * s; } return k[k.length - 1][1]; }
+
+/** posisi kamera pada waktu t (Catmull-Rom per bagian antar potongan + goyang tangan) */
+export function camAt(keys: CamKey[], t: number, out: THREE.PerspectiveCamera, shake = 1) {
+  if (!keys.length) return; let s = 0; for (let i = 0; i < keys.length; i++) if (keys[i].cut && keys[i].t <= t) s = i; let e = keys.length - 1; for (let i = s + 1; i < keys.length; i++) if (keys[i].cut) { e = i - 1; break; }
+  const ks = keys.slice(s, e + 1); let i = 0; while (i < ks.length - 2 && t > ks[i + 1].t) i++;
+  const a = ks[Math.max(0, i - 1)], b = ks[i], c = ks[Math.min(ks.length - 1, i + 1)], d = ks[Math.min(ks.length - 1, i + 2)];
+  let u = (t - b.t) / Math.max(1e-3, c.t - b.t); u = Math.max(0, Math.min(1, u)); u = u * u * (3 - 2 * u) * .5 + u * .5;
+  const cr = (p0: number, p1: number, p2: number, p3: number) => .5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+  const Vv = (f: (k: CamKey) => THREE.Vector3) => new THREE.Vector3(cr(f(a).x, f(b).x, f(c).x, f(d).x), cr(f(a).y, f(b).y, f(c).y, f(d).y), cr(f(a).z, f(b).z, f(c).z, f(d).z));
+  const P = ks.length === 1 ? b.pos.clone() : Vv(k => k.pos), A = ks.length === 1 ? b.at.clone() : Vv(k => k.at);
+  const sh = .01 * shake; P.x += (Math.sin(t * 1.3) + Math.sin(t * 2.9 + 1) * .5) * sh; P.y += (Math.sin(t * 1.7 + 2) + Math.sin(t * 3.7) * .4) * sh * .8; A.x += Math.sin(t * .9 + 4) * sh * 1.4; A.y += Math.sin(t * 1.1 + 3) * sh;
+  out.position.copy(P); out.lookAt(A); out.rotateZ(Math.sin(t * .8) * .005 * shake);
+  const fov = b.fov + (c.fov - b.fov) * u; if (Math.abs(out.fov - fov) > 1e-3) { out.fov = fov; out.updateProjectionMatrix(); }
+}
