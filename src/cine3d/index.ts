@@ -7,6 +7,9 @@ import { buildWorld, animateWorld, World } from './world';
 import { worldFor, direct, walkAt, segAt, camAt, keyAt, Direction, PlanLike, Actor } from './director';
 import { Person, PLook } from '../three3d/person';
 import { toPPose } from '../flat3d';
+import { makeChore3D, Chore3D } from '../three3d/chores3d';
+import { makeProp3D } from '../three3d/props3d';
+import { FURN } from './furniture';
 import type { CharState } from '../character';
 import { wordOnsets, setVoice } from '../wordsync';
 
@@ -49,6 +52,22 @@ export function prepareCine(plan: PlanLike & { voiceEnv?: number[] }, w: number,
   (globalThis as any).__cineInfo = { street: spec.street, lots: W.lots.map(l => l.id + (l.interior ? '*' : '')), beats: D.beats.map(b => [b.a, b.place, b.spot.id, b.act, b.pose, b.expr, b.cam, b.walk && b.walk.map(x => +x.toFixed(1)), b.other?.name]), cam: D.cam.slice(0, 8).map(k => [+k.t.toFixed(2), k.pos.toArray().map(v => +v.toFixed(2)), k.at.toArray().map(v => +v.toFixed(2)), k.cut ? 1 : 0]), actors: D.actors.map(a => [a.name, a.keys.slice(0, 4).map(k => [+k.t.toFixed(2), k.p.toArray().map(v => +v.toFixed(2))])]), hero0: D.actors[0].keys.slice(0, 3).map(k => [k.t, k.p.toArray().map(v => +v.toFixed(2)), k.face]), places: Object.values(W.places).filter((p: any) => p.id.startsWith('rumah4')).map((p: any) => [p.id, p.min.toArray(), p.max.toArray()]) };
   return C;
 }
+// ------------------------------------------------------------------ kegiatan sungguhan (berenang, ayunan, motor…)
+interface FxState { chores: Map<string, Chore3D>; held: Map<string, THREE.Object3D>; swing?: THREE.Object3D | null; veh?: THREE.Group; vehKind?: string }
+const FXS = new WeakMap<Person, FxState>(); const _Q = new THREE.Quaternion(), _V = new THREE.Vector3(), _INV = new THREE.Matrix4(), _X = new THREE.Vector3(1, 0, 0);
+function fxOf(p: Person): FxState { let f = FXS.get(p); if (!f) { f = { chores: new Map(), held: new Map() }; FXS.set(p, f); } return f; }
+function menuModel(): THREE.Group { const g = new THREE.Group(); const cov = new THREE.MeshStandardMaterial({ color: '#7a1e22', roughness: .6 }), pg = new THREE.MeshStandardMaterial({ color: '#f6efe0', roughness: .8 });
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.13, .19, .006), cov); m.position.set(s * .062, .06, 0); m.rotation.y = s * .32; g.add(m); const q = new THREE.Mesh(new THREE.BoxGeometry(.12, .17, .002), pg); q.position.set(s * .06, .06, .005); q.rotation.y = s * .32; g.add(q); } return g; }
+function heldOf(W: World, p: Person, id: string): THREE.Object3D { const f = fxOf(p); let o = f.held.get(id); if (!o) { o = id === 'menu' ? menuModel() : makeProp3D(id); W.scene.add(o); f.held.set(id, o); } return o; }
+/** kendaraan tokoh utama (model jalan sinematik), menempel di root tokoh */
+function vehicleOf(W: World, p: Person, kind: 'ride' | 'drive'): THREE.Group { const f = fxOf(p); if (f.veh && f.vehKind === kind) return f.veh; if (f.veh) f.veh.removeFromParent();
+  const g = new THREE.Group(); const inner = new THREE.Group(); inner.rotation.y = -Math.PI / 2; g.add(inner); FURN[kind === 'drive' ? 'car' : 'motorbike'](inner, W, { col: kind === 'drive' ? '#2a6ac8' : '#c83a3a' });
+  if (kind === 'drive') { const m = inner.children[0]; const parts = m.children as THREE.Mesh[]; if (parts[1]) parts[1].visible = false; if (parts[2]) { const gm = (parts[2].material as THREE.MeshStandardMaterial).clone(); gm.transparent = true; gm.opacity = .28; gm.depthWrite = false; parts[2].material = gm; }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(.85, .04, 1.0), (parts[0].material as THREE.Material)); roof.position.set(0, .86, -.1); m.add(roof); g.scale.setScalar(1.45); g.position.set(.3, -.12, .12); }
+  else { g.scale.setScalar(1.2); g.position.set(0, -.32, .1); }
+  g.traverse(o => { o.castShadow = true; }); p.root.add(g); f.veh = g; f.vehKind = kind; return g; }
+function choreOf(p: Person, name: string): Chore3D | null { const f = fxOf(p); let c = f.chores.get(name); if (c === undefined) { c = makeChore3D(name) ?? undefined as any; if (c) { p.root.add(c.g); if (name === 'ride' || name === 'drive') c.g.rotation.y = Math.PI; } f.chores.set(name, c as Chore3D); } return c ?? null; }
+
 const angLerp = (a: number, b: number, k: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 
 /** gambar satu bingkai; mengembalikan false bila WebGL tidak tersedia */
@@ -60,15 +79,34 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
   const pos: THREE.Vector3[] = [];
   for (const { a, p, seed } of c.people) {
     const wk = walkAt(a.keys, t); const vis = wk.p.y > -50; p.root.visible = vis; if (!vis) continue;
-    const sg = segAt(a.segs, t); const cur = sg.cur; const walking = wk.walking;
+    const sg = segAt(a.segs, t); const cur = sg.cur; const fx = cur.fx; const moveFx = fx === 'swim' || fx === 'ride' || fx === 'drive'; const walking = wk.walking && !moveFx;
     const talk = a.talk.some(([x, y]) => t >= x && t <= y);
     const st: CharState = { pose: walking ? 'walk' : cur.pose, prevPose: walking ? 'walk' : sg.prev.pose, poseK: walking ? 1 : sg.k, expr: walking ? (cur.expr === 'sad' ? 'sad' : 'neutral') : talk && cur.expr === 'neutral' ? 'talk' : cur.expr, look: [0, 0],
       blink: ((t + seed * 1.3) % 3.9) < .11, mouth: talk ? Math.abs(Math.sin(t * 8.5 + seed)) * .8 * (.6 + .4 * Math.abs(Math.sin(t * 2.3))) : 0, walkPhase: wk.phase, walking, running: false, t };
     const seat = !walking && cur.seat ? 1 : 0; const lie = !walking && cur.lie && sg.k > .6;
+    if (fx === 'push' && wk.walking) { st.walking = true; st.walkPhase = wk.phase * .7; st.pose = 'present'; st.prevPose = 'present'; st.poseK = 1; }
+    if (fx === 'menu' || fx === 'phone') { st.pose = fx === 'menu' ? 'hold' as any : 'scroll' as any; }
+    if (fx === 'call') st.pose = 'phone' as any;
     const P = toPPose(st, 1, seat, p.drop);
+    const FX = fxOf(p); for (const [n, c] of FX.chores) if (c) c.g.visible = n === fx; for (const [, o] of FX.held) o.visible = false;
     if (lie) { p.root.rotation.set(-Math.PI / 2, 0, 0); p.root.position.set(wk.p.x, .34, wk.p.z); P.eyes = 'shut'; }
-    else { const face = walking ? wk.face : angLerp(wk.face, cur.face ?? wk.face, sg.k); p.root.rotation.set(0, face, 0); p.root.position.copy(wk.p); }
+    else if (fx === 'swim') { const ph = t * 4.2 + seed; p.root.rotation.set(Math.PI / 2 * .9, wk.face, 0, 'YXZ'); p.root.position.set(wk.p.x, wk.p.y + .03 + Math.sin(ph * 2) * .012, wk.p.z);
+      P.hands = [[-.16, .18 + .32 * Math.sin(ph)], [.16, .18 - .32 * Math.sin(ph)]]; P.handZ = [.12 * Math.cos(ph), -.12 * Math.cos(ph)]; P.handAbs = true; P.sway = 0; P.lean = 0; P.walk = ph * 1.6; P.stride = .04; P.eyes = 'squint'; }
+    else if (fx === 'swing') { if (FX.swing === undefined) { let best: THREE.Object3D | null = null, bd = 1.2; Wd.scene.traverse(o => { if (o.name === 'swing-seat') { o.getWorldPosition(_V); const d = Math.hypot(_V.x - wk.p.x, _V.z - wk.p.z); if (d < bd) { bd = d; best = o; } } }); FX.swing = best; }
+      const th = .5 * Math.sin(t * 2.3 + seed) * Math.min(1, (t - cur.t) / 1.5); if (FX.swing) FX.swing.rotation.x = th; const face = cur.face ?? wk.face; const fd = new THREE.Vector3(Math.sin(face), 0, Math.cos(face));
+      p.root.rotation.set(0, face, 0, 'YXZ'); p.root.position.copy(wk.p).add(_V.set(0, .97 * (1 - Math.cos(th)), -.97 * Math.sin(th))); p.root.rotateOnWorldAxis(_X, th); void fd; P.hands = [[-.13, .02], [.13, .02]]; P.handAbs = true; P.eyes = 'happy'; P.mouth = Math.max(P.mouth, .25); }
+    else { const face = walking || moveFx ? wk.face : angLerp(wk.face, cur.face ?? wk.face, sg.k); p.root.rotation.set(0, face, 0); p.root.position.copy(wk.p); if (fx === 'push') P.lean = .22; }
+    if (FX.swing && fx !== 'swing') FX.swing.rotation.x *= .9;
+    // kendaraan & benda pegangan
+    if (FX.veh) FX.veh.visible = fx === FX.vehKind;
+    if (fx === 'ride' || fx === 'drive') { const v = vehicleOf(Wd, p, fx); v.visible = true; p.root.position.y += fx === 'ride' ? .3 : .12; P.handZ = [.24, .24]; }
+    if (fx === 'call' || fx === 'phone') { const c = choreOf(p, fx); if (c) { c.g.visible = true; if (c.reach) P.handZ = [c.reach, c.reach]; } }
     p.pose(P, t, seed); pos.push(wk.p);
+    if (fx === 'call' || fx === 'phone') { const c = FX.chores.get(fx); if (c?.upd) { p.root.updateMatrixWorld(true); _INV.copy(p.root.matrixWorld).invert(); c.upd(t, p.handW, v => v.clone().applyMatrix4(_INV)); } }
+    const hid = fx === 'menu' ? 'menu' : fx === 'call' || fx === 'phone' ? 'hp' : null;
+    if (hid) { const o = heldOf(Wd, p, hid); o.visible = true; const hi = 1; const ho = p.handObj(hi); ho.updateMatrixWorld(true); o.position.copy(p.handW[hi]); ho.getWorldQuaternion(_Q); o.quaternion.copy(_Q); o.position.add(_V.set(0, .02, 0).applyQuaternion(_Q)); if (hid === 'menu') { o.position.copy(p.handW[0]).lerp(p.handW[1], .5).add(_V.set(0, .05, 0)); o.rotation.set(-.5, wk.face, 0, 'YXZ'); } }
+    // perahu yang didorong ikut bergerak
+    for (let k = 0; k < a.segs.length; k++) { const q = a.segs[k]; if (!q.obj || !q.at || t < q.t) continue; const o = Wd.scene.getObjectByName(q.obj); if (!o) continue; if (!o.userData.p0) o.userData.p0 = o.position.clone(); const te = Math.min(t, a.segs[k + 1]?.t ?? 1e9); const off = walkAt(a.keys, te).p.sub(q.at).setY(0); o.position.copy(o.userData.p0).add(off); }
   }
   animateWorld(Wd, t, pos);
   const tod = keyAt(D.tod, t), rain = keyAt(D.rain, t); setTime(Wd, tod, c.R);

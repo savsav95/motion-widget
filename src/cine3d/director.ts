@@ -12,18 +12,20 @@ import type { PoseName, ExprName } from '../character';
 
 export type CamMove = 'establish' | 'follow' | 'lead' | 'side' | 'orbit' | 'push' | 'pull' | 'crane' | 'slide' | 'over' | 'low' | 'detail' | 'reveal';
 export const CAM_MOVES: CamMove[] = ['establish', 'follow', 'lead', 'side', 'orbit', 'push', 'pull', 'crane', 'slide', 'over', 'low', 'detail', 'reveal'];
-export interface CineScene { place?: string; act?: string; cam?: CamMove; mood?: string; with?: string; time?: string }
+export interface CineScene { place?: string; act?: string; cam?: CamMove; mood?: string; with?: string; time?: string; /** kegiatan khusus: swim|swing|push|ride|drive|menu|call|phone|piano */ fx?: string }
 export interface SceneLike { start: number; end: number; text: string; cine?: CineScene }
 export interface PlanLike { scenes: SceneLike[]; duration?: number; cine?: { street?: string; hero?: string } ; title?: string }
 
 export interface WalkKey { t: number; p: THREE.Vector3; face?: number; cut?: boolean }
-export interface PoseSeg { t: number; pose: PoseName; expr: ExprName; seat: number; lie?: boolean; face?: number; at?: THREE.Vector3 }
+export type CineFx = 'swim' | 'swing' | 'push' | 'ride' | 'drive' | 'menu' | 'call' | 'phone' | 'piano';
+export interface PoseSeg { t: number; pose: PoseName; expr: ExprName; seat: number; lie?: boolean; face?: number; at?: THREE.Vector3; /** kegiatan khusus (berenang, ayunan, naik motor…) */ fx?: CineFx; /** benda yang ikut digerakkan (perahu) */ obj?: string }
 export interface Actor { id: string; name: string; look: PLook; keys: WalkKey[]; segs: PoseSeg[]; talk: [number, number][]; npc?: boolean }
 export interface CamKey { t: number; pos: THREE.Vector3; at: THREE.Vector3; fov: number; cut?: boolean }
-export interface Beat { a: number; b: number; text: string; place: string; spot: Spot; act: SpotAct; pose: PoseName; expr: ExprName; cam: CamMove; walk: [number, number] | null; other?: Actor; tod: number; rain: number; /** tokoh lain jadi subjek kalimat (Ibunya tersenyum) */ subjOther?: boolean; /** NPC (peran) menghampiri tokoh utama */ comes?: string; /** potongan ke NPC yang jadi subjek kalimat */ cutaway?: { spot: Spot; pose?: PoseName } }
+export interface Beat { a: number; b: number; text: string; place: string; spot: Spot; act: SpotAct; pose: PoseName; expr: ExprName; cam: CamMove; walk: [number, number] | null; other?: Actor; tod: number; rain: number; /** tokoh lain jadi subjek kalimat (Ibunya tersenyum) */ subjOther?: boolean; /** kegiatan khusus tokoh utama */ fx?: CineFx; /** NPC (peran) menghampiri tokoh utama */ comes?: string; /** potongan ke NPC yang jadi subjek kalimat */ cutaway?: { spot: Spot; pose?: PoseName } }
 export interface Direction { spec: WorldSpec; actors: Actor[]; cam: CamKey[]; cuts: number[]; tod: [number, number][]; rain: [number, number][]; beats: Beat[]; dur: number }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const lerpN = (a: number, b: number, k: number) => a + (b - a) * k;
 const low = (s: string) => ' ' + s.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f ]+/g, ' ') + ' ';
 const has = (t: string, w: string) => w.length <= 3 ? t.includes(' ' + w + ' ') || t.includes(' ' + w + 'nya ') : t.includes(' ' + w);
 
@@ -55,7 +57,7 @@ export function lookFor(name: string, role: string, seed: number): PLook {
 const HOME_ALT: Record<string, Record<string, string>> = { 'rumah-kampung': { 'ruang-tamu': 'ruang-tamu', dapur: 'dapur', kamar: 'ruang-tamu', 'kamar-mandi': 'kamar-mandi' }, 'rumah-desa': { 'ruang-tamu': 'rumah-panggung', dapur: 'rumah-panggung', kamar: 'rumah-panggung', 'kamar-mandi': 'rumah-panggung' } };
 const MEWAH_MAP: Record<string, string> = { 'ruang-tamu': 'ruang-tamu-mewah', dapur: 'dapur-mewah', kamar: 'kamar-utama', 'kamar-mandi': 'kamar-utama' };
 const PANTAI_RE = /\b(pantai|pesisir|tepi laut|pinggir laut|ombak|berjemur|nelayan)\b/, DESA_RE = /\b(desa|sawah|pedesaan|kampung halaman|petani|mudik|pematang|ladang)\b/, KAMPUNG_RE = /\b(gang|kampung|pos ronda|ronda|gang sempit)\b/, TAMAN_RE = /\b(taman kota|di taman|ke taman|air mancur|jogging|ayunan|perosotan|bangku taman)\b/;
-const STREET_OUT_RE = /\b(menjemur|jemuran|pantai|pesisir|tepi laut|ombak|pasir|berjemur|sawah|pematang|ladang|taman kota|di taman|ke taman|air mancur|ayunan|perosotan|pos ronda|ronda|gang)\b/;
+const STREET_OUT_RE = /\b(menjemur|jemuran|pantai|pesisir|tepi laut|di laut|ke laut|ombak|pasir|berjemur|perahu|sampan|naik motor|mengendarai motor|bermotor|motornya|naik ojek|naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|sawah|pematang|ladang|taman kota|di taman|ke taman|air mancur|ayunan|perosotan|pos ronda|ronda|gang)\b/;
 interface Cand { b: string; room: string; words: string[] }
 function catalog(): Cand[] { const out: Cand[] = []; for (const [b, def] of Object.entries(BUILDINGS)) if (!HOME_ALT[b]) def.rooms.forEach((r, i) => out.push({ b, room: r.id, words: [...r.words, ...(i === 0 ? def.words : [])] })); return out; }
 const CAT = catalog();
@@ -67,6 +69,7 @@ function matchPlace(text: string, prevB: string | null): { b: string; room: stri
     if (c.b === prevB) s += s > 0 ? 1.2 : .4; if (s > bs) { bs = s; best = c; } }
   const out = OUT_RE.test(t) || (STREET_OUT_RE.test(t) && !/\b(kolam|taman belakang)\b/.test(t));
   if (/\b(di|ke|menuju) (halte|trotoar|pinggir jalan|tepi jalan|jalan raya|seberang jalan)\b|\bdepan (gedung|kantor|toko|rumah|kedai|warung|ruko)\b/.test(t) && !/\b(masuk|memasuki)\b/.test(t)) return 'out';
+  if (/\b(di laut|ke laut|ke tengah laut|perahu|sampan|naik motor|mengendarai motor|bermotor|naik ojek|naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|motornya)\b/.test(t) && !/\b(masuk|memasuki|parkir)\b/.test(t)) return 'out';
   if (HOME_RE.test(t.replace(/rumah sakit/g, ' ')) && (!best || (best.b !== 'rumah' && !(best.b === 'kos' && bs >= 1)))) return { b: 'rumah', room: /\b(tidur|kamar)\b/.test(t) ? 'kamar' : /\b(makan|dapur|masak)\b/.test(t) ? 'dapur' : 'ruang-tamu' };
   if (out && (!best || bs < 2.5 || /\b(keluar|ke luar)\b/.test(t) && !/\bmasuk\b/.test(t))) return 'out';
   return best && bs >= 1 ? { b: best.b, room: best.room } : null;
@@ -87,6 +90,12 @@ const EXPR_RULES: [RegExp, ExprName][] = [[/\b(senang|bahagia|tersenyum|gembira|
   [/\b(marah|kesal|jengkel)\b/, 'angry'], [/\b(cemas|khawatir|takut|gelisah|bingung|ragu)\b/, 'worry'], [/\b(berpikir|merenung|memikirkan)\b/, 'think'], [/\b(lelah|capek|mengantuk|lembur)\b/, 'sleepy']];
 const ACT_POSE: Record<SpotAct, PoseName> = { stand: 'idle', sit: 'sit', cook: 'cook', type: 'type', lie: 'sleep', serve: 'present', wash: 'scrub', pray: 'pray', read: 'hold', shop: 'think', wait: 'idle', look: 'lookfar', eat: 'eat', fix: 'scrub', talk: 'present' };
 const SEATED_ACTS = new Set<SpotAct>(['sit', 'type', 'eat']);
+/** kegiatan sungguhan dari kalimat */
+const FX_RULES: [RegExp, CineFx][] = [[/\b(berenang|renang)\b/, 'swim'], [/\b(berayun|main ayunan|bermain ayunan|naik ayunan)\b/, 'swing'], [/\b(menarik|mendorong|mendorongnya|menariknya) (perahu|sampan|kapal)\b/, 'push'],
+  [/\b(naik motor|mengendarai motor|bermotor|motornya|naik ojek|ngojek|mengojek|naik sepeda motor)\b/, 'ride'], [/\b(naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|menyopir)\b/, 'drive'],
+  [/\b(bermain piano|main piano|memainkan piano)\b/, 'piano'], [/\b(memesan|pesan|melihat menu|membaca menu)\b/, 'menu'], [/\b(menelepon|ditelepon|telepon|menerima telepon)\b/, 'call'], [/\b(main hp|bermain hp|ponsel|media sosial|scroll|notifikasi|chat)\b/, 'phone']];
+/** lajur kendaraan per jalan (z) */
+const RIDE_Z: Record<string, number> = { kota: 4.1, raya: 4.4, perumahan: 3.6, desa: 3.1, kampung: 1.6, pantai: 1.4, taman: 1.3 };
 const TOD_RULES: [RegExp, number][] = [[/\b(tengah malam|larut malam|malam hari|malam itu|malam)\b/, 2], [/\b(magrib|maghrib|senja|petang|matahari terbenam)\b/, 1.25], [/\b(sore)\b/, .95], [/\b(siang)\b/, 0], [/\b(pagi|subuh|fajar)\b/, .05]];
 const NAME_STOP = new Set(['Setiap', 'Saat', 'Ketika', 'Lalu', 'Kemudian', 'Hari', 'Pagi', 'Siang', 'Sore', 'Malam', 'Di', 'Ke', 'Dari', 'Dia', 'Ia', 'Mereka', 'Kami', 'Kita', 'Tapi', 'Namun', 'Akhirnya', 'Sejak', 'Setelah', 'Sebelum', 'Sampai', 'Hingga', 'Tidak', 'Bukan', 'Inilah', 'Itulah', 'Ini', 'Itu', 'Rp', 'Bus', 'Apotek', 'Kedai', 'Warung', 'Toko', 'Kantor', 'Jalan', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu', 'Tuhan', 'Allah', 'Indonesia', 'Jakarta', 'Esok', 'Besok', 'Kemarin', 'Suatu', 'Dengan', 'Sambil', 'Saat', 'Waktu', 'Sementara', 'Begitu', 'Selama', 'Usai', 'Sesudah', 'Selesai', 'Pasar', 'Bank', 'Mall', 'Sekolah', 'Kelas', 'Dokter', 'Perawat', 'Guru', 'Teller', 'Rumah', 'Sakit', 'Kos', 'Wali', 'Pegawai', 'Petugas', 'Ibu', 'Bapak', 'Beberapa', 'Banyak', 'Semua', 'Para', 'Seorang', 'Sebuah', 'Ayah', 'Istri', 'Suami', 'Anak', 'Teman', 'Kakak', 'Adik', 'Kereta', 'Pesawat', 'Pramugari', 'Mandor', 'Pelayan', 'Koki', 'Satpam', 'Liburan', 'Senja', 'Keluarga', 'Nyonya', 'Kampung', 'Desa', 'Taman', 'Pantai', 'Stasiun', 'Bandara', 'Restoran', 'Pabrik', 'Apartemen', 'Mudik', 'Setiap', 'Siang', 'Penumpang', 'Buruh', 'Nelayan', 'Warga', 'Tetangga', 'Nenek', 'Kakek', 'Keesokan', 'Sepulang', 'Pukul', 'Jam']);
 const ROLE_RE = /\b(istrinya|istri|suaminya|suami|ibunya|ibu|ayahnya|ayah|anaknya|anak|temannya|teman|sahabatnya|sahabat|pelanggan|pembeli|bosnya|atasan|atasannya|rekan kerja|rekannya|pacarnya|pacar|kakaknya|adiknya|tetangga|tetangganya|klien)\b/;
@@ -183,7 +192,7 @@ function blocked(W: World, from: THREE.Vector3, to: THREE.Vector3): boolean {
 const NPC_ROLE: [RegExp, string][] = [[/\b(pegawai bank|petugas bank|petugas kredit|marketing bank|account officer)\b/, 'pegawai bank'], [/\bteller\b/, 'teller'], [/\b(satpam|security|sekuriti)\b/, 'satpam'], [/\b(customer service|cs)\b/, 'cs'],
   [/\b(dokter|dokternya|dr)\b/, 'dokter'], [/\b(perawat|suster)\b/, 'perawat'], [/\b(guru|gurunya|wali kelas|bu guru|pak guru)\b/, 'guru'], [/\b(siswa|murid|teman sekelas|teman-temannya)\b/, 'siswa'], [/\b(ibu kos|bapak kos|pemilik kos)\b/, 'ibu kos'], [/\b(pasien lain|pasien)\b/, 'pasien'], [/\b(nasabah)\b/, 'nasabah'], [/\b(pembeli)\b/, 'pembeli'],[/\b(bos|bosnya|atasan|atasannya|direktur|manajer|pimpinan)\b/, 'bos'], [/\b(rekan|rekannya|rekan kerja)\b/, 'rekan'], [/\bkasir\b/, 'kasir'], [/\bbarista\b/, 'barista'], [/\bresepsionis\b/, 'resepsionis'], [/\b(pelayan|pelayannya|waiter|pramusaji)\b/, 'pelayan'], [/\b(koki|chef|juru masak)\b/, 'koki'], [/\b(pramugari|pramugara|awak kabin)\b/, 'pramugari'], [/\b(mandor|supervisor|kepala shift)\b/, 'mandor'], [/\b(buruh|buruh lain|pekerja pabrik|operator mesin)\b/, 'buruh'], [/\b(penumpang|penumpang lain)\b/, 'penumpang'], [/\b(nyonya|majikan|majikannya)\b/, 'nyonya'], [/\b(pembantu|asisten rumah tangga)\b/, 'pembantu'], [/\b(nenek|neneknya)\b/, 'nenek'], [/\bpetugas\b/, 'petugas'], [/\bapoteker\b/, 'apoteker'], [/\b(montir|mekanik)\b/, 'montir'], [/\b(penjual|pedagang)\b/, 'penjual'], [/\b(tukang cukur|kapster)\b/, 'tukang cukur']];
 /** kata di naskah → titik bernama di jalan (pantai, taman, kampung, desa) */
-const OUT_SPOTS: [RegExp, string][] = [[/\b(tepi pantai|bibir pantai|menatap laut|memandang laut|ombak|ke laut|matahari terbenam)\b/, 'tepi-pantai'], [/\b(payung|berjemur)\b/, 'payung'], [/\b(perahu|nelayan|jaring)\b/, 'perahu'], [/\b(kelapa muda|es kelapa)\b/, 'gerobak-kelapa'], [/\b(istana pasir|pasir)\b/, 'pasir'],
+const OUT_SPOTS: [RegExp, string][] = [[/\b(perahu|sampan)\b/, 'perahu'], [/\b(tepi pantai|bibir pantai|menatap laut|memandang laut|ombak|ke laut|matahari terbenam)\b/, 'tepi-pantai'], [/\b(payung|berjemur)\b/, 'payung'], [/\b(perahu|nelayan|jaring)\b/, 'perahu'], [/\b(kelapa muda|es kelapa)\b/, 'gerobak-kelapa'], [/\b(istana pasir|pasir)\b/, 'pasir'],
   [/\b(air mancur)\b/, 'air-mancur'], [/\b(bangku taman|bangku)\b/, 'bangku-taman'], [/\bayunan\b/, 'ayunan'], [/\b(rumput|piknik)\b/, 'rumput'], [/\b(bunga|taman bunga)\b/, 'bunga'], [/\b(jogging|lari pagi|berlari)\b/, 'jalur'],
   [/\b(pos ronda|ronda)\b/, 'pos-ronda'], [/\b(jemuran|menjemur)\b/, 'jemuran'], [/\b(gang)\b/, 'gang'], [/\b(pematang)\b/, 'pematang'], [/\b(saung|gubuk)\b/, 'saung'], [/\b(sawah|padi|petani)\b/, 'sawah'], [/\b(halaman)\b/, 'halaman'], [/\b(jalan desa|jalan tanah)\b/, 'jalan-desa']];
 /** kata di naskah → nama titik dalam ruangan */
@@ -273,11 +282,27 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     if (seat || lie) { hero.keys.push({ t: tArrive + .45, p: lie ? V(spot.p.x, 0, spot.p.z + .55) : spot.p.clone(), face: spot.face }); }
     else hero.keys.push({ t: tArrive + .3, p: goal.clone(), face: spot.face });
     hero.segs.push({ t: tArrive + (walk ? .05 : 0), pose, expr, seat, lie, face: spot.face });
+    // kegiatan sungguhan
+    { let fx: CineFx | undefined = s.cine?.fx as CineFx | undefined; if (!fx) for (const [re, f] of FX_RULES) if (re.test(t)) { fx = f; break; } if (spot.id === 'ayunan') fx = 'swing'; if (spot.id === 'piano') fx = 'piano';
+      if ((fx === 'ride' || fx === 'drive') && place !== W.out) fx = undefined; if (fx === 'push' && spot.id !== 'perahu') fx = undefined; if (fx === 'swing' && spot.id !== 'ayunan') fx = undefined; if (fx === 'piano' && spot.id !== 'piano') fx = undefined;
+      if (fx === 'menu' && !(seat && /restoran|kafe|kedai|warung|ruang-makan|food|kantin/.test(place))) fx = undefined;
+      const sg = hero.segs[hero.segs.length - 1]; const t1 = tArrive + (walk ? .3 : .2);
+      if (fx === 'swim') { const pool = W.items.find(it => it.name === 'pool' && it.place === place); let A: THREE.Vector3 | null = null, B: THREE.Vector3 | null = null;
+        if (pool) { const bb = new THREE.Box3().setFromObject(pool.o); const c = bb.getCenter(V(0, 0, 0)); const sx = bb.max.x - bb.min.x, sz = bb.max.z - bb.min.z; const ax = sx >= sz; const h = (ax ? sx : sz) / 2 - .5; A = c.clone().add(ax ? V(-h, 0, 0) : V(0, 0, -h)); B = c.clone().add(ax ? V(h, 0, 0) : V(0, 0, h)); if (A.distanceTo(curP) > B.distanceTo(curP)) [A, B] = [B, A]; A.y = B.y = .02; }
+        else if (place === W.out && spec.street === 'pantai') { A = V(curP.x - 1.5, -.12, 12.2); B = V(curP.x + 3.5, -.12, 12.4); }
+        if (A && B) { const t1 = Math.min(tArrive + .3, a + .5); while (hero.keys.length > 1 && hero.keys[hero.keys.length - 1].t > t1 - .02) hero.keys.pop(); while (hero.segs.length > 1 && hero.segs[hero.segs.length - 1].t > t1 - .02) hero.segs.pop(); hero.keys.push({ t: t1 - .01, p: hero.keys[hero.keys.length - 1].p.clone() }); hero.keys.push({ t: t1, p: A.clone(), face: Math.atan2(B.x - A.x, B.z - A.z), cut: true }); const sw = Math.max(1.2, b - t1 - .3); hero.keys.push({ t: t1 + sw, p: B.clone(), face: Math.atan2(B.x - A.x, B.z - A.z) }); hero.keys.push({ t: b - .02, p: B.clone() }); hero.keys.push({ t: b, p: curP.clone(), face: spot.face, cut: true });
+          hero.segs.push({ ...sg, t: t1, fx, seat: 0, lie: false, pose: 'idle' }); hero.segs.push({ ...sg, t: b, fx: undefined }); walk = [t1, t1 + sw]; } }
+      else if (fx === 'push') { const boat = W.scene.getObjectByName('boat-push'); if (boat) { const st = V(boat.position.x, 0, boat.position.z - 1.3); const en = st.clone().add(V(0, 0, 2.2)); hero.keys.push({ t: t1, p: st.clone(), face: 0 }); hero.keys.push({ t: t1 + .7, p: st.clone(), face: 0 }); hero.keys.push({ t: Math.max(t1 + 1.6, b - .4), p: en.clone(), face: 0 });
+          hero.segs.push({ ...sg, t: t1, fx, pose: 'present', obj: 'boat-push', at: st.clone() }); curP = en.clone(); curFace = 0; walk = [t1 + .7, Math.max(t1 + 1.6, b - .4)]; } }
+      else if (fx === 'ride' || fx === 'drive') { const z = RIDE_Z[spec.street] ?? 4; const dir = curP.x > 4 ? -1 : 1; const st = V(curP.x - dir * 2, fx === 'drive' ? 0 : 0, z); const L = Math.min(18, (b - a) * (fx === 'drive' ? 4.2 : 3.4)); const en = st.clone().add(V(dir * L, 0, 0)); const f = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+          const tr = a + .02; for (let k = hero.keys.length - 1; k >= 0 && hero.keys[k].t > a; k--) hero.keys.pop(); for (let k = hero.segs.length - 1; k >= 0 && hero.segs[k].t >= a - .01; k--) hero.segs.pop();
+          hero.keys.push({ t: a, p: hero.keys.length ? hero.keys[hero.keys.length - 1].p.clone() : st.clone() }); hero.keys.push({ t: tr, p: st.clone(), face: f, cut: true }); hero.keys.push({ t: b - .05, p: en.clone(), face: f }); hero.segs.push({ ...sg, t: tr, fx, pose: fx === 'drive' ? 'steer' as PoseName : 'ride' as PoseName, seat: 1, face: f }); curP = en.clone(); curFace = f; walk = [tr, b - .05]; }
+      else if (fx) sg.fx = fx; }
     // ekspresi berubah di tengah kalimat bila panjang & ada kata perasaan di akhir
     curPlace = place; curP = lie ? V(spot.p.x, 0, spot.p.z + .55) : seat ? spot.p.clone() : goal.clone(); curFace = spot.face;
     // tokoh lain yang disebut (nama/peran) → muncul di dekat tokoh utama, saling berhadapan
     let subjOther = false; let other: Actor | undefined; const nm = namesIn(s.text).find(n => n !== heroName); const role = t.match(ROLE_RE)?.[1]?.replace(/nya$/, '');
-    const key = s.cine?.with ?? nm ?? role ?? (/\b(mereka|keduanya|berdua|bersama)\b/.test(t) ? lastOther : undefined); if (key) lastOther = key; if (key && !(place === W.out && /\b(menelepon|telepon)\b/.test(t))) {
+    const key = s.cine?.with ?? nm ?? role ?? (/\b(mereka|keduanya|berdua|bersama)\b/.test(t) ? lastOther : undefined); if (key) lastOther = key; if (key && !/\b(menelepon|telepon|ditelepon|mengirim pesan|chat)\b/.test(t)) {
       other = others.get(key); if (!other) { other = { id: 'o' + others.size, name: key, look: lookFor(key, /bos|atasan/.test(key) ? 'bos' : /rekan|klien/.test(key) ? 'rekan' : '', hashStr(key) + 11), keys: [], segs: [], talk: [] }; others.set(key, other); actors.push(other); }
       const busy = npcRoleOf(t); const alt = Object.values(P.spots).filter(q => q.id !== spot!.id && SEATED_ACTS.has(q.act) === !!seat && q.p.distanceTo(spot!.p) < 2.2 && q.p.distanceTo(spot!.p) > .4 && !(q.npc && q.npc === busy)).sort((p, q) => (p.npc ? 1 : 0) - (q.npc ? 1 : 0))[0];
       let op: THREE.Vector3, of: number, oseat = 0; const nr2 = npcRoleOf(low(key)) ?? (ROLE_RE.test(low(key)) ? undefined : npcRoleOf(t)); const npcSp = place !== W.out && nr2 ? Object.values(P.spots).find(q => q.npc === nr2 && !heroTook.has(place + '#' + q.id)) : undefined;
@@ -297,7 +322,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     // tokoh lain yang tidak disebut lagi: keluar (hilang) di awal kalimat berikutnya
     for (const o of others.values()) if (o !== other && o.keys.length && o.keys[o.keys.length - 1].t >= a - .02 && o.keys[o.keys.length - 1].t < b) { /* tetap */ } else if (o !== other && o.keys.length) { const lk = o.keys[o.keys.length - 1]; if (lk.t < a && !(lk.p.y < -50)) o.keys.push({ t: a, p: V(lk.p.x, -100, lk.p.z), cut: true }); }
     if (/\b(berkata|bertanya|bicara|berbicara|menjelaskan|menelepon|telepon)\b/.test(t) && !other) hero.talk.push([a + .2, b - .2]);
-    beats.push({ a, b, text: s.text, place, spot, act, pose, expr, cam: s.cine?.cam ?? 'push', walk, other, tod, rain, cutaway, subjOther, comes: comesRole });
+    beats.push({ a, b, text: s.text, place, spot, act, pose, expr, cam: s.cine?.cam ?? 'push', walk, other, tod, rain, cutaway, subjOther, comes: comesRole, fx: hero.segs.slice().reverse().find(q => q.t >= a - .05 && q.fx)?.fx });
   });
   if (!hero.keys.length) hero.keys.push({ t: 0, p: V(0, 0, 1), face: 0 });
   hero.keys.push({ t: dur + 1, p: hero.keys[hero.keys.length - 1].p.clone(), face: hero.keys[hero.keys.length - 1].face });
@@ -396,7 +421,11 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
       for (let k = cam.length - 1; k >= 0; k--) if (cam[k].t >= a - .01) cam.splice(k, 1);
       K(a, q, hd, 46, true); cuts.push(a); const mid = a + (b - a) * .55; if (b - a > 3 && q2.distanceTo(q) > .8) { K(mid, q.clone().lerp(hd, .1), hd, 44); K(mid + .02, q2, hd.clone().add(V(0, -.15, 0)), 44, true); cuts.push(mid + .02); K(b, q2.clone().lerp(hd, .08), hd, 42); } else K(b, q.clone().lerp(hd, .14), hd, 42);
       cutSpans.push([a, b]); afterCut = true; bt.cam = 'detail'; return; }
-    const wasCut = afterCut; afterCut = false; if ((bt.subjOther && bt.other) || bt.comes) cutSpans.push([a + .9, b]);
+    const wasCut = afterCut; afterCut = false;
+    if ((bt.fx === 'ride' || bt.fx === 'drive' || bt.fx === 'swim' || bt.fx === 'push') && bt.walk) { const [w0, w1] = bt.walk; const h0 = walkAt(hero.keys, w0 + .1); const sd = rightOf(h0.face).z >= 0 ? 1 : -1; let first = true;
+      for (let tt = a; tt <= b + .001; tt += .5) { const tq = Math.min(Math.max(tt, w0 + .05), w1); const h = walkAt(hero.keys, tq); const F = dirOf(h.face), Rt = rightOf(h.face); const k = (tt - a) / Math.max(.1, b - a);
+        const far = bt.fx === 'swim' ? 2.6 : bt.fx === 'push' ? 3.0 : 3.6; const pos = h.p.clone().addScaledVector(Rt, far * sd).addScaledVector(F, lerpN(1.4, -1.2, k)).add(V(0, bt.fx === 'swim' ? 1.1 : bt.fx === 'drive' ? 1.75 : 1.35, 0)); const at = h.p.clone().addScaledVector(F, .4).add(V(0, bt.fx === 'swim' ? .1 : .75, 0)); K(tt, pos, at, 46, first); first = false; }
+      cutSpans.push([a, b]); return; } if ((bt.subjOther && bt.other) || bt.comes) cutSpans.push([a + .9, b]);
     const cutHere = hero.keys.some(k => k.cut && k.t >= a - .01 && k.t <= b && k.p.y > -50); if (cutHere && i > 0) cuts.push(a);
     const fixed = sc[i].cine?.cam;
     let stillMv: CamMove = fixed && !['follow', 'lead', 'side'].includes(fixed) ? fixed : i === 0 ? 'establish' : bt.other ? 'over' : last ? (isOut ? 'crane' : 'pull') : isOut ? pick(R, ['orbit', 'orbit', 'low', 'crane', 'slide'] as CamMove[]) : pick(R, ['push', 'slide', 'push', 'detail', 'orbit'] as CamMove[]);

@@ -46,7 +46,7 @@ export function moreStreets(): Record<string, StreetDef> {
         flat(W, sea, L * 6, 90, 0, -.03, 55); for (let k = 0; k < 3; k++) flat(W, new THREE.MeshStandardMaterial({ color: '#f4f8fa', transparent: true, opacity: .55 - k * .12 }), L * 2, .14, 0, -.02, 10.2 + k * .7);
         for (let x = -L + 2; x < L; x += 6 + R() * 3) { FURN.palm(group(W.scene, x, 0, 1.6 + R() * .6), W, { seed: x | 0, h: 3 + R() * .8 }); obstAt(W, x, 1.9, .15); }
         for (const [x, z, col] of [[-3.2, 4.4, '#e83a3a'], [-.2, 5.6, '#2a7ac8'], [-6.4, 5.2, '#f2b020'], [8.6, 4.8, '#3a9a5a']] as [number, number, string][]) FURN['beach-umbrella'](group(W.scene, x, 0, z), W, { col, col2: pick(R, ['#f4f4f0', '#3a8ac8', '#e8a0b0']) });
-        FURN.boat(group(W.scene, 5.6, 0, 7.0, .2), W, { col: '#2a6ac8' }); obstAt(W, 5.6, 7.0, 1.1, 1); FURN.boat(group(W.scene, 9.4, 0, 7.6, -.3), W, { col: '#c83a3a' }); obstAt(W, 9.4, 7.6, 1.1, 1);
+        { const bp = group(W.scene, 5.6, 0, 6.8, -Math.PI / 2 + .08); bp.name = 'boat-push'; FURN.boat(bp, W, { col: '#2a6ac8' }); } obstAt(W, 5.6, 6.8, .6, 2.2); FURN.boat(group(W.scene, 9.4, 0, 7.6, -.3), W, { col: '#c83a3a' }); obstAt(W, 9.4, 7.6, 1.1, 1);
         FURN.lifeguard(group(W.scene, -9, 0, 6.4), W, {}); obstAt(W, -9, 6.4, .45, 2.2); FURN['coconut-cart'](group(W.scene, 2.6, 0, 2.0), W, {}); obstAt(W, 2.6, 2.0, .5, 1.2);
         FURN['sand-castle'](group(W.scene, -1.6, 0, 7.4), W, {}); FURN.trash(group(W.scene, 1.2, 0, 1.3), W, {});
         const b = group(W.scene, 0, -.05, 18, Math.PI); FURN.boat(group(b, 0, 0, 0), W, { col: '#e8c030' }); W.movers.push({ o: b, z: 18, speed: .9, off: 4, span: L * 2, dir: -1, wheels: [] }); } },
