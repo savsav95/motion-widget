@@ -4,7 +4,7 @@
  */
 import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } from 'mediabunny';
 import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
-import { SFX_DATA } from './sfx-data';
+import { assetUrl } from './assets';
 import { ensureFonts } from './styles';
 import { loadMapDetail, loadKab } from './map';
 import { loadEdIcons } from './ed-icons';
@@ -19,7 +19,7 @@ export async function loadAudio(src: File | Blob | string, sampleRate = 48000): 
   return await ac.decodeAudioData(buf);
 }
 
-/** Muat bank SFX. Default: SFX tertanam di kode. Bisa juga dari folder URL (mis. '/sfx/'). */
+/** Muat bank SFX. Default: file sfx/*.mp3 dari commit yang sama di jsDelivr (dimuat malas, tidak ikut dibundel). Bisa juga dari folder URL lain. */
 let BANK: Promise<SfxBank> | null = null;
 export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
   if (!baseUrl) return BANK ??= loadSfxBankRaw();
@@ -27,7 +27,7 @@ export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
 }
 async function loadSfxBankRaw(baseUrl?: string): Promise<SfxBank> {
   const bank: SfxBank = {};
-  await Promise.all(SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(baseUrl ? `${baseUrl}${n}.mp3` : SFX_DATA[n]); } catch { /* lewati */ } }));
+  await Promise.all(SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(`${baseUrl ?? assetUrl('sfx/')}${n}.mp3`); } catch { /* lewati */ } }));
   return bank;
 }
 

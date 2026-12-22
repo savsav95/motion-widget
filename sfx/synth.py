@@ -1,6 +1,6 @@
 """Sintesis SFX tambahan (buatan sendiri, bebas hak cipta).
 Pakai:  python3 sfx/synth.py   → menulis sfx/<nama>.mp3 (perlu ffmpeg)
-Lalu:   python3 sfx/embed.py   → menulis ulang src/sfx-data.ts
+Lalu:   commit file sfx/*.mp3 (dimuat malas lewat assetUrl, tidak dibundel); tambahkan nama baru ke SFX_NAMES.
 """
 import numpy as np, subprocess, os, wave
 

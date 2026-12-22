@@ -46,7 +46,7 @@ export function actAt(plan: PlanLike, t: number): { act: CineAct; i: number; n: 
 export function prepareCine(plan0: PlanLike & { voiceEnv?: number[] }, w: number, h: number, t = 0): Cache | null {
   const plan = actAt(plan0, t).act?.plan ?? plan0;
   const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration]);
-  const R = renderer(w, h); if (!R) return null;
+  const sc = Math.min(1, 900 / Math.min(w, h)); const R = renderer(Math.round(w * sc), Math.round(h * sc)); if (!R) return null; // resolusi 3D dibatasi (sisi pendek ≤900 px), diperbesar saat ditempel → ekspor lebih cepat
   const hit = CACHE.find(c => c.key === key); if (hit) { hit.w = w; hit.h = h; C = hit; return hit; }
   while (CACHE.length >= 2) dispose(CACHE.shift()!);
   const { spec, places } = worldFor(plan); const W = buildWorld(spec); const D = direct(plan, W, spec, places);

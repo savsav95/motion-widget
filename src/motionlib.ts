@@ -825,6 +825,15 @@ function mouthAt(t: number): number {
   const ph = (t - c.start) / Math.max(.05, c.end - c.start) * c.n; const k = ph % 1;
   return Math.pow(Math.sin(Math.PI * k), .8) * (.65 + .35 * Math.abs(Math.sin(Math.floor(ph) * 2.3)));
 }
+/** cadangan 3D Sinematik tanpa WebGL: kartu kalimat 2D bergradasi (tidak layar kosong) */
+function cineFallback(ctx: CanvasRenderingContext2D, plan: Plan, t: number, W: number, H: number) {
+  const i = Math.max(0, plan.scenes.findIndex(s => t >= s.start && t < s.end)); const sc = plan.scenes[i]; const k = sc ? Math.min(1, (t - sc.start) / .5) : 1;
+  const hues = [210, 25, 160, 280, 340, 45]; const h = hues[i % hues.length]; const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, `hsl(${h},45%,22%)`); g.addColorStop(1, `hsl(${(h + 40) % 360},50%,12%)`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = .12; ctx.fillStyle = '#fff'; for (let n = 0; n < 6; n++) { ctx.beginPath(); ctx.arc(W * ((n * .37 + t * .01) % 1), H * ((n * .61) % 1), Math.min(W, H) * (.12 + n * .03), 0, Math.PI * 2); ctx.fill(); } ctx.restore();
+  if (!sc) return; const fs = Math.round(Math.min(W, H) * .072); ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${fs}px "Arial Black", Arial, sans-serif`;
+  const words = (sc.text ?? '').split(/\s+/); const lines: string[] = []; let cur = ''; for (const w of words) { const nx = cur ? cur + ' ' + w : w; if (ctx.measureText(nx).width > W * .82 && cur) { lines.push(cur); cur = w; } else cur = nx; } if (cur) lines.push(cur);
+  const y0 = H / 2 - (lines.length - 1) * fs * .62 + (1 - k) * 20; lines.forEach((l, n) => ctx.fillText(l, W / 2, y0 + n * fs * 1.24)); ctx.restore();
+}
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   setTalk(plan.subtitles, plan.voiceEnv); setVoice(plan.voiceEnv);
   RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : (plan.style === 'papercut' || plan.style === 'shadow-puppet') ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman'; RS.wayang = plan.style === 'shadow-puppet'; RS.layer = 0;
@@ -835,7 +844,7 @@ export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
   } else lastPaper.ctx = null;
   RS.t = t;
   if (plan.style === 'map') { RS.mode = 'flat'; return renderMap(ctx, plan, t); }
-  if (plan.style === 'cine3d') { RS.mode = 'flat'; const F = frameOf(plan.orientation); if (!renderCine(ctx, plan as any, t, F.W, F.H)) { ctx.fillStyle = '#1a2230'; ctx.fillRect(0, 0, F.W, F.H); ctx.fillStyle = '#fff'; ctx.font = '600 40px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Perangkat tidak mendukung 3D', F.W / 2, F.H / 2); } return; }
+  if (plan.style === 'cine3d') { RS.mode = 'flat'; const F = frameOf(plan.orientation); if (!renderCine(ctx, plan as any, t, F.W, F.H)) cineFallback(ctx, plan, t, F.W, F.H); return; }
   if (plan.style === 'health') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setHealthTalk(mouthAt(t)); const ok = renderHealth(ctx, plan, t, F.W, F.H); const sty = STYLES['health']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'horror') { RS.mode = 'flat'; const F = frameOf(plan.orientation); setVoice(plan.voiceEnv); setHorrorTalk(mouthAt(t)); const ok = renderHorror(ctx, plan, t, F.W, F.H); const sty = STYLES['horror']; if (ok && plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, horrorSubs(plan), t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
