@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 20.9,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Saat mudik, Rudi pulang ke rumah neneknya di desa."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Ia duduk lesehan di atas tikar bersama nenek."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Sore harinya Rudi berjalan ke sawah melihat padi menguning."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Ia beristirahat di saung sambil menikmati angin sawah."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Rudi rindu suasana desa yang tenang ini."
+  }
+ ]
+}

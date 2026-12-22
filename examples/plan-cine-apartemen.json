@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 20.9,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Andre baru saja pindah ke apartemen di pusat kota."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Satpam di lobi menyapanya dengan ramah."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Ia naik lift menuju unitnya di lantai sembilan."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Andre duduk di sofa sambil memandang pemandangan kota."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Malam itu ia tidur nyenyak di kamar barunya."
+  }
+ ]
+}

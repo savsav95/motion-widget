@@ -7,6 +7,7 @@ import { FURN } from './furniture';
 import type { World, Mover } from './world';
 import type { SpotAct } from './buildings';
 import { BUILDINGS } from './buildings';
+import { moreStreets } from './streets2';
 
 export interface StreetCtx { L: number; R: () => number; xmin: number; xmax: number; opp?: string[] }
 export interface StreetDef {
@@ -16,20 +17,20 @@ export interface StreetDef {
   build(W: World, c: StreetCtx): void;
 }
 
-const flat = (W: World, m: THREE.Material, w: number, d: number, x: number, y: number, z: number) => floorPlane(m, w, d, x, y, z, W.scene);
-function slab(W: World, m: THREE.Material, w: number, d: number, z: number, top = 0, th = .12) { return M(new THREE.BoxGeometry(1, 1, 1), m, [w, th, d], [0, top - th / 2, z], W.scene); }
-function wet(W: World, m: THREE.MeshStandardMaterial) { W.wetMats.push(m); return m; }
+export const flat = (W: World, m: THREE.Material, w: number, d: number, x: number, y: number, z: number) => floorPlane(m, w, d, x, y, z, W.scene);
+export function slab(W: World, m: THREE.Material, w: number, d: number, z: number, top = 0, th = .12) { return M(new THREE.BoxGeometry(1, 1, 1), m, [w, th, d], [0, top - th / 2, z], W.scene); }
+export function wet(W: World, m: THREE.MeshStandardMaterial) { W.wetMats.push(m); return m; }
 /** aspal + marka */
-function road(W: World, L: number, z0: number, z1: number, o: { center?: 'dash' | 'double' | 'median'; edge?: boolean } = {}) {
+export function road(W: World, L: number, z0: number, z1: number, o: { center?: 'dash' | 'double' | 'median'; edge?: boolean } = {}) {
   const m = wet(W, texMat(T.asphalt(), .82, [L / 6, (z1 - z0) / 6]) as THREE.MeshStandardMaterial); flat(W, m, L * 2, z1 - z0, 0, -.12, (z0 + z1) / 2);
   const zc = (z0 + z1) / 2;
   if (o.center === 'dash') for (let x = -L; x < L; x += 2.4) flat(W, mat('#f0f0ea', .6), 1.2, .1, x, -.116, zc);
   if (o.center === 'double') for (const s of [-1, 1]) flat(W, mat('#e8b828', .6), L * 2, .07, 0, -.116, zc + s * .07);
   if (o.edge !== false) for (const z of [z0 + .3, z1 - .3]) flat(W, mat('#f0f0ea', .6), L * 2, .08, 0, -.116, z);
 }
-function kerb(W: World, L: number, z: number) { M(new THREE.BoxGeometry(1, 1, 1), mat('#d8d2c6', .8), [L * 2, .14, .12], [0, -.05, z], W.scene); }
+export function kerb(W: World, L: number, z: number) { M(new THREE.BoxGeometry(1, 1, 1), mat('#d8d2c6', .8), [L * 2, .14, .12], [0, -.05, z], W.scene); }
 /** deretan gedung seberang (fasad menghadap ke −z) */
-function oppRow(W: World, z: number, c: { L: number; R: () => number }, kinds: ('shop' | 'tower' | 'house' | 'mixed')[]) {
+export function oppRow(W: World, z: number, c: { L: number; R: () => number }, kinds: ('shop' | 'tower' | 'house' | 'mixed')[]) {
   const R = c.R; let x = -c.L;
   while (x < c.L) {
     const kind = pick(R, kinds); const w = kind === 'tower' ? 5 + R() * 2 : kind === 'house' ? 4.4 : 4 + R() * 1.6; const g = group(W.scene, x + w / 2, 0, z, Math.PI);
@@ -47,7 +48,7 @@ function oppRow(W: World, z: number, c: { L: number; R: () => number }, kinds: (
   }
 }
 /** lalu lintas: kendaraan melintas berulang (deterministik terhadap waktu) */
-function traffic(W: World, L: number, lanes: { z: number; dir: number; n: number; y?: number }[], R: () => number) {
+export function traffic(W: World, L: number, lanes: { z: number; dir: number; n: number; y?: number }[], R: () => number) {
   for (const ln of lanes) for (let i = 0; i < ln.n; i++) {
     const o = group(W.scene, 0, ln.y ?? -.12, ln.z, ln.dir > 0 ? 0 : Math.PI); const kind = R(); const wheels: THREE.Object3D[] = [];
     if (kind < .55) FURN.car(o, W, { col: pick(R, ['#e8e8ea', '#c83a3a', '#2a5ab8', '#1a1a1e', '#e8c030', '#3a8a5a', '#8a8f98']) });
@@ -56,8 +57,8 @@ function traffic(W: World, L: number, lanes: { z: number; dir: number; n: number
     const mv: Mover = { o, z: ln.z, speed: 2.2 + R() * 1.6, off: R() * L * 2 + i * L * 2 / ln.n, span: L * 2, dir: ln.dir, wheels }; W.movers.push(mv);
   }
 }
-const treesAlong = (W: World, xs: number[], z: number, name = 'round-tree', h = 1) => xs.forEach((x, i) => FURN[name](group(W.scene, x, 0, z), W, { seed: i * 7 + 3, h }));
-function obstAt(W: World, x: number, z: number, r = .2, h = 3) { W.obst.push(new THREE.Box3(new THREE.Vector3(x - r, 0, z - r), new THREE.Vector3(x + r, h, z + r))); }
+export const treesAlong = (W: World, xs: number[], z: number, name = 'round-tree', h = 1) => xs.forEach((x, i) => FURN[name](group(W.scene, x, 0, z), W, { seed: i * 7 + 3, h }));
+export function obstAt(W: World, x: number, z: number, r = .2, h = 3) { W.obst.push(new THREE.Box3(new THREE.Vector3(x - r, 0, z - r), new THREE.Vector3(x + r, h, z + r))); }
 
 export const STREETS: Record<string, StreetDef> = {
   // jalan pertokoan kota: trotoar lebar, jalan 2 lajur, deretan ruko seberang
@@ -104,4 +105,5 @@ export const STREETS: Record<string, StreetDef> = {
       FURN['parking-bikes'](group(W.scene, 8, -.12, 2.9), W, { n: 4, seed: 9 });
       traffic(W, L, [{ z: 3.4, dir: 1, n: 3 }, { z: 5.7, dir: 1, n: 3 }, { z: 8.2, dir: -1, n: 3 }, { z: 10.5, dir: -1, n: 3 }], R); } },
 };
+Object.assign(STREETS, moreStreets());
 void cyl; void PLN; void sph;

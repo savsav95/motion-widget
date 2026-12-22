@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 20.9,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Dimas tiba di stasiun pagi-pagi untuk berangkat kerja."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Ia melihat papan jadwal lalu tap kartu di gerbang tiket."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Di peron, Dimas menunggu kereta sambil memeriksa ponselnya."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Kereta tiba, Dimas naik kereta bersama penumpang lain."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Ia tersenyum lega karena tidak terlambat hari ini."
+  }
+ ]
+}

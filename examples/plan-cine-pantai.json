@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 20.9,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Liburan akhir pekan, Maya pergi ke pantai."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Ia duduk di bawah payung sambil berjemur."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Maya membeli es kelapa muda dari gerobak."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Ia melihat nelayan menarik perahu ke pasir."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Senja itu Maya menatap laut dengan tenang."
+  }
+ ]
+}

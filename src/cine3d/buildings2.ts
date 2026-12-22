@@ -10,7 +10,7 @@ import type { BuildingDef, RoomSpec, LotCtx } from './buildings';
 // ------------------------------------------------------------------ fasad umum
 interface BlockOpt { fl: number; FH?: number; col: string; trim?: string; win?: 'grid' | 'band' | 'ribbon'; entrance: 'glass' | 'swing' | 'double'; dw?: number; glassGround?: boolean; sign?: boolean; signY?: number }
 /** gedung kotak bertingkat: lantai atas berjendela, lantai dasar kaca/berdinding, pintu kaca geser / kayu */
-function blockFacade(c: LotCtx, o: BlockOpt) {
+export function blockFacade(c: LotCtx, o: BlockOpt) {
   const { g, E, w } = c; const FH = o.FH ?? 1.7, fl = o.fl; const wall = texMat(T.plaster(o.col), .9); const trim = mat(o.trim ?? '#f2efe8', .7);
   const H = H1 + .12 + FH * fl; box(wall, [w, H - H1 - .12, .2], [0, H1 + .12 + (H - H1 - .12) / 2, -.1], g);
   box(trim, [w + .1, .14, .32], [0, H1 + .1, -.06], g); box(trim, [w + .16, .16, .36], [0, H + .06, -.06], g);
@@ -104,7 +104,7 @@ const R_ATRIUM: RoomSpec = { id: 'atrium', name: 'dalam mall', d: 6.5, h: 2.6, d
     for (const [x, z] of [[-1.5, -1.5], [1.2, -1.5], [-1.5, -5], [1.2, -5]]) c.put('ceiling-panel', x, z, 0, { h: 2.6 });
     c.spot('bangku', -1.5, -3.3, -Math.PI / 2, 'sit', { seat: .28 }); c.spot('info', 1.05, -1.5, Math.PI / 2, 'talk'); c.spot('petugas', 2.35, -1.5, -Math.PI / 2, 'serve', { npc: 'petugas' });
     c.spot('etalase', -w / 2 + 1.1, -4.4, -Math.PI / 2, 'look'); c.spot('pengunjung', .9, -3.3, Math.PI / 2, 'sit', { seat: .28, npc: 'pengunjung' }); c.spot('tengah', .2, -1.2, 0); void d; } };
-const R_FASHION: RoomSpec = { id: 'toko-baju', name: 'toko baju', d: 5, h: 2.6, door: -2.8, words: ['baju', 'pakaian', 'butik', 'fashion', 'mencoba baju', 'kemeja', 'gaun', 'toko baju', 'kasir', 'membayar', 'bayar'], floor: () => woodF('#d8b890')(), wall: '#f8f2ec', wall2: '#e8c8c0', ceil: '#ffffff',
+const R_FASHION: RoomSpec = { id: 'toko-baju', name: 'toko baju', d: 5, h: 2.6, door: -2.8, words: ['baju', 'beli pakaian', 'butik', 'fashion', 'mencoba baju', 'kemeja', 'gaun', 'toko baju', 'kasir', 'membayar', 'bayar'], floor: () => woodF('#d8b890')(), wall: '#f8f2ec', wall2: '#e8c8c0', ceil: '#ffffff',
   furnish: c => { const { w, d } = c; c.put('clothes-rack', -1.6, -1.8, 0, { seed: 5 }); c.put('clothes-rack', -1.6, -3.2, 0, { seed: 6 }); c.put('clothes-rack', .4, -2.5, Math.PI / 2, { seed: 7 });
     c.put('mannequin', -3.4, -.7, 0, { seed: 1 }); c.put('mannequin', 3.4, -.7, 0, { seed: 2 }); c.wall('mirror', 'left', -.3); c.wall('fitting-room', 'right', -.6, { col: '#7a3a5a' });
     c.put('counter', 2.4, -d + 1.0, 0, { w: 1.6, col: '#2a2a2e', col2: '#e8c8c0' }); for (const [x, z] of [[-1.2, -1.5], [1.2, -1.5], [-1.2, -3.6], [1.2, -3.6]]) c.put('ceiling-panel', x, z, 0, { h: 2.6 });

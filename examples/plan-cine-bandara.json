@@ -1,0 +1,32 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 20.9,
+ "scenes": [
+  {
+   "start": 0.3,
+   "end": 4.2,
+   "text": "Sinta tiba di bandara dengan koper besarnya."
+  },
+  {
+   "start": 4.4,
+   "end": 8.3,
+   "text": "Ia check-in di konter dan menyerahkan paspor kepada petugas."
+  },
+  {
+   "start": 8.5,
+   "end": 12.4,
+   "text": "Setelah itu Sinta duduk di ruang tunggu menunggu pesawat."
+  },
+  {
+   "start": 12.6,
+   "end": 16.5,
+   "text": "Ia menatap pesawat dari jendela besar dengan perasaan campur aduk."
+  },
+  {
+   "start": 16.7,
+   "end": 20.6,
+   "text": "Pramugari memanggil penumpang untuk boarding."
+  }
+ ]
+}

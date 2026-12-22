@@ -6,6 +6,7 @@
 import { THREE, Env, mat, glowMat, tex, texMat, T, textT, box, rb, cyl, sph, M, PLN, group, rng, pick, glassMat, signBoard } from './kit';
 import { FURN, FO } from './furniture';
 import { moreBuildings } from './buildings2';
+import { moreBuildings3 } from './buildings3';
 
 export type SpotAct = 'stand' | 'sit' | 'cook' | 'type' | 'lie' | 'serve' | 'wash' | 'pray' | 'read' | 'shop' | 'wait' | 'look' | 'eat' | 'fix' | 'talk';
 export interface SpotDef { x: number; z: number; face: number; act?: SpotAct; seat?: number; npc?: string; words?: string[] }
@@ -210,6 +211,6 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     facade: c => towerFacade(c), rooms: [R_LOBBY, R_OFFICE, R_MEET, R_PANTRY, R_BOSS] },
   'pom-bensin': { name: 'pom bensin', w: 6.4, words: R_PUMP.words, sign: 'SPBU', signCol: '#c83a3a', cols: ['#e8e8e8'], glassFront: true, facade: c => pumpFacade(c), rooms: [R_PUMP] },
 };
-Object.assign(BUILDINGS, moreBuildings());
+Object.assign(BUILDINGS, moreBuildings(), moreBuildings3());
 export { R_CAFE };
 void sph; void tex; void textT;
