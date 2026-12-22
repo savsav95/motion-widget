@@ -14,6 +14,8 @@ import { BUILDINGS } from './buildings';
 import { STREETS } from './streets';
 import type { CharState } from '../character';
 import { wordOnsets, setVoice } from '../wordsync';
+import { drawEmote, emoteFor, EmoteName } from '../emote';
+import { rng } from './kit';
 
 export { CAM_MOVES } from './director';
 export type { CineScene, CamMove } from './director';
@@ -174,9 +176,40 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
   for (const ct of D.cuts) { const d = Math.abs(t - ct); if (d < .14 && D.actors[0].keys.some(k => k.cut && Math.abs(k.t - ct) < .2)) { ctx.fillStyle = `rgba(0,0,0,${(1 - d / .14) * .8})`; ctx.fillRect(0, 0, W, H); } }
   // pindah babak (tempat lain): gelap sebentar
   if (AA.n > 1) { const st = AA.act.start, en = AA.act.end; let k = 0; if (AA.i > 0 && t < st + .5) k = 1 - (t - st) / .5; if (AA.i < AA.n - 1 && t > en - .3) k = Math.max(k, (t - (en - .3)) / .3); if (k > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, k)})`; ctx.fillRect(0, 0, W, H); } }
-  if (plan.showSubtitles !== false) { setVoice(plan.voiceEnv); drawWords(ctx, W, H, wordsOf(c, AA.act.plan), t); }
+  drawEmotes(ctx, c, AA.act.plan, t, W, H);
+  const card = drawCards(ctx, plan, t, W, H);
+  if (plan.showSubtitles !== false && !card) { setVoice(plan.voiceEnv); drawWords(ctx, W, H, wordsOf(c, AA.act.plan), t); }
   ctx.restore();
   return true;
+}
+
+// ------------------------------------------------------------------ ekspresi 2D di atas kepala (asap marah, tanda tanya, hati, zzz…)
+const EMO_CACHE = new WeakMap<object, (EmoteName | undefined)[]>();
+function drawEmotes(ctx: CanvasRenderingContext2D, c: Cache, plan: PlanLike, t: number, W: number, H: number) {
+  let list = EMO_CACHE.get(plan.scenes); if (!list) { list = plan.scenes.map((s, i) => emoteFor(s.text.toLowerCase(), rng(hashStr(s.text) + i))); EMO_CACHE.set(plan.scenes, list); }
+  const i = plan.scenes.findIndex(s => t >= s.start && t < s.end); if (i < 0) return; const em = list[i]; if (!em) return; const s = plan.scenes[i]; const u = t - (s.start + .35); if (u < 0 || t > s.end - .15) return;
+  const hero = c.people[0]; if (!hero || !hero.p.root.visible) return; const hd = hero.p.headW.clone(); const top = hd.clone().add(new THREE.Vector3(0, .17, 0));
+  const a = hd.project(c.cam), b = top.project(c.cam); if (a.z > 1 || a.z < -1 || Math.abs(a.x) > 1.05 || a.y > 1.05) return;
+  const ax = (a.x + 1) / 2 * W, ay = (1 - a.y) / 2 * H, by = (1 - b.y) / 2 * H; const px = Math.max(4, ay - by); if (px > H * .16) return; // terlalu dekat: wajah sudah bercerita
+  const fade = Math.min(1, (s.end - .15 - t) / .3); ctx.save(); ctx.globalAlpha = Math.max(0, fade); ctx.translate(ax, ay); ctx.scale(px / 140, px / 140); drawEmote(ctx, em, t, u, -140, 0); ctx.restore();
+}
+
+// ------------------------------------------------------------------ kartu judul & penutup
+/** judul (plan.title) sebelum kalimat pertama, penutup (plan.outro / judul) setelah kalimat terakhir; true = kartu sedang tampil */
+function drawCards(ctx: CanvasRenderingContext2D, plan: PlanLike & { title?: string; outro?: string; duration?: number }, t: number, W: number, H: number): boolean {
+  const first = plan.scenes[0]?.start ?? 0, last = plan.scenes[plan.scenes.length - 1]?.end ?? 0, dur = plan.duration ?? last + .8; const v = H > W; const sz = Math.min(W, H) * (v ? .085 : .075);
+  const wrap = (txt: string, max: number, font: string) => { ctx.font = font; const out: string[] = []; let line = ''; for (const w of txt.split(/\s+/)) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > max && line) { out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out.slice(0, 3); };
+  const title = (plan.title ?? '').trim();
+  if (title && first >= 1.2 && t < first) { const k = Math.min(1, t / .5) * Math.min(1, (first - t) / .45); if (k <= 0) return true;
+    ctx.save(); ctx.globalAlpha = k; const g = ctx.createLinearGradient(0, H * .35, 0, H * .8); g.addColorStop(0, 'rgba(10,12,20,0)'); g.addColorStop(.35, 'rgba(10,12,20,.72)'); g.addColorStop(1, 'rgba(10,12,20,.85)'); ctx.fillStyle = g; ctx.fillRect(0, H * .35, W, H * .65);
+    const f = `800 ${sz}px "Poppins", sans-serif`; const ls = wrap(title.toUpperCase(), W * .84, f); const y0 = H * (v ? .58 : .62) - (ls.length - 1) * sz * .6 + (1 - Math.min(1, t / .6)) * sz * .5; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ls.forEach((l, i) => { ctx.lineWidth = sz * .16; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round'; ctx.strokeText(l, W / 2, y0 + i * sz * 1.18); ctx.fillStyle = '#fff'; ctx.fillText(l, W / 2, y0 + i * sz * 1.18); });
+    const bw = Math.min(W * .3, sz * 3.2) * Math.min(1, t / .8); ctx.fillStyle = '#f2c030'; ctx.fillRect(W / 2 - bw / 2, y0 + ls.length * sz * 1.18 - sz * .35, bw, sz * .12); ctx.restore(); return true; }
+  const outro = ((plan as any).outro ?? '').trim() || title; if (outro && dur - last >= 1.6 && t > last + .25) { const k = Math.min(1, (t - last - .25) / .6);
+    ctx.save(); ctx.fillStyle = `rgba(10,12,20,${.78 * k})`; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const f = `800 ${sz * .9}px "Poppins", sans-serif`; const ls = wrap(outro, W * .82, f); const y0 = H * .46 - (ls.length - 1) * sz * .55; ls.forEach((l, i) => { ctx.fillStyle = '#fff'; ctx.fillText(l, W / 2, y0 + i * sz * 1.08); });
+    ctx.font = `600 ${sz * .42}px "Poppins", sans-serif`; ctx.fillStyle = '#f2c030'; ctx.fillText('— terima kasih sudah menonton —', W / 2, y0 + ls.length * sz * 1.08 + sz * .3); ctx.restore(); return true; }
+  return false;
 }
 
 // ------------------------------------------------------------------ subtitle kata per kata
