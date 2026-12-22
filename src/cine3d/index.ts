@@ -10,6 +10,8 @@ import { toPPose } from '../flat3d';
 import { makeChore3D, Chore3D } from '../three3d/chores3d';
 import { makeProp3D } from '../three3d/props3d';
 import { FURN } from './furniture';
+import { BUILDINGS } from './buildings';
+import { STREETS } from './streets';
 import type { CharState } from '../character';
 import { wordOnsets, setVoice } from '../wordsync';
 
@@ -195,10 +197,35 @@ export function drawWords(g: CanvasRenderingContext2D, W: number, H: number, wor
 // ------------------------------------------------------------------ penyambung widget
 const MOVES = ['establish', 'follow', 'lead', 'side', 'orbit', 'push', 'pull', 'crane', 'slide', 'over', 'low', 'detail', 'reveal'];
 /** rapikan isian Gemini untuk satu adegan */
+const low1 = (v: any, n = 40) => typeof v === 'string' && v.trim() ? v.trim().toLowerCase().slice(0, n) : undefined;
+const PLACE_SYN: [RegExp, string][] = [[/^(rumah[- ]sakit|hospital|puskesmas|klinik)$/, 'rs'], [/^(jalan[- ]raya|jalan|street|road|outside|luar|out|trotoar|halte|sidewalk|teras luar)$/, 'jalan'], [/^(kafe|cafe|coffee[- ]?shop|kedai|kedai kopi)$/, 'kedai-kopi'],
+  [/^(warung|warung makan|warteg|rumah makan)$/, 'warung-makan'], [/^(home|house|rumah)$/, 'rumah'], [/^(office|kantor)$/, 'kantor'], [/^(market|pasar tradisional|pasar)$/, 'pasar'], [/^(school|sekolah)$/, 'sekolah'], [/^(station|stasiun kereta|stasiun)$/, 'stasiun'], [/^(airport|bandara)$/, 'bandara'], [/^(ruang[- ]direktur|ruang direktur)$/, 'ruang-bos']];
+const ROOM_SYN: Record<string, string> = { kitchen: 'dapur', bedroom: 'kamar', 'living-room': 'ruang-tamu', livingroom: 'ruang-tamu', 'ruang-keluarga': 'ruang-tamu', bathroom: 'kamar-mandi', toilet: 'kamar-mandi', wc: 'kamar-mandi', 'ruang-direktur': 'ruang-bos', 'meeting-room': 'ruang-rapat', lobby: 'lobi', 'ruang-makan': 'dapur', office: 'ruang-kerja' };
+const ACT_SYN: Record<string, string> = { duduk: 'sit', sitting: 'sit', berdiri: 'stand', standing: 'stand', walk: 'stand', walking: 'stand', berjalan: 'stand', masak: 'cook', memasak: 'cook', cooking: 'cook', makan: 'eat', eating: 'eat', tidur: 'lie', sleep: 'lie', sleeping: 'lie', berbaring: 'lie',
+  mengetik: 'type', typing: 'type', work: 'type', bekerja: 'type', bicara: 'talk', berbicara: 'talk', mengobrol: 'talk', talking: 'talk', menunggu: 'wait', waiting: 'wait', melihat: 'look', menatap: 'look', looking: 'look', melayani: 'serve', serving: 'serve', belanja: 'shop', shopping: 'shop', membaca: 'read', reading: 'read', salat: 'pray', berdoa: 'pray', praying: 'pray', mencuci: 'wash', washing: 'wash', memperbaiki: 'fix', fixing: 'fix' };
+const ACTS_OK = ['stand', 'sit', 'cook', 'type', 'lie', 'serve', 'wash', 'pray', 'read', 'shop', 'wait', 'look', 'eat', 'fix', 'talk'];
+const MOOD_SYN: [RegExp, string][] = [[/^(happy|senang|gembira|bahagia|ceria|joy|excited|semangat)$/, 'happy'], [/^(sad|sedih|kecewa|upset|murung)$/, 'sad'], [/^(worry|worried|cemas|khawatir|anxious|gelisah|nervous|bingung|confused)$/, 'worry'], [/^(angry|marah|kesal|mad)$/, 'angry'],
+  [/^(shock|shocked|kaget|terkejut|surprised|surprise)$/, 'shock'], [/^(scared|takut|fear|afraid)$/, 'scared'], [/^(think|thinking|berpikir|merenung|pensive)$/, 'think'], [/^(tired|lelah|capek|sleepy|mengantuk)$/, 'sleepy'], [/^(neutral|calm|tenang|biasa|serius|serious)$/, 'neutral']];
+const CAM_SYN: Record<string, string> = { 'close-up': 'detail', closeup: 'detail', close: 'detail', wide: 'establish', 'wide-shot': 'establish', tracking: 'follow', ots: 'over', 'over-the-shoulder': 'over', 'dolly-in': 'push', 'zoom-in': 'push', 'zoom-out': 'pull', 'dolly-out': 'pull', pan: 'slide', 'low-angle': 'low', reveal: 'reveal' };
+const TIME_SYN: [RegExp, string][] = [[/(morning|pagi|subuh|dawn)/, 'pagi'], [/(noon|siang|day)/, 'siang'], [/(afternoon|sore)/, 'sore'], [/(evening|dusk|senja|petang|magrib|maghrib|sunset)/, 'senja'], [/(night|malam|midnight)/, 'malam']];
+const FX_OK = ['swim', 'swing', 'push', 'ride', 'drive', 'menu', 'call', 'phone', 'piano'];
+const HOLD_OK = ['catatan', 'buku', 'koran', 'kopi', 'teh-manis', 'gelas', 'tas', 'kantong-plastik', 'payung', 'uang'];
+/** rapikan isian "cine" dari Gemini: ejaan/bahasa lain dipetakan, nilai tak dikenal dibuang (bukan dipakai mentah) */
 export function cleanCine(c: any): import('./director').CineScene | undefined {
-  if (!c || typeof c !== 'object') return undefined; const o: any = {}; const str = (v: any, n = 40) => typeof v === 'string' && v.trim() ? v.trim().toLowerCase().slice(0, n) : undefined;
-  o.place = str(c.place); o.act = str(c.act, 20); o.mood = str(c.mood, 16); o.with = typeof c.with === 'string' && c.with.trim() ? c.with.trim().slice(0, 30) : undefined; o.time = str(c.time, 12);
-  if (MOVES.includes(c.cam)) o.cam = c.cam; for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return Object.keys(o).length ? o : undefined;
+  if (!c || typeof c !== 'object') return undefined; const o: any = {};
+  let pl = low1(c.place); if (pl) { pl = pl.replace(/_/g, '-'); const [b0, r0] = pl.split('/'); let b = b0.trim(); let r: string | undefined = r0?.trim().replace(/\s+/g, '-'); const m = PLACE_SYN.find(([re]) => re.test(b)); if (m) { if (m[1] === 'ruang-bos') { b = 'kantor'; r = 'ruang-bos'; } else b = m[1]; } else if (!BUILDINGS[b] && BUILDINGS[b.replace(/\s+/g, '-')]) b = b.replace(/\s+/g, '-'); if (r) r = ROOM_SYN[r] ?? r; if (r && b !== 'jalan' && BUILDINGS[b] && !BUILDINGS[b].rooms.some(q => q.id === r)) { const q = BUILDINGS[b].rooms.find(q => q.id.startsWith(r!) || r!.startsWith(q.id)); r = q?.id; } o.place = r && b !== 'jalan' ? b + '/' + r : b; }
+  const a = low1(c.act, 20); if (a) { const v = ACT_SYN[a] ?? a; if (ACTS_OK.includes(v) && !(v === 'stand' && /walk|berjalan/.test(a))) o.act = v; }
+  const md = low1(c.mood, 16); if (md) { const m = MOOD_SYN.find(([re]) => re.test(md)); if (m) o.mood = m[1]; }
+  const cm = low1(c.cam, 20); if (cm) { const v = CAM_SYN[cm] ?? cm; if (MOVES.includes(v)) o.cam = v; }
+  const tm = low1(c.time, 16); if (tm) { const m = TIME_SYN.find(([re]) => re.test(tm)); if (m) o.time = m[1]; }
+  o.with = typeof c.with === 'string' && c.with.trim() && !/^(none|null|-|tidak ada)$/i.test(c.with.trim()) ? c.with.trim().slice(0, 30) : undefined;
+  const fx = low1(c.fx, 12); if (fx && FX_OK.includes(fx)) o.fx = fx; const hd = low1(c.hold, 20); if (hd && HOLD_OK.includes(hd)) o.hold = hd;
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return Object.keys(o).length ? o : undefined;
+}
+/** isian tingkat atas {street, hero} */
+export function cleanCinePlan(c: any): { street?: string; hero?: string } | undefined {
+  if (!c || typeof c !== 'object') return undefined; const o: any = {}; const st = low1(c.street, 16); if (st && STREETS[st]) o.street = st;
+  if (typeof c.hero === 'string' && /^[A-Za-z][A-Za-z .'-]{1,24}$/.test(c.hero.trim())) o.hero = c.hero.trim(); return Object.keys(o).length ? o : undefined;
 }
 /** SFX otomatis: langkah kaki saat berjalan, pintu/lift saat lewat, suasana jalan di luar, hujan */
 export function cineCues(plan: PlanLike & { voiceEnv?: number[] }): { t: number; name: string; g: number }[] {
