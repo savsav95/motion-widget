@@ -86,7 +86,7 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
     const wk = walkAt(a.keys, t); let vis = wk.p.y > -50;
     // pejalan kaki tidak boleh menghalangi kamera → disembunyikan saat dekat kamera atau di antara kamera & tokoh utama
     if (vis && hk0 && a.id.startsWith('ped')) { const cp = cam.position; const dc = Math.hypot(wk.p.x - cp.x, wk.p.z - cp.z); const ab = _V.set(hk0.x - cp.x, 0, hk0.z - cp.z); const L = ab.length(); const u = L > 1e-3 ? ((wk.p.x - cp.x) * ab.x + (wk.p.z - cp.z) * ab.z) / (L * L) : 0;
-      const dl = Math.hypot(cp.x + ab.x * u - wk.p.x, cp.z + ab.z * u - wk.p.z); if (dc < 1.4 || (u > -.1 && u < 1.05 && dl < .55)) vis = false; }
+      const dl = Math.hypot(cp.x + ab.x * u - wk.p.x, cp.z + ab.z * u - wk.p.z); if (dc < 1.4 || (u > -.1 && u < 1.05 && dl < .55) || Math.hypot(wk.p.x - hk0.x, wk.p.z - hk0.z) < .8) vis = false; }
     p.root.visible = vis; if (!vis) continue;
     const sg = segAt(a.segs, t); const cur = sg.cur; const fx = cur.fx; const moveFx = fx === 'swim' || fx === 'ride' || fx === 'drive'; const walking = wk.walking && !moveFx;
     const talk = a.talk.some(([x, y]) => t >= x && t <= y);
