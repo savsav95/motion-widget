@@ -10,7 +10,7 @@ export interface PLook {
   sleeve?: 'short' | 'long' | 'none'; /** panjang kaki relatif (chibi < 1) */ legK?: number; helmet?: boolean; head?: number; hs?: number; skirt?: boolean; beard?: boolean; glasses?: boolean; pelt?: boolean; barefoot?: boolean; steth?: boolean; /** tokoh lidi (Stickman 3D): badan & anggota tubuh tabung tipis */ stick?: boolean;
 }
 export interface PPose {
-  hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; mouth: number; eyes: string; brow: number; sway?: number; held?: string;
+  hands: [[number, number], [number, number]]; feet: [[number, number], [number, number]]; lean: number; bob: number; headTilt: number; seat: number; /** tinggi dudukan (satuan lokal); bila ada, pinggul diletakkan tepat di atasnya & kaki menggantung */ seatH?: number; mouth: number; eyes: string; brow: number; sway?: number; held?: string;
   /** fase langkah (radian) bila berjalan/berlari; amplitudo langkah */ walk?: number; stride?: number;
   /** sasaran tangan di koordinat dunia (mengalahkan hands[i]) */ reachW?: [THREE.Vector3 | null, THREE.Vector3 | null];
   /** tangan didorong ke depan (z lokal) */ handZ?: [number, number];
@@ -124,9 +124,18 @@ export class Person {
       case 'baby': lump(0, .112, .03, .025, .03, .025, .4); lump(.012, .118, .01, .018, .026, .018, .2, -.4); break;
       case 'cave': shell(.62, -.4); for (let k = 0; k < 8; k++) lump(Math.cos(k) * .08, .02 - k * .008, -.05 + Math.sin(k) * .04, .05, .08, .04); fringe(5, .07, .03); break;
       case 'hijab': {
-        const sh = add(new THREE.SphereGeometry(1, 28, 18, Math.PI / 2 + .78, Math.PI * 2 - 1.56, 0, Math.PI)); sh.scale.set(.128, .132, .124);
-        const band = add(new THREE.TorusGeometry(1, .09, 8, 24, Math.PI * 1.05)); band.scale.set(.098, .118, .1); band.position.set(0, .0, .062); band.rotation.z = -Math.PI * .025;
-        const drape = add(G.cone(24)); drape.scale.set(.17, .2, .14); drape.position.set(0, -.15, -.01);
+        // kerudung: tudung penuh dengan bukaan wajah oval, lis tepi wajah, dan kain menjuntai menutup bahu & dada
+        const EX = .66, EY = .74, CY = -.12; const inFace = (x: number, y: number, z: number) => z > 0 && (x / EX) ** 2 + ((y - CY) / EY) ** 2 < 1;
+        const sg = new THREE.SphereGeometry(1, 40, 26).toNonIndexed(); const pa = sg.getAttribute('position'); const keep: number[] = []; const nk: number[] = [];
+        for (let k = 0; k < pa.count; k += 3) { let cx = 0, cy = 0, cz = 0; for (let q = 0; q < 3; q++) { cx += pa.getX(k + q) / 3; cy += pa.getY(k + q) / 3; cz += pa.getZ(k + q) / 3; }
+          if (inFace(cx, cy, cz)) continue; for (let q = 0; q < 3; q++) { keep.push(pa.getX(k + q), pa.getY(k + q), pa.getZ(k + q)); nk.push(pa.getX(k + q), pa.getY(k + q), pa.getZ(k + q)); } }
+        const cap = new THREE.BufferGeometry(); cap.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); cap.setAttribute('normal', new THREE.Float32BufferAttribute(nk, 3));
+        const SX = .124, SY = .13, SZ = .12; const c = add(cap); c.scale.set(SX, SY, SZ); c.position.set(0, .004, .002); (c.material as THREE.Material).side = THREE.DoubleSide;
+        const pts: THREE.Vector3[] = []; for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2; const x = EX * Math.cos(a) * .985, y = CY + EY * Math.sin(a) * .985; const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)); pts.push(new THREE.Vector3(x * SX, y * SY + .004, z * SZ + .002)); }
+        const rim = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, .0075, 8, true), HM('#' + new THREE.Color(L.hairCol).multiplyScalar(.82).getHexString())); void rim;
+        // kain menjuntai (lathe): dari bawah dagu melebar ke bahu lalu jatuh ke dada
+        const prof = [[.0, -.06], [.076, -.06], [.096, -.09], [.116, -.125], [.132, -.158], [.14, -.19], [.138, -.222], [.128, -.24], [0, -.24]].reverse().map(([r, y]) => new THREE.Vector2(r, y));
+        const dr = add(new THREE.LatheGeometry(prof, 36)); dr.scale.set(1.02, 1, .98); dr.position.set(0, 0, .006);
       } break;
       case 'bald': break;
     }
@@ -150,7 +159,7 @@ export class Person {
   pose(P: PPose, t: number, seed = 0) {
     const R = this.root; const hip = this.hipY; const wide = this.look.wide ?? 1;
     // badan atas: condong (lean) dan goyang
-    const seat = P.seat ?? 0; const hy = seat === 1 ? .29 : seat === 2 ? .1 : hip - this.drop - (P.bob ? -P.bob : 0); const dyS = seat ? 0 : -this.drop;
+    let seat = P.seat ?? 0; const sH = seat ? P.seatH : undefined; if (sH != null && sH < .14) seat = 2; const hy = seat === 1 ? (sH != null ? sH + .064 : .29) : seat === 2 ? .1 : hip - this.drop - (P.bob ? -P.bob : 0); const dyS = seat ? 0 : -this.drop;
     const wph = P.walk; const ws = seat === 0 && wph == null ? Math.sin(t * .55 + seed * 2.1) : 0; const talk = clamp01(P.mouth ?? 0);
     const wbob = wph != null ? Math.abs(Math.cos(wph)) * .014 : 0; const shift = ws * .007;
     this.upper.position.set(shift, hy + wbob, seat === 1 ? -.03 : 0); this.upper.rotation.set((P.lean ?? 0) * 1.4 + (this.look.hunch ?? 0) * 2 + Math.sin(t * 1.7 + seed) * .012, wph != null ? Math.sin(wph) * .09 : Math.sin(t * .4 + seed) * .03, -ws * .022);
@@ -162,7 +171,7 @@ export class Person {
     const walk = P.walk != null; const st = P.stride ?? .07;
     for (let i = 0; i < 2; i++) {
       const sx = i ? 1 : -1; HP.set(sx * .055 * wide, hy - .02, seat === 1 ? -.03 : 0);
-      if (seat === 1) FT.set(sx * .07, .03, .17); else if (seat === 2) FT.set(-sx * .07, .05, .1);
+      if (seat === 1 && sH != null) FT.set(sx * .075, Math.max(.03, hy - .02 - .2 * this.legK), .24); else if (seat === 1) FT.set(sx * .07, .03, .17); else if (seat === 2) FT.set(-sx * .07, .05, .1);
       else if (walk) { const ph = P.walk! + (i ? Math.PI : 0); FT.set(sx * .06, .03 + Math.max(0, Math.sin(ph)) * st * .7, Math.cos(ph) * st); }
       else { const f = P.feet[i]; FT.set(sx * Math.max(.05, Math.abs(f[0])), .03 - f[1], 0); }
       const L = this.legs[i]; ik2(HP, FT, .22 * this.legK, .225 * this.legK, new THREE.Vector3(0, .3, 1), KN);

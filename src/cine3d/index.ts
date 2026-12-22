@@ -103,6 +103,10 @@ function vehicleOf(W: World, p: Person, kind: 'ride' | 'drive'): THREE.Group { c
   g.traverse(o => { o.castShadow = true; }); p.root.add(g); f.veh = g; f.vehKind = kind; return g; }
 function choreOf(p: Person, name: string): Chore3D | null { const f = fxOf(p); let c = f.chores.get(name); if (c === undefined) { c = makeChore3D(name) ?? undefined as any; if (c) { p.root.add(c.g); if (name === 'ride' || name === 'drive') c.g.rotation.y = Math.PI; } f.chores.set(name, c as Chore3D); } return c ?? null; }
 
+/** tinggi dudukan dari titik duduk terdekat (kursi/sofa/bangku); undefined bila tidak ada */
+function seatHAt(Wd: any, p: THREE.Vector3): number | undefined { let best: number | undefined, bd = .35;
+  for (const pl of Object.values(Wd.places) as any[]) for (const sp of Object.values(pl.spots) as any[]) if (sp.seat) { const d = Math.hypot(sp.p.x - p.x, sp.p.z - p.z); if (d < bd) { bd = d; best = sp.p.y + sp.seat; } }
+  return best; }
 const angLerp = (a: number, b: number, k: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 
 /** gambar satu bingkai; mengembalikan false bila WebGL tidak tersedia */
@@ -132,6 +136,7 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
     if (hold === 'uang') { st.pose = 'count' as any; }
     if (!walking && (hold === 'tas' || hold === 'kantong-plastik' || hold === 'payung') && !['present', 'talk', 'shock', 'sad', 'think'].includes(st.pose)) { st.pose = 'idle' as any; st.prevPose = 'idle' as any; st.poseK = 1; }
     const P = toPPose(st, 1, seat, p.drop);
+    if (seat) { const sh = seatHAt(Wd, wk.p); if (sh != null) P.seatH = (sh - wk.p.y) / (p.root.scale.y || 1); }
     const FX = fxOf(p); for (const [n, c] of FX.chores) if (c) c.g.visible = n === fx; for (const [, o] of FX.held) o.visible = false;
     if (lie) { p.root.rotation.set(-Math.PI / 2, 0, 0); p.root.position.set(wk.p.x, .34, wk.p.z); P.eyes = 'shut'; }
     else if (fx === 'swim') { const ph = t * 4.2 + seed; p.root.rotation.set(Math.PI / 2 * .9, wk.face, 0, 'YXZ'); p.root.position.set(wk.p.x, wk.p.y + .03 + Math.sin(ph * 2) * .012, wk.p.z);
