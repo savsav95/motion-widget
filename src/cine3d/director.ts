@@ -207,6 +207,24 @@ const ITEM_WORDS: [RegExp, string[]][] = [[/\b(akuarium|ikan hias)\b/, ['aquariu
 /** kalimat bersubjek NPC tapi melibatkan tokoh utama ("menyapanya", "mengantar mereka", "memanggil Andi") */
 function involvesHero(t: string, hero: string): boolean { const m = /\b((me|mem|men|meng|ber)[a-z]+)\s+([a-z]+)/.exec(t); if (!m) return false; return /nya$/.test(m[1]) || /^(mereka|kami|kita|dia|ia|beliau)$/.test(m[3]) || (!!hero && m[3] === hero); }
 const npcRoleOf = (t: string) => NPC_ROLE.find(([re]) => re.test(t))?.[1];
+/** nama tokoh utama untuk seluruh naskah (dipakai semua babak) */
+export function heroNameOf(plan: PlanLike): string { const sc = plan.scenes; const allNames = sc.flatMap(s => namesIn(s.text)); const fam = (n: string) => sc.some(s => new RegExp('\\b(keluarga|nyonya|tuan|bapak|ibu|pak|bu) ' + n + '\\b', 'i').test(s.text)); return plan.cine?.hero ?? allNames.find(n => !fam(n)) ?? allNames[0] ?? 'Tokoh'; }
+const ACT_STREET: [RegExp, string][] = [[/\b(pantai|pesisir|tepi laut|pinggir laut)\b/, 'pantai'], [/\b(desa|kampung halaman|pedesaan|sawah|rumah nenek|rumah kakek)\b/, 'desa'], [/\b(taman kota|ke taman|di taman)\b/, 'taman'], [/\b(gang|kampung)\b/, 'kampung'], [/\b(kota|jakarta|ibu kota|perkotaan|kantor|tempat kerja)\b/, 'kota']];
+const TRAVEL_RE = /\b(pergi|berangkat|menuju|tiba|sampai|mudik|pulang|liburan|berlibur|kembali|pindah|perjalanan)\b/;
+/** Babak: naskah dipecah saat tokoh berpindah ke lingkungan lain (kota → desa → pantai…); tiap babak punya dunia sendiri */
+export interface CineAct { from: number; to: number; start: number; end: number; plan: PlanLike }
+export function actsOf(plan: PlanLike): CineAct[] {
+  const sc = plan.scenes; if (!sc.length) return []; const hero = heroNameOf(plan); const dur = plan.duration ?? sc[sc.length - 1].end + .6;
+  const cuts: [number, string | undefined][] = [[0, undefined]]; let cur: string | undefined;
+  sc.forEach((s, i) => { const t = low(s.text); const st = ACT_STREET.find(([re]) => re.test(t))?.[1]; if (!st) return;
+    if (i === 0 || cur === undefined && cuts.length === 1 && i < 2 && !TRAVEL_RE.test(t)) { cur = st; cuts[0][1] = st === 'kota' ? undefined : st; return; }
+    if (st !== (cur ?? 'kota') && TRAVEL_RE.test(t)) { cuts.push([i, st === 'kota' ? undefined : st]); cur = st; } else if (cur === undefined) cur = st; });
+  if (plan.cine?.street || cuts.length === 1) return [{ from: 0, to: sc.length, start: 0, end: dur, plan: { ...plan, cine: { ...plan.cine, hero } } }];
+  return cuts.map(([i, st], k) => { const j = k + 1 < cuts.length ? cuts[k + 1][0] : sc.length; const start = k ? sc[i].start : 0; const end = j < sc.length ? sc[j].start : dur;
+    const scenes = sc.slice(i, j).map((s, n) => { if (n || !k) return s; const tx = low(s.text); let fx = s.cine?.fx; if (!fx && !FX_RULES.some(([re]) => re.test(tx)) && /\b(mudik|berangkat|menuju|perjalanan|pergi ke|pulang ke|kembali ke|pindah ke)\b/.test(tx) && !/\b(jalan kaki|berjalan)\b/.test(tx)) fx = /\b(motor|ojek)\b/.test(tx) ? 'ride' : 'drive';
+      return fx ? { ...s, cine: { ...s.cine, fx, place: s.cine?.place ?? 'jalan' } } : s; });
+    return { from: i, to: j, start, end, plan: { ...plan, scenes, duration: end, cine: { ...plan.cine, hero, street: st ?? plan.cine?.street } } }; });
+}
 export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: string; room: string } | 'out' | null)[]): Direction {
   const sc = plan.scenes; const dur = plan.duration ?? (sc.length ? sc[sc.length - 1].end + .6 : 6); const R = rng(spec.seed ?? 1);
   const allNames = sc.flatMap(s => namesIn(s.text)); const fam = (n: string) => sc.some(s => new RegExp('\\b(keluarga|nyonya|tuan|bapak|ibu|pak|bu) ' + n + '\\b', 'i').test(s.text)); const heroName = plan.cine?.hero ?? allNames.find(n => !fam(n)) ?? allNames[0] ?? 'Tokoh';
@@ -325,6 +343,8 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     beats.push({ a, b, text: s.text, place, spot, act, pose, expr, cam: s.cine?.cam ?? 'push', walk, other, tod, rain, cutaway, subjOther, comes: comesRole, fx: hero.segs.slice().reverse().find(q => q.t >= a - .05 && q.fx)?.fx });
   });
   if (!hero.keys.length) hero.keys.push({ t: 0, p: V(0, 0, 1), face: 0 });
+  // lompatan mustahil (lebih cepat dari kendaraan) → potongan
+  for (let k = 1; k < hero.keys.length; k++) { const q0 = hero.keys[k - 1], q1 = hero.keys[k]; const d = q0.p.distanceTo(q1.p); if (!q1.cut && d > .5 && d / Math.max(1e-3, q1.t - q0.t) > 6.5) q1.cut = true; }
   hero.keys.push({ t: dur + 1, p: hero.keys[hero.keys.length - 1].p.clone(), face: hero.keys[hero.keys.length - 1].face });
   hero.keys.sort((p, q) => p.t - q.t); hero.segs.sort((p, q) => p.t - q.t); if (!hero.segs.length || hero.segs[0].t > 0) hero.segs.unshift({ t: 0, pose: 'idle', expr: 'neutral', seat: 0 });
   // NPC di tempat yang dikunjungi
@@ -424,7 +444,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     const wasCut = afterCut; afterCut = false;
     if ((bt.fx === 'ride' || bt.fx === 'drive' || bt.fx === 'swim' || bt.fx === 'push') && bt.walk) { const [w0, w1] = bt.walk; const h0 = walkAt(hero.keys, w0 + .1); const sd = rightOf(h0.face).z >= 0 ? 1 : -1; let first = true;
       for (let tt = a; tt <= b + .001; tt += .5) { const tq = Math.min(Math.max(tt, w0 + .05), w1); const h = walkAt(hero.keys, tq); const F = dirOf(h.face), Rt = rightOf(h.face); const k = (tt - a) / Math.max(.1, b - a);
-        const far = bt.fx === 'swim' ? 2.6 : bt.fx === 'push' ? 3.0 : 3.6; const pos = h.p.clone().addScaledVector(Rt, far * sd).addScaledVector(F, lerpN(1.4, -1.2, k)).add(V(0, bt.fx === 'swim' ? 1.1 : bt.fx === 'drive' ? 1.75 : 1.35, 0)); const at = h.p.clone().addScaledVector(F, .4).add(V(0, bt.fx === 'swim' ? .1 : .75, 0)); K(tt, pos, at, 46, first); first = false; }
+        const far = bt.fx === 'swim' ? 2.6 : bt.fx === 'push' ? 3.0 : bt.fx === 'drive' ? 4.7 : 3.6; const pos = h.p.clone().addScaledVector(Rt, far * sd).addScaledVector(F, lerpN(1.4, -1.2, k)).add(V(0, bt.fx === 'swim' ? 1.1 : bt.fx === 'drive' ? 2.1 : 1.35, 0)); const at = h.p.clone().addScaledVector(F, .4).add(V(0, bt.fx === 'swim' ? .1 : .75, 0)); K(tt, pos, at, 46, first); first = false; }
       cutSpans.push([a, b]); return; } if ((bt.subjOther && bt.other) || bt.comes) cutSpans.push([a + .9, b]);
     const cutHere = hero.keys.some(k => k.cut && k.t >= a - .01 && k.t <= b && k.p.y > -50); if (cutHere && i > 0) cuts.push(a);
     const fixed = sc[i].cine?.cam;
@@ -472,7 +492,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     const moved = q.distanceTo(K0.pos) > .6; K0.pos = q; K0.at = tgt.hd.clone().add(V(0, -.08, 0)); if (moved && prev && !K0.cut) { K0.cut = true; cuts.push(K0.t); }
     const nx = cam[k + 1]; if (nx && !nx.cut && nx.pos.distanceTo(q) > .6) { nx.cut = true; cuts.push(nx.t); } }
   // gerak kamera terlalu cepat antar kunci (menyapu menembus perabot) → jadikan potongan
-  for (let k = 1; k < cam.length; k++) { const A = cam[k - 1], B = cam[k]; if (B.cut) continue; const dt = Math.max(.05, B.t - A.t); const d = A.pos.distanceTo(B.pos);
+  for (let k = 1; k < cam.length; k++) { const A = cam[k - 1], B = cam[k]; if (B.cut || cutSpans.some(([x, y]) => A.t >= x - .02 && B.t <= y + .02)) continue; const dt = Math.max(.05, B.t - A.t); const d = A.pos.distanceTo(B.pos);
     const va = A.at.clone().sub(A.pos).normalize(), vb = B.at.clone().sub(B.pos).normalize(); const ang = Math.acos(Math.max(-1, Math.min(1, va.dot(vb)))); if (ang > .75 && ang / dt > 1.1 && !(A.cut && dt < .7)) { B.cut = true; cuts.push(B.t); continue; } if ((d > 1.1 && d / dt > 2.2) || (va.dot(vb) < -.1 && dt < 1.6) || blocked(W, A.pos.clone().lerp(B.pos, .5), B.at)) { if (d > .6) { B.cut = true; cuts.push(B.t); } } }
   // pemeriksaan akhir: tokoh utama harus terlihat (tidak tertutup dinding, tidak keluar bingkai)
   for (let round = 0; round < 3; round++) { const tc = new THREE.PerspectiveCamera(50, 9 / 16, .05, 200); const bad: number[] = []; const STEP = .2;
