@@ -62,7 +62,30 @@ const FXS = new WeakMap<Person, FxState>(); const _Q = new THREE.Quaternion(), _
 function fxOf(p: Person): FxState { let f = FXS.get(p); if (!f) { f = { chores: new Map(), held: new Map() }; FXS.set(p, f); } return f; }
 function menuModel(): THREE.Group { const g = new THREE.Group(); const cov = new THREE.MeshStandardMaterial({ color: '#7a1e22', roughness: .6 }), pg = new THREE.MeshStandardMaterial({ color: '#f6efe0', roughness: .8 });
   for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.13, .19, .006), cov); m.position.set(s * .062, .06, 0); m.rotation.y = s * .32; g.add(m); const q = new THREE.Mesh(new THREE.BoxGeometry(.12, .17, .002), pg); q.position.set(s * .06, .06, .005); q.rotation.y = s * .32; g.add(q); } return g; }
-function heldOf(W: World, p: Person, id: string): THREE.Object3D { const f = fxOf(p); let o = f.held.get(id); if (!o) { o = id === 'menu' ? menuModel() : makeProp3D(id); W.scene.add(o); f.held.set(id, o); } return o; }
+const HOLD_MODEL: Record<string, () => THREE.Object3D> = {
+  menu: menuModel,
+  buku: () => bookModel('#2f5d9a', false), catatan: () => { const g = bookModel('#c9862f', true); return g; },
+  koran: () => { const g = new THREE.Group(); const pg = new THREE.MeshStandardMaterial({ color: '#e9e4d6', roughness: .9, side: THREE.DoubleSide }), ink = new THREE.MeshBasicMaterial({ color: '#4a4a4a' });
+    for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.2, .3), pg); m.position.set(sd * .098, .1, 0); m.rotation.y = sd * .22; g.add(m); for (let k = 0; k < 7; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(k === 0 ? .16 : .15, k === 0 ? .025 : .008), ink); l.position.set(sd * .098 - sd * .002, .22 - k * .032 - (k ? .015 : 0), .004); l.rotation.y = sd * .22; l.position.z += .002; g.add(l); } } return g; },
+  tas: () => { const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#6b3f25', roughness: .55 }); const b = new THREE.Mesh(new THREE.BoxGeometry(.24, .18, .08), m); b.position.y = -.14; g.add(b);
+    const h = new THREE.Mesh(new THREE.TorusGeometry(.05, .008, 6, 16, Math.PI), m); h.position.y = -.05; g.add(h); const c = new THREE.Mesh(new THREE.BoxGeometry(.04, .02, .085), new THREE.MeshStandardMaterial({ color: '#c8a24a', metalness: .6, roughness: .3 })); c.position.y = -.08; g.add(c); return g; },
+  payung: () => { const g = new THREE.Group(); const sh = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .62, 6), new THREE.MeshStandardMaterial({ color: '#333' })); sh.position.y = .3; g.add(sh);
+    const cv = new THREE.Mesh(new THREE.ConeGeometry(.4, .16, 10, 1, true), new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: .6, side: THREE.DoubleSide })); cv.position.y = .62; g.add(cv); return g; },
+  uang: () => { const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#d1495b', roughness: .8, side: THREE.DoubleSide }), m2 = new THREE.MeshStandardMaterial({ color: '#3a7bc8', roughness: .8, side: THREE.DoubleSide });
+    for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.PlaneGeometry(.15, .07), k === 1 ? m2 : m); b.position.set(k * .012, .03 + k * .006, k * .003); b.rotation.z = (k - 1) * .25; g.add(b); } return g; },
+  'kantong-plastik': () => { const g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#f2f2ee', roughness: .7, transparent: true, opacity: .93 }); const b = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), m); b.scale.set(1, 1.15, .7); b.position.y = -.2; g.add(b);
+    for (const sd of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.035, .008, 5, 10, Math.PI), m); h.position.set(sd * .025, -.06, 0); g.add(h); }
+    const it = new THREE.Mesh(new THREE.BoxGeometry(.07, .09, .05), new THREE.MeshStandardMaterial({ color: '#e08a2a' })); it.position.set(.03, -.1, 0); g.add(it); return g; },
+  pensil: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .13, 6), new THREE.MeshStandardMaterial({ color: '#f2c230' })); b.rotation.x = .9; g.add(b); return g; },
+};
+/** buku terbuka (catatan = halaman bergaris) */
+function bookModel(col: string, lines: boolean): THREE.Group { const g = new THREE.Group(); const cov = new THREE.MeshStandardMaterial({ color: col, roughness: .6 }), pg = new THREE.MeshStandardMaterial({ color: '#f8f4ea', roughness: .85 }), ln = new THREE.MeshBasicMaterial({ color: '#8fb0d8' });
+  for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.12, .17, .008), cov); m.position.set(sd * .058, .06, 0); m.rotation.y = sd * .28; g.add(m); const q = new THREE.Mesh(new THREE.BoxGeometry(.11, .155, .012), pg); q.position.set(sd * .055, .06, .006); q.rotation.y = sd * .28; g.add(q);
+    if (lines) for (let k = 0; k < 6; k++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(.09, .003), ln); l.position.set(sd * .055 - sd * .004, .12 - k * .022, .0135); l.rotation.y = sd * .28; g.add(l); } } return g; }
+/** samakan ukuran benda pegangan dari props3d (tinggi sasaran) */
+function fitH(o: THREE.Object3D, h: number) { const bb = new THREE.Box3().setFromObject(o); const k = h / Math.max(.01, bb.max.y - bb.min.y); o.scale.multiplyScalar(k); o.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; const w = new THREE.Group(); w.add(o); return w; }
+const HOLD_H: Record<string, number> = { kopi: .09, 'teh-manis': .1, gelas: .11, hp: .14 };
+function heldOf(W: World, p: Person, id: string): THREE.Object3D { const f = fxOf(p); let o = f.held.get(id); if (!o) { o = HOLD_MODEL[id] ? HOLD_MODEL[id]() : HOLD_H[id] ? fitH(makeProp3D(id), HOLD_H[id]) : makeProp3D(id); o.traverse(q => { q.castShadow = true; }); W.scene.add(o); f.held.set(id, o); } return o; }
 /** kendaraan tokoh utama (model jalan sinematik), menempel di root tokoh */
 function vehicleOf(W: World, p: Person, kind: 'ride' | 'drive'): THREE.Group { const f = fxOf(p); if (f.veh && f.vehKind === kind) return f.veh; if (f.veh) f.veh.removeFromParent();
   const g = new THREE.Group(); const inner = new THREE.Group(); inner.rotation.y = -Math.PI / 2; g.add(inner); FURN[kind === 'drive' ? 'car' : 'motorbike'](inner, W, { col: kind === 'drive' ? '#2a6ac8' : '#c83a3a' });
@@ -96,6 +119,10 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
     if (fx === 'push' && wk.walking) { st.walking = true; st.walkPhase = wk.phase * .7; st.pose = 'present'; st.prevPose = 'present'; st.poseK = 1; }
     if (fx === 'menu' || fx === 'phone') { st.pose = fx === 'menu' ? 'hold' as any : 'scroll' as any; }
     if (fx === 'call') st.pose = 'phone' as any;
+    const hold = !fx && !walking ? cur.hold : walking && (cur.hold === 'tas' || cur.hold === 'kantong-plastik' || cur.hold === 'payung') ? cur.hold : undefined;
+    if (hold === 'buku' || hold === 'catatan' || hold === 'koran') { st.pose = 'hold' as any; st.prevPose = 'hold' as any; st.poseK = 1; }
+    if (hold === 'uang') { st.pose = 'count' as any; }
+    if (!walking && (hold === 'tas' || hold === 'kantong-plastik' || hold === 'payung') && !['present', 'talk', 'shock', 'sad', 'think'].includes(st.pose)) { st.pose = 'idle' as any; st.prevPose = 'idle' as any; st.poseK = 1; }
     const P = toPPose(st, 1, seat, p.drop);
     const FX = fxOf(p); for (const [n, c] of FX.chores) if (c) c.g.visible = n === fx; for (const [, o] of FX.held) o.visible = false;
     if (lie) { p.root.rotation.set(-Math.PI / 2, 0, 0); p.root.position.set(wk.p.x, .34, wk.p.z); P.eyes = 'shut'; }
@@ -110,9 +137,21 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
     if (FX.veh) FX.veh.visible = fx === FX.vehKind;
     if (fx === 'ride' || fx === 'drive') { const v = vehicleOf(Wd, p, fx); v.visible = true; p.root.position.y += fx === 'ride' ? .3 : .3; P.handZ = [.24, .24]; }
     if (fx === 'call' || fx === 'phone') { const c = choreOf(p, fx); if (c) { c.g.visible = true; if (c.reach) P.handZ = [c.reach, c.reach]; } }
+    // benda di tangan: minum (tangan naik ke mulut berkala), payung di atas kepala, menulis (tangan kanan bergoyang)
+    if (hold === 'kopi' || hold === 'teh-manis' || hold === 'gelas') { const ph = ((t - cur.t + seed) % 3.6) / 3.6; const sip = ph > .55 && ph < .9 ? Math.sin((ph - .55) / .35 * Math.PI) : 0; const sitK = seat ? 1 : 0;
+      const y0 = sitK ? -.45 : -.58, y1 = sitK ? -.71 : -.78; P.hands[1] = [.13 - .05 * sip, y0 + (y1 - y0) * sip]; P.handZ = [P.handZ?.[0] ?? 0, .1 - .04 * sip]; P.handAbs = true; if (sip > .6) P.mouth = Math.max(P.mouth, .15); }
+    if (hold === 'payung') { P.hands[1] = [.07, (seat ? -.47 : -.64)]; P.handZ = [P.handZ?.[0] ?? 0, .1]; P.handAbs = true; }
+    if (hold === 'catatan') { P.hands[1] = [P.hands[1][0] - .03 + .012 * Math.sin(t * 9), P.hands[1][1] + .02 + .008 * Math.sin(t * 13)]; P.headTilt = (P.headTilt ?? 0) + .14; }
+    if (hold === 'buku' || hold === 'koran') P.headTilt = (P.headTilt ?? 0) + .1;
     p.pose(P, t, seed); pos.push(wk.p);
     if (fx === 'call' || fx === 'phone') { const c = FX.chores.get(fx); if (c?.upd) { p.root.updateMatrixWorld(true); _INV.copy(p.root.matrixWorld).invert(); c.upd(t, p.handW, v => v.clone().applyMatrix4(_INV)); } }
     const hid = fx === 'menu' ? 'menu' : fx === 'call' || fx === 'phone' ? 'hp' : null;
+    if (hold) { const o = heldOf(Wd, p, hold); o.visible = true; const face = p.root.rotation.y;
+      if (hold === 'buku' || hold === 'catatan' || hold === 'koran') { o.position.copy(p.handW[0]).lerp(p.handW[1], .5).add(_V.set(0, hold === 'koran' ? -.02 : .03, 0)); o.rotation.set(hold === 'koran' ? -.15 : -.55, face, 0, 'YXZ');
+        if (hold === 'catatan') { const pc = heldOf(Wd, p, 'pensil'); pc.visible = true; pc.position.copy(p.handW[1]); pc.rotation.set(0, face, 0, 'YXZ'); } }
+      else if (hold === 'tas' || hold === 'kantong-plastik') { o.position.copy(p.handW[1]); o.rotation.set(0, face + Math.PI / 2, 0); }
+      else if (hold === 'payung') { o.position.copy(p.handW[1]).add(_V.set(0, -.08, 0)); o.rotation.set(0, face, 0); }
+      else { o.position.copy(p.handW[1]).add(_V.set(0, -.035, 0)); o.rotation.set(0, face, 0); } }
     if (hid) { const o = heldOf(Wd, p, hid); o.visible = true; const hi = 1; const ho = p.handObj(hi); ho.updateMatrixWorld(true); o.position.copy(p.handW[hi]); ho.getWorldQuaternion(_Q); o.quaternion.copy(_Q); o.position.add(_V.set(0, .02, 0).applyQuaternion(_Q)); if (hid === 'menu') { o.position.copy(p.handW[0]).lerp(p.handW[1], .5).add(_V.set(0, .05, 0)); o.rotation.set(-.5, wk.face, 0, 'YXZ'); } }
     // perahu yang didorong ikut bergerak
     for (let k = 0; k < a.segs.length; k++) { const q = a.segs[k]; if (!q.obj || !q.at || t < q.t) continue; const o = Wd.scene.getObjectByName(q.obj); if (!o) continue; if (!o.userData.p0) o.userData.p0 = o.position.clone(); const te = Math.min(t, a.segs[k + 1]?.t ?? 1e9); const off = walkAt(a.keys, te).p.sub(q.at).setY(0); o.position.copy(o.userData.p0).add(off); }

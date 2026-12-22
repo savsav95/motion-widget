@@ -12,13 +12,13 @@ import type { PoseName, ExprName } from '../character';
 
 export type CamMove = 'establish' | 'follow' | 'lead' | 'side' | 'orbit' | 'push' | 'pull' | 'crane' | 'slide' | 'over' | 'low' | 'detail' | 'reveal';
 export const CAM_MOVES: CamMove[] = ['establish', 'follow', 'lead', 'side', 'orbit', 'push', 'pull', 'crane', 'slide', 'over', 'low', 'detail', 'reveal'];
-export interface CineScene { place?: string; act?: string; cam?: CamMove; mood?: string; with?: string; time?: string; /** kegiatan khusus: swim|swing|push|ride|drive|menu|call|phone|piano */ fx?: string }
+export interface CineScene { place?: string; act?: string; cam?: CamMove; mood?: string; with?: string; time?: string; /** kegiatan khusus: swim|swing|push|ride|drive|menu|call|phone|piano */ fx?: string; /** benda di tangan: catatan|buku|koran|kopi|teh-manis|gelas|tas|kantong-plastik|payung|uang */ hold?: string }
 export interface SceneLike { start: number; end: number; text: string; cine?: CineScene }
 export interface PlanLike { scenes: SceneLike[]; duration?: number; cine?: { street?: string; hero?: string } ; title?: string }
 
 export interface WalkKey { t: number; p: THREE.Vector3; face?: number; cut?: boolean }
 export type CineFx = 'swim' | 'swing' | 'push' | 'ride' | 'drive' | 'menu' | 'call' | 'phone' | 'piano';
-export interface PoseSeg { t: number; pose: PoseName; expr: ExprName; seat: number; lie?: boolean; face?: number; at?: THREE.Vector3; /** kegiatan khusus (berenang, ayunan, naik motor…) */ fx?: CineFx; /** benda yang ikut digerakkan (perahu) */ obj?: string }
+export interface PoseSeg { t: number; pose: PoseName; expr: ExprName; seat: number; lie?: boolean; face?: number; at?: THREE.Vector3; /** kegiatan khusus (berenang, ayunan, naik motor…) */ fx?: CineFx; /** benda yang ikut digerakkan (perahu) */ obj?: string; /** benda di tangan (buku, kopi, tas, payung…) */ hold?: string }
 export interface Actor { id: string; name: string; look: PLook; keys: WalkKey[]; segs: PoseSeg[]; talk: [number, number][]; npc?: boolean }
 export interface CamKey { t: number; pos: THREE.Vector3; at: THREE.Vector3; fov: number; cut?: boolean }
 export interface Beat { a: number; b: number; text: string; place: string; spot: Spot; act: SpotAct; pose: PoseName; expr: ExprName; cam: CamMove; walk: [number, number] | null; other?: Actor; tod: number; rain: number; /** tokoh lain jadi subjek kalimat (Ibunya tersenyum) */ subjOther?: boolean; /** kegiatan khusus tokoh utama */ fx?: CineFx; /** NPC (peran) menghampiri tokoh utama */ comes?: string; /** potongan ke NPC yang jadi subjek kalimat */ cutaway?: { spot: Spot; pose?: PoseName } }
@@ -74,6 +74,8 @@ function matchPlace(text: string, prevB: string | null): { b: string; room: stri
   const out = OUT_RE.test(t) || (STREET_OUT_RE.test(t) && !/\b(kolam|taman belakang)\b/.test(t));
   if (/\b(di|ke|menuju) (halte|trotoar|pinggir jalan|tepi jalan|jalan raya|seberang jalan)\b|\bdepan (gedung|kantor|toko|rumah|kedai|warung|ruko)\b/.test(t) && !/\b(masuk|memasuki)\b/.test(t)) return 'out';
   if (/\b(di laut|ke laut|ke tengah laut|perahu|sampan|naik motor|mengendarai motor|bermotor|naik ojek|naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|motornya)\b/.test(t) && !/\b(masuk|memasuki|parkir)\b/.test(t)) return 'out';
+  // cerita di rumah tidak pindah tempat hanya karena kata benda ("menikmati kopi" ≠ kedai kopi) tanpa kata pergi
+  if (prevB && /^(rumah|rumah-kampung|rumah-desa|rumah-mewah|apartemen|kos)$/.test(prevB) && best && best.b !== prevB && !/\b(di|ke|menuju|pergi|tiba|sampai|masuk|memasuki|mampir|keluar|berangkat|datang|mendatangi|mengunjungi|kembali)\b/.test(t)) return null;
   if (HOME_RE.test(t.replace(/rumah sakit/g, ' ')) && (!best || (best.b !== 'rumah' && !(best.b === 'kos' && bs >= 1)))) return { b: 'rumah', room: /\b(tidur|kamar)\b/.test(t) ? 'kamar' : /\b(makan|dapur|masak)\b/.test(t) ? 'dapur' : 'ruang-tamu' };
   if (out && (!best || bs < 2.5 || /\b(keluar|ke luar)\b/.test(t) && !/\bmasuk\b/.test(t))) return 'out';
   return best && bs >= 1 ? { b: best.b, room: best.room } : null;
@@ -94,6 +96,14 @@ const EXPR_RULES: [RegExp, ExprName][] = [[/\b(senang|bahagia|tersenyum|gembira|
   [/\b(marah|kesal|jengkel)\b/, 'angry'], [/\b(cemas|khawatir|takut|gelisah|bingung|ragu)\b/, 'worry'], [/\b(berpikir|merenung|memikirkan)\b/, 'think'], [/\b(lelah|capek|mengantuk|lembur)\b/, 'sleepy']];
 const ACT_POSE: Record<SpotAct, PoseName> = { stand: 'idle', sit: 'sit', cook: 'cook', type: 'type', lie: 'sleep', serve: 'present', wash: 'scrub', pray: 'pray', read: 'hold', shop: 'think', wait: 'idle', look: 'lookfar', eat: 'eat', fix: 'scrub', talk: 'present' };
 const SEATED_ACTS = new Set<SpotAct>(['sit', 'type', 'eat']);
+/** benda di tangan dari kalimat (tanpa kegiatan khusus) */
+const HOLD_RULES: [RegExp, string][] = [[/\b(mencatat|menulis|mencoret|catatan|buku catatan|buku kas|mencatatnya|dicatat)\b/, 'catatan'], [/\b(koran|surat kabar)\b/, 'koran'],
+  [/\b(membaca|baca|dibaca) (buku|novel|komik|majalah)\b|\bmembaca\b/, 'buku'], [/\b(minum|meminum|menyeruput|meneguk|menikmati|memegang) (secangkir |segelas )?(teh)\b/, 'teh-manis'],
+  [/\b(minum|meminum|menyeruput|meneguk|menikmati|memegang) (secangkir |segelas )?(kopi)\b|\bsecangkir\b/, 'kopi'], [/\b(minum|meminum|meneguk) (segelas |sebotol )?(air|minum)\b|\bsegelas\b/, 'gelas'],
+  [/\b(membawa|menenteng|menjinjing|memegang) (kantong|kantong plastik|belanjaan|kresek)\b|\bbelanjaannya\b/, 'kantong-plastik'], [/\b(membawa|menenteng|menjinjing|memegang|menyandang) (tas|koper|ransel)\b|\btasnya\b/, 'tas'],
+  [/\b(payung|berpayung|memayungi)\b/, 'payung'], ];
+HOLD_RULES.unshift([/\b(dompet|membayar|dibayar|bayar|menghitung uang|mengeluarkan uang|selembar|lembaran uang)\b/, 'uang']);
+const NO_HOLD = new Set<SpotAct>(['cook', 'type', 'wash', 'lie', 'pray', 'serve']);
 /** kegiatan sungguhan dari kalimat */
 const FX_RULES: [RegExp, CineFx][] = [[/\b(berenang|renang)\b/, 'swim'], [/\b(berayun|main ayunan|bermain ayunan|naik ayunan)\b/, 'swing'], [/\b(menarik|mendorong|mendorongnya|menariknya) (perahu|sampan|kapal)\b/, 'push'],
   [/\b(naik motor|mengendarai motor|bermotor|motornya|naik ojek|ngojek|mengojek|naik sepeda motor)\b/, 'ride'], [/\b(naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|menyopir)\b/, 'drive'],
@@ -253,7 +263,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
   const hero: Actor = { id: 'hero', name: heroName, look: lookFor(heroName, '', hashStr(heroName) + 3), keys: [], segs: [], talk: [] };
   const actors: Actor[] = [hero]; const beats: Beat[] = [];
   const lotOf = (b: string) => W.lots.find(l => l.type === b && l.interior) ?? W.lots.find(l => l.type === b);
-  let prevSpot: Spot | undefined; let curPlace = '', curP = new THREE.Vector3(), curFace = 0, curLot: string | null = null; let tod = 0, rain = 0; const used = new Set<string>();
+  let sameRun = 0; let prevSpot: Spot | undefined; let curPlace = '', curP = new THREE.Vector3(), curFace = 0, curLot: string | null = null; let tod = 0, rain = 0; const used = new Set<string>();
   const others = new Map<string, Actor>(); const heroTook = new Set<string>(); let lastOther: string | undefined;
   sc.forEach((s, i) => {
     const t = low(s.text); const pm = places[i];
@@ -267,6 +277,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     const P = W.places[place];
     // kegiatan
     const tAct = low(s.text.replace(/^\s*(setelah|sesudah|usai|selesai|seusai)\b[^,]*,/i, ' ').replace(/^(.{12,}?)\s+untuk\s.*$/i, '$1')); let act: SpotAct = 'stand'; let pose: PoseName | undefined; for (const [re, a, ps] of ACT_RULES) if (re.test(tAct)) { act = a; pose = ps; break; }
+    if (act === 'stand' && place !== W.out && /^(buku|koran|catatan|kopi|teh-manis|gelas)$/.test(HOLD_RULES.find(([re]) => re.test(t))?.[1] ?? '') && !/\b(berdiri|berjalan|melangkah|menuju|masuk|keluar|antre|mengantre)\b/.test(t)) act = 'sit';
     if (generic && act === 'stand' && place !== W.out && !/\b(berjalan|melangkah|menuju|masuk)\b/.test(tAct)) act = GENERIC_ACT[place.split('/')[1]] ?? GENERIC_ACT[W.lots.find(l => l.id === place.split('/')[0])?.type ?? ''] ?? 'stand';
     if (roleStay) { act = prevSpot?.act ?? 'stand'; pose = undefined; }
     if (s.cine?.act) { const a = s.cine.act as SpotAct; if (ACT_POSE[a]) { act = a; pose = undefined; } }
@@ -286,7 +297,10 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
       spot = stay ?? own ?? named ?? waitSp ?? talkSp ?? spots.find(q => q.act === act && !used.has(q.id + place)) ?? spots.find(q => q.act === act) ?? (curPlace === place ? spots.find(q => q.p.distanceTo(curP) < .05) : undefined) ?? (act === 'stand' ? spots.find(q => q.id === 'tengah') : undefined) ?? spots.find(q => SEATED_ACTS.has(act) === SEATED_ACTS.has(q.act) && q.act !== 'lie') ?? spots[0];
     }
     if (roleStay && prevSpot && prevSpot.place === place) spot = prevSpot;
-    if (generic && prevSpot && prevSpot.place === place && prevSpot.act === act && spot && spot !== prevSpot && spot.act === act) spot = prevSpot;
+    if (prevSpot && prevSpot.place === place && prevSpot.act === act && spot && spot !== prevSpot && spot.act === act && (generic || SEATED_ACTS.has(act)) && !/\b(pindah|berdiri|berjalan|melangkah|menuju|mendekati|duduk di)\b/.test(t)) spot = prevSpot;
+    // naskah tips: titik sama ≥2 kalimat berturut-turut → pindah ke titik lain di ruangan yang sama (berdiri, melihat ke luar…) agar tidak kaku
+    if (generic && spot && spot === prevSpot && sameRun >= 2 && !HOLD_RULES.some(([re]) => re.test(t))) { const alt = Object.values(P.spots).filter(q => !q.npc && q !== spot && q.act !== 'lie' && !used.has(q.id + place + '#alt')).sort((x, y) => (y.act === 'look' ? 1 : 0) - (x.act === 'look' ? 1 : 0))[0]; if (alt) { spot = alt; used.add(alt.id + place + '#alt'); act = alt.act === 'sit' || alt.act === 'look' ? alt.act : 'stand'; } }
+    sameRun = spot && spot === prevSpot ? sameRun + 1 : 1;
     if (!spot) spot = { id: 'x', place, p: V(0, 0, 1.2), face: 0, act: 'stand' };
     used.add(spot.id + place); prevSpot = spot;
     if (act === 'stand' || (place !== W.out && !SEATED_ACTS.has(act) && SEATED_ACTS.has(spot.act))) act = spot.act;
@@ -323,7 +337,9 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     if (walk) hero.segs.push({ t: walk[0], pose: 'walk', expr: expr === 'sad' ? 'sad' : 'neutral', seat: 0 });
     if (seat || lie) { hero.keys.push({ t: tArrive + .45, p: lie ? V(spot.p.x, 0, spot.p.z + .55) : spot.p.clone(), face: spot.face }); }
     else hero.keys.push({ t: tArrive + .3, p: goal.clone(), face: spot.face });
-    hero.segs.push({ t: tArrive + (walk ? .05 : 0), pose, expr, seat, lie, face: spot.face });
+    let hold: string | undefined = s.cine?.hold; if (!hold && !NO_HOLD.has(act) && !lie) hold = HOLD_RULES.find(([re]) => re.test(t))?.[1]; if (!hold && act === 'read') hold = 'buku';
+    if (hold && walk && (hold === 'tas' || hold === 'kantong-plastik' || hold === 'payung')) hero.segs[hero.segs.length - 1].hold = hold;
+    hero.segs.push({ t: tArrive + (walk ? .05 : 0), pose, expr, seat, lie, face: spot.face, hold });
     // kegiatan sungguhan
     { let fx: CineFx | undefined = s.cine?.fx as CineFx | undefined; if (!fx) for (const [re, f] of FX_RULES) if (re.test(t)) { fx = f; break; } if (spot.id === 'ayunan') fx = 'swing'; if (spot.id === 'piano') fx = 'piano';
       if ((fx === 'ride' || fx === 'drive') && place !== W.out) fx = undefined; if (fx === 'push' && spot.id !== 'perahu') fx = undefined; if (fx === 'swing' && spot.id !== 'ayunan') fx = undefined; if (fx === 'piano' && spot.id !== 'piano') fx = undefined;
