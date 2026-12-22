@@ -16,6 +16,7 @@ export interface Mover { o: THREE.Object3D; z: number; speed: number; off: numbe
 export interface World extends Env {
   places: Record<string, Place>; doors: Door[]; obst: THREE.Box3[]; out: string; lots: Lot[]; movers: Mover[]; street: StreetDef; spin: THREE.Object3D[];
   /** kotak bangunan (kamera luar tidak boleh masuk) */ solids: THREE.Box3[];
+  /** perabot bernama per ruangan (untuk membingkai benda yang disebut) */ items: { name: string; o: THREE.Object3D; place: string }[];
 }
 export interface LotSpec { type: string; sign?: string; interior?: boolean; id?: string; col?: string }
 export interface WorldSpec { street: string; lots: LotSpec[]; opp?: string[]; seed?: number }
@@ -44,10 +45,10 @@ function buildRoom(W: World, lot: Lot, spec: RoomSpec, zf: number, last: boolean
     for (const [a, b] of (holes.length ? [[-w / 2, holes[0].x - holes[0].w / 2], [holes[0].x + holes[0].w / 2, w / 2]] : [[-w / 2, w / 2]])) if (b - a > .02) box(band, [b - a, .32, .01], [(a + b) / 2, .16, -d + .005], g);
     if (holes.length && spec.doorKind !== 'lift') { const hx = holes[0].x; box('#6a4a30', [.8, .06, .12], [hx, 1.43, -d - .04], g); for (const s of [-1, 1]) box('#6a4a30', [.05, 1.4, .12], [hx + s * .385, .7, -d - .04], g); }
   }
-  const spots: Record<string, SpotDef> = {}; const obst: THREE.Object3D[] = [];
+  const spots: Record<string, SpotDef> = {}; const obst: THREE.Object3D[] = []; const its: { name: string; o: THREE.Object3D }[] = [];
   const ctx: RoomCtx = { g, E: W, w, d, h, R, sign: lot.sign, obst, spots,
-    put(name, x, z, ry = 0, o: FO = {}) { const q = group(g, x, 0, z, ry); const f = FURN[name]; if (f) { f(q, W, o); if (!/rug|ceiling|prayer|zebra/.test(name)) obst.push(q); } return q; },
-    wall(name, side, u, o: FO = {}, gap = .02) { const q = new THREE.Group(); g.add(q); const f = FURN[name]; const [fw, fd] = f ? f(q, W, o) : [.3, .3];
+    put(name, x, z, ry = 0, o: FO = {}) { const q = group(g, x, 0, z, ry); const f = FURN[name]; if (f) { f(q, W, o); its.push({ name, o: q }); if (!/rug|ceiling|prayer|zebra/.test(name)) obst.push(q); } return q; },
+    wall(name, side, u, o: FO = {}, gap = .02) { const q = new THREE.Group(); g.add(q); const f = FURN[name]; const [fw, fd] = f ? f(q, W, o) : [.3, .3]; its.push({ name, o: q });
       if (side === 'back') q.position.set(u * Math.max(0, w / 2 - fw / 2 - .05), 0, -d + fd / 2 + gap);
       else if (side === 'front') { q.position.set(u * Math.max(0, w / 2 - fw / 2 - .05), 0, -fd / 2 - gap); q.rotation.y = Math.PI; }
       else { const s = side === 'left' ? -1 : 1; q.position.set(s * (w / 2 - fd / 2 - gap), 0, -d / 2 + u * Math.max(0, d / 2 - fw / 2 - .05)); q.rotation.y = -s * Math.PI / 2; }
@@ -56,7 +57,7 @@ function buildRoom(W: World, lot: Lot, spec: RoomSpec, zf: number, last: boolean
   spec.furnish(ctx);
   if (spec.doorKind === 'lift' && !last) FURN.lift(group(g, spec.door ?? 0, 0, -d + .07), W, {});
   for (const o of obst) addObst(W, o);
-  const id = lot.id + '/' + spec.id; const pl: Place = { id, name: spec.name, kind: spec.open && !spec.h ? 'out' : 'in', min: V(lot.x - w / 2 + .14, .22, zf - d + .14), max: V(lot.x + w / 2 - .14, h - .12, zf - .12), spots: {}, words: spec.words, lot: lot.id, type: lot.type, h };
+  const id = lot.id + '/' + spec.id; const pl: Place = { id, name: spec.name, kind: spec.open && !spec.h ? 'out' : 'in', min: V(lot.x - w / 2 + .14, .22, zf - d + .14), max: V(lot.x + w / 2 - .14, h - .12, zf - .12), spots: {}, words: spec.words, lot: lot.id, type: lot.type, h }; for (const it of its) W.items.push({ ...it, place: id });
   if (spec.open) { pl.min.y = .3; pl.max.y = spec.h ? spec.h - .15 : 4; if (zf === 0) pl.max.z = zf + .5; }
   for (const [k, s] of Object.entries(spots)) pl.spots[k] = { id: k, place: id, p: V(lot.x + s.x, 0, zf + s.z), face: s.face, act: s.act ?? 'stand', seat: s.seat, npc: s.npc };
   return pl;
@@ -84,7 +85,7 @@ function buildLot(W: World, lot: Lot, R: () => number, col: string) {
 
 /** bangun dunia dari resep */
 export function buildWorld(spec: WorldSpec): World {
-  const E = makeEnv(); const W = E as World; Object.assign(W, { places: {}, doors: [], obst: [], lots: [], movers: [], spin: [], solids: [], out: 'jalan' });
+  const E = makeEnv(); const W = E as World; Object.assign(W, { places: {}, doors: [], obst: [], lots: [], movers: [], spin: [], solids: [], items: [], out: 'jalan' });
   const R = rng(spec.seed ?? hashStr(JSON.stringify(spec))); const st = STREETS[spec.street] ?? STREETS.kota; W.street = st;
   const lots = spec.lots.filter(l => BUILDINGS[l.type]); const widths = lots.map(l => BUILDINGS[l.type].w); const gap = st.gap ?? 0;
   const total = widths.reduce((s, w) => s + w, 0) + gap * Math.max(0, lots.length - 1);
@@ -96,7 +97,7 @@ export function buildWorld(spec: WorldSpec): World {
   const xmin = Math.min(...W.lots.map(l => l.x - l.w / 2)), xmax = Math.max(...W.lots.map(l => l.x + l.w / 2));
   const L = Math.max(Math.max(-xmin, xmax) + 10, 26);
   st.build(W, { L, R, xmin, xmax, opp: spec.opp });
-  W.places[W.out] = { id: W.out, name: st.name, kind: 'out', min: V(xmin - 3, .25, st.walk[0]), max: V(xmax + 3, 7, st.walk[1]), spots: {}, words: st.words, h: 8 };
+  W.places[W.out] = { id: W.out, name: st.name, kind: 'out', min: V(xmin - 3, .25, st.walk[0]), max: V(xmax + 3, st.camY ?? 7, st.walk[1]), spots: {}, words: st.words, h: 8 };
   const S = W.places[W.out].spots;
   for (const lot of W.lots) { const dz = lot.def.rooms[0].open ? 1.0 : (st.front ?? 1.0); S[lot.id + '/depan'] = { id: lot.id + '/depan', place: W.out, p: V(lot.x + lot.doorX + .35, 0, dz), face: 0, act: 'look' }; }
   for (const [k, sp] of Object.entries(st.spots)) S[k] = { id: k, place: W.out, p: V(sp.x, sp.y ?? 0, sp.z), face: sp.face, act: sp.act ?? 'stand', seat: sp.seat };

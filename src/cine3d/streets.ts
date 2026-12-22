@@ -11,7 +11,7 @@ import { moreStreets } from './streets2';
 
 export interface StreetCtx { L: number; R: () => number; xmin: number; xmax: number; opp?: string[] }
 export interface StreetDef {
-  name: string; words: string[]; walk: [number, number]; front?: number; gap?: number;
+  name: string; words: string[]; walk: [number, number]; front?: number; gap?: number; /** tinggi maksimum kamera luar (gang beratap rendah) */ camY?: number;
   spots: Record<string, { x: number; z: number; face: number; act?: SpotAct; y?: number; seat?: number }>;
   /** jenis bangunan pengisi default */ fill: string[];
   build(W: World, c: StreetCtx): void;

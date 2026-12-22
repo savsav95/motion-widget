@@ -10,7 +10,7 @@ import { flat, slab, road, kerb, oppRow, traffic, treesAlong, obstAt } from './s
 export function moreStreets(): Record<string, StreetDef> {
   return {
     // gang kampung: jalan beton sempit, selokan, rumah berhadapan, kabel semrawut, pos ronda, jemuran
-    kampung: { name: 'gang kampung', words: ['gang', 'kampung', 'gang sempit', 'lorong', 'tetangga', 'pos ronda', 'ronda', 'luar', 'depan rumah'], walk: [.22, 2.9], front: 1.0, gap: .35, fill: ['rumah-kampung', 'rumah-kampung', 'kelontong'],
+    kampung: { camY: 1.9, name: 'gang kampung', words: ['gang', 'kampung', 'gang sempit', 'lorong', 'tetangga', 'pos ronda', 'ronda', 'luar', 'depan rumah'], walk: [.22, 2.9], front: 1.0, gap: .35, fill: ['rumah-kampung', 'rumah-kampung', 'kelontong'],
       spots: { gang: { x: 1.2, z: 1.5, face: Math.PI / 2, act: 'stand' }, 'pos-ronda': { x: -5.2, z: 2.35, face: Math.PI, act: 'sit', seat: .35 }, 'depan-rumah': { x: -.4, z: 1.2, face: 0, act: 'look' }, jemuran: { x: 4.4, z: 1.2, face: 0, act: 'wash' } },
       build(W, c) { const { L, R } = c;
         slab(W, texMat(T.concrete(), .9, [L / 1.5, 1]), L * 2, 2.6, 1.3, 0, .1); flat(W, mat('#3a3a32', .4), L * 2, .22, 0, -.08, 2.72); box(mat('#a8a49c', .9), [L * 2, .1, .06], [0, -.04, 2.62], W.scene);
