@@ -7,6 +7,7 @@ import { THREE, Env, mat, glowMat, tex, texMat, T, textT, box, rb, cyl, sph, M, 
 import { FURN, FO } from './furniture';
 import { moreBuildings } from './buildings2';
 import { moreBuildings3 } from './buildings3';
+import { moreBuildings4 } from './buildings4';
 
 export type SpotAct = 'stand' | 'sit' | 'cook' | 'type' | 'lie' | 'serve' | 'wash' | 'pray' | 'read' | 'shop' | 'wait' | 'look' | 'eat' | 'fix' | 'talk';
 export interface SpotDef { x: number; z: number; face: number; act?: SpotAct; seat?: number; npc?: string; words?: string[] }
@@ -148,7 +149,7 @@ const R_MART: RoomSpec = { id: 'minimarket', name: 'dalam minimarket', d: 6, wor
 const R_BAKERY: RoomSpec = { id: 'toko-roti', name: 'dalam toko roti', d: 4.6, words: ['roti', 'kue', 'bakery', 'bolu'], floor: woodF('#c89a6a'), wall: '#fbeee0', wall2: '#e8b8a0', ceil: '#fff8f0',
   furnish: c => { const { w, d } = c; c.put('display-case', 0, -d + 1.5, 0, { w: 2.4, col: '#e8c8a0', seed: 51 }); c.wall('wall-shelf', 'back', -.4, { w: 1.4, seed: 52 }); c.wall('menu-board', 'back', .55, { text: 'ROTI HANGAT', sub: 'MULAI Rp 5.000', col: '#8a4a2a' }); c.put('cafe-table', w / 2 - 1.0, -1.2, 0, { col: '#e8a0a0' }); c.put('ceiling-lamp', -.6, -1.8); c.put('ceiling-lamp', .6, -3);
     c.spot('etalase', 0, -d + 2.15, Math.PI, 'shop'); c.spot('penjual', 0, -d + .7, 0, 'serve', { npc: 'penjual' }); c.spot('meja', w / 2 - 1.45, -1.2, Math.PI / 2, 'eat', { seat: .28 }); c.spot('tengah', -.8, -1, 0); } };
-const R_BARBER: RoomSpec = { id: 'pangkas', name: 'dalam pangkas rambut', d: 4.4, words: ['pangkas', 'barber', 'potong rambut', 'cukur', 'salon'], floor: () => texMat(T.checker('#2a2a2e', '#f4f4f4'), .4, [6, 6]), wall: '#f4f0ea', wall2: '#3a5a8a', ceil: '#ffffff',
+const R_BARBER: RoomSpec = { id: 'pangkas', name: 'dalam pangkas rambut', d: 4.4, words: ['pangkas', 'barber', 'potong rambut', 'cukur', 'tukang cukur'], floor: () => texMat(T.checker('#2a2a2e', '#f4f4f4'), .4, [6, 6]), wall: '#f4f0ea', wall2: '#3a5a8a', ceil: '#ffffff',
   furnish: c => { const { w, d } = c; for (const u of [-.5, .4]) { c.wall('mirror', 'back', u); c.put('barber-chair', u * (w / 2 - .4), -d + .9, 0, { col: '#c83a3a' }); } c.wall('bench', 'left', .4); c.put('ceiling-panel', 0, -1.5); c.put('ceiling-panel', 0, -3);
     c.spot('kursi', -.5 * (w / 2 - .4), -d + .92, 0, 'sit', { seat: .3 }); c.spot('tukang', -.5 * (w / 2 - .4) + .35, -d + 1.3, Math.PI * .8, 'serve', { npc: 'tukang cukur' }); c.spot('antre', -w / 2 + .45, -1.4, Math.PI / 2, 'wait', { seat: .28 }); c.spot('tengah', .3, -1, 0); } };
 const R_COPY: RoomSpec = { id: 'fotokopi', name: 'dalam fotokopi', d: 4.2, words: ['fotokopi', 'fotocopy', 'print', 'cetak', 'atk'], floor: tile('#e8e8e0', 4), wall: '#f4f4ee', wall2: '#5a6ab8', ceil: '#ffffff',
@@ -211,6 +212,6 @@ export const BUILDINGS: Record<string, BuildingDef> = {
     facade: c => towerFacade(c), rooms: [R_LOBBY, R_OFFICE, R_MEET, R_PANTRY, R_BOSS] },
   'pom-bensin': { name: 'pom bensin', w: 6.4, words: R_PUMP.words, sign: 'SPBU', signCol: '#c83a3a', cols: ['#e8e8e8'], glassFront: true, facade: c => pumpFacade(c), rooms: [R_PUMP] },
 };
-Object.assign(BUILDINGS, moreBuildings(), moreBuildings3());
+Object.assign(BUILDINGS, moreBuildings(), moreBuildings3(), moreBuildings4());
 export { R_CAFE };
 void sph; void tex; void textT;
