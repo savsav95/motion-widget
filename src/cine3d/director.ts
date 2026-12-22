@@ -48,6 +48,10 @@ export function lookFor(name: string, role: string, seed: number): PLook {
   const base: PLook = { skin, hair: fem ? pick(R, ['long', 'hijab', 'hijab', 'long', 'bun', 'pony'] as const) : pick(R, ['short', 'quiff', 'short', 'curly'] as const), hairCol: pick(R, ['#2a2230', '#3a2a22', '#1a1a1e', '#4a3020']),
     top: pick(R, ['#2f8a7a', '#c84a3a', '#3a6ac8', '#e8a030', '#8a4ac8', '#f2f2f2', '#4a9a5a', '#e86a8a', '#2a3a5a']), bottom: pick(R, ['#2a2f45', '#3a3a3e', '#4a3a2a', '#5a6a8a', '#2a2a2a']), shoe: pick(R, ['#f4f4f4', '#2a2a2e', '#8a5a3a']),
     sleeve: R() > .4 ? 'short' : 'long', legK: .84, head: 1.1, skirt: false };
+  // bentuk tubuh & wajah beragam (tetap sama untuk nama yang sama)
+  const bt = R(); base.wide = bt < .2 ? 1.12 : bt > .85 ? .92 : 1; if (bt < .15) base.belly = .03 + R() * .03;
+  base.head = 1.04 + R() * .12; base.legK = .8 + R() * .1; if (R() < .2) base.glasses = true; if (!fem && R() < .14) base.beard = true;
+  if (/\b(kakek|nenek|pak tua|lansia|tua)\b/.test(low(name + ' ' + role))) { base.hairCol = '#d8d8d8'; base.hunch = .12; base.legK = .78; }
   if (base.hair === 'hijab') base.hairCol = pick(R, ['#e8a0b0', '#3a5a8a', '#f2e2c8', '#5a8a6a', '#2a2a2e', '#c8a0d8']);
   return { ...base, ...(U[role] ?? {}) } as PLook;
 }
@@ -57,7 +61,7 @@ export function lookFor(name: string, role: string, seed: number): PLook {
 const HOME_ALT: Record<string, Record<string, string>> = { 'rumah-kampung': { 'ruang-tamu': 'ruang-tamu', dapur: 'dapur', kamar: 'ruang-tamu', 'kamar-mandi': 'kamar-mandi' }, 'rumah-desa': { 'ruang-tamu': 'rumah-panggung', dapur: 'rumah-panggung', kamar: 'rumah-panggung', 'kamar-mandi': 'rumah-panggung' } };
 const MEWAH_MAP: Record<string, string> = { 'ruang-tamu': 'ruang-tamu-mewah', dapur: 'dapur-mewah', kamar: 'kamar-utama', 'kamar-mandi': 'kamar-utama' };
 const PANTAI_RE = /\b(pantai|pesisir|tepi laut|pinggir laut|ombak|berjemur|nelayan)\b/, DESA_RE = /\b(desa|sawah|pedesaan|kampung halaman|petani|mudik|pematang|ladang)\b/, KAMPUNG_RE = /\b(gang|kampung|pos ronda|ronda|gang sempit)\b/, TAMAN_RE = /\b(taman kota|di taman|ke taman|air mancur|jogging|ayunan|perosotan|bangku taman)\b/;
-const STREET_OUT_RE = /\b(menjemur|jemuran|pantai|pesisir|tepi laut|di laut|ke laut|ombak|pasir|berjemur|perahu|sampan|naik motor|mengendarai motor|bermotor|motornya|naik ojek|naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|sawah|pematang|ladang|taman kota|di taman|ke taman|air mancur|ayunan|perosotan|pos ronda|ronda|gang)\b/;
+const STREET_OUT_RE = /\b(menjemur|jemuran|pantai|pesisir|tepi laut|di laut|ke laut|ombak|pasir|berjemur|perahu|sampan|naik motor|mengendarai motor|bermotor|motornya|naik ojek|naik mobil|menyetir|mengemudi|mengemudikan|mengendarai mobil|mobilnya|sawah|pematang|ladang|taman kota|di taman|ke taman|air mancur|ayunan|perosotan|pos ronda|ronda|gang|trotoar|pinggir jalan|tepi jalan|halte|seberang jalan|bangku(?! (sekolah|kelas|panjang di kelas)))\b/;
 interface Cand { b: string; room: string; words: string[] }
 function catalog(): Cand[] { const out: Cand[] = []; for (const [b, def] of Object.entries(BUILDINGS)) if (!HOME_ALT[b]) def.rooms.forEach((r, i) => out.push({ b, room: r.id, words: [...r.words, ...(i === 0 ? def.words : [])] })); return out; }
 const CAT = catalog();
@@ -320,7 +324,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     curPlace = place; curP = lie ? V(spot.p.x, 0, spot.p.z + .55) : seat ? spot.p.clone() : goal.clone(); curFace = spot.face;
     // tokoh lain yang disebut (nama/peran) → muncul di dekat tokoh utama, saling berhadapan
     let subjOther = false; let other: Actor | undefined; const nm = namesIn(s.text).find(n => n !== heroName); const role = t.match(ROLE_RE)?.[1]?.replace(/nya$/, '');
-    const key = s.cine?.with ?? nm ?? role ?? (/\b(mereka|keduanya|berdua|bersama)\b/.test(t) ? lastOther : undefined); if (key) lastOther = key; if (key && !/\b(menelepon|telepon|ditelepon|mengirim pesan|chat)\b/.test(t)) {
+    const key = s.cine?.with ?? nm ?? role ?? (/\b(mereka|keduanya|berdua|bersama)\b/.test(t) ? lastOther : undefined); if (key) lastOther = key; if (key && !/\b(menelepon|telepon|ditelepon|mengirim pesan|chat|menunggu|mencari|merindukan|rindu|teringat|mengingat|memikirkan|kehilangan)\b/.test(t)) {
       other = others.get(key); if (!other) { other = { id: 'o' + others.size, name: key, look: lookFor(key, /bos|atasan/.test(key) ? 'bos' : /rekan|klien/.test(key) ? 'rekan' : '', hashStr(key) + 11), keys: [], segs: [], talk: [] }; others.set(key, other); actors.push(other); }
       const busy = npcRoleOf(t); const alt = Object.values(P.spots).filter(q => q.id !== spot!.id && SEATED_ACTS.has(q.act) === !!seat && q.p.distanceTo(spot!.p) < 2.2 && q.p.distanceTo(spot!.p) > .4 && !(q.npc && q.npc === busy)).sort((p, q) => (p.npc ? 1 : 0) - (q.npc ? 1 : 0))[0];
       let op: THREE.Vector3, of: number, oseat = 0; const nr2 = npcRoleOf(low(key)) ?? (ROLE_RE.test(low(key)) ? undefined : npcRoleOf(t)); const npcSp = place !== W.out && nr2 ? Object.values(P.spots).find(q => q.npc === nr2 && !heroTook.has(place + '#' + q.id)) : undefined;
@@ -377,15 +381,19 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
   let side = 1; const N = beats.length;
   const hy0 = (t: number) => segAt(hero.segs, t).cur.seat && !walkAt(hero.keys, t).walking ? .92 : 1.08;
   /** over-the-shoulder: kamera di belakang bahu A memandang B; bila punggung A mepet dinding → dibalik (belakang B memandang A) */
-  const ots = (A: THREE.Vector3, B: THREE.Vector3, ay: number, place: string, by: number) => { const try1 = (P: THREE.Vector3, Q: THREE.Vector3, py: number, qy: number) => { const d = Q.clone().sub(P).setY(0); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize(); const Rr = V(d.z, 0, -d.x);
-      const raw = P.clone().addScaledVector(d, -.95).addScaledVector(Rr, .45 * side).add(V(0, py, 0)); const q = fixPos(W, raw, place); const ok = q.clone().setY(0).distanceTo(P.clone().setY(0)) > .6 && !blocked(W, q, Q.clone().add(V(0, qy - .12, 0)));
+  // wajah tertutup tiang/tirai: dua sinar dari pipi kiri & kanan keduanya terhalang
+  const faceRays = (hd: THREE.Vector3, cp: THREE.Vector3) => { const sd = cp.clone().sub(hd).setY(0); if (sd.lengthSq() < 1e-4) return 0; sd.normalize(); let n = 0; for (const o of [-.16, -.08, 0, .08, .16]) if (meshBlocked(W, hd.clone().add(V(sd.z * o, 0, -sd.x * o)), cp, .01)) n++; return n; };
+  const cheekCost = (hd: THREE.Vector3, cp: THREE.Vector3) => faceRays(hd, cp) * 1.8;
+  const faceHidden = (hd: THREE.Vector3, cp: THREE.Vector3) => faceRays(hd, cp) >= 2;
+  const ots = (A: THREE.Vector3, B: THREE.Vector3, ay: number, place: string, by: number) => { const try1 = (P: THREE.Vector3, Q: THREE.Vector3, py: number, qy: number, sg = 1) => { const d = Q.clone().sub(P).setY(0); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize(); const Rr = V(d.z, 0, -d.x);
+      const raw = P.clone().addScaledVector(d, -.95).addScaledVector(Rr, .45 * side * sg).add(V(0, py, 0)); const q = fixPos(W, raw, place); const qh = Q.clone().add(V(0, qy - .05, 0)); const ok = q.clone().setY(0).distanceTo(P.clone().setY(0)) > .6 && !blocked(W, q, Q.clone().add(V(0, qy - .12, 0))) && !meshBlocked(W, qh, q, .01) && !faceHidden(qh, q);
       return { pos: q, at: Q.clone().add(V(0, qy - .12, 0)), ok }; };
-    const a = try1(A, B, ay, by); if (a.ok) return a; const b2 = try1(B, A, by, ay); return b2.ok ? b2 : a; };
+    const a = try1(A, B, ay, by); if (a.ok) return a; for (const [P, Q, py, qy, sg] of [[A, B, ay, by, -1], [B, A, by, ay, 1], [B, A, by, ay, -1]] as const) { const r = try1(P, Q, py, qy, sg); if (r.ok) return r; } return a; };
   /** posisi kamera terbaik di sekitar titik: jauh ≥1,2, tidak terhalang, condong ke arah pref (dan arah wajah) */
   const bestView = (p: THREE.Vector3, place: string, pref: THREE.Vector3, faceDir: THREE.Vector3, avoid: THREE.Vector3[] = [], at?: number) => { const head = p.clone().add(V(0, .85, 0)); let best: THREE.Vector3 | null = null, bs = -1e9;
     if (at != null) for (const a of actors) if (a !== hero && a.keys.length) { const q = walkAt(a.keys, at).p; if (q.y > -50 && placeAt(W, q.clone().setY(.5)) === place) avoid = [...avoid, q.clone().setY(0)]; }
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; const d = V(Math.sin(a), 0, Math.cos(a)); for (const r of [1.9, 1.5]) { const q = fixPos(W, p.clone().addScaledVector(d, r).add(V(0, 1.1, 0)), place); const dist = q.clone().setY(0).distanceTo(p.clone().setY(0));
-      if (placeAt(W, q) !== place && W.places[place].kind === 'in') continue; const sc = Math.min(dist, 1.8) * 2 + d.dot(pref) * 1.2 + d.dot(faceDir) * 1.0 - (blocked(W, q, head) || meshBlocked(W, q, head) ? 6 : 0) - (dist < 1.1 ? 5 : 0) - (avoid.some(a => a.distanceTo(q.clone().setY(0)) < .8) ? 9 : 0) - (avoid.some(a => segDist(a.clone().setY(.9), q, head) < .3) ? 7 : 0); if (sc > bs) { bs = sc; best = q; } } }
+      if (placeAt(W, q) !== place && W.places[place].kind === 'in') continue; const sc = Math.min(dist, 1.8) * 2 + d.dot(pref) * 1.2 + d.dot(faceDir) * 1.0 - (blocked(W, q, head) || meshBlocked(W, q, head) ? 6 : 0) - cheekCost(head, q) - (dist < 1.1 ? 5 : 0) - (avoid.some(a => a.distanceTo(q.clone().setY(0)) < .8) ? 9 : 0) - (avoid.some(a => segDist(a.clone().setY(.9), q, head) < .3) ? 7 : 0); if (sc > bs) { bs = sc; best = q; } } }
     return best ?? p.clone().addScaledVector(pref, 1.5).add(V(0, 1.1, 0)); };
   /** arah pandang kamera: bila depan tokoh sempit (menghadap dinding/meja), ambil dari belakang-samping */
   const vface = (p: THREE.Vector3, head: THREE.Vector3, face: number, place: string) => { const pl = W.places[place]; if (!pl || pl.kind !== 'in') return face; const pad = .25;
@@ -398,7 +406,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
   const twoShot = (hd: THREE.Vector3, ob: THREE.Vector3, place: string, F: THREE.Vector3) => { const mid = hd.clone().lerp(ob, .42); const sep = hd.clone().setY(0).distanceTo(ob.clone().setY(0)); let best: THREE.Vector3 | null = null, bs = -1e9;
     for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; const d = V(Math.sin(a), 0, Math.cos(a)); for (const r of [sep * .9 + 1.3, sep * .7 + 1.0]) { const q = fixPos(W, mid.clone().addScaledVector(d, r).setY(1.25), place); if (W.places[place].kind === 'in' && placeAt(W, q) !== place) continue;
       const u = hd.clone().sub(q).normalize(), v = ob.clone().sub(q).normalize(); const ang = Math.acos(Math.max(-1, Math.min(1, u.dot(v)))); if (ang > .62) continue; if (blocked(W, q, hd) || blocked(W, q, ob)) continue; const dq = q.clone().setY(0).distanceTo(mid.clone().setY(0)); if (dq < .9) continue;
-      const sc = d.dot(F) * 1.2 + ang * 2 - Math.abs(dq - (sep * .8 + 1.2)) * .8; if (sc > bs) { bs = sc; best = q; } } } return best; };
+      const sc = d.dot(F) * 1.2 + ang * 2 - Math.abs(dq - (sep * .8 + 1.2)) * .8 - cheekCost(hd, q) - cheekCost(ob, q) * .6; if (sc > bs) { bs = sc; best = q; } } } return best; };
   /** gerak kamera saat tokoh diam (dari waktu t0 sampai t1) */
   const still = (mv: CamMove, t0: number, t1: number, bt: Beat, isOut: boolean, last: boolean) => {
     const h = heroAt(Math.min(t1 - .05, t0 + 1)); if (bt.spot && bt.spot.face != null) h.face = bt.spot.face;
@@ -499,7 +507,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     for (let t = 0; t <= dur; t += STEP) { const h = heroAt(t); if (h.p.y < -50 || cutSpans.some(([x, y]) => t >= x - .05 && t <= y + .05)) { bad.push(0); continue; } camAt(cam, t, tc, 0); tc.updateMatrixWorld(); const pr = h.head.clone().project(tc); const off = pr.z > 1 || Math.abs(pr.x) > .86 || Math.abs(pr.y) > .95;
       const cd = tc.position.clone().sub(h.p).setY(0); const behind = !h.walking && cd.length() < 1.05 && dirOf(h.face).dot(cd.normalize()) < -.35;
       const cpl = W.places[placeAt(W, tc.position)]; const cpos = tc.position; const outside = !cpl || cpos.x < cpl.min.x - .2 || cpos.x > cpl.max.x + .2 || cpos.z < cpl.min.z - .2 || cpos.z > cpl.max.z + .2 || (cpl.kind === 'in' && cpos.y > cpl.max.y + .15);
-      bad.push(outside || off || behind || meshBlocked(W, h.head.clone().add(V(0, .1, 0)), tc.position, .01) || tc.position.distanceTo(h.head) < .62 || crossWall(W, tc.position, h.head) || meshBlocked(W, tc.position, h.head) && meshBlocked(W, tc.position, h.head.clone().add(V(0, -.35, 0))) || blocked(W, tc.position, h.p.clone().add(V(0, .5, 0))) && blocked(W, tc.position, h.head.clone().add(V(0, .12, 0))) ? 1 : 0); }
+      bad.push(outside || off || behind || meshBlocked(W, h.head.clone().add(V(0, .1, 0)), tc.position, .01) || faceHidden(h.head, tc.position) || tc.position.distanceTo(h.head) < .62 || crossWall(W, tc.position, h.head) || meshBlocked(W, tc.position, h.head) && meshBlocked(W, tc.position, h.head.clone().add(V(0, -.35, 0))) || blocked(W, tc.position, h.p.clone().add(V(0, .5, 0))) && blocked(W, tc.position, h.head.clone().add(V(0, .12, 0))) ? 1 : 0); }
     const spans: [number, number][] = []; for (let i = 0; i < bad.length; i++) if (bad[i]) { let j = i; while (j + 1 < bad.length && bad[j + 1]) j++; if ((j - i + 1) * STEP >= .19) spans.push([i * STEP, Math.min(dur, (j + 1) * STEP)]); i = j; }
     if (!spans.length) break;
     for (const [ts, te] of spans) { const back = new THREE.PerspectiveCamera(50, 9 / 16, .05, 200); camAt(cam, te + .01, back, 0); const backAt = back.position.clone().add(back.getWorldDirection(V(0, 0, 0)).multiplyScalar(2));
@@ -513,6 +521,14 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
   // waktu & hujan (bertahap 2,5 dtk di awal kalimat yang mengubahnya)
   const todK: [number, number][] = [[0, beats[0]?.tod ?? 0]]; const rainK: [number, number][] = [[0, beats[0]?.rain ?? 0]];
   for (const bt of beats) { if (bt.tod !== todK[todK.length - 1][1]) { todK.push([bt.a, todK[todK.length - 1][1]]); todK.push([bt.a + 2.5, bt.tod]); } if (bt.rain !== rainK[rainK.length - 1][1]) { rainK.push([bt.a, rainK[rainK.length - 1][1]]); rainK.push([bt.a + 2, bt.rain]); } }
+  // pejalan kaki di jalan (warga lalu lalang di trotoar seberang & depan toko)
+  const outPl = W.places[W.out]; const ss = (W.street as any).spots?.seberang as { z: number } | undefined; const lines: number[] = [];
+  if (ss) lines.push(ss.z - .3, ss.z + .3); lines.push(W.street.walk[0] + .42); const nPed = beats.some(b => b.place === W.out) ? Math.min(4, lines.length + 1) : 0;
+  const PED_N = ['Siti', 'Budi', 'Rina', 'Joko', 'Ani', 'Dedi', 'Wati', 'Agus'];
+  for (let i = 0; i < nPed; i++) { const Rp = rng((spec.seed ?? 1) + i * 97); const z = lines[i % lines.length]; const x0 = outPl.min.x + 4, x1 = outPl.max.x - 4; if (x1 - x0 < 4) break; const sp = .95 + Rp() * .35;
+    let x = x0 + Rp() * (x1 - x0), d = Rp() > .5 ? 1 : -1, t = 0; const keys: WalkKey[] = [{ t: 0, p: V(x, 0, z), face: d > 0 ? Math.PI / 2 : -Math.PI / 2 }];
+    while (t < dur + 1) { const xe = d > 0 ? x1 : x0; const tt = Math.abs(xe - x) / sp; t += tt; x = xe; keys.push({ t, p: V(x, 0, z) }); t += .6 + Rp() * 1.2; keys.push({ t, p: V(x, 0, z) }); d = -d; }
+    const nm = PED_N[Math.floor(Rp() * PED_N.length)]; actors.push({ id: 'ped' + i, name: nm, look: lookFor(nm, '', (spec.seed ?? 1) + i * 31 + 7), keys, segs: [{ t: 0, pose: 'idle', expr: 'neutral', seat: 0 }], talk: [], npc: true }); }
   return { spec, actors, cam, cuts, tod: todK, rain: rainK, beats, dur };
 }
 export function keyAt(k: [number, number][], t: number) { if (t <= k[0][0]) return k[0][1]; for (let i = 0; i < k.length - 1; i++) if (t < k[i + 1][0]) { const u = (t - k[i][0]) / Math.max(1e-3, k[i + 1][0] - k[i][0]); const s = u * u * (3 - 2 * u); return k[i][1] + (k[i + 1][1] - k[i][1]) * s; } return k[k.length - 1][1]; }

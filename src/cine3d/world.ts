@@ -69,6 +69,10 @@ function buildLot(W: World, lot: Lot, R: () => number, col: string) {
   const lc: LotCtx = { g, E: W, w: lot.w, sign: lot.sign, signCol: def.signCol ?? '#1c2a44', col, R, interior: lot.interior, doorX: lot.doorX, leafOut: (o, _x0, dir) => leaves.push({ o, dir, slide: o.userData.slide, x0: o.position.x }) };
   def.facade(lc);
   const open0 = !!def.rooms[0].open;
+  // hiasan depan berbeda tiap kavling (pot, tanaman, tempat sampah, motor parkir, spanduk) — RNG sendiri agar tata letak dunia tetap
+  if (!open0 && lot.w >= 3 && W.street.front != null) { const Rd = rng(hashStr(lot.id + lot.type) + 5); const n = Rd() < .8 ? 1 + (Rd() < .45 ? 1 : 0) : 0; const used: number[] = [];
+    for (let k = 0; k < n; k++) { const side = Rd() > .5 ? 1 : -1; const x = side * (lot.w / 2 - .42); if (Math.abs(x - lot.doorX) < 1 || used.includes(side)) continue; used.push(side);
+      const nm = pick(Rd, ['flower-pot', 'flower-pot', 'planter', 'trash', 'parking-bikes', 'banner'] as const); const gg = group(g, x, 0, nm === 'banner' ? .2 : .38, nm === 'parking-bikes' ? Math.PI / 2 : 0); (FURN as any)[nm]?.(gg, W, { col: pick(Rd, ['#c83a3a', '#2a6ac8', '#e8a030', '#2a8a4a']) }); if (nm !== 'banner') addObst(W, gg); } }
   const depth = lot.interior ? def.rooms.reduce((s, r) => s + r.d, 0) : 5;
   if (!lot.interior && !open0) box(mat('#8a7a6a', .9), [lot.w - .12, (def.h ?? 1.9) + .05, depth - .3], [0, ((def.h ?? 1.9) + .05) / 2, -depth / 2 - .1], g);
   const allOpen = def.rooms.every(r => r.open); W.solids.push(allOpen && lot.interior ? new THREE.Box3(V(lot.x - lot.w / 2, -1, -depth - 1.2), V(lot.x + lot.w / 2, 30, -depth - .1)) : new THREE.Box3(V(lot.x - lot.w / 2, -1, -depth - .2), V(lot.x + lot.w / 2, 30, open0 ? -4.6 : .02)));

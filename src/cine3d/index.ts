@@ -79,10 +79,15 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
   const sc = Math.min(1, 1280 / Math.max(W, H)); const w = Math.round(W * sc), h = Math.round(H * sc);
   const c = prepareCine(plan, w, h, t); if (!c) return false; const AA = actAt(plan, t);
   const { W: Wd, D, cam } = c; if (Math.abs(cam.aspect - w / h) > 1e-3) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  camAt(D.cam, t, cam, 1); const hk0 = c.people[0] ? walkAt(c.people[0].a.keys, t).p : null;
   // tokoh
   const pos: THREE.Vector3[] = [];
   for (const { a, p, seed } of c.people) {
-    const wk = walkAt(a.keys, t); const vis = wk.p.y > -50; p.root.visible = vis; if (!vis) continue;
+    const wk = walkAt(a.keys, t); let vis = wk.p.y > -50;
+    // pejalan kaki tidak boleh menghalangi kamera → disembunyikan saat dekat kamera atau di antara kamera & tokoh utama
+    if (vis && hk0 && a.id.startsWith('ped')) { const cp = cam.position; const dc = Math.hypot(wk.p.x - cp.x, wk.p.z - cp.z); const ab = _V.set(hk0.x - cp.x, 0, hk0.z - cp.z); const L = ab.length(); const u = L > 1e-3 ? ((wk.p.x - cp.x) * ab.x + (wk.p.z - cp.z) * ab.z) / (L * L) : 0;
+      const dl = Math.hypot(cp.x + ab.x * u - wk.p.x, cp.z + ab.z * u - wk.p.z); if (dc < 1.4 || (u > -.1 && u < 1.05 && dl < .55)) vis = false; }
+    p.root.visible = vis; if (!vis) continue;
     const sg = segAt(a.segs, t); const cur = sg.cur; const fx = cur.fx; const moveFx = fx === 'swim' || fx === 'ride' || fx === 'drive'; const walking = wk.walking && !moveFx;
     const talk = a.talk.some(([x, y]) => t >= x && t <= y);
     const st: CharState = { pose: walking ? 'walk' : cur.pose, prevPose: walking ? 'walk' : sg.prev.pose, poseK: walking ? 1 : sg.k, expr: walking ? (cur.expr === 'sad' ? 'sad' : 'neutral') : talk && cur.expr === 'neutral' ? 'talk' : cur.expr, look: [0, 0],
@@ -114,7 +119,6 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
   }
   animateWorld(Wd, t, pos);
   const tod = keyAt(D.tod, t), rain = keyAt(D.rain, t); setTime(Wd, tod, c.R);
-  camAt(D.cam, t, cam, 1);
   const hero = c.people[0]; const hp = hero ? walkAt(hero.a.keys, t).p : new THREE.Vector3();
   followLights(Wd, hp, cam.position); setRain(Wd, rain, t, cam);
   c.R.render(Wd.scene, cam);
