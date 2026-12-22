@@ -314,7 +314,7 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
     for (const [re, v] of TOD_RULES) if (re.test(t)) { tod = v; break; } if (s.cine?.time) { const m = TOD_RULES.find(([re]) => re.test(' ' + s.cine!.time + ' ')); if (m) tod = m[1]; }
     if (/\bhujan\b/.test(t) && !/\b(reda|berhenti)\b/.test(t)) rain = 1; else if (/\b(reda|cerah)\b/.test(t)) rain = 0;
     // perjalanan tokoh utama
-    const a = s.start, b = s.end; let walk: [number, number] | null = null;
+    const a = s.start, b = s.end; let walk: [number, number] | null = null; const hk0 = hero.keys.length;
     const seat = SEATED_ACTS.has(act) && spot.seat ? 1 : 0; const lie = act === 'lie';
     const fwd = V(Math.sin(spot.face), 0, Math.cos(spot.face)); const goal = seat || lie ? spot.p.clone().addScaledVector(fwd, lie ? .9 : .42) : spot.p.clone();
     if (i === 0) { const start = place === W.out && /\b(berjalan|melangkah|datang|tiba)\b/.test(t) ? goal.clone().add(V(-3, 0, .2)) : goal.clone();
@@ -379,8 +379,15 @@ export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: 
       if (place !== W.out && !olie) { const pl = W.places[place]; op.x = Math.min(pl.max.x - .1, Math.max(pl.min.x + .1, op.x)); op.z = Math.min(pl.max.z - .1, Math.max(pl.min.z + .1, op.z)); }
       if (!oseat && !npcSp && !olie) of = Math.atan2(curP.x - op.x, curP.z - op.z);
       const enter = other.keys.length ? other.keys[other.keys.length - 1] : null;
+      // berjalan bersama: tokoh kedua mengikuti jalur tokoh utama ±0,55 dtk di belakang (lewat pintu yang sama), lalu berhenti di sampingnya
+      const hk = hero.keys.slice(Math.max(0, hk0 - 1)); const together = !npcSp && !olie && enter && /\b(bersama|berdua|mereka|keduanya|beriringan|bergandengan|menemani|mengajak|ditemani)\b/.test(t) && hk.length >= 2 && hk[0].p.distanceTo(hk[hk.length - 1].p) > 1.2 && enter.p.distanceTo(hk[0].p) < 3;
+      if (together) { const lag = .55; const t0 = Math.max(enter.t + .01, hk[1].t - 1e-3); other.keys.push({ t: Math.max(enter.t + .01, hk[0].t + lag * .3), p: enter.p.clone(), face: enter.face });
+        for (let k = 1; k < hk.length; k++) { const q = hk[k]; const last = other.keys[other.keys.length - 1]; const tt = Math.max(last.t + .02, q.t + lag, t0); other.keys.push({ t: tt, p: k === hk.length - 1 ? op.clone() : q.p.clone(), face: q.face, cut: q.cut }); }
+        const lt = other.keys[other.keys.length - 1].t; if (lt < b) other.keys.push({ t: b, p: op.clone(), face: of });
+        other.segs.push({ t: a, pose: oseat ? 'sit' : 'idle', expr: 'neutral', seat: 0, face: of }); if (oseat) other.segs.push({ t: lt, pose: 'sit', expr: 'neutral', seat: oseat, face: of }); }
+      else {
       other.keys.push({ t: a - .01, p: enter ? enter.p.clone() : op.clone(), face: of, cut: !!enter && enter.p.distanceTo(op) > 3 }); if (enter && enter.p.distanceTo(op) <= 3) other.keys.push({ t: a + .9, p: op.clone(), face: of }); else if (!enter && npcSp) other.keys[other.keys.length - 1].t = 0; else if (enter) other.keys.push({ t: a, p: op.clone(), face: of, cut: true });
-      other.keys.push({ t: b, p: op.clone(), face: of }); other.segs.push({ t: npcSp && other.segs.length === 0 ? 0 : a, pose: olie ? 'sleep' : oseat ? 'sit' : 'idle', expr: olie ? 'sad' : 'neutral', seat: oseat, face: of, lie: olie || undefined });
+      other.keys.push({ t: b, p: op.clone(), face: of }); other.segs.push({ t: npcSp && other.segs.length === 0 ? 0 : a, pose: olie ? 'sleep' : oseat ? 'sit' : 'idle', expr: olie ? 'sad' : 'neutral', seat: oseat, face: of, lie: olie || undefined }); }
       if (!seat && !lie && act !== 'type') { const hf = Math.atan2(op.x - curP.x, op.z - curP.z); hero.segs[hero.segs.length - 1].face = hf; const lk = hero.keys[hero.keys.length - 1]; lk.face = hf; curFace = hf; if (pose === 'lookfar' || pose === 'idle') hero.segs[hero.segs.length - 1].pose = 'present'; }
       const mid = a + (b - a) * .55; if (/\b(berkata|bertanya|menjawab|berbicara|mengobrol|menjelaskan|bilang)\b/.test(t)) { hero.talk.push([a + .2, mid]); other.talk.push([mid, b - .1]); }
       // subjek kalimat = tokoh lain (tanpa menyebut tokoh utama): ekspresi pindah ke dia, kamera membingkai dia
@@ -593,5 +600,6 @@ export function camAt(keys: CamKey[], t: number, out: THREE.PerspectiveCamera, s
   const P = ks.length === 1 ? b.pos.clone() : Vv(k => k.pos), A = ks.length === 1 ? b.at.clone() : Vv(k => k.at);
   const sh = .01 * shake; P.x += (Math.sin(t * 1.3) + Math.sin(t * 2.9 + 1) * .5) * sh; P.y += (Math.sin(t * 1.7 + 2) + Math.sin(t * 3.7) * .4) * sh * .8; A.x += Math.sin(t * .9 + 4) * sh * 1.4; A.y += Math.sin(t * 1.1 + 3) * sh;
   out.position.copy(P); out.lookAt(A); out.rotateZ(Math.sin(t * .8) * .005 * shake);
-  const fov = b.fov + (c.fov - b.fov) * u; if (Math.abs(out.fov - fov) > 1e-3) { out.fov = fov; out.updateProjectionMatrix(); }
+  // layar mendatar: sudut pandang tegak dipersempit agar tokoh tidak tampak kecil (komposisi dirancang untuk 9:16)
+  const fov = (b.fov + (c.fov - b.fov) * u) * (out.aspect > 1.2 ? .74 : 1); if (Math.abs(out.fov - fov) > 1e-3) { out.fov = fov; out.updateProjectionMatrix(); }
 }

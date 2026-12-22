@@ -188,7 +188,7 @@ export function drawWords(g: CanvasRenderingContext2D, W: number, H: number, wor
   const si = words[cur].s; const first = words.findIndex(w => w.s === si); const k = cur - first; const grp = first + Math.floor(k / 3) * 3; const shown = words.slice(grp, Math.min(words.length, grp + 3)).filter(w => w.s === si && w.a <= t + .02);
   const v = H > W; const fs = Math.round((v ? W * .075 : H * .07)); g.font = `900 ${fs}px "Arial Black", "Archivo Black", Arial, sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
   const gap = fs * .3; const widths = shown.map(w => g.measureText(w.w).width); const tot = widths.reduce((s, x) => s + x, 0) + gap * (shown.length - 1);
-  let x = (W - tot) / 2; const y = H * (v ? .66 : .8);
+  let x = (W - tot) / 2; const y = H * (v ? .66 : .87);
   shown.forEach((w, i) => { const active = w === words[cur]; const pop = active ? Math.min(1, (t - w.a) / .12) : 1; const s = .84 + .16 * pop;
     g.save(); g.translate(x + widths[i] / 2, y); g.scale(s, s); g.lineWidth = fs * .2; g.strokeStyle = 'rgba(10,10,14,.95)'; g.strokeText(w.w, -widths[i] / 2, 0);
     g.fillStyle = active ? '#ffd23a' : '#ffffff'; g.fillText(w.w, -widths[i] / 2, 0); g.restore(); x += widths[i] + gap; });
