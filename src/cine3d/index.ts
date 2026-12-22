@@ -39,7 +39,11 @@ function renderer(w: number, h: number) {
     RR.setPixelRatio(1); RR.outputColorSpace = THREE.SRGBColorSpace; RR.toneMapping = THREE.ACESFilmicToneMapping; RR.toneMappingExposure = 1.05; RR.shadowMap.enabled = true; RR.shadowMap.type = THREE.PCFSoftShadowMap; }
   const s = RR.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h) RR.setSize(w, h, false); return RR;
 }
-function dispose(c: Cache) { c.W.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose?.(); } }); }
+/** lepas memori GPU dunia lama (geometri, bahan, tekstur). Aman untuk aset bersama: three.js mengunggah ulang bila dipakai lagi. */
+function dispose(c: Cache) { const mats = new Set<THREE.Material>(), tex = new Set<THREE.Texture>();
+  c.W.scene.traverse(o => { const m = o as THREE.Mesh; if ((m as any).geometry) (m as any).geometry.dispose?.(); const mm = (m as any).material; if (mm) for (const q of Array.isArray(mm) ? mm : [mm]) mats.add(q); });
+  for (const m of mats) { for (const v of Object.values(m as any)) if (v && (v as THREE.Texture).isTexture) tex.add(v as THREE.Texture); m.dispose(); }
+  for (const t of tex) t.dispose(); const env = c.W.scene.environment; if (env) env.dispose(); c.W.scene.clear(); c.R.renderLists?.dispose?.(); }
 
 /** siapkan (atau ambil dari cache) dunia + sutradara untuk rencana ini */
 function actsFor(plan: PlanLike): CineAct[] { const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration]); if (!ACTS || ACTS.key !== key) ACTS = { key, acts: actsOf(plan) }; return ACTS.acts; }
