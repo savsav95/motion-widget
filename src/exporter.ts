@@ -2,6 +2,7 @@
  * Exporter — pratinjau, mixing audio (VO + SFX), dan ekspor MP4 di browser pengguna.
  * Butuh paket npm: mediabunny
  */
+import { directSfx } from './directing';
 import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } from 'mediabunny';
 import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
 import { assetUrl } from './assets';
@@ -50,7 +51,7 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
   } catch { /* tanpa musik */ } }
   const base = opts.sfxGain ?? (calm ? .24 : 0.35); // SFX ±−9 dB di bawah VO
   let last: Record<string, number> = {};
-  for (const e of plan.sfx ?? []) {
+  for (const e of [...(plan.sfx ?? []), ...directSfx(plan as any)].sort((a, b) => a.t - b.t)) {
     const b = bank[e.name]; if (!b) continue;
     if (last[e.name] != null && e.t - last[e.name] < 0.12) continue; // hindari tumpuk identik
     last[e.name] = e.t; play(b, e.t, base * (e.gain ?? 1));

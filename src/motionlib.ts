@@ -3,6 +3,7 @@
  * Gemini TIDAK menggambar: Gemini hanya mengisi Plan (JSON) yang memilih
  * latar, tokoh, pose, ekspresi, benda, posisi, kamera, transisi, dan SFX dari daftar di bawah.
  */
+import { renderDirected, cleanDirect, type DirectSpec } from './directing';
 import { stickLineBg } from './core';
 import { Ctx, C, clamp, lerp, easeIO, easeOut, easeBack, seg, circ, ell, line, sh, rect, withT, blink, RS, rawDraw, WBP, setBoard, sparkle, tube } from './core';
 import { BG, BGX, FG, drawMess, BACKGROUNDS, FOREGROUNDS, BgName, FgName, Frame, cloud } from './backgrounds';
@@ -134,6 +135,7 @@ export interface Plan {
   /** tampilkan subtitle? */ showSubtitles?: boolean;
   /** whiteboard: 'dark' (papan kapur hijau gelap) atau 'white' (papan putih) */ board?: 'dark' | 'white';
   /** angka variasi per video (pilihan tampilan saat render: susunan kota 3D, wajah tokoh 3D, …) */ vseed?: number;
+  /** gaya penyutradaraan & momen kejutan (directing.ts) */ direct?: DirectSpec;
   /** varian musik latar 1–3 (dipilih acak per video, menghindari video sebelumnya) */ musicVar?: 1 | 2 | 3;
   /** whiteboard: kamera menjauh di akhir (default ya) */ wbZoomOut?: boolean;
   /** editorial: judul kartu pembuka & kalimat kartu penutup */ title?: string; outro?: string;
@@ -838,6 +840,11 @@ function cineFallback(ctx: CanvasRenderingContext2D, plan: Plan, t: number, W: n
   const y0 = H / 2 - (lines.length - 1) * fs * .62 + (1 - k) * 20; lines.forEach((l, n) => ctx.fillText(l, W / 2, y0 + n * fs * 1.24)); ctx.restore();
 }
 export function renderFrame(ctx: Ctx, plan: Plan, t: number) {
+  if (plan.direct && (plan.direct.preset || plan.direct.moments?.length)) return renderDirected(ctx, plan as any, t, frameOf(plan.orientation), renderBase as any);
+  renderBase(ctx, plan, t);
+}
+/** gambar satu bingkai gaya ini (tanpa gaya penyutradaraan) */
+function renderBase(ctx: Ctx, plan: Plan, t: number) {
   setTalk(plan.subtitles, plan.voiceEnv); setVoice(plan.voiceEnv);
   RS.mode = plan.style === 'whiteboard' ? 'whiteboard' : (plan.style === 'stickman' || plan.style === 'caveman') ? 'stick' : (plan.style === 'papercut' || plan.style === 'shadow-puppet') ? 'paper' : 'flat'; RS.cave = plan.style === 'caveman'; RS.wayang = plan.style === 'shadow-puppet'; RS.layer = 0;
   if (RS.mode === 'paper' && !RS.wayang) { // stop-motion 12 fps: frame kembar tidak digambar ulang
@@ -897,7 +904,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     subtitles: Array.isArray(input?.subtitles) ? input.subtitles.filter((c: any) => c && typeof c.text === 'string').map((c: any) => ({ start: +c.start, end: +c.end, text: c.text })) : [],
     showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, edCaption: input?.edCaption === false ? false : undefined, brand: typeof input?.brand === 'string' && input.brand.trim() ? input.brand.trim().slice(0, 24) : undefined, edAccent: typeof input?.edAccent === 'string' ? input.edAccent : undefined, edTexture: typeof input?.edTexture === 'string' ? input.edTexture : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined, cine: input?.style === 'cine3d' ? cleanCinePlan(input?.cine) : undefined, hSub: typeof input?.hSub === 'string' && input.hSub.trim() ? input.hSub.trim().slice(0, 40) : undefined, hFont: typeof input?.hFont === 'string' ? input.hFont : undefined, hLook: typeof input?.hLook === 'string' ? input.hLook : undefined, dim: input?.dim === '3d' ? '3d' : undefined,
     music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined,
-    vseed: Number.isFinite(+input?.vseed) && +input.vseed > 0 ? Math.floor(+input.vseed) : undefined, musicVar: [1, 2, 3].includes(+input?.musicVar) ? +input.musicVar as 1 | 2 | 3 : undefined,
+    direct: cleanDirect(input?.direct), vseed: Number.isFinite(+input?.vseed) && +input.vseed > 0 ? Math.floor(+input.vseed) : undefined, musicVar: [1, 2, 3].includes(+input?.musicVar) ? +input.musicVar as 1 | 2 | 3 : undefined,
     voGaps: Array.isArray(input?.voGaps) ? input.voGaps.filter((g: any) => isFinite(+g?.at) && +g?.dur > 0).map((g: any) => ({ at: +g.at, dur: Math.min(6, +g.dur) })) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {

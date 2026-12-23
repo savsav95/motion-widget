@@ -13,6 +13,7 @@ import { STYLES, STYLE_IDS, VISIBLE_STYLE_IDS, OPEN_STYLE_IDS, StyleId, buildSub
 import { enliven } from './enliven';
 import { chapterGaps } from './horror';
 import { H_FONTS } from './horror/text';
+import { planDirecting, presetsFor } from './directing';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
 
@@ -325,6 +326,7 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
   r.plan.vseed = newSeed(); r.plan.musicVar = once('music', [1, 2, 3] as const); // tampilan & musik berbeda tiap video
   if (r.plan.style === 'horror' && !r.plan.hFont) r.plan.hFont = once('h:font', H_FONTS);
   if (r.plan.style === 'horror') { chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
+  r.plan.direct = planDirecting(r.plan, once('dir', presetsFor(r.plan.style))); // gaya penyutradaraan & momen kejutan, bergantian antar video
   commitVariety(); // ingat pilihan video ini agar video berikutnya tidak sama
   return r;
 }
@@ -391,6 +393,7 @@ export async function regenScene(o: Omit<GenerateOptions, 'sentences' | 'duratio
   const keep = (P.sfx ?? []).filter(e => e.t < lo || e.t >= hi); const add = (r.plan.sfx ?? []).filter(e => e.t >= lo && e.t < hi);
   const plan: Plan = { ...P, scenes };
   plan.sfx = P.style === 'horror' ? autoSfx(plan) : [...keep, ...add].sort((x, y) => x.t - y.t);
+  if (P.direct) plan.direct = planDirecting(plan, P.direct.preset);
   return plan;
 }
 const TIME_KEYS = new Set(['start', 'end', 't', 'enterAt', 'exitAt', 'cameraAt', 'keywordAt']);

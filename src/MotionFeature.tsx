@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STYLE_GUIDE } from './style-guide';
 import { loadEdIcons } from './ed-icons';
+import { planDirecting, presetsFor, DIR_LABEL, type DirPreset } from './directing';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
   splitSentences, alignScript, generatePlan, tidyPlan, Sentence, regenScene, BACKGROUNDS,
@@ -112,6 +113,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [edTex, setEdTex] = useState<string>('auto');
   const [iconsReady, setIconsReady] = useState(0);
   const [music, setMusic] = useState<'auto' | 'none' | Mood>('auto');
+  const [dirP, setDirP] = useState<'auto' | 'none' | DirPreset>('auto');
   const [voEnv, setVoEnv] = useState<number[] | null>(null);
   const [notes, setNotes] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
@@ -143,7 +145,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
   // subtitle bisa dinyalakan/dimatikan tanpa membuat ulang adegan
-  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), dim: DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? '3d' as const : undefined, ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady]);
+  const shownPlan = useMemo(() => plan ? { ...plan, showSubtitles: subOn && !!sdef?.subtitles, ...(plan.style === 'whiteboard' && board !== 'random' ? { board } : {}), ...(plan.style === 'map' && mapTh !== 'auto' ? { mapTheme: mapTh } : {}), dim: DIM_STYLES.includes(plan.style ?? '') && dim === '3d' ? '3d' as const : undefined, ...(music !== 'auto' ? { music } : {}), ...(voEnv ? { voiceEnv: voEnv } : {}), ...(plan.style === 'dataviz' && brand.trim() ? { brand: brand.trim() } : {}), ...(plan.style === 'editorial' ? { edCaption: edCap, brand: brand.trim() || undefined, ...(edAcc !== 'auto' ? { edAccent: edAcc } : {}), ...(edTex !== 'auto' ? { edTexture: edTex } : {}) } : {}), ...(dirP === 'none' ? { direct: undefined } : dirP !== 'auto' && presetsFor(plan.style).includes(dirP) ? { direct: planDirecting(plan, dirP) } : {}) } : null, [plan, subOn, sdef, board, mapTh, hLook, dim, music, voEnv, edCap, brand, edAcc, edTex, iconsReady, dirP]);
   const shownRef = useRef(shownPlan); shownRef.current = shownPlan;
   const report = useMemo(() => plan ? sceneReport(plan) : [], [plan]);
   const autoMood = useMemo(() => plan ? musicFor({ ...plan, music: plan.music === 'none' ? undefined : plan.music }) : null, [plan]);
@@ -454,6 +456,13 @@ export default function MotionFeature(props: MotionFeatureProps) {
               </label>
             </div>
           </>)}
+          {plan && <label style={st.label}>Gaya penyutradaraan (ritme kamera & momen kejutan)
+            <select style={st.input} value={presetsFor(plan.style).includes(dirP as DirPreset) || dirP === 'auto' || dirP === 'none' ? dirP : 'auto'} onChange={e => { stopPreview(); setDirP(e.target.value as any); }}>
+              <option value="auto">Otomatis{plan.direct ? ` (${DIR_LABEL[plan.direct.preset]})` : ''}</option>
+              {presetsFor(plan.style).map(k => <option key={k} value={k}>{DIR_LABEL[k]}</option>)}
+              <option value="none">Tanpa efek</option>
+            </select>
+          </label>}
           <label style={st.label}>Musik latar (otomatis mengecil saat narasi bicara)
             <select style={st.input} value={music} onChange={e => { stopPreview(); setMusic(e.target.value as any); }}>
               <option value="auto">Otomatis sesuai cerita{autoMood ? ` (${MOOD_LABEL[autoMood]})` : ''}</option>
