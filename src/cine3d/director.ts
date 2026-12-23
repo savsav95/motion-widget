@@ -14,7 +14,9 @@ export type CamMove = 'establish' | 'follow' | 'lead' | 'side' | 'orbit' | 'push
 export const CAM_MOVES: CamMove[] = ['establish', 'follow', 'lead', 'side', 'orbit', 'push', 'pull', 'crane', 'slide', 'over', 'low', 'detail', 'reveal'];
 export interface CineScene { place?: string; act?: string; cam?: CamMove; mood?: string; with?: string; time?: string; /** kegiatan khusus: swim|swing|push|ride|drive|menu|call|phone|piano */ fx?: string; /** benda di tangan: catatan|buku|koran|kopi|teh-manis|gelas|tas|kantong-plastik|payung|uang */ hold?: string }
 export interface SceneLike { start: number; end: number; text: string; cine?: CineScene }
-export interface PlanLike { scenes: SceneLike[]; duration?: number; cine?: { street?: string; hero?: string } ; title?: string }
+export interface PlanLike { scenes: SceneLike[]; duration?: number; cine?: { street?: string; hero?: string } ; title?: string; vseed?: number }
+/** angka variasi video yang sedang diarahkan (plan.vseed): susunan kota & wajah tokoh berbeda tiap video */
+let VS = 0;
 
 export interface WalkKey { t: number; p: THREE.Vector3; face?: number; cut?: boolean }
 export type CineFx = 'swim' | 'swing' | 'push' | 'ride' | 'drive' | 'menu' | 'call' | 'phone' | 'piano';
@@ -33,7 +35,7 @@ const has = (t: string, w: string) => w.length <= 3 ? t.includes(' ' + w + ' ') 
 const SKINS = ['#f1c9a5', '#e8b48a', '#d8a070', '#c88a5a', '#f4d0b0'];
 const FEM_RE = /\b(rina|sari|dewi|siti|ani|ayu|putri|nisa|lina|maya|fitri|indah|wati|tari|rani|dina|mega|ratna|yuni|lestari|citra|intan|nia|tika|dian|wulan|lia|mira|sinta|santi|susi|ika|novi|desi|rika|vina|anisa|aisyah|zahra|salsa|nabila|bunga|nurul|rahma|yanti|eva|tina|lisa|dinda|nayla|keisha|kirana|alya|laras|amel|tasya|ibu|istri|mbak|nenek|wanita|perempuan|gadis|ratu|kakak perempuan|pramugari|nyonya|pembantu)\b/i;
 export function lookFor(name: string, role: string, seed: number): PLook {
-  const R = rng(seed); const fem = FEM_RE.test(name) || FEM_RE.test(role);
+  const R = rng(((seed ^ Math.imul(VS, 2654435761)) >>> 0) || seed); const fem = FEM_RE.test(name) || FEM_RE.test(role);
   const skin = pick(R, SKINS);
   const U: Record<string, Partial<PLook>> = {
     barista: { top: '#3a2a22', bottom: '#2a2f45' }, kasir: { top: pick(R, ['#c83a3a', '#2a5ab8']), bottom: '#2a2f45' }, petugas: { top: '#c83a3a', bottom: '#2a2f45' }, montir: { top: '#2a4a8a', bottom: '#2a4a8a' },
@@ -142,6 +144,7 @@ const TOPIC_PLACE: [RegExp, string][] = [
   [/\b(ponsel|hp|media sosial|internet|online|scroll|notifikasi|aplikasi)\b/, 'rumah/ruang-tamu'],
   [/\b(jalan|kota|macet|orang-orang|ramai|keramaian|tetangga)\b/, 'jalan']];
 export function worldFor(plan: PlanLike): { spec: WorldSpec; places: ({ b: string; room: string } | 'out' | null)[] } {
+  VS = plan.vseed ?? 0;
   const generic = !plan.cine?.hero && !realNames(plan).length && !plan.scenes.some(s => s.cine?.place) && plan.scenes.filter(s => matchPlace(s.text, null)).length < plan.scenes.length / 2;
   let prevB: string | null = null; let lastTopic: string | undefined; const places = plan.scenes.map(s => {
     if (generic && !matchPlace(s.text, prevB)) { const tp = TOPIC_PLACE.find(([re]) => re.test(low(s.text)))?.[1] ?? lastTopic ?? 'rumah/ruang-tamu'; lastTopic = tp; s = { ...s, cine: { ...s.cine, place: tp } }; } const fixed = s.cine?.place; let m: { b: string; room: string } | 'out' | null = null;
@@ -156,12 +159,12 @@ export function worldFor(plan: PlanLike): { spec: WorldSpec; places: ({ b: strin
   const pick0 = plan.cine?.street && STREETS[plan.cine.street] ? plan.cine.street : PANTAI_RE.test(all) ? 'pantai' : DESA_RE.test(all) ? 'desa' : KAMPUNG_RE.test(all) && !used.some(b => ['kantor', 'mall', 'bank', 'bandara', 'apartemen'].includes(b)) ? 'kampung' : TAMAN_RE.test(all) ? 'taman' : null;
   let street = pick0 ?? (RAYA_RE.test(all) || ['kantor', 'pom-bensin', 'mall', 'rs', 'bank', 'stasiun', 'bandara', 'pabrik', 'apartemen'].some(b => used.includes(b)) ? 'raya' : used.every(b => b === 'rumah' || b === 'kos' || b === 'rumah-mewah') && used.length ? 'perumahan' : 'kota');
   if (!used.length) used.push(({ perumahan: 'rumah', kampung: 'rumah-kampung', desa: 'rumah-desa', pantai: 'kelontong', taman: 'kedai-kopi' } as Record<string, string>)[street] ?? 'kedai-kopi');
-  const st = STREETS[street]; const fill = st.fill.filter(f => !used.includes(f)); const R = rng(hashStr(all));
+  const st = STREETS[street]; const fill = st.fill.filter(f => !used.includes(f)); const R = rng((hashStr(all) ^ VS) >>> 0 || 1);
   const lots: LotSpec[] = used.map(b => ({ type: b, interior: true, sign: signFor(b, all) }));
   // pengisi kiri-kanan: 2–3 di kiri, sisanya di kanan, total ±7
   const nFill = Math.max(3, 7 - lots.length); const left: LotSpec[] = [], right: LotSpec[] = [];
   const bag = fill.slice().sort(() => R() - .5); for (let i = 0; i < nFill; i++) { const ty = street === 'perumahan' && R() > .35 ? 'rumah' : (street === 'kampung' || street === 'desa') && R() > .3 ? st.fill[0] : bag.length ? bag[i % bag.length] : 'rumah'; (i % 2 ? right : left).push({ type: ty }); }
-  return { spec: { street, lots: [...left, ...lots, ...right], seed: hashStr(all) }, places };
+  return { spec: { street, lots: [...left, ...lots, ...right], seed: (hashStr(all) ^ VS) >>> 0 || 1 }, places };
 }
 
 // ------------------------------------------------------------------ jalur & pose
@@ -279,6 +282,7 @@ function dressFromText(plan: PlanLike, cast: Actor[]) {
     const bt = t.match(BOT_C); if (bt) { L.bottom = COLOR_WORDS[bt[2]]; if (bt[1] === 'rok' || bt[1] === 'sarung') L.skirt = true; } }
 }
 export function direct(plan: PlanLike, W: World, spec: WorldSpec, places: ({ b: string; room: string } | 'out' | null)[]): Direction {
+  VS = plan.vseed ?? 0;
   const sc = plan.scenes; const dur = plan.duration ?? (sc.length ? sc[sc.length - 1].end + .6 : 6); const R = rng(spec.seed ?? 1);
   const RN = new Set(realNames(plan)); const generic = !RN.size && !plan.cine?.hero; const allNames = sc.flatMap(s => namesIn(s.text)).filter(n => RN.has(n)); const fam = (n: string) => sc.some(s => new RegExp('\\b(keluarga|nyonya|tuan|bapak|ibu|pak|bu) ' + n + '\\b', 'i').test(s.text)); const heroName = plan.cine?.hero ?? allNames.find(n => !fam(n)) ?? allNames[0] ?? 'Tokoh';
   const hero: Actor = { id: 'hero', name: heroName, look: lookFor(heroName, '', hashStr(heroName) + 3), keys: [], segs: [], talk: [] };

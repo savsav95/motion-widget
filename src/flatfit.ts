@@ -8,6 +8,7 @@
  *  F. lapisan depan (tanaman, rumput, daun) untuk kedalaman
  *  G. benda penyambung antar adegan & kamera puncak
  */
+import { once } from './variety';
 import type { Plan, Scene, Actor, SlotName } from './motionlib';
 import type { BgName, FgName } from './backgrounds';
 import type { PoseName, ExprName } from './character';
@@ -69,7 +70,7 @@ export function flatPlace(plan: Plan, textOf: TextOf, r: R) {
     if (HOME_ROOMS.has(sc.bg)) prevHome = sc.bg;
   });
   // variasi: ruang yang sama berulang → warna dinding / perabot berbeda tiap 2 adegan
-  const count: Record<string, number> = {}; const off = Math.floor(r() * 4); let run = 0;
+  const count: Record<string, number> = {}; const off = once('flat:bgvar', [0, 1, 2, 3] as const, r); let run = 0;
   S.forEach((sc, i) => {
     const same = i > 0 && S[i - 1].bg === sc.bg;
     run = same ? run + 1 : 0;

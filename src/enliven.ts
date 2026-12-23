@@ -26,6 +26,7 @@ import { enlivenDataviz } from './dvfit';
 import { enlivenHorror } from './horror/fit';
 import { enlivenHealth } from './health/fit';
 import { enlivenCave } from './cavefit';
+import { fresh, keep, once } from './variety';
 
 type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
@@ -264,7 +265,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut') flatPeople(plan, r);
 
   // ---------- 5c. tokoh konsisten: nama/peran yang sama → tokoh & penampilan yang sama di semua adegan ----------
-  if (people) castLock(plan);
+  if (people) castLock(plan, style, r);
 
   // ---------- 5d. (flat) adegan ikut kalimat: lelah, berantakan, bertanya, suasana, benda cocok, tidak kosong, lapisan depan, penyambung ----------
   if (flatLike) flatAct(plan, textOf, r, style);
@@ -379,9 +380,10 @@ function enlivenMap(plan: Plan) {
 function enlivenKinetic(plan: Plan, r: R) {
   const S = plan.scenes; if (!S.length) return plan;
   const k0 = S[0].kinetic ?? (S[0].kinetic = {});
-  const theme = k0.theme ?? pickOf(r, ['dark', 'dark', 'yellow', 'cream', 'blue', 'purple'] as const);
-  const font = k0.font ?? pickOf(r, ['bold', 'bold', 'condensed', 'round'] as const);
-  const hatch = k0.hatch ?? r() < .25;
+  // tema & font: acak per video, menghindari video-video sebelumnya (isian Gemini cenderung sama terus)
+  const theme = once('k:theme', ['dark', 'yellow', 'cream', 'blue', 'purple'] as const, r);
+  const font = once('k:font', ['bold', 'condensed', 'round', 'marker'] as const, r);
+  const hatch = once('k:hatch', [0, 0, 1] as const, r) === 1;
   S.forEach(sc => {
     const k = sc.kinetic ?? (sc.kinetic = {}); k.theme = theme; k.font = font; k.hatch = hatch;
     // ikon: hanya benda yang disebut di kalimat (maks. 2), tanpa ikon umum pengisi
@@ -611,14 +613,49 @@ function subjectOf(plan: Plan, sc: Scene): Actor | undefined {
   let best: Actor | undefined, pos = 1e9; for (const a of ws) { const i = a.who!.startsWith('@') ? (ROLE_KEY.find(([, k]) => k === a.who)?.[0].exec(tx)?.index ?? -1) : tx.indexOf(a.who!); if (i >= 0 && i < pos) { pos = i; best = a; } }
   return best;
 }
+/** penampilan acak per video (rambut, warna rambut/kerudung, kulit, baju) — menghindari pilihan video-video sebelumnya */
+const V_TOPS = ['#7EA8F3', '#F59C8E', '#F28C8C', '#7CC6A4', '#F5B85C', '#B79CF2', '#6FB7E8', '#E89AC7', '#FFD97A', '#5FB0B4', '#F7A65B', '#9FD8BA'];
+const V_BOTS = ['#4A4F8C', '#3F6C8C', '#5E64A3', '#3C406F', '#6B5A4A', '#2F5D6E', '#5A4A6E', '#8E8A3E'];
+const V_HAIRC = ['#2B2238', '#3B2E4A', '#5A3E5E', '#3A2A26', '#6B3F2E', '#4A3426'];
+const V_HIJAB = ['#9FD8BA', '#F7C1DE', '#BFE3F5', '#F5B85C', '#B79CF2', '#E8E3D6', '#7CC6A4', '#F28C8C', '#6FB7E8'];
+const V_SUIT = ['#4A4F8C', '#3C3F4F', '#5B4A6E', '#2F5D6E', '#6B5A4A', '#3C406F'];
+const V_SKIN = ['light', 'tan', 'tan', 'dark'] as const;
+const V_HAIR: Partial<Record<CharacterName, Look['hair'][]>> = {
+  man: ['tousled', 'short', 'quiff', 'cap', 'short'], youngman: ['quiff', 'tousled', 'short', 'cap'],
+  woman: ['bun', 'long', 'ponytail', 'hijab', 'hijab', 'bob', 'wavy'], youngwoman: ['wavy', 'long', 'ponytail', 'hijab', 'bob'],
+  kid: ['short', 'tousled'], doctor: ['ponytail', 'short', 'hijab', 'bun'], businessman: ['short', 'tousled', 'quiff'],
+};
+const V_OUT: Partial<Record<CharacterName, Look['outfit'][]>> = {
+  man: ['sweater', 'shirt', 'tshirt', 'hoodie'], youngman: ['tshirt', 'hoodie', 'shirt'], woman: ['sweater', 'shirt', 'dress', 'tshirt'], youngwoman: ['hoodie', 'tshirt', 'dress', 'sweater'],
+};
+const DRESS_RE = /\b(baju|kemeja|kaos|gamis|jaket|hoodie|kerudung|jilbab|hijab|rok|celana|seragam|gaun)\s+(berwarna\s+|warna\s+)?(merah|biru|hijau|kuning|hitam|putih|ungu|pink|merah muda|oranye|jingga|cokelat|coklat|abu|krem|emas)/i;
+const VARY_STYLES = new Set(['flat', 'stickman', 'papercut', 'whiteboard']);
+export function varyLook(c: CharacterName, r: R): Look {
+  if (c === 'ghost' || c === 'king' || c === 'warrior') return {};
+  const L: Look = {}; const h = V_HAIR[c]; const o = V_OUT[c];
+  if (h) L.hair = fresh('look:hair:' + c, h as string[], r) as Look['hair'];
+  const hijab = (L.hair ?? PRESETS[c]?.hair) === 'hijab';
+  if (c !== 'elder') L.hairColor = hijab ? fresh('look:hijab', V_HIJAB, r) : fresh('look:hairc', V_HAIRC, r);
+  if (c !== 'baby' && c !== 'toddler') L.skin = fresh('look:skin', V_SKIN, r);
+  if (o) L.outfit = fresh('look:out:' + c, o as string[], r) as Look['outfit'];
+  if (c === 'businessman') { L.top = fresh('look:suit', V_SUIT, r); L.bottom = L.top; }
+  else if (c !== 'doctor') { L.top = fresh('look:top', V_TOPS, r); if (c !== 'baby' && c !== 'toddler') L.bottom = fresh('look:bot', V_BOTS, r); else L.bottom = L.top; }
+  return L;
+}
 /** tahap akhir: nama sama → tokoh & penampilan sama; dua nama berbeda bertokoh sama → warna baju dibedakan */
-function castLock(plan: Plan) {
+function castLock(plan: Plan, style: string, r: R) {
+  const V = VARY_STYLES.has(style);
+  const dressed = DRESS_RE.test(plan.scenes.map(sc => sc.text ?? '').join(' ')); // naskah menyebut warna pakaian → warna isian Gemini dipakai
+  // isian Gemini menentukan bentuk (rambut, pakaian, kacamata…); warna baju & kulit diacak per video (warna Gemini cenderung sama terus)
+  const vl = (c: CharacterName, given?: Look, key?: string) => { if (!V) return given; const v = keep('look:' + (key ?? '~' + c), () => varyLook(c, r));
+    const m: Look = { ...v, ...(given ?? {}) }; if (dressed) return m; if (v.top) m.top = v.top; if (v.bottom) m.bottom = v.bottom; if (v.skin) m.skin = v.skin; if (v.hairColor && !given?.hair) m.hairColor = v.hairColor; return m; };
   const cast = new Map<string, { character: CharacterName; look?: Look }>(); const canon = new Map<CharacterName, Look>();
+  const canonOf = (c: CharacterName) => { if (!canon.has(c)) { const l = vl(c); if (l) canon.set(c, l); } return canon.get(c); };
   const sig = (c: CharacterName, l?: Look) => c + '|' + (l?.top ?? PRESETS[c]?.top ?? '') + '|' + (l?.hair ?? '');
   const wear = (p: Actor, look?: Look) => { p.look = look || p.look?.carry ? { ...(look ?? {}), ...(p.look?.carry ? { carry: p.look.carry } : {}) } : undefined; };
   for (const sc of plan.scenes) for (const p of sc.actors as Who[]) {
     if (p.kind !== 'person' || !p.who || cast.has(p.who)) continue;
-    let look = castLook(p) ?? canon.get(p.character!);
+    const given = castLook(p); let look = given || V ? vl(p.character!, given, p.who + ':' + p.character) : canon.get(p.character!);
     if ([...cast.values()].some(v => sig(v.character, v.look) === sig(p.character!, look))) {
       const usedTops = new Set([...cast.values()].filter(v => v.character === p.character).map(v => v.look?.top ?? PRESETS[v.character]?.top));
       look = { ...(look ?? {}), top: ALT_TOPS.find(c => !usedTops.has(c)) ?? ALT_TOPS[0] };
@@ -634,6 +671,8 @@ function castLock(plan: Plan) {
       const cand = [...cast.entries()].filter(([k, v]) => (v.character === p.character || (g && GROUP[v.character] === g)) && !ps.some(q => q.who === k));
       if (cand.length === 1 && ps.filter(q => !q.who && GROUP[q.character!] === g).length === 1) { p.who = cand[0][0]; p.character = cand[0][1].character; wear(p, cand[0][1].look); }
     }
+    // tokoh tanpa nama lainnya: penampilan acak per video, sama untuk tokoh sejenis di semua adegan
+    if (V) for (const p of sc.actors as Who[]) if (p.kind === 'person' && p.character && !p.who) { const cl = canonOf(p.character as CharacterName); if (cl) p.look = { ...(p.look ?? {}), ...cl, ...(castLook(p) ?? {}) }; }
   }
   for (const sc of plan.scenes) for (const a of sc.actors as Who[]) delete a.who;
 }

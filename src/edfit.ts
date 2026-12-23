@@ -3,6 +3,7 @@
  * (termasuk ritme beat / kata raksasa / tumpukan), butir, angka (kata bilangan → digit), grafik angka,
  * sumber data, transisi (grow = blok aksen jadi latar berikutnya), satu aksen & satu tekstur per video.
  */
+import { once } from './variety';
 import type { Plan, Scene } from './motionlib';
 import { wordOnsets } from './wordsync';
 
@@ -106,8 +107,9 @@ function splitLong(plan: Plan) {
 export function enlivenEditorial(plan: Plan, r: R) {
   splitLong(plan);
   const S = plan.scenes; let prevLay = '', prevBg = '', pctN = 0, beats = -9;
-  const accent = S[0]?.editorial?.accent ?? pickOf(r, ['yellow', 'yellow', 'orange', 'lime', 'cyan', 'pink'] as const);
-  const texture = S[0]?.editorial?.texture ?? pickOf(r, ['paper', 'paper', 'grain', 'grain', 'gradient', 'gradient', 'none'] as const);
+  // aksen & tekstur: acak per video, menghindari video-video sebelumnya (pilihan pengguna plan.edAccent/edTexture tetap menang saat render)
+  const accent = once('ed:accent', ['yellow', 'orange', 'lime', 'cyan', 'pink'] as const, r);
+  const texture = once('ed:texture', ['paper', 'grain', 'gradient', 'none', 'paper', 'grain'] as const, r);
   S.forEach((sc, i) => {
     const e = sc.editorial ?? (sc.editorial = {}); const tx = textOf(plan, sc); const words = tx.split(/\s+/).filter(Boolean); const dur = sc.end - sc.start;
     const nums = findNumbers(tx);

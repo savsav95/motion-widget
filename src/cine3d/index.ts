@@ -48,12 +48,12 @@ function dispose(c: Cache) { const mats = new Set<THREE.Material>(), tex = new S
   for (const t of tex) t.dispose(); const env = c.W.scene.environment; if (env) env.dispose(); c.W.scene.clear(); c.R.renderLists?.dispose?.(); }
 
 /** siapkan (atau ambil dari cache) dunia + sutradara untuk rencana ini */
-function actsFor(plan: PlanLike): CineAct[] { const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration]); if (!ACTS || ACTS.key !== key) ACTS = { key, acts: actsOf(plan) }; return ACTS.acts; }
+function actsFor(plan: PlanLike): CineAct[] { const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration, plan.vseed]); if (!ACTS || ACTS.key !== key) ACTS = { key, acts: actsOf(plan) }; return ACTS.acts; }
 /** babak yang berlaku pada waktu t */
 export function actAt(plan: PlanLike, t: number): { act: CineAct; i: number; n: number } { const acts = actsFor(plan); let i = 0; while (i < acts.length - 1 && t >= acts[i + 1].start) i++; return { act: acts[i], i, n: acts.length }; }
 export function prepareCine(plan0: PlanLike & { voiceEnv?: number[] }, w: number, h: number, t = 0): Cache | null {
   const plan = actAt(plan0, t).act?.plan ?? plan0;
-  const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration]);
+  const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration, plan.vseed]);
   const sc = Math.min(1, QMAX / Math.min(w, h)); const R = renderer(Math.round(w * sc), Math.round(h * sc)); if (!R) return null; // resolusi 3D dibatasi (sisi pendek ≤900 px), diperbesar saat ditempel → ekspor lebih cepat
   const hit = CACHE.find(c => c.key === key); if (hit) { hit.w = w; hit.h = h; C = hit; return hit; }
   while (CACHE.length >= 2) dispose(CACHE.shift()!);

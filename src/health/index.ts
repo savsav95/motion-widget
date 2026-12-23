@@ -7,7 +7,7 @@
  */
 import { Ctx, AnyCanvas, HLook, HLOOKS, LK, PL, LW, setHLook, paint, stroke, E, R, Pp, dot, clamp, ease, easeOut, easeIn, lerp, hash, glow, alpha, text, backdrop, post, mkCanvas, ctxOf, heartPath } from './kit';
 import { drawHealth3D, H3Fig } from './body3d';
-import { drawFigure, FigOut, ACTS, WHOS, ANAT, ORGANS, ORGAN_LABEL, STATES, SUBS, OState, drawOrgan, bpmOf, beatAt, drawSub, drawGerm, sparkle, moodOf } from './body';
+import { drawFigure, FigOut, ACTS, WHOS, ANAT, ORGANS, ORGAN_LABEL, STATES, SUBS, OState, drawOrgan, bpmOf, beatAt, drawSub, drawGerm, sparkle, moodOf, setWhoVar } from './body';
 import { PROPS, drawProp, drawHeld, matchProp } from './props';
 import { SETS, floorY } from './sets';
 import { drawMicro, MICRO_SCENES, MICRO_STORIES, STORY_SCENE, MicroSpec } from './micro';
@@ -355,7 +355,7 @@ function transFx(g: Ctx, kind: string, a: number, out: boolean, t: number, W: nu
 }
 /** gambar satu bingkai gaya Kesehatan; true bila subtitle boleh tampil */
 export function renderHealth(ctx: Ctx, plan: PlanLike, t: number, W: number, H: number): boolean {
-  const S = plan.scenes; ctx.save(); setHLook('toon', W, H); backdrop(ctx, W, H, t);
+  const S = plan.scenes; ctx.save(); setHLook('toon', W, H); setWhoVar((plan as any).vseed ?? 0); backdrop(ctx, W, H, t);
   if (!S.length) { ctx.restore(); return false; }
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < S[0].start ? 0 : S.length - 1;
   const sc = S[i]; const next = S[i + 1], prev = S[i - 1];

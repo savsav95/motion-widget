@@ -4,6 +4,7 @@
  *  2. buildSystemPrompt(): prompt Gemini, dibangun otomatis dari isi pustaka.
  *  3. generatePlan(): memanggil Gemini → JSON rencana adegan → divalidasi & dirapikan.
  */
+import { beginVariety, commitVariety, dropVariety, newSeed, once } from './variety';
 import {
   Plan, Orientation, validatePlan, BACKGROUNDS, FOREGROUNDS, CHARACTERS, POSES, EXPRESSIONS, PROP_GROUPS,
   SLOTS, PROP_ANIMS, PERSON_ANIMS, SHOTS, CAMERAS, TRANSITIONS, LOOKS, autoSfx, Scene,
@@ -11,6 +12,7 @@ import {
 import { STYLES, STYLE_IDS, VISIBLE_STYLE_IDS, OPEN_STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
 import { chapterGaps } from './horror';
+import { H_FONTS } from './horror/text';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
 
@@ -318,8 +320,12 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 
 /** Video panjang (>65 dtk): adegan disusun per bagian ±1 menit, lalu disambung. */
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+  beginVariety();
   const r = await generatePlanParts(o);
+  r.plan.vseed = newSeed(); r.plan.musicVar = once('music', [1, 2, 3] as const); // tampilan & musik berbeda tiap video
+  if (r.plan.style === 'horror' && !r.plan.hFont) r.plan.hFont = once('h:font', H_FONTS);
   if (r.plan.style === 'horror') { chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
+  commitVariety(); // ingat pilihan video ini agar video berikutnya tidak sama
   return r;
 }
 async function generatePlanParts(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
@@ -363,7 +369,9 @@ export async function regenScene(o: Omit<GenerateOptions, 'sentences' | 'duratio
   const note = [o.notes, `UBAH SATU ADEGAN SAJA: hanya adegan untuk kalimat "${sc.text}" (${lo.toFixed(1)}–${hi.toFixed(1)} dtk) yang dipakai; kalimat lain hanya konteks.`,
     o.instruction?.trim() ? `PERMINTAAN PENGGUNA untuk adegan ini (WAJIB diikuti): ${o.instruction.trim()}` : 'Buat versi berbeda dari sebelumnya (latar/kamera/benda lain yang tetap sesuai kalimat).',
     cast.length ? `Tokoh yang sudah ada di video: ${cast.join(', ')} — pakai lagi bila perannya sama.` : ''].filter(Boolean).join('\n');
+  beginVariety();
   const r = await generatePlanOne({ ...o, sentences, duration: P.duration, voOffset: P.voOffset ?? 1, style: (P.style ?? o.style) as StyleId, orientation: P.orientation, notes: note, subtitles: P.showSubtitles !== false });
+  dropVariety();
   let fresh = r.plan.scenes.filter(inRange);
   if (!fresh.length) { const best = r.plan.scenes.find(x => x.text === sc.text); if (best) fresh = [{ ...best, start: lo, end: hi }]; }
   if (!fresh.length) throw new Error('Gemini tidak membuat adegan untuk kalimat ini. Coba lagi.');
@@ -404,7 +412,7 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
     try {
       const json = extractJson(raw); const fit = cleanFit(json.fit, style); delete json.fit; json.orientation = orientation; json.duration = o.duration; json.voOffset = voOffset;
       json.style = style; json.subtitles = buildSubtitles(o.sentences); json.showSubtitles = o.subtitles !== false;
-      if (style === 'whiteboard') { delete json.sfx; json.board = o.board === 'dark' || o.board === 'white' ? o.board : (Math.random() < .5 ? 'dark' : 'white'); } // SFX whiteboard dibuat otomatis (goresan spidol)
+      if (style === 'whiteboard') { delete json.sfx; json.board = o.board === 'dark' || o.board === 'white' ? o.board : once('wb:board', ['dark', 'white'] as const); } // SFX whiteboard dibuat otomatis (goresan spidol)
       if (LEMO_KEY[style]) { // satu adegan per kalimat; shot dari Gemini
         const key = LEMO_KEY[style];
         const g = Array.isArray(json.scenes) ? json.scenes : []; const n = o.sentences.length;

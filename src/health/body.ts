@@ -31,6 +31,23 @@ export const WHO_DEF: Record<Who, WhoDef> = {
   baby: { hs: .4, head: 1.55, hair: 'baby', top: '#ffe08a', bottom: '#ffe08a', skin: 0, sleeve: 'short' },
 };
 export const SKINS = ['#f6d0b0', '#eab48e', '#d49a72', '#a86e4a'];
+/** variasi per video (plan.vseed): warna baju/kerudung & kulit tokoh biasa berganti tiap video, tetap sama dalam satu video */
+let WV = 0; const WCACHE = new Map<string, WhoDef>();
+export function setWhoVar(seed: number) { if (seed !== WV) { WV = seed >>> 0; WCACHE.clear(); } }
+const V_TOP = ['#4f7cff', '#ff8a5c', '#7a5cc8', '#2fbf8f', '#ff6fa3', '#ffcc3d', '#e8545c', '#5fb0d8', '#9a6ad8', '#f29a3a', '#3aa88a', '#d85a8a'];
+const V_BOT = ['#2d3a55', '#3f4a6e', '#3a3358', '#2b3445', '#4a4034', '#3c6ad8', '#5a4a6e', '#2f4a4a'];
+const V_HIJ = ['#4fb6a8', '#e88aa8', '#8aa8e8', '#e8b85a', '#a88ad8', '#d8d0c0', '#5ab8e0'];
+const CASUAL = new Set(['man', 'woman', 'hijab', 'boy', 'girl', 'teen', 'elder', 'granny', 'fat', 'pregnant', 'baby']);
+function whoDef(who: string): WhoDef {
+  const d = (WHO_DEF as any)[who] ? WHO_DEF[who as Who] : WHO_DEF.man; if (!WV || !CASUAL.has(who)) return d;
+  let c = WCACHE.get(who); if (c) return c;
+  let h = WV ^ 0x9e3779b9; for (const ch of who) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const R = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) % 1000) / 1000;
+  c = { ...d, top: V_TOP[Math.floor(R() * V_TOP.length)], skin: Math.floor(R() * 4) };
+  c.bottom = who === 'baby' ? c.top : V_BOT[Math.floor(R() * V_BOT.length)];
+  if (d.hair === 'hijab') c.hairCol = V_HIJ[Math.floor(R() * V_HIJ.length)];
+  WCACHE.set(who, c); return c;
+}
 export const HAIRC = ['#2a1d17', '#3a2618', '#1d1a1a', '#4a3020'];
 
 export const ACTS = ['stand', 'idle', 'talk', 'smoke', 'vape', 'eat', 'drink', 'cough', 'sneeze', 'yawn', 'phone', 'laptop', 'sit', 'walk', 'run', 'jump', 'lift', 'stretch', 'pain', 'stress', 'dizzy', 'cheer', 'wave', 'point', 'wash', 'brush', 'fever', 'tired', 'sleep', 'meditate', 'weigh', 'scratch', 'breathe', 'hold', 'faint', 'hot', 'cold', 'inject', 'pray', 'cry', 'thumbs', 'measure', 'pill', 'sad', 'insomnia', 'listen', 'stagger', 'clutch', 'collapse', 'senam', 'look', 'stetho', 'tensi', 'syringe', 'give', 'receive', 'usg', 'dentist', 'ahh', 'comfort', 'push', 'stretcher', 'nod'] as const;
@@ -325,7 +342,7 @@ function drawFetus(g: Ctx, x: number, y: number, s: number, t: number) {
 }
 const HEADORG = new Set(['brain', 'eye', 'teeth', 'mouth', 'nose', 'ear']);
 export function drawFigure(g: Ctx, f: FigSpec): FigOut {
-  const W = (WHO_DEF as any)[f.who] ? WHO_DEF[f.who as Who] : WHO_DEF.man; const h = f.h; const t = f.t; const k = f.k ?? 1; const sd = f.seed ?? 0;
+  const W = whoDef(f.who); const h = f.h; const t = f.t; const k = f.k ?? 1; const sd = f.seed ?? 0;
   const P = poseOf(f.act, t, k, f.organ, sd, f.reach); if (TALK > 0 && (f.act === 'talk' || f.act === 'point' || f.act === 'stand' || f.act === 'idle')) P.mouth = Math.max(P.mouth, TALK);
   const u = h; const hd = W.head; const wide = W.wide ?? 1; const hunch = W.hunch ?? 0;
   const skin = SKINS[(W.skin + sd) % 4] ?? SKINS[1]; const hairC = W.hairCol ?? HAIRC[sd % 4]; const xr = clamp(f.xray ?? 0); const holo = LK === 'holo';

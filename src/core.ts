@@ -43,9 +43,13 @@ export const RS = { mode: 'flat' as RenderMode, raw: 0, t: 0, bg: false, cave: f
 export function rawDraw(fn: () => void) { RS.raw++; try { fn(); } finally { RS.raw--; } }
 /** papan whiteboard: 'dark' = papan kapur hijau gelap (kapur putih), 'white' = papan putih (spidol hitam + arsiran warna) */
 export const WBP = { white: false, ink: '#F2F1EA', board: '#24332C', fill: 'rgba(242,241,234,.6)', bgStroke: '#4A4542' };
-export function setBoard(kind: 'dark' | 'white' | undefined) {
-  if (kind === 'white') Object.assign(WBP, { white: true, ink: '#262A36', board: '#F7F6F1', fill: 'rgba(38,42,54,.5)', bgStroke: '#B9B5AD' });
-  else Object.assign(WBP, { white: false, ink: '#F2F1EA', board: '#24332C', fill: 'rgba(242,241,234,.6)', bgStroke: '#4A4542' });
+/** papan whiteboard; `seed` (plan.vseed) memilih corak papan per video: kapur hijau/biru tua/hitam, putih/krem/abu dingin */
+const DARK_B = [['#24332C', '#4A4542'], ['#1F2B3A', '#435064'], ['#26262B', '#4C4A50']];
+const WHITE_B = [['#F7F6F1', '#B9B5AD'], ['#F3EDDF', '#BDB29C'], ['#EEF1F4', '#AEB6C0']];
+export function setBoard(kind: 'dark' | 'white' | undefined, seed = 0) {
+  const k = seed ? (seed >>> 3) % 3 : 0;
+  if (kind === 'white') Object.assign(WBP, { white: true, ink: '#262A36', board: WHITE_B[k][0], fill: 'rgba(38,42,54,.5)', bgStroke: WHITE_B[k][1] });
+  else Object.assign(WBP, { white: false, ink: '#F2F1EA', board: DARK_B[k][0], fill: 'rgba(242,241,234,.6)', bgStroke: DARK_B[k][1] });
 }
 function hexRgb(h: string): [number, number, number] | null { const m = /^#([0-9a-f]{6})$/i.exec(h); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
 const lum = (c: [number, number, number]) => (.299 * c[0] + .587 * c[1] + .114 * c[2]) / 255;

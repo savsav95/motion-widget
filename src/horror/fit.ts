@@ -3,6 +3,7 @@
  * (latar, tampilan, kamera, tokoh & hantu bergerak, benda, cuaca, kartu bab, kata penekanan, jump scare, transisi),
  * judul, dan SFX. Isian Gemini dipakai bila valid; yang kosong diisi dari kata-kata di kalimat.
  */
+import { once, fresh } from '../variety';
 import { HorrorSpec, HCast, HProp, CAMS, Cam, HTrans, horrorCues, wordTime } from './index';
 import { Look } from './kit';
 import { setFor, SETS } from './sets';
@@ -93,6 +94,7 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
   const S = plan.scenes; if (!S.length) return plan;
   if (!plan.title) plan.title = titleFrom(plan);
   plan.music = plan.music || 'horror';
+  const baseLook = once('h:look', ['moon', 'mist', 'moon'] as const, r); // tampilan dasar video (bulan / kabut), bergantian antar video
   const whole = nrm(S.map(s => s.text ?? '').join(' ') + ' ' + (plan.title ?? ''));
   const topicSet = setFor(nrm(plan.title ?? '')) ?? setFor(nrm(S.slice(0, 3).map(x => x.text ?? '').join(' '))) ?? setFor(whole) ?? 'kuburan';
   // sub niche cerita (gunung, pantai, bandara…): semua latar dipilih dari niche ini, kecuali kalimat jelas pindah tempat
@@ -128,10 +130,10 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
       const pool = genericOf(curN!); const keep = nicheOfSet(prevSet) === curN && (i === 0 || SETS[prevSet].inside || r() < .55);
       if (keep || !pool.length) set = nicheOfSet(prevSet) === curN || !pool.length ? prevSet : pool[0]; else { const min = Math.min(...pool.map(id => usedSet[id] ?? 0)); const cand = pool.filter(id => (usedSet[id] ?? 0) === min && id !== prevSet); set = (cand.length ? cand : pool)[Math.floor(r() * (cand.length || pool.length))]; } }
     if (!set) set = i === 0 ? topicSet : (r() < .75 ? prevSet : topicSet);
-    usedSet[set] = (usedSet[set] ?? 0) + 1; if (h.setVar == null) h.setVar = set === prevSet ? (prevVar + 1 + Math.floor(r() * 3)) % 8 : Math.floor(r() * 8); prevVar = h.setVar;
+    usedSet[set] = (usedSet[set] ?? 0) + 1; if (h.setVar == null) h.setVar = set === prevSet ? (prevVar + 1 + Math.floor(r() * 3)) % 8 : fresh('h:var:' + set, [0, 1, 2, 3, 4, 5, 6, 7] as const, r); prevVar = h.setVar;
     h.set = set; const inside = !!SETS[set].inside; const road = SETS[set].road;
     // --- tampilan
-    if (!h.look) { const hit = LOOK_RULES.find(([re]) => re.test(s)); h.look = hit ? hit[1] : (prevLook === 'old' || prevLook === 'cctv') && r() < .5 ? prevLook : (r() < .18 ? 'mist' : 'moon'); }
+    if (!h.look) { const hit = LOOK_RULES.find(([re]) => re.test(s)); h.look = hit ? hit[1] : (prevLook === 'old' || prevLook === 'cctv') && r() < .5 ? prevLook : baseLook; }
     if (h.look === 'torch' && !inside && (driving || !/senter|gelap/.test(s))) h.look = 'moon';
     // --- bab
     if (h.chapter && (i - lastChapter < 4 || i < 2)) { delete h.chapter; delete h.chapterFx; delete h.chapterSub; } // bab jarang: narator berhenti di tiap bab
