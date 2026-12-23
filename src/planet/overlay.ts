@@ -27,7 +27,6 @@ function kickOf(id: string) { const d = BODIES[id]; return d.desc ?? (d.order ? 
 /** true bila kartu judul/penutup sedang menutupi layar (subtitle disembunyikan) */
 export function drawOverlay(g: CanvasRenderingContext2D, plan: PlanLike, runs: Run[], ri: number, L: Live, t: number, W: number, H: number): boolean {
   const v = H > W; const first = Math.max(plan.scenes[0]?.start ?? 0, (plan.voOffset ?? 0) - .05), last = plan.scenes[plan.scenes.length - 1]?.end ?? 0; const dur = plan.duration ?? last + .8; const S = Math.min(W, H);
-  void L;
   // ---- kartu judul
   const title = (plan.title ?? '').trim();
   if (title && first >= 1.2 && t < first) { const k = cl(t / .6) * cl((first - t) / .5);
@@ -52,6 +51,14 @@ export function drawOverlay(g: CanvasRenderingContext2D, plan: PlanLike, runs: R
     g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = ns * .3; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; const nw = spaced(g, lb.name, W / 2, y + ks * 1.2 + ns * .62, ns * .2 * (.6 + .4 * k));
     if (lb.kick) { g.font = `500 ${ks}px ${FONT_K}`; g.fillStyle = 'rgba(165,205,255,.95)'; spaced(g, lb.kick, W / 2, y, ks * .45); }
     g.shadowBlur = 0; g.strokeStyle = 'rgba(165,205,255,.7)'; g.lineWidth = Math.max(1, S * .0016); const lw = nw * .5 * cl(u / .8); const yl = y + ks * 1.2 + ns * 1.3; g.beginPath(); g.moveTo(W / 2 - lw, yl); g.lineTo(W / 2 + lw, yl); g.stroke();
+    g.restore(); } }
+  // ---- label banyak benda (tata surya, perbandingan ukuran, bulan-bulan)
+  if (L.tags) { const run2 = runs[ri]; const u = t - run2.start - (ri > 0 ? .45 : .3); if (u > 0) { const k0 = cl(u / .6) * cl((run2.end - t) / .35); const ns = S * (v ? .03 : .026); g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const tags = L.tags(); tags.forEach((tg, i) => { const k = k0 * cl((u - i * .12) / .4) * (tg.k ?? 1); if (k <= 0) return; const q = tg.p.clone().project(L.cam); if (q.z > 1 || Math.abs(q.x) > 1.02 || Math.abs(q.y) > 1.02) return;
+      const x = (q.x + 1) / 2 * W, y = (1 - q.y) / 2 * H; g.globalAlpha = k; if (tg.side) { g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = ns * .5; g.strokeStyle = 'rgba(165,205,255,.6)'; g.lineWidth = Math.max(1, S * .0014); const sd = tg.left ? -1 : 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * ns * 1.2, y); g.stroke();
+        g.textAlign = tg.left ? 'right' : 'left'; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; g.fillText(tg.name.toUpperCase(), x + sd * ns * 1.5, y - (tg.sub ? ns * .45 : 0)); if (tg.sub) { g.font = `500 ${ns * .74}px ${FONT_K}`; g.fillStyle = 'rgba(165,205,255,.95)'; g.fillText(tg.sub, x + sd * ns * 1.5, y + ns * .6); } g.textAlign = 'center'; return; } g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = ns * .5; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; const yy = tg.below ? y + ns * .9 : y - ns * .9;
+      spaced(g, tg.name.toUpperCase(), x, yy, ns * .18); if (tg.sub) { g.font = `500 ${ns * .78}px ${FONT_K}`; g.fillStyle = 'rgba(165,205,255,.95)'; g.textAlign = 'center'; g.fillText(tg.sub, x, yy + ns * 1.15); }
+      g.shadowBlur = 0; g.strokeStyle = 'rgba(165,205,255,.6)'; g.lineWidth = Math.max(1, S * .0014); g.beginPath(); g.moveTo(x, tg.below ? yy - ns * .7 : yy + ns * .65); g.lineTo(x, tg.below ? y - ns * .1 : y + ns * .1); g.stroke(); });
     g.restore(); } }
   // ---- kartu info (angka, perbandingan) dari naskah
   drawInfo(g, plan as any, runs as any, ri, t, W, H);

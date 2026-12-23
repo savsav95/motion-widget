@@ -25,6 +25,11 @@ const NIGHT_RE = W('\\bmalam\\b|lampu kota|lampu-lampu|gelap gulita|sisi gelap')
 const DAWN_RE = W('terbit|fajar|matahari pagi|sunrise|cahaya pertama');
 const FAR_RE = W('setitik|titik (biru|kecil|pucat)|debu (kosmik|di alam)|kecil sekali|alam semesta yang luas|menjauh|jutaan kilometer dari|dari kejauhan|tampak kecil|begitu kecil|hanya setitik');
 const EARTHRISE_RE = W('dari (permukaan )?bulan[, ]+(bumi|kita)|bumi (terbit|muncul) (dari|di) (cakrawala|balik)|cakrawala bulan|earthrise');
+const SYSTEM_RE = W('tata surya|delapan planet|\\b8 planet|sembilan planet|planet-planet|mengelilingi matahari|mengitari matahari|mengorbit matahari|beredar mengelilingi|urutan planet|semua planet');
+const COMPARE_RE = W('dibanding|lebih besar|lebih kecil|sebesar|seukuran|kali (lipat )?(lebih )?(besar|kecil)|bisa muat|dapat menampung|menampung|menelan|ukuran(nya)?\\b|diameter|raksasa dibanding|jauh lebih');
+const EARTHMOON_RE = W('bulan (mengelilingi|mengitari|mengorbit|berputar mengelilingi) bumi|orbit bulan|jarak (antara )?bumi (ke|dan|dengan) bulan|jarak bulan');
+const MOONS_RE = W('\\b(io|europa|ganymede|callisto|titan|enceladus|phobos|deimos)\\b|bulan-bulan|satelit alami(nya)? (jupiter|saturnus|mars)|(jupiter|saturnus|mars) (punya|memiliki) \\d+ bulan|(punya|memiliki) (puluhan|banyak) bulan');
+const MOON_OF: [RegExp, string][] = [[W('\\b(io|europa|ganymede|callisto)\\b'), 'jupiter'], [W('\\b(titan|enceladus)\\b'), 'saturn'], [W('\\b(phobos|deimos)\\b'), 'mars']];
 const STATION_RE = W('stasiun (luar )?angkasa|\\biss\\b|astronot|antariksawan|mengorbit bumi|di orbit|orbit rendah|kosmonot');
 
 /** benda yang disebut di kalimat (indeks kemunculan paling awal) */
@@ -35,6 +40,13 @@ export function regionIn(text: string): string | undefined { for (const [re, id]
 export function shotFor(text: string, prev?: PlanetSpec): PlanetSpec {
   const bs = bodiesIn(text); const reg = regionIn(text);
   if (EARTHRISE_RE.test(text)) return { shot: 'earthrise' };
+  if (EARTHMOON_RE.test(text)) return { shot: 'earth-moon' };
+  { const one = /\b(io|europa|ganymede|callisto|titan|enceladus|phobos)\b/i.exec(text); if (one && !/bulan-bulan|dan (io|europa|ganymede|callisto|titan|enceladus)/i.test(text)) return { shot: 'moonbody', fx: one[1].toLowerCase(), body: MOON_OF.find(([re]) => re.test(text))?.[1] }; }
+  if (MOONS_RE.test(text)) { const host = MOON_OF.find(([re]) => re.test(text))?.[1] ?? bs.find(b => b === 'jupiter' || b === 'saturn' || b === 'mars') ?? 'jupiter'; return { shot: 'moons', body: host }; }
+  if (/dari (yang )?(terkecil|terbesar|paling kecil|paling besar)|berjajar|berbaris|dijejerkan|ukuran (semua|para) planet|semua planet (dari|berdasarkan)/i.test(text)) return { shot: 'compare', bodies: ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] };
+  if (SYSTEM_RE.test(text)) { const pl = bs.find(b => b !== 'sun' && b !== 'moon' && b !== 'earth') ?? (bs.includes('earth') && bs.length === 1 ? 'earth' : undefined); return { shot: 'system', body: pl }; }
+  if (COMPARE_RE.test(text) && (bs.length >= 2 || (bs.length === 1 && bs[0] !== 'earth' && /\\bbumi\\b|planet kita/i.test(text)))) return { shot: 'compare', bodies: bs.includes('earth') ? bs : ['earth', ...bs] };
+  if (COMPARE_RE.test(text) && bs.length === 1 && bs[0] !== 'earth' && bs[0] !== 'moon') return { shot: 'compare', bodies: ['earth', bs[0]] };
   if (STATION_RE.test(text) && (!bs.length || bs[0] === 'earth')) return { shot: 'station', focus: reg };
   if (bs[0] === 'earth' || (!bs.length && reg)) {
     if (FAR_RE.test(text)) return { shot: 'earth-far', focus: reg };
@@ -59,7 +71,7 @@ export function enlivenPlanet<T extends PlanLike>(plan: T): T {
     // isian Gemini kalah bila kalimat jelas menyebut benda lain
     let sp: PlanetSpec = mine; if (g && g.shot) { const said = bodiesIn(txt); const gb = g.shot === 'body' ? g.body : undefined; if (!said.length || (gb && said.includes(gb)) || g.shot !== 'body') sp = { ...mine, ...g, focus: g.focus ?? mine.focus }; if (mine.shot !== 'body' && !g.cont && g.shot === 'body' && gb === 'earth') sp = { ...mine, cam: g.cam }; }
     // lanjutan: benda & shot sama dengan kalimat sebelumnya → sambung (kamera terus bergerak) bila adegan sebelumnya belum terlalu panjang
-    if (prev && !sp.cont && sp.shot === prev.shot && sp.body === prev.body && sp.focus === prev.focus && !g?.cam) { const runLen = s.start - runStart(plan.scenes, i - 1); if (runLen < 9) sp.cont = true; }
+    if (prev && !sp.cont && sp.shot === prev.shot && sp.body === prev.body && sp.focus === prev.focus && sp.fx === prev.fx && JSON.stringify(sp.bodies ?? []) === JSON.stringify(prev.bodies ?? []) && !['compare', 'system', 'earth-far', 'earth-dawn', 'earthrise'].includes(sp.shot) && !g?.cam) { const runLen = s.start - runStart(plan.scenes, i - 1); if (runLen < 9) sp.cont = true; }
     if (i === 0) delete sp.cont;
     if (!sp.cont && !sp.cam && (sp.shot === 'body')) { const pool = (sp.body === 'sun' ? CAM_POOL.sun : CAM_POOL.body).filter(c => c !== lastCam && !(i === 0 && c === 'close')); sp.cam = i === 0 ? (R() < .5 ? 'push' : 'reveal') : pool[Math.floor(R() * pool.length)]; }
     if (!sp.cont && sp.cam) lastCam = sp.cam;

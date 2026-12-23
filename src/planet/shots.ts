@@ -18,7 +18,8 @@ export interface PlanetSpec {
   /** kartu info (T5) */ info?: { kind: string; value?: string; unit?: string; title?: string; a?: string; b?: string; va?: string; vb?: string; items?: string[] };
 }
 export interface Live { scene: THREE.Scene; cam: THREE.PerspectiveCamera; upd: (lt: number, dur: number) => void; bloom: [number, number, number];
-  /** titik benda utama (dunia) untuk label */ anchor?: () => THREE.Vector3; anchorR?: () => number; exposure?: number }
+  /** titik benda utama (dunia) untuk label */ anchor?: () => THREE.Vector3; anchorR?: () => number; exposure?: number;
+  /** label nama banyak benda (tata surya, perbandingan, bulan-bulan) */ tags?: () => { p: THREE.Vector3; name: string; sub?: string; k?: number; r?: number; below?: boolean; side?: boolean; left?: boolean }[] }
 export type ShotFn = (sp: PlanetSpec, aspect: number, seed: number) => Live;
 export const CAMS = ['hold', 'push', 'pull', 'orbit', 'rise', 'flyby', 'close', 'reveal', 'zoom-out', 'tilt'] as const;
 

@@ -1,0 +1,10 @@
+{ "orientation": "vertical", "duration": 38, "style": "planet", "voOffset": 0.4, "title": "", 
+  "scenes": [
+    { "start": 0.4, "end": 6, "text": "Tata surya kita punya delapan planet yang mengelilingi Matahari.", "bg": "plain", "actors": [] },
+    { "start": 6, "end": 11, "text": "Mars beredar mengelilingi Matahari setiap 687 hari.", "bg": "plain", "actors": [] },
+    { "start": 11, "end": 17, "text": "Jupiter sangat besar, lebih dari seribu Bumi bisa muat di dalamnya.", "bg": "plain", "actors": [] },
+    { "start": 17, "end": 23, "text": "Dibandingkan Matahari, Bumi dan Jupiter terlihat begitu kecil.", "bg": "plain", "actors": [] },
+    { "start": 23, "end": 28, "text": "Bulan mengelilingi Bumi sekitar 27 hari sekali.", "bg": "plain", "actors": [] },
+    { "start": 28, "end": 33, "text": "Jupiter juga punya bulan-bulan besar seperti Io dan Europa.", "bg": "plain", "actors": [] },
+    { "start": 33, "end": 38, "text": "Titan, bulan Saturnus, diselimuti kabut jingga yang tebal.", "bg": "plain", "actors": [] }
+  ] }
