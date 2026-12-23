@@ -102,6 +102,10 @@ function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) 
 export const BGX = { bare: false, variant: 0 };
 /** pesawat tampak samping (latar bandara) */
 function planeSide(ctx: Ctx) { sh(ctx, 'M-300,-26 L-345,-140 L-285,-140 L-215,-26 Z', C.white); sh(ctx, 'M-310,-28 L250,-28 Q330,-28 345,8 Q330,40 250,40 L-270,40 Q-320,40 -320,6 Q-320,-28 -310,-28 Z', C.white); sh(ctx, 'M-300,14 L330,14 Q328,24 318,28 L-290,28 Z', C.coral, false); sh(ctx, 'M-60,18 L-200,110 L-140,110 L40,18Z', C.grey); for (let i = 0; i < 10; i++) circ(ctx, -150 + i * 34, -6, 7, C.window, false); }
+const VV = () => ((BGX.variant % 4) + 4) % 4;
+/** pohon kelapa sederhana (pantai/sawah) */
+function palm(ctx: Ctx, x: number, y: number, s: number, t: number) { withT(ctx, x, y, 0, s, () => { sh(ctx, 'M-14,0 Q10,-260 40,-520 L62,-516 Q30,-260 14,0Z', C.brown2);
+  for (let k = 0; k < 6; k++) { const a = -2.6 + k * .55 + Math.sin(t * 1.2 + k) * .04; withT(ctx, 50, -520, a * 180 / Math.PI, 1, () => sh(ctx, 'M0,0 Q110,-40 220,20 Q110,-10 0,14Z', '#3FA060')); } circ(ctx, 50, -510, 16, C.brown); }); }
 /** variasi warna gedung jalan kota */
 const CITY_PAL = [[C.lav2, C.blue, C.pink2, C.lav], ['#F2B880', '#9FD8BA', '#F59C8E', '#F5D27A'], ['#9DB8E0', '#C9A3D8', '#7EC8E3', '#B9C7EE'], ['#E8C9A0', '#C4573F', '#D9C7A6', '#8AA87A']];
 const pick = <T,>(a: T[]) => a[((BGX.variant % a.length) + a.length) % a.length];
@@ -261,24 +265,31 @@ export const BG: Record<BgName, BgFn> = {
     rect(ctx, -W, fl_ - 330 * u, W * 3, 330 * u, 0, C.wood); fl(ctx, rr(-W, fl_ - 330 * u, W * 3, 30 * u, 0), shade(C.wood, -.15)); band(ctx, F, fl_, C.cream2, true);
   },
   market: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .2, F.H * .1, u * .8);
+    const v = VV(); const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? [C.sky, '#FCE3C4', '#D8ECF8', '#E6DDF5'][v]); cloud(ctx, W * .2, F.H * .1, u * .8);
+    const AW = [[C.mint, C.coral], [C.yellow, C.blue], [C.coral, C.purple], ['#2F9E73', C.orange]][v];
+    if (v % 2) for (let i = 0; i < 7; i++) { const x = W * (.06 + i * .15); line(ctx, `M${x},${fl_ - 1150 * u} L${x + W * .15},${fl_ - 1150 * u}`, 3); sh(ctx, `M${x + W * .075 - 22 * u},${fl_ - 1150 * u} l${44 * u},0 l${-8 * u},${-36 * u} l${-28 * u},0Z`, [C.red, C.yellow, C.mint][i % 3]); } // bendera hias
     for (let k = 0; k < 2; k++) { const x0 = W * (k ? .55 : .02), w = W * .43; rect(ctx, x0, fl_ - 700 * u, w, 500 * u, 10, C.cream);
-      for (let i = 0; i < 6; i++) sh(ctx, `M${x0 + i * w / 6},${fl_ - 760 * u} L${x0 + (i + 1) * w / 6},${fl_ - 760 * u} L${x0 + (i + 1) * w / 6},${fl_ - 660 * u} Q${x0 + (i + .5) * w / 6},${fl_ - 620 * u} ${x0 + i * w / 6},${fl_ - 660 * u}Z`, i % 2 ? C.white : (k ? C.coral : C.mint));
+      for (let i = 0; i < 6; i++) sh(ctx, `M${x0 + i * w / 6},${fl_ - 760 * u} L${x0 + (i + 1) * w / 6},${fl_ - 760 * u} L${x0 + (i + 1) * w / 6},${fl_ - 660 * u} Q${x0 + (i + .5) * w / 6},${fl_ - 620 * u} ${x0 + i * w / 6},${fl_ - 660 * u}Z`, i % 2 ? C.white : AW[k]);
+      if (v >= 2) for (let i = 0; i < 3; i++) { const x = x0 + w * (.2 + i * .3); line(ctx, `M${x},${fl_ - 660 * u} L${x},${fl_ - 600 * u}`, 3); ell(ctx, x, fl_ - 560 * u, 26 * u, 40 * u, i % 2 ? C.yellow : C.green, true); } // pisang/sayur tergantung
       for (let i = 0; i < 5; i++) circ(ctx, x0 + 50 * u + i * 70 * u, fl_ - 380 * u, 28 * u, [C.orange, C.red, C.yellow, C.green, C.purple][(i + k) % 5]);
       rect(ctx, x0 - 10 * u, fl_ - 340 * u, w + 20 * u, 140 * u, 10, C.wood); }
     band(ctx, F, fl_ - 200 * u, C.sand2); band(ctx, F, fl_, C.sand, true);
   },
   hospital: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.mint);
-    band(ctx, F, fl_ - 520 * u, '#D5F0E2'); line(ctx, `M${-W},${fl_ - 520 * u} L${W * 2},${fl_ - 520 * u}`, 5);
+    const v = VV(); const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? [C.mint, '#D6E9F8', '#F6EBD8', '#E7E0F5'][v]);
+    band(ctx, F, fl_ - 520 * u, ['#D5F0E2', '#EAF4FC', '#FBF4E8', '#F2EDFA'][v]);
+    if (v === 1 || v === 3) { const x0 = W * (v === 1 ? .3 : .42); line(ctx, `M${x0},${fl_ - 1250 * u} L${x0 + W * .3},${fl_ - 1250 * u}`, 6); for (let k = 0; k < 6; k++) sh(ctx, `M${x0 + k * W * .05},${fl_ - 1250 * u} Q${x0 + (k + .5) * W * .05},${fl_ - 700 * u} ${x0 + k * W * .05 + 8 * u},${fl_ - 560 * u} L${x0 + (k + 1) * W * .05},${fl_ - 560 * u} Q${x0 + (k + .5) * W * .05 + 10 * u},${fl_ - 900 * u} ${x0 + (k + 1) * W * .05},${fl_ - 1250 * u}Z`, k % 2 ? '#BFDCEB' : '#A9CFE2'); } // tirai bilik
+    if (v === 2) { withT(ctx, W * .45, fl_ - 1130 * u, 0, u, () => { rect(ctx, -110, -70, 220, 140, 12, C.night); line(ctx, 'M-90,0 L-40,0 L-25,-40 L-5,45 L15,-20 L30,0 L90,0', 6, C.mint); }); } // monitor detak jantung line(ctx, `M${-W},${fl_ - 520 * u} L${W * 2},${fl_ - 520 * u}`, 5);
     rect(ctx, W * .08, fl_ - 1180 * u, 280 * u, 360 * u, 14, C.sky); line(ctx, `M${W * .08 + 140 * u},${fl_ - 1180 * u} L${W * .08 + 140 * u},${fl_ - 820 * u}`, 5);
     withT(ctx, W * .78, fl_ - 1050 * u, 0, u, () => { rect(ctx, -70, -70, 140, 140, 20, C.white); sh(ctx, 'M-18,-50 L18,-50 L18,-18 L50,-18 L50,18 L18,18 L18,50 L-18,50 L-18,18 L-50,18 L-50,-18 L-18,-18Z', C.red); });
     withT(ctx, W * .78, fl_ - 520 * u, 0, u, () => { line(ctx, 'M0,0 L0,-360 M-60,-360 L60,-360', 6); rect(ctx, -40, -350, 80, 110, 20, C.sky); line(ctx, 'M0,-240 Q20,-100 -60,-40', 4); });
     band(ctx, F, fl_, C.white, true);
   },
   classroom: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.cream);
-    rect(ctx, W * .1, fl_ - 1200 * u, W * .8, 480 * u, 16, C.green3); rect(ctx, W * .1 + 20 * u, fl_ - 1180 * u, W * .8 - 40 * u, 440 * u, 10, '#3F7A5C', false);
+    const v = VV(); const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? [C.cream, '#DCEBF7', '#F7E1D3', '#E3F1DD'][v]);
+    rect(ctx, W * .1, fl_ - 1200 * u, W * .8, 480 * u, 16, [C.green3, C.wood, C.green3, C.steel2][v]); rect(ctx, W * .1 + 20 * u, fl_ - 1180 * u, W * .8 - 40 * u, 440 * u, 10, ['#3F7A5C', '#2E3A48', '#3F7A5C', '#F7F6F1'][v], false);
+    if (v >= 1) { withT(ctx, W * (v === 2 ? .12 : .88), fl_ - 1320 * u, 0, u, () => { circ(ctx, 0, 0, 56, C.white); line(ctx, 'M0,0 L0,-34 M0,0 L24,10', 5); }); } // jam dinding
+    if (v === 2 || v === 3) { for (const x of [.3, .7]) withT(ctx, W * x, fl_ - 1320 * u, 0, u, () => { rect(ctx, -60, -70, 120, 150, 6, C.wood); rect(ctx, -46, -56, 92, 122, 4, x < .5 ? C.sky : C.peach ?? C.yellow, false); }); } // bingkai pahlawan
     hl(ctx, `M${W * .2},${fl_ - 1080 * u} L${W * .5},${fl_ - 1080 * u} M${W * .2},${fl_ - 1000 * u} L${W * .6},${fl_ - 1000 * u} M${W * .2},${fl_ - 920 * u} L${W * .42},${fl_ - 920 * u}`, 8);
     rect(ctx, W * .1, fl_ - 720 * u, W * .8, 26 * u, 6, C.wood); band(ctx, F, fl_, C.wood, true);
   },
@@ -363,11 +374,15 @@ export const BG: Record<BgName, BgFn> = {
     band(ctx, F, fl_ + 260 * u, C.green, true);
   },
   beach: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.yellow); circ(ctx, W * .78, F.H * .12, 110 * u, C.cream);
+    const v = VV(); const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? [C.yellow, C.sky, '#F9C9A8', '#CBE7F4'][v]); circ(ctx, W * .78, F.H * .12, 110 * u, v === 2 ? '#FFE3A0' : C.cream);
+    if (v === 1 || v === 3) { cloud(ctx, W * .22, F.H * .1, u); cloud(ctx, W * .6, F.H * .17, .7 * u); }
     const sy = fl_ - (F.v ? 640 : 380) * u; waveFill(ctx, F, sy, 12 * u, 360 * u, t * 1.2, C.sea2); band(ctx, F, sy + 60 * u, C.sea);
+    if (v === 3) withT(ctx, W * .3, sy - 10 * u, 0, u, () => { sh(ctx, 'M-60,0 L60,0 L40,30 L-40,30Z', C.coral); line(ctx, 'M0,0 L0,-90', 4); sh(ctx, 'M2,-88 L50,-20 L2,-20Z', C.white); }); // perahu layar
     const edge = sy + 200 * u + Math.sin(t * .9) * 25 * u; band(ctx, F, edge, C.sand);
     const p = new Path2D(); p.moveTo(-F.W, edge); for (let x = -F.W; x <= F.W * 2; x += 30) p.lineTo(x, edge + 14 * u * Math.sin(x / (200 * u) + t * 1.5)); sh(ctx, p, null, C.white, 12 * u);
     for (let i = 0; i < 6; i++) circ(ctx, W * rnd(i + 70), edge + 120 * u + rnd(i + 80) * 400 * u, 6 * u, C.sand2, false);
+    if (v === 1 || v === 2) palm(ctx, W * (v === 1 ? .9 : .08), fl_ + 40 * u, u * 1.4, t);
+    if (v === 0 || v === 3) withT(ctx, W * .86, fl_, 0, u, () => { line(ctx, 'M0,0 L-30,-430', 7); sh(ctx, 'M-240,-380 Q-30,-560 180,-420Z', v ? C.yellow : C.coral); for (const x of [-170, -30, 110]) sh(ctx, `M${x},-402 Q${x + 35},-470 ${x + 70},-410Z`, C.white); }); // payung pantai
   },
   ocean: (ctx, F, t, col) => { const u = F.u; fillAll(ctx, F, col ?? C.lav); cloud(ctx, F.W * .2, F.H * .14, u); cloud(ctx, F.W * .8, F.H * .22, .9 * u); const y = F.floor - (F.v ? 420 : 260) * u; waveFill(ctx, F, y, 16 * u, 380 * u, t * 1.4, C.sea2); waveFill(ctx, F, y + 40 * u, 18 * u, 340 * u, -t * 1.2, C.sea); waveFill(ctx, F, y + 160 * u, 0, 1, 0, C.deep, false); },
   underwater: (ctx, F, t, col) => {
@@ -456,28 +471,32 @@ export const BG: Record<BgName, BgFn> = {
     }
   },
   sawah: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .25, F.H * .1, u); sun(ctx, W * .8, F.H * .1, .45 * u, t);
-    sh(ctx, `M${-W * .2},${fl_ - 620 * u} L${W * .25},${fl_ - 1080 * u} L${W * .7},${fl_ - 620 * u}Z`, '#7E8FB8'); sh(ctx, `M${W * .35},${fl_ - 620 * u} L${W * .78},${fl_ - 980 * u} L${W * 1.25},${fl_ - 620 * u}Z`, '#95A3C8');
+    const v = VV(); const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? [C.sky, '#FBD3A6', '#CDEBF7', '#BFE3F5'][v]); cloud(ctx, W * .25, F.H * .1, u); sun(ctx, W * (v === 1 ? .2 : .8), F.H * (v === 1 ? .18 : .1), .45 * u, t);
+    sh(ctx, `M${-W * .2},${fl_ - 620 * u} L${W * .25},${fl_ - 1080 * u} L${W * .7},${fl_ - 620 * u}Z`, v === 1 ? '#9C7FA8' : '#7E8FB8'); sh(ctx, `M${W * .35},${fl_ - 620 * u} L${W * .78},${fl_ - 980 * u} L${W * 1.25},${fl_ - 620 * u}Z`, '#95A3C8');
     const rows = [[fl_ - 620 * u, '#9FD08A'], [fl_ - 470 * u, '#86C273'], [fl_ - 320 * u, '#6FB35E'], [fl_ - 170 * u, '#5EA350']] as const;
     rows.forEach(([y, c], i) => { sh(ctx, `M${-W},${y} Q${W * .5},${y - 40 * u} ${W * 2},${y} L${W * 2},${F.H * 3} L${-W},${F.H * 3}Z`, c); for (let k = 0; k < 16; k++) { const x = (k / 15) * W + (i % 2) * 30 * u; line(ctx, `M${x},${y + 30 * u} l${-8 * u},${-26 * u} M${x},${y + 30 * u} l${8 * u},${-26 * u} M${x},${y + 30 * u} l0,${-30 * u}`, 3, shade(c, -.3)); } });
-    withT(ctx, W * .75, fl_ - 520 * u, 0, u * .7, () => { for (const x of [-120, 120]) rect(ctx, x - 10, -60, 20, 200, 4, C.brown2); rect(ctx, -150, -80, 300, 140, 6, C.wood); sh(ctx, 'M-200,-70 L0,-220 L200,-70Z', '#B8A27E'); });
+    if (v !== 2) withT(ctx, W * (v === 3 ? .2 : .75), fl_ - 520 * u, 0, u * .7, () => { for (const x of [-120, 120]) rect(ctx, x - 10, -60, 20, 200, 4, C.brown2); rect(ctx, -150, -80, 300, 140, 6, C.wood); sh(ctx, 'M-200,-70 L0,-220 L200,-70Z', '#B8A27E'); });
+    if (v === 2) withT(ctx, W * .72, fl_ - 470 * u, 0, u * .8, () => { line(ctx, 'M0,0 L0,-260 M-90,-190 L90,-190', 8, C.brown2); circ(ctx, 0, -290, 40, C.sand); sh(ctx, 'M-80,-300 L80,-300 L0,-370Z', '#C4A15A'); rect(ctx, -40, -230, 80, 120, 8, C.coral); }); // orang-orangan sawah
+    if (v === 3) { palm(ctx, W * .82, fl_ - 600 * u, u * .9, t); palm(ctx, W * .93, fl_ - 620 * u, u * .75, t); }
     band(ctx, F, fl_, '#A8885E', true);
   },
   masjid: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#BFE3F5'); cloud(ctx, W * .2, F.H * .1, .8 * u);
+    const v = VV(); const DOME = ['#2F9E73', '#D9A93A', '#3E7FD9', '#4FA9A0'][v];
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? ['#BFE3F5', '#FBDDB8', '#D6EEF9', '#E9E1F6'][v]); cloud(ctx, W * .2, F.H * .1, .8 * u);
     withT(ctx, W * .5, fl_ - 200 * u, 0, u, () => {
-      rect(ctx, -360, -440, 720, 440, 6, C.white); fl(ctx, rr(220, -440, 140, 440, 0), C.steel2);
-      sh(ctx, 'M-220,-440 Q-230,-700 0,-760 Q230,-700 220,-440Z', '#2F9E73'); fl(ctx, 'M60,-750 Q230,-690 220,-440 L150,-440 Q170,-640 60,-750Z', '#257F5C'); line(ctx, 'M0,-760 L0,-850', 8, C.gold); sh(ctx, 'M0,-870 Q22,-850 0,-830 Q14,-850 0,-870Z', C.gold);
+      rect(ctx, -360, -440, 720, 440, 6, v === 1 ? '#FFF6E6' : C.white); fl(ctx, rr(220, -440, 140, 440, 0), C.steel2);
+      sh(ctx, 'M-220,-440 Q-230,-700 0,-760 Q230,-700 220,-440Z', DOME); fl(ctx, 'M60,-750 Q230,-690 220,-440 L150,-440 Q170,-640 60,-750Z', shade(DOME, -.18)); line(ctx, 'M0,-760 L0,-850', 8, C.gold); sh(ctx, 'M0,-870 Q22,-850 0,-830 Q14,-850 0,-870Z', C.gold);
       for (const x of [-260, -130, 0, 130, 260]) sh(ctx, `M${x - 46},0 L${x - 46},-200 Q${x},-270 ${x + 46},-200 L${x + 46},0Z`, '#6E9FC8');
-      for (const x of [-470, 470]) { rect(ctx, x - 34, -900, 68, 900, 6, C.white); sh(ctx, `M${x - 44},-900 Q${x},-990 ${x + 44},-900Z`, '#2F9E73'); rect(ctx, x - 50, -640, 100, 26, 6, '#2F9E73'); }
+      for (const x of (v === 2 ? [470] : [-470, 470])) { rect(ctx, x - 34, -900, 68, 900, 6, C.white); sh(ctx, `M${x - 44},-900 Q${x},-990 ${x + 44},-900Z`, DOME); rect(ctx, x - 50, -640, 100, 26, 6, DOME); }
+      if (v === 3) for (const x of [-290, 290]) sh(ctx, `M${x - 70},-440 Q${x - 70},-560 ${x},-580 Q${x + 70},-560 ${x + 70},-440Z`, DOME); // kubah kecil
     });
     band(ctx, F, fl_ - 200 * u, '#C9C4B6'); band(ctx, F, fl_, '#9FD08A', true);
     tree(ctx, W * .04, fl_, .7 * u, C.green2, C.brown, t); tree(ctx, W * .97, fl_, .7 * u, C.green2, C.brown, t);
   },
   sekolah: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .7, F.H * .1, .8 * u);
-    rect(ctx, -20 * u, fl_ - 900 * u, W + 40 * u, 560 * u, 4, '#F4E6C8'); sh(ctx, `M${-60 * u},${fl_ - 880 * u} L${W * .5},${fl_ - 1060 * u} L${W + 60 * u},${fl_ - 880 * u}Z`, '#C4573F');
-    for (let i = 0; i < 4; i++) { const x = W * (.04 + i * .25); rect(ctx, x, fl_ - 760 * u, 120 * u, 300 * u, 6, '#3E8A9C'); rect(ctx, x + 140 * u, fl_ - 740 * u, 100 * u, 120 * u, 6, C.window); }
+    const v = VV(); const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .7, F.H * .1, .8 * u);
+    rect(ctx, -20 * u, fl_ - 900 * u, W + 40 * u, 560 * u, 4, ['#F4E6C8', '#DDEFD8', '#F6DCCF', '#DCE6F4'][v]); sh(ctx, `M${-60 * u},${fl_ - 880 * u} L${W * .5},${fl_ - 1060 * u} L${W + 60 * u},${fl_ - 880 * u}Z`, ['#C4573F', '#3E6E8A', '#8A5A3C', '#2F9E73'][v]);
+    for (let i = 0; i < 4; i++) { const x = W * (.04 + i * .25); rect(ctx, x, fl_ - 760 * u, 120 * u, 300 * u, 6, ['#3E8A9C', '#8A5A3C', '#3E7FD9', '#C4573F'][v]); rect(ctx, x + 140 * u, fl_ - 740 * u, 100 * u, 120 * u, 6, C.window); }
     rect(ctx, -20 * u, fl_ - 360 * u, W + 40 * u, 26 * u, 4, '#C9C4B6');
     // tiang bendera merah putih
     line(ctx, `M${W * .5},${fl_ - 60 * u} L${W * .5},${fl_ - 1250 * u}`, 10, C.silver); circ(ctx, W * .5, fl_ - 1258 * u, 12 * u, C.gold);

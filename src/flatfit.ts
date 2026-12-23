@@ -9,7 +9,7 @@
  *  G. benda penyambung antar adegan & kamera puncak
  */
 import { once } from './variety';
-const OUT_VAR = new Set(['warung', 'gang', 'gang-night', 'city-day']);
+const OUT_VAR = new Set(['warung', 'gang', 'gang-night', 'city-day', 'market', 'hospital', 'classroom', 'beach', 'sawah', 'masjid', 'sekolah']);
 import type { Plan, Scene, Actor, SlotName } from './motionlib';
 import type { BgName, FgName } from './backgrounds';
 import type { PoseName, ExprName } from './character';
