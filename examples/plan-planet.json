@@ -1,0 +1,15 @@
+{
+  "orientation": "vertical", "duration": 46, "style": "planet", "voOffset": 2.2,
+  "title": "Seberapa Kecil Bumi Kita?", "pSub": "TATA SURYA", "outro": "Satu-satunya rumah kita",
+  "scenes": [
+    { "start": 2.2, "end": 7.4, "text": "Bumi terlihat begitu besar, padahal di alam semesta ia hanya setitik debu.", "bg": "plain", "actors": [] },
+    { "start": 7.4, "end": 12.2, "text": "Setiap pagi, Matahari terbit dari balik cakrawala Bumi.", "bg": "plain", "actors": [] },
+    { "start": 12.2, "end": 17.4, "text": "Ukuran Matahari raksasa: sekitar 1,3 juta Bumi bisa muat di dalamnya.", "bg": "plain", "actors": [] },
+    { "start": 17.4, "end": 22.4, "text": "Dari Bulan, Bumi tampak terbit seperti kelereng biru.", "bg": "plain", "actors": [] },
+    { "start": 22.4, "end": 28.8, "text": "Cincin Saturnus membentang ratusan ribu kilometer, tapi tebalnya kebanyakan hanya puluhan meter.", "bg": "plain", "actors": [] },
+    { "start": 28.8, "end": 33.4, "text": "Jupiter bahkan lebih besar lagi, badainya bisa menelan Bumi.", "bg": "plain", "actors": [] },
+    { "start": 33.4, "end": 38.2, "text": "Di orbit, stasiun luar angkasa mengitari Bumi sekitar enam belas kali sehari.", "bg": "plain", "actors": [] },
+    { "start": 38.2, "end": 41.8, "text": "Saat malam tiba, lampu-lampu kota Indonesia berkilauan dari angkasa.", "bg": "plain", "actors": [] },
+    { "start": 41.8, "end": 45.2, "text": "Kecil di alam semesta, tapi inilah satu-satunya rumah kita.", "bg": "plain", "actors": [] }
+  ]
+}

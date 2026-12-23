@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STYLE_GUIDE } from './style-guide';
 import { loadEdIcons } from './ed-icons';
+import { loadPlanet } from './planet';
 import { planDirecting, presetsFor, DIR_LABEL, type DirPreset } from './directing';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
@@ -141,6 +142,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { if (!props.apiKey && !hostGen) lsSet(KEY_STORE, apiKey); }, [apiKey, props.apiKey, hostGen]);
   useEffect(() => { lsSet(MODEL_STORE, model); }, [model]);
   useEffect(() => { lsSet('motion.brand', brand); }, [brand]);
+  useEffect(() => { if (plan?.style === 'planet') loadPlanet(plan as any).then(() => setIconsReady(x => x + 1)); }, [plan]); // tekstur planet dimuat malas
   useEffect(() => { if (style === 'editorial' || plan?.style === 'editorial' || style === 'dataviz' || plan?.style === 'dataviz') loadEdIcons().then(() => setIconsReady(x => x + 1)); }, [style, plan?.style]);
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
@@ -206,7 +208,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
       if (!hostGen && !apiKey.trim()) throw new Error('Masukkan API key Gemini.');
       setStage('aligning');
       const vo = await decodeVo();
-      const voOffset = useStyle === 'horror' ? 2.4 : useStyle === 'health' || useStyle === 'cine3d' ? 2.2 : 1, duration = Math.ceil(vo.duration + voOffset - 1 + (useStyle === 'dataviz' ? 4 : useStyle === 'horror' ? 5.5 : useStyle === 'health' || useStyle === 'cine3d' ? 4.5 : 2.5));
+      const voOffset = useStyle === 'horror' ? 2.4 : useStyle === 'health' || useStyle === 'cine3d' || useStyle === 'planet' ? 2.2 : 1, duration = Math.ceil(vo.duration + voOffset - 1 + (useStyle === 'dataviz' ? 4 : useStyle === 'horror' ? 5.5 : useStyle === 'health' || useStyle === 'cine3d' || useStyle === 'planet' ? 4.5 : 2.5));
       if (duration > MAX_SEC) throw new Error(`Durasi video ${fmtDur(duration)} melebihi batas 3 menit. Perpendek naskah/voiceover.`);
       const sents = alignScript(splitSentences(script), vo, voOffset);
       if (!sents.length) throw new Error('Tidak menemukan suara di file voiceover.');
@@ -298,7 +300,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
           <span style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s', color: K.cyan }}>▾</span>
         </button>
         {isOpen && <div style={st.styleGrid}>
-            {gr.items.map(d => { const noGL = d.id === 'cine3d' && !hasWebGL(); const lock = isLocked(d.id) || noGL; return (
+            {gr.items.map(d => { const noGL = (d.id === 'cine3d' || d.id === 'planet') && !hasWebGL(); const lock = isLocked(d.id) || noGL; return (
             <button key={d.id} style={{ ...st.styleCard, ...(d.ready && !lock ? {} : st.styleCardOff) }} disabled={!d.ready || lock} onClick={() => setStyle(d.id)} title={noGL ? d.name + ' — butuh WebGL (3D), tidak tersedia di perangkat/peramban ini' : lock ? d.name + ' — sedang diperbaiki' : d.desc} aria-label={noGL ? d.name + ', tidak tersedia, perangkat tidak mendukung 3D' : lock ? d.name + ', terkunci, sedang diperbaiki' : undefined}>
               <div style={st.thumb}><StyleThumb def={d} />{!d.ready && !lock && <span style={st.soonBadge}>Segera</span>}
                 {lock && <span style={st.lockCover}><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="#fff" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg><span style={{ fontSize: 9.5, fontWeight: 700, marginTop: 2 }}>Diperbaiki</span></span>}

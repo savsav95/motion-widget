@@ -56,6 +56,12 @@ export const STYLE_GUIDE: Record<string, StyleGuide> = {
     avoid: 'Cerita panjang dengan banyak tokoh.',
     tips: ['Kalimat pendek dan bertenaga paling bagus untuk teks bergerak.'],
   },
+  planet: {
+    fit: ['Fakta tata surya (Matahari, Bulan, planet-planet)', 'Astronomi populer & sains luar angkasa', 'Perbandingan ukuran & jarak benda langit', 'Bumi dilihat dari angkasa (siang, malam, fajar)', 'Kisah misi & stasiun luar angkasa', 'Renungan "betapa kecilnya kita"'],
+    topics: ['Seberapa Kecil Bumi Kita?', 'Kenapa Saturnus Punya Cincin?', '5 Fakta Matahari yang Jarang Diketahui', 'Satu Hari di Venus Lebih Lama dari Setahunnya', 'Indonesia Dilihat dari Luar Angkasa', 'Jupiter, Raksasa Penjaga Tata Surya', 'Mars, Planet Merah yang Dulu Berair'],
+    avoid: 'Cerita bertokoh sehari-hari, tips keuangan, kesehatan, horor — semuanya di luar angkasa.',
+    tips: ['Sebut nama benda di tiap kalimat ("Saturnus…", "Dari Bulan, Bumi…") — kamera otomatis menuju benda itu.', 'Sebut wilayah ("Indonesia", "Afrika") supaya Bumi diputar ke wilayah itu.', 'Kata "malam", "terbit", "setitik debu", "stasiun luar angkasa" memunculkan adegan khusus.'],
+  },
   cine3d: {
     fit: ['Kisah usaha kecil / UMKM (kedai kopi, warung, laundry, bengkel)', 'Keuangan pribadi lewat cerita tokoh', 'Kisah inspiratif & perjuangan', 'Kehidupan sehari-hari di rumah', 'Cerita kantor & karier', 'Cerita moral & keluarga'],
     topics: ['Kedai Kopi yang Hampir Tutup', 'Sari dan Gaji Pertamanya', 'Andi Naik Jabatan', 'Pelanggan Setia Warung Bu Ani', 'Malam Terakhir Sebelum Pindah Rumah'],

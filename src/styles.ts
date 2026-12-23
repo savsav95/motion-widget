@@ -6,7 +6,7 @@
 import { syncCues } from './wordsync';
 import type { Ctx } from './core';
 
-export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'dataviz', 'shadow-puppet', 'scifi-toon', 'horror', 'health', 'cine3d'] as const;
+export const STYLE_IDS = ['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'kinetic', 'editorial', 'dataviz', 'shadow-puppet', 'scifi-toon', 'horror', 'health', 'cine3d', 'planet'] as const;
 export type StyleId = typeof STYLE_IDS[number];
 
 export interface SubtitleLook { font: string; size: number; color: string; stroke: string; strokeW: number; box?: string; boxRadius?: number; y: number; /** posisi untuk video mendatar (bila beda) */ yH?: number; upper?: boolean; /** 'wayang' = pelat kulit berukir (ujung lancip, tepi emas, lubang tatah) */ plate?: 'wayang'; }
@@ -266,6 +266,18 @@ export const STYLES: Record<StyleId, StyleDef> = {
 - Tingkat atas: "cine": {"street":"kota|perumahan|raya|kampung|desa|pantai|taman","hero":"nama tokoh utama"} bila jelas. Isi "title" (judul singkat ≤6 kata, tampil sebagai kartu pembuka) dan "outro" (kalimat penutup singkat ≤8 kata, kartu penutup). Tanpa teks layar & tanpa ikon.`,
     sample: { orientation: 'vertical', duration: 5, style: 'cine3d', title: '', scenes: [{ start: .3, end: 4.8, text: 'Setiap pagi Raka meracik kopi di kedainya.', bg: 'plain', actors: [] }] } as any, sampleT: 3,
   },
+  planet: {
+    id: 'planet', name: 'Planet & Antariksa', tagline: 'Tata surya 3D realistis, kamera melayang di angkasa', ready: true, subtitles: true,
+    desc: 'Dokumenter luar angkasa 3D yang realistis: Bumi dari foto satelit (siang, malam berlampu kota, fajar di tepi Bumi), Bulan, Matahari bergolak, semua planet tata surya bertekstur asli, cincin Saturnus, stasiun luar angkasa. Kamera melayang, mengitari, mendekat dan menjauh mengikuti kalimat; nama benda tampil sebagai label dokumenter.',
+    subtitle: { font: '800 {s}px "Outfit", "Poppins", sans-serif', size: 54, color: '#FFFFFF', stroke: '#04081a', strokeW: 8, y: .72, yH: .86 },
+    promptRules: `- Video ini PLANET & ANTARIKSA 3D: tiap kalimat = satu adegan. actors kosong, bg "plain". Benda langit & kamera dibaca OTOMATIS dari kalimat; isi objek "planet" bila perlu memastikan.
+- Objek "planet" per adegan: {"shot":"body|earth-night|earth-dawn|earth-far|earthrise|station","body":"earth|moon|sun|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|ceres","cam":"hold|push|pull|orbit|rise|flyby|close|reveal|zoom-out|tilt","focus":"indonesia|asia|eropa|afrika|amerika|australia|…","cont":true bila kalimat melanjutkan benda & sudut yang sama}.
+- shot: body = satu benda langit besar di layar; earth-night = Bumi malam dengan lampu kota; earth-dawn = Matahari terbit di tepi Bumi; earth-far = kamera menjauh sampai Bumi jadi titik kecil; earthrise = Bumi terbit dilihat dari permukaan Bulan; station = stasiun luar angkasa di atas Bumi.
+- cam: push (mendekat), pull (menjauh), orbit (mengitari), rise (benda naik dari bawah), flyby (melintas), close (sangat dekat ke permukaan), reveal (dari dekat permukaan mundur memperlihatkan seluruh benda), zoom-out (menjauh jauh sekali), hold (diam melayang), tilt.
+- Tulis kalimat yang jelas menyebut NAMA BENDA (Bumi, Bulan, Matahari, Saturnus…) dan wilayah Bumi bila perlu. Angka HANYA dari naskah.
+- Tingkat atas: "title" = judul singkat ≤6 kata (kartu pembuka), "pSub" = anak judul kecil (mis. "TATA SURYA", "ASTRONOMI"), "outro" = kalimat penutup singkat ≤8 kata. Tanpa teks layar lain.`,
+    sample: { orientation: 'vertical', duration: 5, style: 'planet', title: '', scenes: [{ start: .3, end: 4.8, text: 'Saturnus dikelilingi cincin es yang megah.', bg: 'plain', actors: [], planet: { shot: 'body', body: 'saturn', cam: 'orbit' } }] } as any, sampleT: 3,
+  },
   health: {
     id: 'health', name: 'Cerita Kesehatan', tagline: 'Tubuh tembus pandang: lihat efeknya ke organ', ready: true, subtitles: true,
     desc: 'Edukasi kesehatan yang bercerita dalam satu bingkai: tokoh berkegiatan (merokok, minum manis, begadang, olahraga…), lalu saat organ disebut tubuhnya tembus pandang, zat mengalir ke organ, organ bekerja keras atau rusak, kamera mendekat — bahkan menyelam ke dunia mikro (sel darah, virus, plak). Naskah tentang satu organ (mis. jantung) diperankan langsung oleh organ lucu bertangan-kaki yang beraksi sesuai kalimat (memompa, batuk asap, tersumbat lemak, angkat beban, tidur, sembuh…). 200+ benda, 20 latar, papan angka/daftar/boleh-jangan, SFX & musik.',
@@ -317,13 +329,14 @@ export const STYLE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Kartun & Cerita', ids: ['cine3d', 'flat', 'stickman', 'papercut', 'caveman', 'shadow-puppet'] },
   { name: 'Horor & Misteri', ids: ['horror'] },
   { name: 'Kesehatan', ids: ['health'] },
+  { name: 'Luar Angkasa', ids: ['planet'] },
   { name: 'Edukasi, Data & Peta', ids: ['whiteboard', 'editorial', 'dataviz', 'map', 'kinetic'] },
 ];
 /** gaya yang disembunyikan dari menu (gambarnya potongan film contoh, jarang cocok dengan naskah). Kodenya tetap ada; untuk memunculkan lagi: hapus dari sini, kembalikan ke STYLE_GROUPS, build dengan --define:__ALL_STYLES__=true */
 export const HIDDEN_STYLES = new Set<string>(['scifi-toon']);
 export const VISIBLE_STYLE_IDS = STYLE_IDS.filter(id => !HIDDEN_STYLES.has(id));
 /** gaya yang sudah dirapikan & boleh dipakai; gaya lain di menu dikunci (ikon roda gigi "sedang diperbaiki") */
-export const OPEN_STYLES = new Set<string>(['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz', 'horror', 'health', 'cine3d']);
+export const OPEN_STYLES = new Set<string>(['flat', 'whiteboard', 'stickman', 'caveman', 'papercut', 'map', 'shadow-puppet', 'kinetic', 'editorial', 'dataviz', 'horror', 'health', 'cine3d', 'planet']);
 export const isLocked = (id: string) => !OPEN_STYLES.has(id);
 export const OPEN_STYLE_IDS = VISIBLE_STYLE_IDS.filter(id => OPEN_STYLES.has(id));
 export function groupedStyles(): { name: string; items: StyleDef[] }[] {

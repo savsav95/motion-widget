@@ -1,0 +1,71 @@
+/**
+ * Planet — sutradara otomatis: membaca tiap kalimat → adegan (benda, jenis shot, wilayah Bumi, gerak kamera).
+ * Isian Gemini dipakai bila masuk akal; kalimat yang jelas menyebut benda lain mengalahkan isian Gemini.
+ */
+import type { PlanetSpec } from './shots';
+import { BODIES, REGIONS } from './bodies';
+import { rng, hashStr } from './kit';
+
+interface PScene { start: number; end: number; text: string; planet?: PlanetSpec }
+interface PlanLike { scenes: PScene[]; duration: number; title?: string; vseed?: number; style?: string }
+
+const W = (re: string) => new RegExp(re, 'i');
+/** benda dari kata (urutan = prioritas) */
+export const BODY_RE: [RegExp, string][] = [
+  [W('\\bmatahari\\b(?!\\s+terbenam)|\\bsang surya\\b|\\bbintang kita\\b'), 'sun'], [W('\\bmerkurius\\b'), 'mercury'], [W('\\bvenus\\b'), 'venus'], [W('\\bmars\\b|planet merah'), 'mars'],
+  [W('\\bjupiter\\b|\\byupiter\\b'), 'jupiter'], [W('\\bsaturnus\\b'), 'saturn'], [W('\\buranus\\b'), 'uranus'], [W('\\bneptunus\\b'), 'neptune'], [W('\\bpluto\\b'), 'pluto'], [W('\\bceres\\b'), 'ceres'],
+  [W('\\bbulan\\b(?!\\s+(ini|depan|lalu|kemarin|berikutnya|ramadan|puasa|madu|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember))(?<!(se|ber|per|tiap|setiap|beberapa|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|\\d)\\s?bulan)'), 'moon'],
+  [W('\\bbumi\\b|\\bdunia kita\\b|planet kita|planet biru'), 'earth'],
+];
+const REGION_RE: [RegExp, string][] = [[W('indonesia|nusantara|tanah air'), 'indonesia'], [W('\\bjawa\\b'), 'jawa'], [W('sumatra|sumatera'), 'sumatra'], [W('kalimantan|borneo'), 'kalimantan'], [W('sulawesi'), 'sulawesi'], [W('papua'), 'papua'], [W('\\bbali\\b'), 'bali'],
+  [W('asia tenggara'), 'asia-tenggara'], [W('\\bchina\\b|tiongkok'), 'china'], [W('jepang'), 'jepang'], [W('\\bindia\\b'), 'india'], [W('arab|timur tengah'), 'arab'], [W('eropa'), 'eropa'], [W('afrika'), 'afrika'], [W('mesir'), 'mesir'],
+  [W('amerika selatan|brasil'), 'amerika-selatan'], [W('amerika'), 'amerika'], [W('australia'), 'australia'], [W('pasifik'), 'pasifik'], [W('atlantik'), 'atlantik'], [W('samudra hindia|samudera hindia'), 'hindia'],
+  [W('antartika|kutub selatan'), 'antartika'], [W('kutub utara|arktik'), 'arktik'], [W('rusia|siberia'), 'rusia'], [W('himalaya|everest'), 'himalaya'], [W('sahara'), 'sahara'], [W('amazon'), 'amazon'], [W('\\basia\\b'), 'asia']];
+const NIGHT_RE = W('\\bmalam\\b|lampu kota|lampu-lampu|gelap gulita|sisi gelap');
+const DAWN_RE = W('terbit|fajar|matahari pagi|sunrise|cahaya pertama');
+const FAR_RE = W('setitik|titik (biru|kecil|pucat)|debu (kosmik|di alam)|kecil sekali|alam semesta yang luas|menjauh|jutaan kilometer dari|dari kejauhan|tampak kecil|begitu kecil|hanya setitik');
+const EARTHRISE_RE = W('dari (permukaan )?bulan[, ]+(bumi|kita)|bumi (terbit|muncul) (dari|di) (cakrawala|balik)|cakrawala bulan|earthrise');
+const STATION_RE = W('stasiun (luar )?angkasa|\\biss\\b|astronot|antariksawan|mengorbit bumi|di orbit|orbit rendah|kosmonot');
+
+/** benda yang disebut di kalimat (indeks kemunculan paling awal) */
+export function bodiesIn(text: string): string[] { const hits: [number, string][] = []; for (const [re, id] of BODY_RE) { const m = re.exec(text); if (m) hits.push([m.index, id]); } return hits.sort((a, b) => a[0] - b[0]).map(h => h[1]).filter((x, i, a) => a.indexOf(x) === i); }
+export function regionIn(text: string): string | undefined { for (const [re, id] of REGION_RE) if (re.test(text)) return id; return undefined; }
+
+/** shot untuk satu kalimat (tanpa kamera) */
+export function shotFor(text: string, prev?: PlanetSpec): PlanetSpec {
+  const bs = bodiesIn(text); const reg = regionIn(text);
+  if (EARTHRISE_RE.test(text)) return { shot: 'earthrise' };
+  if (STATION_RE.test(text) && (!bs.length || bs[0] === 'earth')) return { shot: 'station', focus: reg };
+  if (bs[0] === 'earth' || (!bs.length && reg)) {
+    if (FAR_RE.test(text)) return { shot: 'earth-far', focus: reg };
+    if (DAWN_RE.test(text) && bs.includes('sun')) return { shot: 'earth-dawn', focus: reg };
+    if (NIGHT_RE.test(text)) return { shot: 'earth-night', focus: reg ?? 'indonesia' };
+    return { shot: 'body', body: 'earth', focus: reg ?? (prev?.body === 'earth' ? prev.focus : undefined) };
+  }
+  if (bs.length) { if (bs[0] === 'sun' && DAWN_RE.test(text)) return { shot: 'earth-dawn' }; return { shot: 'body', body: bs[0] }; }
+  if (FAR_RE.test(text)) return { shot: 'earth-far' };
+  if (prev) return { ...prev, cont: true };
+  return { shot: 'body', body: 'earth', focus: 'indonesia' };
+}
+/** kamera bawaan per jenis shot (bergiliran, tidak sama berturut-turut) */
+const CAM_POOL: Record<string, string[]> = {
+  body: ['push', 'orbit', 'pull', 'flyby', 'rise', 'close', 'reveal', 'hold', 'tilt'],
+  sun: ['push', 'hold', 'orbit', 'close'],
+};
+export function enlivenPlanet<T extends PlanLike>(plan: T): T {
+  const R = rng(hashStr(plan.scenes.map(s => s.text).join('|')) + (plan.vseed ?? 0)); let prev: PlanetSpec | undefined; let lastCam = '';
+  plan.scenes.forEach((s, i) => {
+    const txt = s.text; const mine = shotFor(txt, prev); const g = s.planet;
+    // isian Gemini kalah bila kalimat jelas menyebut benda lain
+    let sp: PlanetSpec = mine; if (g && g.shot) { const said = bodiesIn(txt); const gb = g.shot === 'body' ? g.body : undefined; if (!said.length || (gb && said.includes(gb)) || g.shot !== 'body') sp = { ...mine, ...g, focus: g.focus ?? mine.focus }; if (mine.shot !== 'body' && !g.cont && g.shot === 'body' && gb === 'earth') sp = { ...mine, cam: g.cam }; }
+    // lanjutan: benda & shot sama dengan kalimat sebelumnya → sambung (kamera terus bergerak) bila adegan sebelumnya belum terlalu panjang
+    if (prev && !sp.cont && sp.shot === prev.shot && sp.body === prev.body && sp.focus === prev.focus && !g?.cam) { const runLen = s.start - runStart(plan.scenes, i - 1); if (runLen < 9) sp.cont = true; }
+    if (i === 0) delete sp.cont;
+    if (!sp.cont && !sp.cam && (sp.shot === 'body')) { const pool = (sp.body === 'sun' ? CAM_POOL.sun : CAM_POOL.body).filter(c => c !== lastCam && !(i === 0 && c === 'close')); sp.cam = i === 0 ? (R() < .5 ? 'push' : 'reveal') : pool[Math.floor(R() * pool.length)]; }
+    if (!sp.cont && sp.cam) lastCam = sp.cam;
+    s.planet = sp; prev = sp.cont ? { ...prev!, cont: false } : { ...sp, cont: false };
+  });
+  return plan;
+}
+function runStart(sc: PScene[], i: number): number { let k = i; while (k > 0 && sc[k].planet?.cont) k--; return sc[k].start; }
+export { BODIES, REGIONS };

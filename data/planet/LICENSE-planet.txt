@@ -1,0 +1,9 @@
+Tekstur planet (mercury, venus-surface, venus-atmosphere, mars, jupiter, saturn, saturn-ring, uranus, neptune,
+sun, moon, earth-clouds, milkyway, ceres, eris, haumea, makemake):
+  © Solar System Scope — https://www.solarsystemscope.com/textures/
+  Lisensi: Creative Commons Attribution 4.0 International (CC BY 4.0), berdasarkan data NASA.
+  Diperkecil/dikonversi (JPEG, 2048×1024; milkyway 4096×2048).
+
+Tekstur Bumi (earth-day, earth-normal, earth-spec, earth-night):
+  dari contoh three.js (examples/textures/planets), lisensi MIT — https://github.com/mrdoob/three.js
+  (data asal NASA Blue Marble / Black Marble, domain publik).

@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const fs=require('fs');
-(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:540,height:960}});
+(async()=>{const b=await chromium.launch(process.env.GL?{args:['--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist']}:{});const p=await b.newPage({viewport:{width:540,height:960}});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 await p.goto('http://127.0.0.1:8765/test/run.html?plan='+(process.env.PLAN||'../examples/plan-mh370.json')+(process.env.NOVO?'&novo=1':'')+(process.env.STYLE?'&style='+process.env.STYLE:'')+(process.env.LIVE?'&live='+process.env.LIVE:''));console.log('warnings',await p.evaluate(()=>window.ready));
 const mode=process.argv[2];

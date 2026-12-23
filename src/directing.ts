@@ -36,7 +36,7 @@ export function presetsFor(style?: string): DirPreset[] {
 }
 /** momen yang boleh per gaya visual (3D Sinematik: tanpa gambar adegan lain — dunia 3D berat dibangun ulang) */
 function kindsFor(style?: string): MomentKind[] {
-  if (style === 'cine3d') return ['punch', 'crash', 'freeze'];
+  if (style === 'cine3d' || style === 'planet') return ['punch', 'crash', 'freeze'];
   if (TEXTY.has(style ?? '')) return ['punch', 'montage'];
   if (style === 'horror') return ['freeze', 'pip'];
   if (style === 'shadow-puppet') return ['freeze', 'pip', 'montage'];

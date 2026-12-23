@@ -8,6 +8,7 @@
  *  - kata penekanan, set interaktif (rumah berpintu, toko, bahtera, gua)
  *  - whiteboard: efek hapus / garis pindah, zoom-out akhir acak
  */
+import { enlivenPlanet } from './planet/fit';
 import type { Plan, Scene, Actor, CameraMove, PropAnim, ExitName, WideSet, StageSpec } from './motionlib';
 import type { BgName } from './backgrounds';
 import type { PoseName } from './character';
@@ -95,6 +96,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'dataviz') return enlivenDataviz(plan);
   if (style === 'horror') return enlivenHorror(plan as any, r) as any;
   if (style === 'cine3d') return plan;
+  if (style === 'planet') return enlivenPlanet(plan as any) as any;
   if (style === 'health') return enlivenHealth(plan as any, r) as any;
   if (LEMO_RULES[style]) return enlivenLemo(plan, r, style);
   if (style === 'flat' || style === 'whiteboard' || style === 'stickman' || style === 'papercut') splitActivities(plan);

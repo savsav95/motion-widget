@@ -1,0 +1,11 @@
+{ "orientation": "vertical", "duration": 40, "style": "planet", "voOffset": 0.4,
+  "scenes": [
+    { "start": 0.4, "end": 5, "text": "Bumi dari dekat.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "earth", "cam": "close", "focus": "indonesia" } },
+    { "start": 5, "end": 10, "text": "Bulan.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "moon", "cam": "orbit" } },
+    { "start": 10, "end": 15, "text": "Mars.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "mars", "cam": "push" } },
+    { "start": 15, "end": 20, "text": "Venus.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "venus", "cam": "hold" } },
+    { "start": 20, "end": 25, "text": "Uranus.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "uranus", "cam": "hold" } },
+    { "start": 25, "end": 30, "text": "Neptunus.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "neptune", "cam": "rise" } },
+    { "start": 30, "end": 35, "text": "Merkurius.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "mercury", "cam": "reveal" } },
+    { "start": 35, "end": 40, "text": "Saturnus dekat.", "bg": "plain", "actors": [], "planet": { "shot": "body", "body": "saturn", "cam": "close" } }
+  ] }
