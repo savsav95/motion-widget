@@ -822,6 +822,8 @@ const lastPaper: { ctx: any; plan: any; t: number } = { ctx: null, plan: null, t
 let off: any = null;
 let off2: any = null;
 function offCtx2(W: number, H: number): Ctx { if (!off2 || off2.width !== W || off2.height !== H) off2 = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off2.getContext('2d'); }
+let offHalf: OffscreenCanvas | HTMLCanvasElement | null = null;
+function offCtxHalf(W: number, H: number): Ctx { const w = Math.ceil(W / 2), h = Math.ceil(H / 2); if (!offHalf || offHalf.width !== w || offHalf.height !== h) offHalf = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }); return offHalf.getContext('2d') as Ctx; }
 function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.height !== H) off = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off.getContext('2d'); }
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
@@ -887,11 +889,13 @@ function renderBase(ctx: Ctx, plan: Plan, t: number) {
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H);
   const ts = t;
   if (RS.wayang) wayangScene(ctx, F, t, (o, layer) => { RS.layer = layer; try { drawScene(o, plan, cur, ts); } finally { RS.layer = 0; } }, !wayangAlone(t, S[0]?.start ?? 0, S[S.length - 1]?.end ?? plan.duration, plan.duration), cur.shadow ? Math.min(easeIO(seg(t, cur.start, cur.start + .7)), 1 - easeIO(seg(t, cur.end - .5, cur.end))) : 0);
-  else if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore(); ctx.filter = `blur(${blur * F.u}px)`;
+  else if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore();
+    // blur dihitung di ½ resolusi lalu diperbesar (gambar buram → tidak terlihat bedanya, ±2× lebih cepat)
+    const g = offCtxHalf(F.W, F.H); g.save(); g.setTransform(.5, 0, 0, .5, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, F.W, F.H); g.filter = `blur(${blur * F.u / 2}px)`;
     if (dx) { // whip: adegan tetangga ikut tergeser di sampingnya (tanpa celah hitam)
-      const nb = dx < 0 ? next : prev; if (nb) { const o2 = offCtx2(F.W, F.H); o2.save(); o2.clearRect(0, 0, F.W, F.H); drawScene(o2, plan, nb, dx < 0 ? nb.start + .05 : nb.end - .05); o2.restore(); ctx.drawImage(off2!, dx + (dx < 0 ? F.W : -F.W), 0); } }
-    if (rot) { ctx.save(); ctx.translate(F.W / 2, F.H / 2); ctx.scale(2, 2); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.restore(); } // isi sudut saat berputar
-    ctx.translate(F.W / 2 + dx, F.H / 2); if (rot) ctx.rotate(rot * Math.PI / 180); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
+      const nb = dx < 0 ? next : prev; if (nb) { const o2 = offCtx2(F.W, F.H); o2.save(); o2.clearRect(0, 0, F.W, F.H); drawScene(o2, plan, nb, dx < 0 ? nb.start + .05 : nb.end - .05); o2.restore(); g.drawImage(off2!, dx + (dx < 0 ? F.W : -F.W), 0); } }
+    if (rot) { g.save(); g.translate(F.W / 2, F.H / 2); g.scale(2, 2); g.translate(-F.W / 2, -F.H / 2); g.drawImage(off, 0, 0); g.restore(); } // isi sudut saat berputar
+    g.translate(F.W / 2 + dx, F.H / 2); if (rot) g.rotate(rot * Math.PI / 180); g.scale(zoom, zoom); g.translate(-F.W / 2, -F.H / 2); g.drawImage(off, 0, 0); g.filter = 'none'; g.restore(); ctx.drawImage(offHalf!, 0, 0, F.W, F.H); }
   else drawScene(ctx, plan, cur, ts);
   ctx.restore();
   if (RS.mode === 'paper' && !RS.wayang) paperTexture(ctx, F);

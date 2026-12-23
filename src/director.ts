@@ -209,8 +209,10 @@ shot: ${L(SHOTS)}
 slot: ${L(SLOTS)}
 anim benda: ${L(PROP_ANIMS)}
 anim tokoh: ${L(PERSON_ANIMS)}
-camera: ${L(CAMERAS)} (action = kamera mendekat ke kegiatan tokoh yang memakai chore)
-transitionOut: ${L(TRANSITIONS)}
+camera: ${L(CAMERAS)} (action = kamera mendekat ke kegiatan tokoh yang memakai chore; crane-down = turun dari atas, pembuka tempat; dutch = miring, HANYA kalimat tegang/genting; handheld = goyang tangan, suasana nyata/terburu-buru; reveal = dekat lalu mundur memperlihatkan seluruh adegan, perlu "focus"; rack = fokus pindah dari tokoh ke benda, perlu tokoh + benda. Variasikan, jangan sama berturut-turut)
+transitionOut: ${L(TRANSITIONS)} (whip = sapuan cepat ke samping, adegan berenergi; spin = berputar, kejutan/perubahan besar; cover-wipe = pita warna miring, ganti topik; cover-bubble = gelembung warna, suasana ceria; pakai cut bila tempat & tokoh sama. Jangan dua transisi sama berturut-turut)
+Pose isyarat (sesuai kata di kalimat): armscross = bersedekap/menolak, stop = melarang, salute = hormat, shush = menyuruh diam, flex = kuat/sehat, heart = sayang, beckon = memanggil, welcome = menyambut, fistpump = berhasil/menang, thumbsup = setuju/bagus.
+Profesi: sebut tokohnya dengan perannya (polisi, tentara, petani, ojol, perawat, koki, tukang, satpam, ustaz, guru, nelayan, pilot, damkar) — seragamnya dipasang otomatis dari naskah.
 benda (name/holds/inside), per topik:
 ${props}
 
