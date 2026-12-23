@@ -68,16 +68,17 @@ function compare(sp: PlanetSpec, aspect: number, seed: number): Live {
   const v0 = aspect < 1; const col = v0 && objs.length > 3 && !hasSunOf(ids);
   if (col) { let y = 0; for (const o of objs) { const rr = BODIES[o.id].ring && BODIES[o.id].ring!.k > .5 ? o.r * 1.25 : o.r; y -= rr; o.B.position.set(0, y, 0); y -= rr + gap * .8; } const hgt = -y - gap * .8; for (const o of objs) o.B.position.y += hgt / 2 - .35; }
   const width = col ? 2.6 : x - gap; if (!col) for (const o of objs) o.B.position.x -= width / 2; const cx = 0;
-  let sunG: THREE.Group | null = null; if (hasSun) { const rs = BODIES.sun.km * unit; sunG = makeSun(rs); sunG.position.set(-width / 2 - rs - .45, 0, 0); scene.add(sunG); ((sunG.userData.cor as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.k.value = .3; }
+  let sunG: THREE.Group | null = null; if (hasSun) { const rs = BODIES.sun.km * unit; sunG = makeSun(rs); sunG.position.set(-width / 2 - rs - .45, 0, 0); scene.add(sunG); ((sunG.userData.cor as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.k.value = .3; sunG.position.z = -rs * .02; }
   const v = aspect < 1; const span = Math.max(width, 2.2) + (hasSun ? 2.2 : 0); const colTop = col ? objs[0].B.position.y + objs[0].r : 0, colBot = col ? objs[objs.length - 1].B.position.y - objs[objs.length - 1].r : 0; const colVis = col ? (colTop - colBot) / .56 : 0; const colTg = col ? (colTop + colBot) / 2 - .14 * colVis : 0;
   const fitW = (w: number) => (w / 2) / (Math.tan(cam.fov * D2R / 2) * aspect) * 1.12;
-  const dEnd = col ? (colVis / 2) / Math.tan(cam.fov * D2R / 2) : Math.max(fitW(span), fitDist(1, v ? .5 : .62, cam.fov, aspect)); const small = objs[0];
+  const rsun = hasSun ? BODIES.sun.km * unit : 0; const sunView = hasSun && rsun > 8; // Matahari jauh lebih besar → tampil sebagai lengkung raksasa
+  const dEnd = sunView ? rsun * (v ? 1.3 : .7) : col ? (colVis / 2) / Math.tan(cam.fov * D2R / 2) : Math.max(fitW(span), fitDist(1, v ? .5 : .62, cam.fov, aspect)); const small = objs[0];
   return { scene, cam, bloom: hasSun ? [.5, .5, .8] : [.22, .45, .9], anchor: () => new THREE.Vector3(),
     tags: () => [...(sunG ? [{ p: sunG.position.clone().add(new THREE.Vector3(BODIES.sun.km * unit * .7, BODIES.sun.km * unit * .55, 0)), name: 'Matahari', sub: 'Ø 1.392.700 km', r: 0, below: false }] : []), ...objs.map((o, oi) => ({ p: o.B.position.clone().add(new THREE.Vector3(0, -o.r * 1.12, 0)), name: BODIES[o.id].name, sub: objs.length > 4 ? undefined : 'Ø ' + (BODIES[o.id].km * 2).toLocaleString('id-ID') + ' km', r: o.r, below: col ? false : objs.length > 4 ? oi % 2 === 1 : !v })).map((t2, oi) => col ? { ...t2, p: objs[oi].B.position.clone().add(new THREE.Vector3(Math.max(objs[oi].r * (BODIES[objs[oi].id].ring ? 2.3 : 1.1), .12) * (objs[oi].r < .1 && oi % 2 === 1 ? -1 : 1), 0, 0)), side: true, left: objs[oi].r < .1 && oi % 2 === 1, sub: 'Ø ' + (BODIES[objs[oi].id].km * 2).toLocaleString('id-ID') + ' km' } : t2.below ? t2 : { ...t2, p: t2.p.add(new THREE.Vector3(0, t2.r! * 2.24, 0)) })] as any,
     upd: (lt, dur) => { const k = easeIO(Math.min(1, lt / Math.max(2.5, dur * .75)));
       for (const o of objs) { o.B.userData.upd?.(lt); const s2 = o.B.userData.spin as THREE.Object3D; s2.rotation.y = lt * .12 + o.x; } sunG?.userData.upd(lt);
       // mulai dekat benda terkecil, mundur memperlihatkan semuanya
-      const tg = new THREE.Vector3(lerp(small.B.position.x, cx + (hasSun ? -1.1 : 0) + (col ? .55 : 0), k), lerp(col ? small.B.position.y : 0, col ? colTg : v ? -.1 : 0, k), 0); const d = lerp(fitDist(small.r, v ? .4 : .3, cam.fov, aspect), dEnd, k);
+      const tg = new THREE.Vector3(lerp(small.B.position.x, sunView ? -width / 2 - .45 - dEnd * Math.tan(cam.fov * D2R / 2) * Math.min(1, aspect) * (v ? .2 : .35) : cx + (hasSun ? -1.1 : 0) + (col ? .55 : 0), k), lerp(col ? small.B.position.y : 0, col ? colTg : v ? -.1 : 0, k), 0); const d = lerp(fitDist(small.r, v ? .4 : .3, cam.fov, aspect), dEnd, k);
       cam.position.set(tg.x + d * .08, tg.y + d * .12, d); cam.lookAt(tg); } } as Live;
 }
 

@@ -54,6 +54,8 @@ export function renderPlanet(ctx: CanvasRenderingContext2D, plan: PlanetPlan, t:
   const L = draw(ri, 1); const r = runs[ri];
   // transisi larut dari adegan sebelumnya
   if (ri > 0 && t < r.start + XF) { const u = (t - (r.start - XF)) / (2 * XF); draw(ri - 1, 1 - smooth(u)); }
+  // lompatan jauh (tata surya → galaksi/lubang hitam/nebula, atau sebaliknya): garis bintang melesat
+  for (const b of [ri, ri + 1]) { const rb = runs[b]; if (!rb || b === 0) continue; const d = t - rb.start; if (d > -.7 && d < .5 && isWarp(runs[b - 1].spec.shot, rb.spec.shot)) warp(ctx, W, H, 1 - Math.abs(d + .1) / .6, rb.start); }
   adaptQ(performance.now() - q0);
   // vinyet halus
   const vg = ctx.createRadialGradient(W / 2, H * .46, Math.min(W, H) * .35, W / 2, H * .5, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -61,6 +63,13 @@ export function renderPlanet(ctx: CanvasRenderingContext2D, plan: PlanetPlan, t:
   if (plan.showSubtitles !== false && !card) { setVoice(plan.voiceEnv); drawWords(ctx, W, H, wordsOf(plan), t); }
   ctx.restore(); return true;
 }
+const DEEP = new Set(['blackhole', 'nebula', 'galaxy', 'supernova', 'exoplanet']);
+const isWarp = (a: string, b: string) => DEEP.has(a) !== DEEP.has(b) || (DEEP.has(b) && a !== b && b !== 'exoplanet');
+function warp(g: CanvasRenderingContext2D, W: number, H: number, k: number, seed: number) { if (k <= 0) return; let s = Math.floor(seed * 1000) + 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.save(); g.globalCompositeOperation = 'lighter'; const cx = W / 2, cy = H * .45, M = Math.hypot(W, H) * .6;
+  for (let i = 0; i < 140; i++) { const a = R() * Math.PI * 2, r0 = (.05 + R() * .5) * M, len = (.15 + R() * .5) * M * k; const x0 = cx + Math.cos(a) * r0, y0 = cy + Math.sin(a) * r0;
+    const gr = g.createLinearGradient(x0, y0, x0 + Math.cos(a) * len, y0 + Math.sin(a) * len); gr.addColorStop(0, 'rgba(180,210,255,0)'); gr.addColorStop(1, `rgba(220,235,255,${.55 * k})`); g.strokeStyle = gr; g.lineWidth = .6 + R() * 1.8; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len); g.stroke(); }
+  g.fillStyle = `rgba(200,220,255,${.18 * k * k})`; g.fillRect(0, 0, W, H); g.restore(); }
 const smooth = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 
 // ------------------------------------------------------------------ subtitle kata per kata (2–3 kata, kata aktif kuning)
@@ -110,7 +119,21 @@ export function cleanPlanet(p: any): PlanetSpec | undefined {
 export function planetCues(plan: PlanetPlan): { t: number; name: string; g: number }[] {
   const out: { t: number; name: string; g: number }[] = []; const runs = runsOf(plan);
   out.push({ t: 0, name: 'hum', g: .14 });
-  runs.forEach((r, i) => { if (i > 0) out.push({ t: r.start - .35, name: 'whoosh-soft', g: .2 }); });
+  runs.forEach((r, i) => { const sh = r.spec.shot, a = r.start + (i > 0 ? -XF : 0), d = r.end - r.start + (i > 0 ? XF : 0);
+    if (i > 0) out.push(isWarp(runs[i - 1].spec.shot, sh) ? { t: r.start - .55, name: 'whoosh', g: .35 } : { t: r.start - .35, name: 'whoosh-soft', g: .2 });
+    if (sh === 'launch') { out.push({ t: a + .9, name: 'rocket', g: .6 }); out.push({ t: a + 3.5, name: 'rumble', g: .3 }); }
+    else if (sh === 'rocket') out.push({ t: a + .2, name: 'rumble', g: .25 });
+    else if (sh === 'impact') { const T = Math.max(2.5, d - .6); out.push({ t: a + T * .5, name: 'riser', g: .3 }, { t: a + T, name: 'boom', g: .7 }, { t: a + T + .2, name: 'rumble', g: .4 }); }
+    else if (sh === 'supernova') { const T = Math.min(2.2, d * .35); out.push({ t: a + .2, name: 'riser', g: .3 }, { t: a + T, name: 'boom', g: .65 }); }
+    else if (sh === 'blackhole') out.push({ t: a + .3, name: 'hum', g: .3 });
+    else if (sh === 'eclipse') out.push({ t: a + d * .75, name: 'shimmer', g: .35 });
+    else if (sh === 'earth-dawn' || sh === 'comet' || sh === 'nebula') out.push({ t: a + .8, name: 'shimmer', g: .22 });
+    else if (sh === 'meteor') out.push({ t: a + 1.2, name: 'whoosh-soft', g: .18 }, { t: a + 3.1, name: 'whoosh-soft', g: .15 });
+    else if (sh === 'satellite' || sh === 'station-detail' || sh === 'station') out.push({ t: a + .8, name: 'radio', g: .3 });
+    else if (sh === 'astronaut') out.push({ t: a + .5, name: 'breath', g: .22 }, { t: a + 1.6, name: 'radio', g: .28 });
+    else if (sh === 'surface') out.push({ t: a + .6, name: 'radio', g: .25 }, ...(r.spec.fx === 'walk' || r.spec.body === 'mars' ? [{ t: a + 1.2, name: 'steps', g: .2 }] : []));
+    else if (sh === 'alien') out.push({ t: a + .8, name: 'heartbeat', g: .25 }, { t: a + 2.4, name: 'sting', g: .2 });
+    else if (sh === 'galaxy' && r.spec.fx === 'collision') out.push({ t: a + d * .6, name: 'rumble', g: .3 }); });
   out.push(...overlayCues(plan, runs));
   return out.sort((a, b) => a.t - b.t);
 }

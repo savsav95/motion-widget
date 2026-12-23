@@ -65,6 +65,7 @@ export const CRAFT_RE: [RegExp, (t: string) => PlanetSpec][] = [
   [W('astronot|antariksawan|kosmonot|spacewalk|berjalan di luar angkasa|melayang di (luar )?angkasa'), t => ({ shot: /stasiun/i.test(t) && !/melayang|keluar/i.test(t) ? 'station-detail' : 'astronaut', fx: /melambai|menyapa|dadah/i.test(t) ? 'wave' : /menunjuk|memandang|menatap|melihat/i.test(t) ? 'point' : undefined })],
   [W('stasiun (luar )?angkasa|\\biss\\b|tiangong'), () => ({ shot: 'station-detail' })],
 ];
+const DEEP_SHOTS = new Set(['galaxy', 'nebula', 'blackhole', 'supernova']);
 /** shot untuk satu kalimat (tanpa kamera) */
 export function shotFor(text: string, prev?: PlanetSpec): PlanetSpec {
   const bs = bodiesIn(text); const reg = regionIn(text);
@@ -91,6 +92,7 @@ export function shotFor(text: string, prev?: PlanetSpec): PlanetSpec {
   }
   if (bs.length) { if (bs[0] === 'sun' && DAWN_RE.test(text)) return { shot: 'earth-dawn' }; return { shot: 'body', body: bs[0] }; }
   if (FAR_RE.test(text)) return { shot: 'earth-far' };
+  if (/alam semesta|jagat raya|kosmos|semesta (ini|yang)/i.test(text) && !(prev && DEEP_SHOTS.has(prev.shot))) return { shot: 'galaxy' };
   if (prev) return { ...prev, cont: true };
   return { shot: 'body', body: 'earth', focus: 'indonesia' };
 }

@@ -483,6 +483,26 @@ def click():  # klik alat medis
 NEW.update({'siren': siren, 'sigh': sigh, 'click': click})
 PEAK.update({'siren': .45, 'sigh': .5, 'click': .5})
 
+
+def rocket():  # roket meluncur: dentum nyala + gemuruh bergetar + desis panas, makin keras
+    d = 6.0; t = t_(d); grow = np.clip(t / 1.2, 0, 1)
+    x = band(noise(d), 25, 220) * (1 + .5 * np.sin(2 * np.pi * 9 * t)) * 1.4 + band(noise(d), 200, 1600) * .55 + band(noise(d), 1600, 7000) * .18
+    ig = np.zeros(len(t)); n = int(SR * .5); ig[:n] = np.sin(2 * np.pi * 50 * t[:n]) * np.exp(-t[:n] / .15)
+    return (x * grow + ig) * env(len(t), .05, 1.2)
+
+
+def radio():  # suara radio misi: desis statis + bip "roger" dua nada + derak
+    d = 1.8; t = t_(d); x = band(noise(d), 1200, 4500) * .22 * env(len(t), .02, .3)
+    for st, f in ((.05, 1500), (1.45, 1100)):
+        a = int(SR * st); n = int(SR * .16); tt = np.arange(n) / SR; x[a:a + n] += np.sin(2 * np.pi * f * tt) * .6 * np.minimum(1, tt / .005)
+    for _ in range(6):
+        a = np.random.randint(0, len(t) - 400); x[a:a + 300] += band(np.random.randn(300), 2000, 6000) * .5
+    return x
+
+
+NEW.update({'rocket': rocket, 'radio': radio})
+PEAK.update({'rocket': .85, 'radio': .55})
+
 if __name__ == '__main__':
     COMP = {'thunder': 2.5, 'slam': 3, 'heartbeat': 2, 'growl': 2, 'sizzle': 4, 'crunch': 3, 'glass': 2.5, 'boom': 2.5, 'wardrum': 2}  # tekan puncak supaya tidak terlalu pelan
     import sys

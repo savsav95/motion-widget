@@ -19,9 +19,13 @@ function wrap(g: CanvasRenderingContext2D, txt: string, max: number) { const out
 function labelOf(run: Run, prev?: Run): { name: string; kick: string } | null {
   const sp = run.spec; if (sp.label === false) return null; const id = sp.shot === 'body' ? sp.body : undefined;
   if (typeof sp.label === 'string') return { name: sp.label.toUpperCase(), kick: id && BODIES[id] ? kickOf(id) : '' };
-  if (!id || !BODIES[id]) return null; if (prev && prev.spec.shot === 'body' && prev.spec.body === id) return null; if (id === 'earth' && sp.focus && sp.focus !== 'indonesia') return null;
+  if (!id || !BODIES[id]) { if (prev && prev.spec.shot === sp.shot && prev.spec.fx === sp.fx) return null; const L = SHOT_LABEL[sp.shot + ':' + (sp.fx ?? '')] ?? SHOT_LABEL[sp.shot]; return L ? { name: L[0], kick: L[1] } : null; } if (prev && prev.spec.shot === 'body' && prev.spec.body === id) return null; if (id === 'earth' && sp.focus && sp.focus !== 'indonesia') return null;
   return { name: BODIES[id].name.toUpperCase(), kick: kickOf(id) };
 }
+const SHOT_LABEL: Record<string, [string, string]> = { blackhole: ['LUBANG HITAM', 'GRAVITASI EKSTREM'], nebula: ['NEBULA', 'TEMPAT BINTANG LAHIR'], galaxy: ['GALAKSI', 'MILIARAN BINTANG'], 'galaxy:collision': ['TABRAKAN GALAKSI', 'BIMA SAKTI & ANDROMEDA'],
+  asteroid: ['ASTEROID', 'BATU SISA TATA SURYA'], impact: ['TABRAKAN ASTEROID', ''], comet: ['KOMET', 'BOLA ES BEREKOR'], meteor: ['HUJAN METEOR', ''], eclipse: ['GERHANA MATAHARI', ''], 'eclipse:lunar': ['GERHANA BULAN', ''], aurora: ['AURORA', 'CAHAYA KUTUB'],
+  supernova: ['SUPERNOVA', 'LEDAKAN BINTANG'], exoplanet: ['EKSOPLANET', 'PLANET DI LUAR TATA SURYA'], system: ['TATA SURYA', '8 PLANET'], 'earth-moon': ['BUMI & BULAN', ''], station: ['STASIUN LUAR ANGKASA', ''], 'station-detail': ['STASIUN LUAR ANGKASA', ''],
+  satellite: ['SATELIT', ''], launch: ['PELUNCURAN', ''] };
 function kickOf(id: string) { const d = BODIES[id]; return d.desc ?? (d.order ? `PLANET KE-${d.order} DARI MATAHARI` : ''); }
 
 /** true bila kartu judul/penutup sedang menutupi layar (subtitle disembunyikan) */
@@ -47,7 +51,7 @@ export function drawOverlay(g: CanvasRenderingContext2D, plan: PlanLike, runs: R
   // ---- label nama benda
   const run = runs[ri]; const lb = labelOf(run, runs[ri - 1]);
   if (lb) { const a0 = run.start + (ri > 0 ? .35 : .5), u = t - a0, D = Math.min(3.4, run.end - a0 - .3); if (u > 0 && u < D) { const k = cl(u / .45) * cl((D - u) / .5);
-    g.save(); g.globalAlpha = k; g.textBaseline = 'middle'; const ns = S * (v ? .085 : .07), ks = S * (v ? .032 : .028); const y = H * (v ? .08 : .1);
+    g.save(); g.globalAlpha = k; g.textBaseline = 'middle'; let ns = S * (v ? .085 : .07); const ks = S * (v ? .032 : .028); const y = H * (v ? .08 : .1); g.font = `600 ${ns}px ${FONT_K}`; const est = g.measureText(lb.name).width + lb.name.length * ns * .2; if (est > W * .9) ns *= W * .9 / est;
     g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = ns * .3; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; const nw = spaced(g, lb.name, W / 2, y + ks * 1.2 + ns * .62, ns * .2 * (.6 + .4 * k));
     if (lb.kick) { g.font = `500 ${ks}px ${FONT_K}`; g.fillStyle = 'rgba(165,205,255,.95)'; spaced(g, lb.kick, W / 2, y, ks * .45); }
     g.shadowBlur = 0; g.strokeStyle = 'rgba(165,205,255,.7)'; g.lineWidth = Math.max(1, S * .0016); const lw = nw * .5 * cl(u / .8); const yl = y + ks * 1.2 + ns * 1.3; g.beginPath(); g.moveTo(W / 2 - lw, yl); g.lineTo(W / 2 + lw, yl); g.stroke();

@@ -39,6 +39,13 @@ export function trackFor(plan: { style?: string; title?: string; scenes?: { text
     const txt = ((plan.title ?? '') + ' ' + (plan.scenes ?? []).map(s => s.text ?? '').join(' ')).toLowerCase();
     return /(jawa|keraton|kraton|dukun|santet|pesugihan|kemenyan|sesajen|keramat|petilasan|kuntilanak|pocong|genderuwo|tuyul|wewe|alas|desa|kampung|sendang|pusaka|keris|mbah|nyai|ratu kidul|gaib)/.test(txt) ? 'horror-jawa' : 'horror-drone';
   }
+  if (plan.style === 'planet') { // Planet & Antariksa: musik luar angkasa sendiri (ambien / kagum / misteri)
+    if (mood === 'tense' || mood === 'horror' || mood === 'sad') return 'space-mystery';
+    const txt = ((plan.title ?? '') + ' ' + (plan.scenes ?? []).map(s => s.text ?? '').join(' ')).toLowerCase();
+    if (/(lubang hitam|alien|misteri|aneh|sinyal|hilang|gelap|kiamat|menabrak|menghantam|punah|ledak)/.test(txt)) return 'space-mystery';
+    if (mood === 'epic' || /(roket|meluncur|astronot|mendarat|misi|pertama|sejarah|raksasa|terbesar|megah)/.test(txt)) return (plan.musicVar ?? 1) % 3 === 0 ? 'space' : 'space-wonder';
+    return (plan.musicVar ?? 1) % 3 === 1 ? 'space-wonder' : 'space';
+  }
   if (plan.style !== 'shadow-puppet') return variantOf(plan, mood);
   return mood === 'sad' || mood === 'horror' ? 'gamelan-sad' : mood === 'tense' ? 'gamelan-war' : 'gamelan';
 }

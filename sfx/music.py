@@ -665,6 +665,51 @@ MOODS.update({'happy-4': happy_4, 'happy-5': happy_5, 'happy-6': happy_6, 'calm-
               'sad-4': sad_4, 'sad-5': sad_5, 'sad-6': sad_6, 'tense-4': tense_4, 'tense-5': tense_5, 'tense-6': tense_6,
               'epic-4': epic_4, 'epic-5': epic_5, 'epic-6': epic_6})
 
+
+# ---- luar angkasa (gaya Planet): ambien luas, kagum, misteri
+def _bell(f, dur=4.0):
+    t = np.arange(int(SR * dur)) / SR
+    return (np.sin(2 * np.pi * f * t) + .35 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 1.5) + .12 * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t * 3)) * env_ad(len(t), .004, 1.9)
+
+
+def _shimmer(dur, lo=2500, hi=7000, seed=3):
+    r = np.random.default_rng(seed); x = r.normal(0, 1, int(SR * dur)); X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR)
+    X[(f < lo) | (f > hi)] = 0; y = np.fft.irfft(X, len(x)); t = np.arange(len(y)) / SR
+    return y / (np.max(np.abs(y)) + 1e-9) * (.5 + .5 * np.sin(2 * np.pi * t / dur * 2))
+
+
+def space():  # ambien luas: pad panjang berlapis, denting lonceng kaca, kilau tinggi
+    b = 60 / 60; prog = [[50, 57, 62, 66], [47, 54, 59, 64], [43, 50, 55, 62], [45, 52, 57, 64]]; T = Track(len(prog) * 8 * b)
+    for i, ch in enumerate(prog):
+        t0 = i * 8 * b; T.add(t0, pad([hz(n) for n in ch], 8 * b + 2, 900), .42); T.add(t0, pad([hz(ch[0] - 12)], 8 * b + 2, 300), .3)
+        for k, j in enumerate([3, 2, 1, 2, 3, 1]): T.add(t0 + .6 + k * 1.3, _bell(hz(ch[j] + 24), 4), .09)
+    T.add(0, _shimmer(T.n / SR), .03)
+    return T.buf
+
+
+def space_wonder():  # kagum/sinematik: senar mengembang, denyut rendah, paduan suara lembut
+    bpm = 70; b = 60 / bpm; prog = ['C', 'G', 'Am', 'F']; T = Track(len(prog) * 2 * 4 * b)
+    for r in range(2):
+        for i, c in enumerate(prog):
+            t0 = (r * 4 + i) * 4 * b; nt = CH[c]
+            T.add(t0, strings([hz(n) for n in nt], 4 * b + .8, 1300), .34); T.add(t0, pad([hz(n + 12) for n in nt], 4 * b + .8, 2200), .16)
+            for k in range(8): T.add(t0 + k * b / 2, bass(hz(nt[0] - 24), b / 2 * .9), .22 if k % 2 == 0 else .12)
+            if r == 1:
+                for k, j in enumerate([0, 1, 2, 1]): T.add(t0 + k * b, _bell(hz(nt[j] + 24), 3), .08)
+    return T.buf
+
+
+def space_mystery():  # misteri: dengung gelap, ping sonar, desis kosmik
+    T = Track(32.0); t = np.arange(T.n) / SR
+    drone = (np.sin(2 * np.pi * 55 * t) + .6 * np.sin(2 * np.pi * 55.4 * t) + .3 * np.sin(2 * np.pi * 82.4 * t)) * (.6 + .4 * np.sin(2 * np.pi * t / 16))
+    T.add(0, drone, .3); T.add(0, pad([hz(45), hz(52), hz(56)], 32, 500), .3)
+    for k in range(8): T.add(2 + k * 4, _bell(hz(81 + (k % 3) * 3), 3.5) * np.exp(-np.arange(int(SR * 3.5)) / SR * .8), .07)
+    T.add(0, _shimmer(32, 1500, 5000, 9), .02)
+    return T.buf
+
+
+MOODS.update({'space': space, 'space-wonder': space_wonder, 'space-mystery': space_mystery})
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     import sys; only = set(sys.argv[1:])
