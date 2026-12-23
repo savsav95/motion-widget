@@ -54,7 +54,7 @@ export function actAt(plan: PlanLike, t: number): { act: CineAct; i: number; n: 
 export function prepareCine(plan0: PlanLike & { voiceEnv?: number[] }, w: number, h: number, t = 0): Cache | null {
   const plan = actAt(plan0, t).act?.plan ?? plan0;
   const key = JSON.stringify([plan.scenes.map(s => [s.start, s.end, s.text, s.cine]), plan.cine, plan.duration]);
-  const sc = Math.min(1, 900 / Math.min(w, h)); const R = renderer(Math.round(w * sc), Math.round(h * sc)); if (!R) return null; // resolusi 3D dibatasi (sisi pendek ≤900 px), diperbesar saat ditempel → ekspor lebih cepat
+  const sc = Math.min(1, QMAX / Math.min(w, h)); const R = renderer(Math.round(w * sc), Math.round(h * sc)); if (!R) return null; // resolusi 3D dibatasi (sisi pendek ≤900 px), diperbesar saat ditempel → ekspor lebih cepat
   const hit = CACHE.find(c => c.key === key); if (hit) { hit.w = w; hit.h = h; C = hit; return hit; }
   while (CACHE.length >= 2) dispose(CACHE.shift()!);
   const { spec, places } = worldFor(plan); const W = buildWorld(spec); const D = direct(plan, W, spec, places);
@@ -107,6 +107,10 @@ function choreOf(p: Person, name: string): Chore3D | null { const f = fxOf(p); l
 function seatHAt(Wd: any, p: THREE.Vector3): number | undefined { let best: number | undefined, bd = .35;
   for (const pl of Object.values(Wd.places) as any[]) for (const sp of Object.values(pl.spots) as any[]) if (sp.seat) { const d = Math.hypot(sp.p.x - p.x, sp.p.z - p.z); if (d < bd) { bd = d; best = sp.p.y + sp.seat; } }
   return best; }
+/** mutu menyesuaikan perangkat: bila menggambar 3D rata-rata > 220 ms/bingkai (perangkat lambat), sisi pendek render diturunkan 900 → 760 → 640 px (hanya turun, tidak naik lagi) */
+let QMAX = 900, qAvg = 0, qN = 0;
+function adaptQ(ms: number) { if (ms > 2000) return; qAvg = qN ? qAvg * .85 + ms * .15 : ms; qN++; if (qN >= 10 && qAvg > 220 && QMAX > 640) { QMAX = QMAX > 800 ? 760 : 640; qN = 0; } }
+const XPREV: { cv?: HTMLCanvasElement; i: number; t: number } = { i: -1, t: -9 };
 const angLerp = (a: number, b: number, k: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
 
 /** gambar satu bingkai; mengembalikan false bila WebGL tidak tersedia */
@@ -173,14 +177,18 @@ export function renderCine(ctx: CanvasRenderingContext2D, plan: PlanLike & { voi
   const tod = keyAt(D.tod, t), rain = keyAt(D.rain, t); setTime(Wd, tod, c.R);
   const hero = c.people[0]; const hp = hero ? walkAt(hero.a.keys, t).p : new THREE.Vector3();
   followLights(Wd, hp, cam.position); setRain(Wd, rain, t, cam);
-  c.R.render(Wd.scene, cam);
-  ctx.save(); ctx.drawImage(c.R.domElement, 0, 0, W, H);
+  const q0 = performance.now(); c.R.render(Wd.scene, cam);
+  ctx.save(); ctx.drawImage(c.R.domElement, 0, 0, W, H); adaptQ(performance.now() - q0);
   // vinyet halus
   const vg = ctx.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .35, W / 2, H * .5, Math.max(W, H) * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.3)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   // lompat potong → kedip gelap singkat
   for (const ct of D.cuts) { const d = Math.abs(t - ct); if (d < .14 && D.actors[0].keys.some(k => k.cut && Math.abs(k.t - ct) < .2)) { ctx.fillStyle = `rgba(0,0,0,${(1 - d / .14) * .8})`; ctx.fillRect(0, 0, W, H); } }
   // pindah babak (tempat lain): gelap sebentar
-  if (AA.n > 1) { const st = AA.act.start, en = AA.act.end; let k = 0; if (AA.i > 0 && t < st + .5) k = 1 - (t - st) / .5; if (AA.i < AA.n - 1 && t > en - .3) k = Math.max(k, (t - (en - .3)) / .3); if (k > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, k)})`; ctx.fillRect(0, 0, W, H); } }
+  // pindah babak (tempat lain): bingkai terakhir babak lama larut ke babak baru (tanpa layar hitam); bila bingkai lama tidak ada (lompat waktu), gelap sebentar
+  if (AA.n > 1) { const st = AA.act.start, en = AA.act.end, XF = .8; const cv = ctx.canvas as HTMLCanvasElement;
+    if (AA.i < AA.n - 1 && t > en - .25 && t < en) { try { if (!XPREV.cv) XPREV.cv = document.createElement('canvas'); const pc = XPREV.cv; if (pc.width !== cv.width || pc.height !== cv.height) { pc.width = cv.width; pc.height = cv.height; } const g = pc.getContext('2d')!; g.clearRect(0, 0, pc.width, pc.height); g.drawImage(cv, 0, 0); XPREV.i = AA.i; XPREV.t = t; } catch { XPREV.i = -1; } }
+    if (AA.i > 0 && t < st + XF) { const u = (t - st) / XF; if (XPREV.cv && XPREV.i === AA.i - 1 && st - XPREV.t < .4) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - u * u * (3 - 2 * u); ctx.drawImage(XPREV.cv, 0, 0); ctx.restore(); }
+      else if (u < .6) { ctx.fillStyle = `rgba(0,0,0,${1 - u / .6})`; ctx.fillRect(0, 0, W, H); } } }
   drawEmotes(ctx, c, AA.act.plan, t, W, H);
   const card = drawCards(ctx, plan, t, W, H);
   if (plan.showSubtitles !== false && !card) { setVoice(plan.voiceEnv); drawWords(ctx, W, H, wordsOf(c, AA.act.plan), t); }
