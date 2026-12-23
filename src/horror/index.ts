@@ -18,7 +18,7 @@ export function setHorrorTalk(v: number) { TALK = v; }
 
 export const CAMS = ['still', 'creep', 'pull', 'drift', 'handheld', 'dutch', 'crash', 'whip', 'peek', 'pov', 'vertigo', 'rise', 'tilt-down', 'orbit', 'shake', 'spin', 'track', 'low', 'talk', 'face'] as const;
 export type Cam = typeof CAMS[number];
-export const H_TRANS = ['cut', 'black', 'flicker', 'glitch', 'flash', 'smoke', 'blood'] as const;
+export const H_TRANS = ['cut', 'black', 'flicker', 'glitch', 'flash', 'smoke', 'blood', 'blink', 'tv'] as const;
 export type HTrans = typeof H_TRANS[number];
 export const H_FX = ['wind', 'rain', 'lightning', 'fog', 'leaves', 'flicker', 'heartbeat', 'static', 'dust', 'bats', 'crows', 'fireflies', 'blood-drip', 'whisper', 'shake', 'cold'] as const;
 
@@ -347,6 +347,14 @@ export function renderHorror(ctx: Ctx, plan: PlanLike, t: number, W: number, H: 
     else if (kind === 'flash') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,255,255,${Math.pow(a, 2) * .9})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     else if (kind === 'flicker') { if (hash(Math.floor(t * 30)) < a) { ctx.fillStyle = `rgba(0,0,0,${.7 + a * .3})`; ctx.fillRect(0, 0, W, H); } }
     else if (kind === 'smoke') { ctx.save(); fog(ctx, W, -H * .1, H * 1.1, a * 1.4, t, 77, 160, 14, '150,150,155'); ctx.fillStyle = `rgba(10,10,12,${a * .6})`; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    else if (kind === 'blink') { // kelopak mata menutup (atas & bawah melengkung), ujungnya berkedip dua kali
+      const e = ease(a), q = a > .85 ? 1 : e * (a > .55 && a < .7 ? .7 : 1), hh = H / 2 * q * 1.02; ctx.save(); ctx.fillStyle = '#050507';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, hh * 1.5); ctx.quadraticCurveTo(W / 2, hh * .5, 0, hh * 1.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(W, H); ctx.lineTo(W, H - hh * 1.5); ctx.quadraticCurveTo(W / 2, H - hh * .5, 0, H - hh * 1.5); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    else if (kind === 'tv') { // semut televisi + garis gulung
+      const f = Math.floor(t * 24), n = 46, cw = W / n, chh = cw * 1.2; ctx.save(); ctx.globalAlpha = Math.min(1, a * 1.3);
+      for (let y = 0; y < H; y += chh) for (let x = 0; x < W; x += cw) { const v = Math.floor(hash(f * 7919 + x * 3 + y * 13) * 200); ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, cw + 1, chh + 1); }
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; const ry = ((t * 1.7) % 1) * H; ctx.fillRect(0, ry, W, H * .08); ctx.restore(); }
     else if (kind === 'blood') { ctx.fillStyle = P.blood; const cover = ease(a); for (let k = 0; k < 18; k++) { const x = k / 18 * W, w = W / 18 + 4, L = H * cover * (.75 + hash(k) * .5); ctx.fillRect(x, 0, w, L); ctx.beginPath(); ctx.arc(x + w / 2, L, w * .5, 0, 7); ctx.fill(); } }
     else if (kind === 'glitch') { const q = buf(W, H); drawSceneAt(q, plan, otherIdx, t, W, H); setLook(sc.horror?.look ?? 'moon'); const f = Math.floor(t * 30); for (let k = 0; k < 10; k++) { if (hash(f * 3 + k) > a) continue; const y = hash(f + k * 7) * H, hh = 10 + hash(f * 5 + k) * 90; ctx.drawImage(bufC as any, 0, y, W, hh, (hash(k + f) - .5) * 60, y, W, hh); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * .25; ctx.drawImage(bufC as any, 12, 0); ctx.restore(); }
   };
@@ -378,7 +386,7 @@ export function horrorCues(plan: PlanLike): HCue[] {
   if (plan.title) { add(0, 'riser', .5); add(.55, 'sting', .85); add(Math.max(1.2, titleEnd - .5), 'whoosh', .5); }
   plan.scenes.forEach((sc, i) => { const h = sc.horror ?? {}; const s0 = sc.start, d = sc.end - sc.start; const set = h.set ?? 'kuburan';
     const amb = FX_ON(h, 'rain') ? 'rain' : SETS[set]?.amb ?? OUTDOOR_AMB[set] ?? (SETS[set]?.inside ? (set === 'kamar-mandi' ? 'drip' : 'hum') : 'wind'); for (let k = 0; k < d - .5; k += 3) add(s0 + .05 + k, amb, .3);
-    if (i > 0) { const tr = plan.scenes[i - 1].horror?.trans ?? 'black'; add(s0 - .25, tr === 'glitch' ? 'glitch' : tr === 'flash' ? 'thunder' : tr === 'blood' ? 'drip' : 'whoosh-soft', tr === 'flash' ? .7 : .45); }
+    if (i > 0) { const tr = plan.scenes[i - 1].horror?.trans ?? 'black'; add(s0 - .25, tr === 'glitch' || tr === 'tv' ? 'glitch' : tr === 'flash' ? 'thunder' : tr === 'blood' ? 'drip' : 'whoosh-soft', tr === 'flash' ? .7 : .45); }
     if (h.chapter) { add(s0 + .02, h.chapterFx === 'type' ? 'typing' : 'boom', .6); if (h.chapterFx === 'glitch') add(s0 + .05, 'glitch', .4); }
     const wt = wordTime(sc); if (h.word && wt != null) add(wt, 'hit', .7);
     if (h.scare != null) { add(h.scare - .02, 'sting', 1); add(h.scare, 'hit', .9); }

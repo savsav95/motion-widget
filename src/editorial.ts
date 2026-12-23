@@ -17,7 +17,7 @@ export const E_ACCENTS = ['yellow', 'orange', 'lime', 'cyan', 'pink'] as const;
 export type EAccent = typeof E_ACCENTS[number];
 export const E_BGS = ['white', 'gray', 'black', 'accent'] as const;
 export type EBg = typeof E_BGS[number];
-export const E_TRANS = ['wipe', 'circle', 'whip', 'scale', 'bars', 'grow', 'cut'] as const;
+export const E_TRANS = ['wipe', 'circle', 'whip', 'scale', 'bars', 'grow', 'cut', 'diagonal', 'shutter'] as const;
 export type ETrans = typeof E_TRANS[number];
 export const E_VIZ = ['bar', 'donut', 'people', 'line', 'pair', 'times', 'rise'] as const;
 export type EViz = typeof E_VIZ[number];
@@ -492,6 +492,12 @@ function transition(ctx: Ctx, kind: ETrans, p: number, W: number, H: number, dra
   if (kind === 'scale') { drawNext(); ctx.save(); ctx.globalAlpha = 1 - e; ctx.translate(W / 2, H / 2); ctx.scale(1 + e * .6, 1 + e * .6); ctx.translate(-W / 2, -H / 2); drawCur(); ctx.restore(); return; }
   if (kind === 'whip') { const subs = 4; for (let s = 0; s < subs; s++) { const q = easeIO(clamp(p + (s - subs / 2) * .035, 0, 1)); ctx.save(); ctx.globalAlpha = s === 0 ? 1 : 1 / (s + 1);
       ctx.save(); ctx.translate(-W * q, 0); drawCur(); ctx.restore(); ctx.save(); ctx.translate(W * (1 - q), 0); drawNext(); ctx.restore(); ctx.restore(); } return; }
+  if (kind === 'diagonal') { // pita aksen miring menyapu, adegan baru terbuka di belakangnya
+    const sk = H * .5, x = lerp(-sk, W + sk, e); const band = (x0: number, x1: number) => { ctx.beginPath(); ctx.moveTo(x0 + sk, 0); ctx.lineTo(x1 + sk, 0); ctx.lineTo(x1 - sk, H); ctx.lineTo(x0 - sk, H); ctx.closePath(); };
+    drawCur(); ctx.save(); band(-W * 2, x - W * .12); ctx.clip(); drawNext(); ctx.restore(); ctx.save(); ctx.fillStyle = accent; band(x - W * .12, x + W * .08); ctx.fill(); ctx.restore(); return; }
+  if (kind === 'shutter') { // dua panel aksen menutup dari atas & bawah lalu membuka
+    const k = p < .5 ? easeIO(p * 2) : 1 - easeIO((p - .5) * 2); if (p < .5) drawCur(); else drawNext();
+    ctx.save(); ctx.fillStyle = accent; ctx.fillRect(0, 0, W, H / 2 * k); ctx.fillRect(0, H - H / 2 * k, W, H / 2 * k); ctx.restore(); return; }
   if (p < .5) drawCur(); else drawNext();
 }
 

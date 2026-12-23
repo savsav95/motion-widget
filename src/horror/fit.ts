@@ -249,9 +249,10 @@ export function enlivenHorror(plan: PlanL, r: R = Math.random): PlanL {
     prevCam = h.cam; prevSet = set; prevLook = h.look!;
     if (i === 0) { h.cam = h.cam === 'track' ? 'track' : 'creep'; if (!h.fx!.includes('fog')) h.fx!.push('fog'); }
   });
-  // --- transisi
+  // --- transisi (urutan dasar berbeda tiap video)
+  const HSEQ: HTrans[] = ['black', 'flicker', 'smoke', 'black', 'cut', 'blink', 'black', 'smoke']; const hOff = once('h:trans', [0, 1, 2, 3, 4, 5, 6, 7], r);
   S.forEach((sc, i) => { const h = sc.horror!; const nx = S[i + 1]?.horror; if (!nx || h.trans) return;
-    const t: HTrans = nx.chapter ? (nx.chapterFx === 'type' ? 'flicker' : 'smoke') : h.scare != null ? 'flash' : nx.look === 'cctv' || h.look === 'cctv' ? 'glitch' : nx.fx?.includes('lightning') ? 'flash' : (['black', 'flicker', 'smoke', 'black', 'cut'] as HTrans[])[i % 5];
+    const t: HTrans = nx.chapter ? (nx.chapterFx === 'type' ? 'flicker' : 'smoke') : h.scare != null ? 'flash' : nx.look === 'cctv' || h.look === 'cctv' ? (i % 2 ? 'tv' : 'glitch') : nx.fx?.includes('lightning') ? 'flash' : /(mata|tertidur|terbangun|mimpi|pingsan|terpejam|kedip)/i.test(sc.text ?? '') ? 'blink' : HSEQ[(i + hOff) % HSEQ.length];
     h.trans = t; });
   plan.sfx = horrorCues(plan as any);
   return plan;

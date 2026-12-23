@@ -11,7 +11,16 @@ export const K_ANIMS = ['pop', 'slide', 'type', 'stamp', 'wave'] as const;
 export type KAnim = typeof K_ANIMS[number];
 export const K_THEMES = ['dark', 'yellow', 'pink', 'blue', 'green', 'cream', 'red', 'purple'] as const;
 export type KTheme = typeof K_THEMES[number];
-export const K_TRANS = ['zoom', 'slide', 'rotate', 'cut'] as const;
+export const K_TRANS = ['zoom', 'slide', 'rotate', 'cut', 'push', 'split', 'blinds', 'card'] as const;
+/** urutan transisi bawaan per video (diacak dari vseed, lihat setKineticSeed) */
+let K_ORDER: KTrans[] = ['zoom', 'slide', 'rotate', 'cut'];
+export function setKineticSeed(seed?: number) {
+  const all = [...K_TRANS] as KTrans[]; if (!seed) { K_ORDER = ['zoom', 'slide', 'rotate', 'cut']; return; }
+  let s = seed >>> 0 || 1; const r = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  K_ORDER = all.slice(0, 5); // 5 dari 8 transisi, urutan berbeda tiap video
+}
+const kTr = (i: number) => K_ORDER[i % K_ORDER.length];
 export type KTrans = typeof K_TRANS[number];
 export const K_FONTS = ['bold', 'condensed', 'round', 'marker', 'script'] as const;
 export type KFont = typeof K_FONTS[number];
@@ -183,7 +192,7 @@ export function renderKinetic(ctx: Ctx, scenes: KScene[], t: number, W: number, 
   if (!scenes.length) { ctx.fillStyle = THEME.dark.bg; ctx.fillRect(0, 0, W, H); return; }
   let i = scenes.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < scenes[0].start ? 0 : scenes.length - 1;
   const cur = scenes[i], next = scenes[i + 1]; const TR = .4;
-  const tr: KTrans = cur.kinetic?.transition ?? K_TRANS[i % 4];
+  const tr: KTrans = cur.kinetic?.transition ?? kTr(i);
   const p = next && tr !== 'cut' ? seg(t, cur.end - TR, cur.end) : 0;
   const A = () => drawScene(ctx, scenes, i, t, W, H, drawIcon), B = () => drawScene(ctx, scenes, i + 1, next!.start + Math.max(0, t - cur.end), W, H, drawIcon);
   if (p > 0) {
@@ -191,12 +200,16 @@ export function renderKinetic(ctx: Ctx, scenes: KScene[], t: number, W: number, 
     if (tr === 'zoom') { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(1.14 - .14 * e, 1.14 - .14 * e); ctx.translate(-W / 2, -H / 2); B(); ctx.restore();
       ctx.save(); ctx.globalAlpha = 1 - e; ctx.translate(W / 2, H / 2); ctx.scale(1 + e * .9, 1 + e * .9); ctx.translate(-W / 2, -H / 2); A(); ctx.restore(); }
     else if (tr === 'slide') { ctx.save(); ctx.translate(0, -H * e); A(); ctx.restore(); ctx.save(); ctx.translate(0, H * (1 - e)); B(); ctx.restore(); }
+    else if (tr === 'push') { ctx.save(); ctx.translate(-W * e, 0); A(); ctx.restore(); ctx.save(); ctx.translate(W * (1 - e), 0); B(); ctx.restore(); }
+    else if (tr === 'split') { B(); for (const sd of [-1, 1]) { ctx.save(); ctx.beginPath(); ctx.rect(sd < 0 ? 0 : W / 2, 0, W / 2, H); ctx.clip(); ctx.translate(sd * W * .5 * e, 0); A(); ctx.restore(); } }
+    else if (tr === 'blinds') { A(); const n = 7, bh = H / n; ctx.save(); ctx.beginPath(); for (let k = 0; k < n; k++) { const q = clamp(e * 1.6 - k * .08, 0, 1); ctx.rect(0, k * bh, W, bh * q); } ctx.clip(); B(); ctx.restore(); }
+    else if (tr === 'card') { B(); ctx.save(); const sc = 1 - .35 * e; ctx.globalAlpha = 1 - easeIO(seg(p, .55, 1)); ctx.translate(W / 2, H / 2 + H * .9 * easeIO(seg(p, .35, 1))); ctx.rotate(-.12 * e); ctx.scale(sc, sc); ctx.translate(-W / 2, -H / 2); A(); ctx.restore(); }
     else { // rotate: ayunan dari poros bawah
       ctx.save(); ctx.translate(W / 2, H * 1.6); ctx.rotate(-e * .5); ctx.translate(-W / 2, -H * 1.6); A(); ctx.restore();
       ctx.save(); ctx.translate(W / 2, H * 1.6); ctx.rotate((1 - e) * .5); ctx.translate(-W / 2, -H * 1.6); B(); ctx.restore(); }
   } else {
     // potongan langsung: hentakan kecil di awal adegan
-    const prevCut = i > 0 && (scenes[i - 1].kinetic?.transition ?? K_TRANS[(i - 1) % 4]) === 'cut';
+    const prevCut = i > 0 && (scenes[i - 1].kinetic?.transition ?? kTr(i - 1)) === 'cut';
     const k = prevCut ? 1 - easeOut(seg(t, cur.start, cur.start + .22)) : 0;
     if (k > 0) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(1 + .06 * k, 1 + .06 * k); ctx.translate(-W / 2, -H / 2); A(); ctx.restore(); } else A();
   }
@@ -210,7 +223,7 @@ export function kineticCues(scenes: KScene[], W = 1080, H = 1920): { t: number; 
     const raw = (sc.text ?? '').split(/\s+/).filter(Boolean); const on = wordOnsets(raw, sc.start, sc.end);
     const emph = new Set((sc.kinetic?.emphasis ?? []).flatMap(e => e.split(/\s+/)).map(normWord));
     raw.forEach((w, k) => { if (/\d/.test(w)) out.push({ t: on[k], kind: 'tick' }); else if (emph.has(normWord(w))) out.push({ t: on[k], kind: sc.kinetic?.anim === 'stamp' ? 'hit' : 'pop' }); });
-    if (i < scenes.length - 1 && sc.kinetic?.transition !== 'cut') out.push({ t: sc.end - .35, kind: 'whoosh' });
+    if (i < scenes.length - 1 && (sc.kinetic?.transition ?? kTr(i)) !== 'cut') out.push({ t: sc.end - .35, kind: 'whoosh' });
   });
   return out;
 }

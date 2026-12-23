@@ -12,7 +12,7 @@ import { drawSketchPerson, drawChalkEmote, drawWbSet, WB_PROPS, WBT, WB_SETS, Wb
 import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
-import { KineticSpec, renderKinetic, kineticCues, K_ANIMS, K_THEMES, K_TRANS, K_FONTS } from './kinetic';
+import { KineticSpec, renderKinetic, kineticCues, K_ANIMS, K_THEMES, K_TRANS, K_FONTS, setKineticSeed } from './kinetic';
 import { setVoice } from './wordsync';
 import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial, E_ACCENTS, E_TEXTURES } from './editorial';
 import { DatavizSpec, renderDataviz, cleanDataviz, datavizCues } from './lemo/dataviz/index';
@@ -872,7 +872,7 @@ function renderBase(ctx: Ctx, plan: Plan, t: number) {
   if (plan.style === 'dataviz') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderDataviz(ctx, plan, t, F.W, F.H); const sty = STYLES['dataviz']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (__ALL_STYLES__ && plan.style === 'scifi-toon') { RS.mode = 'flat'; const F = frameOf(plan.orientation); renderScifi(ctx, plan, t, F.W, F.H); const sty = STYLES['scifi-toon']; if (plan.showSubtitles && sty.subtitles && plan.subtitles?.length) drawSubtitle(ctx, plan.subtitles, t, F.W, F.H, sty.subtitle, F.v ? 1 : .8); return; }
   if (plan.style === 'editorial') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderEditorial(ctx, plan.scenes, t, F.W, F.H, edInfo(plan), (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
-  if (plan.style === 'kinetic') { RS.mode = 'flat'; const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
+  if (plan.style === 'kinetic') { RS.mode = 'flat'; setKineticSeed(plan.vseed); const F = frameOf(plan.orientation); return renderKinetic(ctx, plan.scenes, t, F.W, F.H, plan.duration, (c, name, tt) => (PROPS_ALL[name] ?? PROPS_ALL.sparkle)(c, tt, { progress: 1 })); }
   if (RS.mode === 'whiteboard') { setBoard(plan.board, plan.vseed); return renderWhiteboard(ctx, plan, t); }
   const F = frameOf(plan.orientation); const S = plan.scenes; const TR = .22;
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
@@ -1051,7 +1051,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
   if (plan.style === 'dataviz') return datavizCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (__ALL_STYLES__ && plan.style === 'scifi-toon') return scifiCues(plan).map((c: any) => ({ t: c.t, name: c.kind, gain: c.gain ?? .7 } as SfxEvent));
   if (plan.style === 'editorial') { setVoice(plan.voiceEnv); return editorialCues(plan.scenes, edInfo(plan)).filter(c => c.t >= 0 && c.t < plan.duration - .2).map(c => ({ t: c.t, name: c.kind === 'pop' ? 'pop' : c.kind === 'tick' ? 'tick' : 'whoosh-soft', gain: c.kind === 'pop' ? .45 : c.kind === 'tick' ? .4 : .75 } as SfxEvent)); }
-  if (plan.style === 'kinetic') { setVoice(plan.voiceEnv); return kineticCues(plan.scenes).map(c => ({ t: c.t, name: c.kind === 'whoosh' ? 'whoosh-soft' : c.kind, gain: c.kind === 'hit' ? .5 : c.kind === 'pop' ? .4 : c.kind === 'tick' ? .35 : .75 } as SfxEvent)); }
+  if (plan.style === 'kinetic') { setVoice(plan.voiceEnv); setKineticSeed(plan.vseed); return kineticCues(plan.scenes).map(c => ({ t: c.t, name: c.kind === 'whoosh' ? 'whoosh-soft' : c.kind, gain: c.kind === 'hit' ? .5 : c.kind === 'pop' ? .4 : c.kind === 'tick' ? .35 : .75 } as SfxEvent)); }
   if (plan.style === 'whiteboard') { // goresan spidol tiap gambar & kata kunci, desis saat kamera bergeser
     plan.scenes.forEach((s, i) => { const { times, kw } = wbTimeline(s); if (i > 0) out.push({ t: s.start - .15, name: 'whoosh-soft', gain: .6 });
       for (const tt of times.values()) out.push({ t: tt, name: 'scribble', gain: .8 }); if (s.keyword) out.push({ t: kw, name: 'scribble' }); });
@@ -1121,7 +1121,16 @@ function renderWhiteboard(ctx: Ctx, plan: Plan, t: number) {
   // kamera: geser dari area sebelumnya ke area sekarang (pelan–cepat–pelan)
   const center = (j: number) => [L[j].x + F.W / 2, L[j].y + F.H / 2];
   const Z0 = F.v ? 1.14 : 1.08; let [cx, cy] = center(i); let z = Z0;
-  if (i > 0) { const k = easeIO(seg(t, cur.start - .15, cur.start + .55)); const [px, py] = center(i - 1); cx = lerp(px, cx, k); cy = lerp(py, cy, k); }
+  if (i > 0) { const k = easeIO(seg(t, cur.start - .15, cur.start + .55)); const [px, py] = center(i - 1); const far = Math.hypot(px - cx, py - cy) > F.W * .9; cx = lerp(px, cx, k); cy = lerp(py, cy, k);
+    if (far) z *= 1 - .14 * Math.sin(Math.PI * k); } // mundur sebentar saat pindah jauh di papan
+  { // gerak kamera dalam adegan (variasi per adegan)
+    const q = easeIO(seg(t, cur.start + .6, cur.end)), cam = cur.camera;
+    if (cam === 'dolly-in' || cam === 'push' || cam === 'zoom-fast' || cam === 'action') z *= 1 + .09 * q;
+    else if (cam === 'dolly-out' || cam === 'reveal') z *= 1.1 - .1 * q;
+    else if (cam === 'crane-down' || cam === 'tilt-up') cy += (cam === 'crane-down' ? -1 : 1) * F.H * .04 * (1 - q);
+    else if (cam === 'pan-left' || cam === 'pan-right') cx += (cam === 'pan-left' ? 1 : -1) * F.W * .03 * (q - .5);
+    else if (cam === 'handheld' || cam === 'orbit') { cx += Math.sin(t * 1.3) * F.W * .006; cy += Math.sin(t * 1.7 + 1) * F.H * .004; }
+  }
   // akhir: mundur memperlihatkan seluruh papan
   // area yang sudah dihapus (efek penghapus) tidak digambar lagi
   let wipedBefore = 0; for (let k2 = 1; k2 <= i; k2++) if (S[k2].wbFx === 'erase' && t >= S[k2].start - .05) wipedBefore = k2;

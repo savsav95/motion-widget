@@ -341,6 +341,10 @@ function pickKeyword(tx: string): string | undefined {
 }
 function enlivenWhiteboard(plan: Plan, r: R) {
   const S = plan.scenes; let fx = 0; let prev: WbSetName | undefined; const named = new Set<string>();
+  { // kamera papan bervariasi (renderWhiteboard: dorong/mundur/turun/geser/goyang), tidak sama berturut-turut
+    const POOL = ['static', 'dolly-in', 'dolly-out', 'crane-down', 'pan-left', 'pan-right', 'handheld', 'dolly-in'] as const; let last = '';
+    for (const sc of S) { if (sc.camera && sc.camera !== 'static') { last = sc.camera; continue; } let c: string = last; for (let g = 0; g < 5 && c === last; g++) c = POOL[Math.floor(r() * POOL.length)]; sc.camera = c as any; last = c; }
+  }
   S.forEach((sc, i) => {
     if (i > 0 && S[i - 1].end - S[i - 1].start >= 2.6 && r() < .22 && fx < Math.ceil(S.length / 4)) { sc.wbFx = 'erase'; fx++; } // goresan 'line' lama terlihat kasar → hanya hapus
     const tx = textOf(plan, sc);

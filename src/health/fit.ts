@@ -5,6 +5,7 @@
  * kata mikro → menyelam ke dunia mikro; angka/daftar/boleh-jangan/tanya → papan info; banding → sehat vs sakit.
  * Tokoh, latar, dan keadaan tembus pandang bersambung antar kalimat. Isian Gemini dipakai bila valid.
  */
+import { once } from '../variety';
 import { HealthSpec, HCastH, HPropH, XraySpec, layoutOf, organOf } from './index';
 import { HLOOKS, HLook } from './kit';
 import { OState, ORGAN_LABEL } from './body';
@@ -310,6 +311,10 @@ export function enlivenHealth(plan: PlanL, r: R = Math.random): PlanL {
   });
   // kesinambungan tokoh: semua tokoh utama memakai jenis yang sama
   topic = HABITS.find(h => h.re.test(nrm(plan.title ?? ''))) ?? HABITS.find(h => h.re.test(whole));
+  { // transisi yang belum diisi: bergantian, tidak sama berturut-turut, urutan berbeda tiap video
+    const SEQ = ['fade', 'wipe', 'zoom', 'scan', 'cut', 'iris', 'fade', 'pulse'] as const; let k = once('hs:trans', [0, 1, 2, 3, 4, 5, 6, 7], r), last = '';
+    S.forEach((sc, i) => { const h = sc.health; if (!h || i === S.length - 1) return; if (h.trans) { last = h.trans; return; } let c: string = SEQ[k++ % SEQ.length]; if (c === last) c = SEQ[k++ % SEQ.length]; h.trans = c as any; last = c; });
+  }
   if (!plan.outro) plan.outro = POS_RE.test(whole) || topic?.good ? 'Mulai hidup sehat hari ini' : topic ? `Sayangi tubuhmu, ${topic.a.toLowerCase()}` : 'Sehat itu pilihan';
   return plan;
 }

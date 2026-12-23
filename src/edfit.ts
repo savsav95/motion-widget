@@ -11,7 +11,7 @@ type R = () => number;
 const pickOf = <T,>(r: R, a: readonly T[]) => a[Math.floor(r() * a.length) % a.length];
 const textOf = (plan: Plan, sc: Scene) => sc.text || (plan.subtitles ?? []).filter(c => c.end > sc.start + .1 && c.start < sc.end - .1).map(c => c.text).join(' ');
 
-const ED_TRANS = ['grow', 'wipe', 'grow', 'circle', 'whip', 'scale', 'bars'] as const;
+const ED_TRANS = ['grow', 'wipe', 'grow', 'circle', 'whip', 'scale', 'bars', 'diagonal', 'shutter'] as const;
 const ED_STOP = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'akan', 'juga', 'ada', 'tidak', 'bisa', 'kita', 'kamu', 'anda', 'saya', 'karena', 'jadi', 'atau', 'pada', 'dalam', 'lebih', 'sudah', 'masih', 'agar', 'supaya', 'kalau', 'jika', 'bahwa', 'adalah', 'para', 'saat', 'tapi', 'namun', 'sangat', 'banyak', 'hanya', 'begitu', 'semua', 'mereka', 'kami', 'dia', 'ia', 'lagi', 'pun', 'nya']);
 const ITEM_LAY = ['list', 'compare', 'steps', 'timeline', 'cause', 'myth'];
 const shortItem = (x: string, n = 6) => x.trim().replace(/^(dan|lalu|kemudian|setelah itu|pertama|kedua|ketiga|terakhir|yaitu|yakni)[,:]?\s+/i, '').replace(/[.,!?;:]+$/, '').split(/\s+/).slice(0, n).join(' ');
