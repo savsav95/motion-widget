@@ -1,0 +1,194 @@
+{
+ "orientation": "vertical",
+ "duration": 36,
+ "style": "flat",
+ "showSubtitles": true,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 3,
+   "bg": "city-day",
+   "text": "Seorang polisi berdiri menjaga lalu lintas di jalan.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 3,
+   "end": 6,
+   "bg": "sawah",
+   "text": "Petani itu memandangi sawahnya yang mulai menguning.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 6,
+   "end": 9,
+   "bg": "gang",
+   "text": "Abang ojol mengantar pesanan ke rumah pelanggan.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 9,
+   "end": 12,
+   "bg": "hospital",
+   "text": "Perawat memeriksa pasien di rumah sakit.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "elder",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 12,
+   "end": 15,
+   "bg": "kitchen",
+   "text": "Koki menyiapkan hidangan di dapur restoran.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 15,
+   "end": 18,
+   "bg": "city-day",
+   "text": "Tukang bangunan bekerja keras sejak pagi.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 18,
+   "end": 21,
+   "bg": "bank",
+   "text": "Satpam menyapa nasabah di depan bank.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "left",
+     "expr": "happy"
+    },
+    {
+     "kind": "person",
+     "character": "woman",
+     "slot": "right",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 21,
+   "end": 24,
+   "bg": "masjid",
+   "text": "Pak ustaz memberi nasihat di masjid.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 24,
+   "end": 27,
+   "bg": "sekolah",
+   "text": "Seorang tentara memberi hormat pada bendera.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 27,
+   "end": 30,
+   "bg": "beach",
+   "text": "Nelayan pulang membawa ikan dari laut.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 30,
+   "end": 33,
+   "bg": "airport",
+   "text": "Pilot itu tersenyum sebelum terbang.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  },
+  {
+   "start": 33,
+   "end": 36,
+   "bg": "city-day",
+   "text": "Petugas damkar memadamkan api dengan berani.",
+   "actors": [
+    {
+     "kind": "person",
+     "character": "man",
+     "slot": "center",
+     "expr": "happy"
+    }
+   ]
+  }
+ ]
+}

@@ -351,7 +351,7 @@ function emoteOn(ctx: Ctx, look: Look, em: EmoteName, t: number, u: number, dir 
 }
 const SET_PAN = 1.6;
 function drawBody(ctx: Ctx, look: Look, ch: CharacterName, st: CharState) {
-  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st, look.carry); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') { if (RS.wayang && !look.baby) drawWayang(ctx, look, st); else drawPaperPuppet(ctx, look, st); } else drawCharacter(ctx, look, st);
+  if (RS.mode === 'whiteboard') drawSketchPerson(ctx, look, st); else if (RS.mode === 'stick' && !RS.cave) drawStickTube(ctx, ch, st, look.carry, look); else if (RS.mode === 'stick') drawStickPerson(ctx, look, st, RS.cave); else if (RS.mode === 'paper') { if (RS.wayang && !look.baby) drawWayang(ctx, look, st); else drawPaperPuppet(ctx, look, st); } else drawCharacter(ctx, look, st);
 }
 const CROWD_CH: CharacterName[] = ['woman', 'man', 'kid', 'villager', 'elder', 'businessman', 'woman', 'man'];
 const CROWD_TOP = ['#F59C8E', '#7EA8F3', '#9FD8BA', '#FFD97A', '#C9C3F6', '#F3B37A', '#8FD3E8', '#E8A0C8'];

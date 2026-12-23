@@ -6,7 +6,7 @@
  * Titik (0,0) = pinggul; telapak kaki di y≈262 (sama dengan tokoh flat agar slot tetap pas).
  */
 import { Ctx, C, sh, circ, ell, rect, withT, rawDraw, lerp } from './core';
-import { Look, CharState, armsOf } from './character';
+import { Look, CharState, armsOf, drawHat } from './character';
 
 const INK = '#3A2E2A';
 const SKINP: Record<string, [string, string]> = { light: ['#F6CFAE', '#EDB792'], tan: ['#E2AA7E', '#CF9064'], dark: ['#A8704B', '#8E5A39'], pale: ['#EEF0F5', '#D6DAE4'] };
@@ -136,6 +136,7 @@ export function drawPaperPuppet(ctx: Ctx, L: Look, st: CharState) {
       if (L.glasses) { ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(-34, 6, 22, 0, Math.PI * 2); ctx.moveTo(56, 6); ctx.arc(34, 6, 22, 0, Math.PI * 2); ctx.moveTo(-12, 4); ctx.lineTo(12, 4); ctx.stroke(); ctx.restore(); }
       if (L.beard) sh(ctx, 'M-80,40 Q-70,120 0,128 Q70,120 80,40 Q50,80 0,70 Q-50,80 -80,40Z', L.hairColor ?? '#3B2E4A', false);
       if (L.crown) sh(ctx, 'M-66,-96 L-76,-176 L-38,-132 L0,-190 L38,-132 L76,-176 L66,-96 Q0,-110 -66,-96Z', '#F2C230', false);
+      drawHat(ctx, L, 1, (d, c) => c === 'line' ? undefined : sh(ctx, d, c, false));
       if (L.outfit === 'armor') { sh(ctx, 'M-112,-6 Q-114,-128 0,-132 Q114,-128 112,-6 L88,-6 L84,-48 L-84,-48 L-88,-6Z', '#A9B1C4', false); rect(ctx, -6, -150, 12, 40, 4, '#E0464E', false); }
       if (L.headset) { ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(0, 0, 118, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); ctx.restore(); }
     });

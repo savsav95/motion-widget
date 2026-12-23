@@ -8,7 +8,7 @@
  * Semua digambar dengan goresan spidol/kapur sendiri (dua lintasan bergetar) + arsiran warna.
  */
 import { Ctx, WBP, withT, clamp, lerp, easeIO, easeOut, easeBack, seg } from './core';
-import { Look, CharState, armsOf, PRESETS } from './character';
+import { Look, CharState, armsOf, PRESETS, drawHat } from './character';
 
 export const WBT = { t: 0 };
 const pc = new Map<string, Path2D>();
@@ -203,6 +203,7 @@ export function drawSketchPerson(ctx: Ctx, L: Look, st: CharState) {
       face(ctx, st, L);
       hairFront(ctx, L);
       if (L.crown) shape(ctx, 'M-44,-78 L-52,-132 L-24,-104 L0,-142 L24,-104 L52,-132 L44,-78 Q0,-88 -44,-78Z', accI(3), 6, 10);
+      { let k = 0; drawHat(ctx, L, .78, (d, c) => c === 'line' ? undefined : shape(ctx, d, k++ === 0 ? accI(2) : null, 6 / .78, 10)); }
       if (L.headset) { pen(ctx, 'M-74,-6 Q-80,-102 0,-98 Q78,-94 76,-12', 6); shape(ctx, 'M-88,-22 L-64,-22 L-64,24 L-88,24Z', null, 5); pen(ctx, 'M-70,22 Q-30,64 18,54', 4); }
     });
   });

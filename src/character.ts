@@ -21,7 +21,29 @@ export interface Look {
   hair?: HairStyle; hairColor?: string; skin?: 'light' | 'tan' | 'dark' | 'pale'; outfit?: OutfitStyle;
   top?: string; bottom?: string; shoes?: string; glasses?: boolean; crown?: boolean; headset?: boolean; stethoscope?: boolean; beard?: boolean; scale?: number;
   /** wajah muda (mata besar berkilau) */ young?: boolean; lashes?: boolean; /** skala kepala (balita: besar) */ head?: number;
+  /** topi/helm profesi (polisi, tentara, petani, ojol, perawat, koki, tukang) */ hat?: HatKind; hatColor?: string;
   /** sedang menggendong bayi/balita */ carry?: 'baby' | 'toddler'; /** bayi duduk (bukan tokoh berdiri) */ baby?: boolean; /** wayang: raksasa/buto */ giant?: boolean; /** wayang: putri/ratu (gelung, jamang, kemben) */ putri?: boolean; /** wayang: tokoh terkenal */ tokoh?: WayangTokoh; /** wayang: punakawan */ pk?: 'semar' | 'gareng' | 'petruk' | 'bagong';
+}
+export const HATS = ['police', 'army', 'caping', 'helmet', 'nurse', 'chef', 'hardhat', 'peci'] as const;
+export type HatKind = typeof HATS[number];
+/** topi profesi dalam koordinat kepala Kartun Flat (jari-jari kepala ±110); gaya lain memakai skala & pengecat sendiri */
+export function hatParts(kind: HatKind, col?: string): [string, string][] {
+  switch (kind) {
+    case 'police': return [['M-98,-62 Q-104,-150 0,-162 Q104,-150 98,-62Z', col ?? '#5C4A30'], ['M-104,-66 Q0,-46 116,-70 L128,-50 Q0,-24 -108,-50Z', '#2B2238'], ['M-14,-128 L14,-128 L18,-96 L0,-86 L-18,-96Z', '#F2C230']];
+    case 'army': return [['M-108,-56 Q-124,-142 -6,-164 Q118,-172 134,-90 Q90,-58 -108,-56Z', col ?? '#55693E'], ['M-30,-112 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0', '#F2C230']];
+    case 'caping': return [['M-196,-54 Q-40,-250 0,-252 Q40,-250 196,-54 Q0,-84 -196,-54Z', col ?? '#D9B56A'], ['M-120,-74 Q0,-200 120,-74 M-60,-70 Q0,-230 60,-70', 'line']];
+    case 'helmet': return [['M-114,-36 Q-120,-164 0,-168 Q120,-164 114,-36 Q0,-60 -114,-36Z', col ?? '#2FA84F'], ['M-108,-60 Q0,-80 108,-60 L106,-44 Q0,-64 -106,-44Z', '#2B2238'], ['M-20,-166 Q0,-170 20,-166 L18,-90 Q0,-94 -18,-90Z', '#F4F4F8']];
+    case 'nurse': return [['M-64,-118 L64,-118 L52,-164 L-52,-164Z', col ?? '#F4F4F8'], ['M-8,-152 L8,-152 L8,-140 L20,-140 L20,-126 L8,-126 L8,-114 L-8,-114 L-8,-126 L-20,-126 L-20,-140 L-8,-140Z', '#E8483B']];
+    case 'chef': return [['M-74,-96 L74,-96 L74,-150 Q126,-168 104,-222 Q84,-272 32,-244 Q0,-296 -40,-244 Q-92,-272 -104,-218 Q-124,-170 -74,-150Z', col ?? '#F7F6F1'], ['M-76,-96 L76,-96 L76,-126 L-76,-126Z', '#E3E1DA']];
+    case 'hardhat': return [['M-100,-62 Q-104,-176 0,-178 Q104,-176 100,-62Z', col ?? '#F5C842'], ['M-134,-64 L134,-64 L134,-44 L-134,-44Z', shade(col ?? '#F5C842', -.15)], ['M-14,-176 L14,-176 L12,-66 L-12,-66Z', shade(col ?? '#F5C842', .12)]];
+    case 'peci': return [['M-92,-80 L-86,-150 Q0,-164 86,-150 L92,-80 Q0,-96 -92,-80Z', col ?? '#2B2238']];
+  }
+}
+/** gambar topi profesi; `paint(path, warna)` = pengecat gaya (bawaan: sh Kartun Flat), warna 'line' = goresan saja */
+export function drawHat(ctx: Ctx, L: Look, scale = 1, paint?: (d: string, c: string) => void) {
+  if (!L.hat) return; ctx.save(); ctx.scale(scale, scale);
+  for (const [d, c] of hatParts(L.hat, L.hatColor)) { if (paint) paint(d, c); else if (c === 'line') line(ctx, d, 4); else sh(ctx, d, c); }
+  ctx.restore();
 }
 /** Preset tokoh siap pakai */
 export const PRESETS: Record<CharacterName, Look> = {
@@ -359,6 +381,7 @@ function drawHead(ctx: Ctx, L: Look, st: CharState, skin: string, skin2: string)
       sh(ctx, 'M-104,120 Q-120,-40 -70,-96 Q0,-136 70,-96 Q118,-40 104,120 Q96,40 70,-20 Q40,-50 20,-40 Q-10,40 -30,110 Q-40,10 -60,-30 Q-90,20 -104,120Z', hc); break;
   }
   if (L.crown) { sh(ctx, 'M-60,-96 L-70,-160 L-36,-126 L0,-174 L36,-126 L70,-160 L60,-96 Q0,-110 -60,-96Z', C.gold); circ(ctx, 0, -130, 9, C.red, true, 4); fl(ctx, 'M30,-110 L50,-140 L56,-100Z', C.gold2); }
+  drawHat(ctx, L);
   if (L.headset) { line(ctx, 'M-96,0 Q-100,-120 0,-124 Q100,-120 96,0', 8); ctx.fillStyle = C.night; sh(ctx, 'M-114,-20 L-84,-20 L-84,30 L-114,30Z', C.night); sh(ctx, 'M84,-20 L114,-20 L114,30 L84,30Z', C.night); }
 }
 function drawBackHair(ctx: Ctx, L: Look) {

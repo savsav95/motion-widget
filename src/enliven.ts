@@ -583,7 +583,26 @@ const NAME_STOP = new Set(('Dia Ia Mereka Kita Kami Saya Aku Anda Kamu Lalu Kemu
   'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember Rp Bersama Tiba Pertama Kedua Ketiga Dulu Dahulu Konon Menurut Sebab Meski Walau Walaupun Biasanya Sering Selalu ' +
   'Mari Ayo Coba Bayangkan Lihat Ternyata Rupanya Memang Hanya Cuma Masih Sudah Belum Pernah Mungkin Tentu Pasti Sebenarnya Misalnya Contohnya Sedangkan Selain Tanpa Bila Apabila Kau Engkau Beliau').split(' '));
 const NAME_RE = /\b(?:(?:Pak|Bu|Mas|Mbak|Kak|Bang|Om|Tante|Mbah|Bu\.|Pak\.)\s+)?[A-Z][a-z]{2,}\b/g;
-const ROLE_KEY: [RegExp, string][] = [[/\bsuami(nya)?\b/i, '@suami'], [/\bistri(nya)?\b/i, '@istri'], [/\b(ayah|bapak)(nya)?\b/i, '@ayah'], [/\b(ibu|mama|bunda)(nya)?\b(?!\s+[A-Z])/i, '@ibu'], [/\b(nenek)\b/i, '@nenek'], [/\b(kakek)\b/i, '@kakek'], [/\b(bos|atasan)\b/i, '@bos'], [/\b(raja|prabu|sang prabu|baginda)\b/i, '@raja'], [/\b(ratu|permaisuri|putri)\b/i, '@ratu']];
+const ROLE_KEY: [RegExp, string][] = [[/\bsuami(nya)?\b/i, '@suami'], [/\bistri(nya)?\b/i, '@istri'], [/\b(ayah|bapak)(nya)?\b/i, '@ayah'], [/\b(ibu|mama|bunda)(nya)?\b(?!\s+[A-Z])/i, '@ibu'], [/\b(nenek)\b/i, '@nenek'], [/\b(kakek)\b/i, '@kakek'], [/\b(bos|atasan)\b/i, '@bos'], [/\b(raja|prabu|sang prabu|baginda)\b/i, '@raja'], [/\b(ratu|permaisuri|putri)\b/i, '@ratu'],
+  [/\bpolisi(nya)?\b/i, '@polisi'], [/\b(tentara|prajurit|serdadu|TNI)\b/i, '@tentara'], [/\b(petani|pak tani)\b/i, '@petani'], [/\b(ojol|ojek online|driver ojek|pengemudi ojek|abang ojek)\b/i, '@ojol'],
+  [/\b(perawat|suster)\b/i, '@perawat'], [/\b(koki|chef|juru masak)\b/i, '@koki'], [/\b(tukang|kuli bangunan|pekerja bangunan|mandor)\b/i, '@tukang'], [/\b(satpam|security|penjaga keamanan)\b/i, '@satpam'],
+  [/\b(ustaz|ustadz|ustad|kiai|kyai|pak haji)\b/i, '@ustaz'], [/\bguru(nya)?\b(?!\s+besar)/i, '@guru'], [/\bnelayan\b/i, '@nelayan'], [/\bpilot\b/i, '@pilot'], [/\b(pemadam|damkar)\b/i, '@damkar']];
+/** seragam profesi: dipakai tokoh yang dikenali sebagai peran itu (bindCast), menimpa penampilan acak */
+const JOB_LOOK: Record<string, Look> = {
+  '@polisi': { hat: 'police', outfit: 'shirt', top: '#8A6E45', bottom: '#5C4A30' },
+  '@tentara': { hat: 'army', outfit: 'shirt', top: '#5E7346', bottom: '#4A5A36' },
+  '@petani': { hat: 'caping', outfit: 'shirt', top: '#E2D2B0', bottom: '#5A4A3A' },
+  '@ojol': { hat: 'helmet', outfit: 'hoodie', top: '#2FA84F', bottom: '#3C406F' },
+  '@perawat': { hat: 'nurse', outfit: 'shirt', top: '#F4F4F8', bottom: '#F4F4F8' },
+  '@koki': { hat: 'chef', outfit: 'labcoat', top: '#F7F6F1', bottom: '#3C3F4F' },
+  '@tukang': { hat: 'hardhat', outfit: 'tshirt', top: '#F7A65B', bottom: '#4A4F8C' },
+  '@satpam': { hat: 'police', hatColor: '#2B2E4A', outfit: 'shirt', top: '#E8E8EE', bottom: '#2B2E4A' },
+  '@ustaz': { hat: 'peci', outfit: 'shirt', top: '#F4F4F8', bottom: '#5A4A6E' },
+  '@guru': { outfit: 'shirt', top: '#C8B68A', bottom: '#5C4A30', glasses: true },
+  '@nelayan': { hat: 'caping', hatColor: '#C9A45A', outfit: 'tshirt', top: '#6FB7E8', bottom: '#5A4A3A' },
+  '@pilot': { hat: 'police', hatColor: '#2B2E4A', outfit: 'suit', top: '#F4F4F8', bottom: '#2B2E4A' },
+  '@damkar': { hat: 'hardhat', hatColor: '#E8483B', outfit: 'shirt', top: '#C4573F', bottom: '#3C3F4F' },
+};
 const GROUP: Partial<Record<CharacterName, string>> = { man: 'm', youngman: 'm', businessman: 'm', king: 'k', warrior: 'w', woman: 'f', youngwoman: 'f', kid: 'c', toddler: 'c' };
 const ROLE_CHAR: Record<string, CharacterName> = { '@raja': 'king' };
 const ROLE_GROUP: Record<string, string> = { '@raja': 'm', '@ratu': 'f', '@suami': 'm', '@ayah': 'm', '@kakek': 'm', '@istri': 'f', '@ibu': 'f', '@nenek': 'f' };
@@ -677,6 +696,7 @@ function castLock(plan: Plan, style: string, r: R) {
       const usedTops = new Set([...cast.values()].filter(v => v.character === p.character).map(v => v.look?.top ?? PRESETS[v.character]?.top));
       look = { ...(look ?? {}), top: ALT_TOPS.find(c => !usedTops.has(c)) ?? ALT_TOPS[0] };
     }
+    const job = JOB_LOOK[p.who]; if (job) { const hh = look?.hair === 'hijab' || p.character === 'villager'; look = { ...(look ?? {}), ...job, ...(hh && job.hat !== 'nurse' && job.hat !== 'caping' ? { hat: undefined } : {}) }; if (job.hat && !hh && (look.hair === 'bun' || look.hair === 'tousled' || look.hair === 'quiff')) look.hair = 'short'; cast.set(p.who, { character: p.character!, look }); continue; }
     cast.set(p.who, { character: p.character!, look }); if (look && !canon.has(p.character!)) canon.set(p.character!, look);
   }
   for (const sc of plan.scenes) {
@@ -685,7 +705,7 @@ function castLock(plan: Plan, style: string, r: R) {
     // tokoh tanpa nama sejenis dengan tepat satu tokoh bernama yang tidak ada di adegan → dia orangnya
     for (const p of ps) {
       if (p.who) continue; const g = GROUP[p.character!];
-      const cand = [...cast.entries()].filter(([k, v]) => (v.character === p.character || (g && GROUP[v.character] === g)) && !ps.some(q => q.who === k));
+      const cand = [...cast.entries()].filter(([k, v]) => !JOB_LOOK[k] && (v.character === p.character || (g && GROUP[v.character] === g)) && !ps.some(q => q.who === k));
       if (cand.length === 1 && ps.filter(q => !q.who && GROUP[q.character!] === g).length === 1) { p.who = cand[0][0]; p.character = cand[0][1].character; wear(p, cand[0][1].look); }
     }
     // tokoh tanpa nama lainnya: penampilan acak per video, sama untuk tokoh sejenis di semua adegan

@@ -5,6 +5,7 @@
  */
 import { Ctx, sh, circ, ell, line, withT, lerp } from './core';
 import type { CharacterName } from './character';
+import { drawHat } from './character';
 import { Look, CharState, armsOf } from './character';
 import { face } from './doodle';
 
@@ -94,6 +95,7 @@ export function drawStickPerson(ctx: Ctx, L: Look, st: CharState, cave = false) 
       if (cave && L.hair !== 'bun' && L.hair !== 'long' && L.hair !== 'ponytail' && L.hair !== 'hijab') sh(ctx, 'M-60,34 Q-56,100 0,108 Q56,100 60,34 Q30,58 0,58 Q-30,58 -60,34Z', '#3B2A1A', true, 5);
       face(ctx, st, { ...L, beard: cave ? false : L.beard, glasses: L.glasses });
       if (L.crown) sh(ctx, 'M-46,-66 L-56,-124 L-28,-96 L0,-132 L28,-96 L56,-124 L46,-66 Q0,-78 -46,-66Z', '#FFD15C', true, 6);
+      drawHat(ctx, L, .68, (d, c) => c === 'line' ? undefined : sh(ctx, d, c, true, 6 / .68));
       if (cave) { sh(ctx, 'M-30,-80 Q0,-100 30,-80 L20,-64 L-20,-64Z', '#E8E0D0', true, 5); } // tulang di rambut
     });
   });
@@ -169,8 +171,8 @@ function tubeAcc(ctx: Ctx, T: TubeLook) {
 }
 
 /** Stickman tabung. (0,0) = pinggul; tinggi ±640 px. */
-export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState, carry?: 'baby' | 'toddler') {
-  const T = TUBE[who] ?? TUBE.man;
+export function drawStickTube(ctx: Ctx, who: CharacterName, st: CharState, carry?: 'baby' | 'toddler', L?: Look) {
+  const T0 = TUBE[who] ?? TUBE.man; const T: TubeLook & { hatL?: Look } = L?.hat ? { ...T0, acc: T0.acc === 'hijab' || T0.acc === 'glasses' || T0.acc === 'tie' ? T0.acc : 'none', hatL: L } : T0;
   if (who === 'baby') { tubeBaby(ctx, T, st); return; }
   if (carry) st = { ...st, pose: 'carry', prevPose: 'carry', poseK: 1 };
   const A = armsOf(st); const hs = who === 'toddler' ? 1.35 : 1; const breathe = Math.sin(st.t * 2.6) * 2;
@@ -228,6 +230,7 @@ function tubeHead(ctx: Ctx, T: TubeLook, st: CharState) {
   circ(ctx, 0, 0, 70, T.pale ? '#F4F6FA' : '#FFFFFF', OUT, 6);
   ctx.save(); ctx.globalAlpha *= .5; sh(ctx, 'M40,-50 Q78,0 40,52 Q60,0 40,-50Z', LIMB2, false); ctx.restore();
   tubeFace(ctx, st, !!T.young); tubeAcc(ctx, T);
+  const hl = (T as { hatL?: Look }).hatL; if (hl) drawHat(ctx, hl, .64, (d, c) => c === 'line' ? line(ctx, d, 4 / .64, OUT) : sh(ctx, d, c, OUT, 5 / .64));
 }
 /** Kepala putih + leher & bahu tabung (untuk medali peta). (0,0) = pusat kepala. */
 export function drawTubeBust(ctx: Ctx, who: CharacterName, st: CharState) {
