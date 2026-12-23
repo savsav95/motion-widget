@@ -155,7 +155,7 @@ export function sunFlare(size = 6, col: [number, number, number] = [1, .9, .75])
 }
 
 // ------------------------------------------------------------------ stasiun luar angkasa (prosedural)
-function panelTex() { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')!; g.fillStyle = '#0b1a3a'; g.fillRect(0, 0, 256, 512);
+export function panelTex() { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d')!; g.fillStyle = '#0b1a3a'; g.fillRect(0, 0, 256, 512);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 6; x++) { const v = 30 + ((x * 7 + y * 13) % 11) * 2.5; g.fillStyle = `rgb(${v * .4},${v * .7},${v * 1.9})`; g.fillRect(x * 42 + 3, y * 32 + 3, 38, 28); }
   g.strokeStyle = '#c8a050'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 510); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function foilTex() { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#d9b45a'; g.fillRect(0, 0, 256, 256);

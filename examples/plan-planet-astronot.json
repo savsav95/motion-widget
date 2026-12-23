@@ -1,0 +1,11 @@
+{ "orientation": "vertical", "duration": 44, "style": "planet", "voOffset": 2.2, "title": "Astronot Indonesia di Bulan", "pSub": "KISAH ANTARIKSA", "outro": "Mimpi setinggi langit",
+  "scenes": [
+    { "start": 2.2, "end": 7, "text": "Hitung mundur selesai, roket pertama Indonesia meluncur dari Biak.", "bg": "plain", "actors": [] },
+    { "start": 7, "end": 12, "text": "Dalam sepuluh menit, roket menembus atmosfer dan mencapai orbit.", "bg": "plain", "actors": [] },
+    { "start": 12, "end": 17, "text": "Sari, astronot muda, melayang di luar stasiun luar angkasa.", "bg": "plain", "actors": [] },
+    { "start": 17, "end": 22, "text": "Ia melambai ke arah Bumi, ke tanah airnya yang jauh di bawah.", "bg": "plain", "actors": [] },
+    { "start": 22, "end": 28, "text": "Tiga hari kemudian, Sari mendarat di Bulan dan menancapkan bendera Merah Putih.", "bg": "plain", "actors": [] },
+    { "start": 28, "end": 33, "text": "Dari permukaan Bulan, Bumi tampak seperti kelereng biru.", "bg": "plain", "actors": [] },
+    { "start": 33, "end": 39, "text": "Malam itu, sebuah sosok aneh berdiri di kejauhan, matanya menyala hijau.", "bg": "plain", "actors": [] },
+    { "start": 39, "end": 42.2, "text": "Petualangan baru saja dimulai.", "bg": "plain", "actors": [] }
+  ] }

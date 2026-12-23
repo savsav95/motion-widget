@@ -52,12 +52,27 @@ export const COSMIC_RE: [RegExp, (t: string) => PlanetSpec][] = [
   [W('planet (es|beku|salju)|dunia es'), () => ({ shot: 'exoplanet', fx: 'ice' })],
   [W('planet (lautan|air|samudra|samudera)|dunia (air|lautan)|planet mirip bumi|bumi kedua|layak huni|zona layak'), () => ({ shot: 'exoplanet', fx: 'ocean' })],
   [W('dua matahari|dua bintang|bintang kembar|tata surya ganda'), () => ({ shot: 'exoplanet', fx: 'desert' })],
-  [W('planet lain|dunia lain|kehidupan (di luar|lain|di planet)|makhluk (luar angkasa|asing)|\\balien\\b'), () => ({ shot: 'exoplanet', fx: 'ocean' })],
+  [W('planet lain|dunia lain|kehidupan (di luar|lain|di planet)'), () => ({ shot: 'exoplanet', fx: 'ocean' })],
   [W('eksoplanet|planet (di )?luar tata surya|planet asing|planet (yang )?jauh|planet raksasa gas'), t => ({ shot: 'exoplanet', fx: ['gas', 'ocean', 'ice', 'lava'][t.length % 4] })],
+];
+/** wahana & cerita bebas (tahap 4) — diperiksa paling awal */
+export const CRAFT_RE: [RegExp, (t: string) => PlanetSpec][] = [
+  [W('\\balien\\b|makhluk (luar angkasa|asing|aneh)|\\bufo\\b|piring terbang|sosok (tinggi|hitam|aneh) (di|berdiri)'), () => ({ shot: 'alien' })],
+  [W('(mendarat|berjalan|menginjak|melangkah|berdiri|menancapkan|tiba) (di|ke|pertama (kali )?di) (permukaan )?bulan|permukaan bulan|kawah bulan|bendera (di|ke) bulan|apollo'), t => ({ shot: 'surface', fx: /bendera|merah putih/i.test(t) ? 'flag' : /pendarat|modul|mendarat/i.test(t) ? 'lander' : /berjalan|melangkah/i.test(t) ? 'walk' : undefined })],
+  [W('(mendarat|berjalan|menginjak|tiba|tinggal|hidup) (di|ke) (permukaan )?mars|permukaan mars|penjelajah mars|rover|koloni (di )?mars'), () => ({ shot: 'surface', body: 'mars' })],
+  [W('roket|meluncur|peluncuran|lepas landas|hitung mundur|diluncurkan'), t => (/(di|ke) (luar angkasa|angkasa|orbit)|menembus|mengorbit/i.test(t) && !/landasan|hitung mundur|lepas landas/i.test(t) ? { shot: 'rocket' } : { shot: 'launch' })],
+  [W('satelit(?! alami)|teleskop (luar )?angkasa|gps|starlink|palapa'), () => ({ shot: 'satellite' })],
+  [W('astronot|antariksawan|kosmonot|spacewalk|berjalan di luar angkasa|melayang di (luar )?angkasa'), t => ({ shot: /stasiun/i.test(t) && !/melayang|keluar/i.test(t) ? 'station-detail' : 'astronaut', fx: /melambai|menyapa|dadah/i.test(t) ? 'wave' : /menunjuk|memandang|menatap|melihat/i.test(t) ? 'point' : undefined })],
+  [W('stasiun (luar )?angkasa|\\biss\\b|tiangong'), () => ({ shot: 'station-detail' })],
 ];
 /** shot untuk satu kalimat (tanpa kamera) */
 export function shotFor(text: string, prev?: PlanetSpec): PlanetSpec {
   const bs = bodiesIn(text); const reg = regionIn(text);
+  if (EARTHRISE_RE.test(text)) return { shot: 'earthrise' };
+  // tokoh yang sama melanjutkan aksi ("Ia melambai ke arah Bumi") → tetap di adegan astronot
+  if (prev && ['astronaut', 'surface', 'station-detail'].includes(prev.shot) && /^(ia|dia|mereka|sang astronot|astronot itu|[A-Z][a-z]+)\b/.test(text.trim()) && /melambai|menyapa|menunjuk|memandang|menatap|melihat|tersenyum|berjalan|melangkah/i.test(text))
+    return { shot: prev.shot === 'station-detail' ? 'astronaut' : prev.shot, body: prev.body, fx: /melambai|menyapa/i.test(text) ? 'wave' : /berjalan|melangkah/i.test(text) && prev.shot === 'surface' ? 'walk' : /menunjuk|memandang|menatap|melihat/i.test(text) && prev.shot !== 'surface' ? 'point' : prev.fx };
+  for (const [re, f] of CRAFT_RE) if (re.test(text)) return f(text);
   for (const [re, f] of COSMIC_RE) if (re.test(text)) return f(text);
   if (EARTHRISE_RE.test(text)) return { shot: 'earthrise' };
   if (EARTHMOON_RE.test(text)) return { shot: 'earth-moon' };
