@@ -323,7 +323,7 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
   beginVariety();
   const r = await generatePlanParts(o);
-  r.plan.vseed = newSeed(); r.plan.musicVar = once('music', [1, 2, 3] as const); // tampilan & musik berbeda tiap video
+  r.plan.vseed = newSeed(); r.plan.musicVar = once('music', [1, 2, 3, 4, 5, 6] as const); // tampilan & musik berbeda tiap video
   if (r.plan.style === 'horror' && !r.plan.hFont) r.plan.hFont = once('h:font', H_FONTS);
   if (r.plan.style === 'horror') { chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
   r.plan.direct = planDirecting(r.plan, once('dir', presetsFor(r.plan.style))); // gaya penyutradaraan & momen kejutan, bergantian antar video

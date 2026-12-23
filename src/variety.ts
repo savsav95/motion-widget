@@ -59,4 +59,9 @@ export function commitVariety() {
   try { store()?.setItem(KEY, JSON.stringify(m)); } catch { /* penyimpanan penuh / diblokir: abaikan */ }
 }
 /** batalkan pilihan yang belum disimpan (mis. ubah satu adegan) */
+/** pilih sekarang & langsung simpan (dipakai sebelum generatePlan, mis. pola naskah) */
+export function pickNow<T extends string | number>(cat: string, opts: readonly T[], r: R = Math.random): T {
+  const v = draw(cat, opts, r); const m = load(); m[cat] = [String(v), ...(m[cat] ?? []).filter(x => x !== String(v))].slice(0, KEEP);
+  try { store()?.setItem(KEY, JSON.stringify(m)); } catch { /* penyimpanan penuh/terkunci */ } return v;
+}
 export function dropVariety() { pending = {}; memo = {}; kept = new Map(); }

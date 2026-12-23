@@ -3,6 +3,7 @@
  * Alur: ide → naskah (Gemini, menyesuaikan gaya visual) → voiceover (Gemini TTS) → adegan.
  * Di AI Studio, panggilan Gemini lewat fungsi milik aplikasi (`generate`, `tts`), memakai API key pengguna.
  */
+import { pickNow } from './variety';
 import { STYLES, StyleId } from './styles';
 
 export type TtsFn = (args: { text: string; voice: string; tone: string; model: string }) => Promise<Blob | ArrayBuffer | Uint8Array | string>;
@@ -44,7 +45,37 @@ export const STYLE_VOICE: Record<StyleId, { voice: string; tone: string; write: 
   kinetic: { voice: 'Fenrir', tone: 'bersemangat dan menggugah', write: 'Kalimat pendek, padat, kuat, mudah dikutip. Ada kata kunci yang ditekankan.' },
 };
 
-export function buildScriptPrompt(style: StyleId, idea: string, seconds: number, notes?: string): { system: string; user: string } {
+/** pola bercerita — bergantian antar video supaya naskah tidak selalu berbentuk sama */
+export const SCRIPT_FORMS = {
+  fakta: { label: 'Fakta mengejutkan', rule: 'POLA: fakta paling mengejutkan → penjelasan sebab-akibat dengan contoh sehari-hari → apa artinya bagi penonton → penutup.' },
+  kisah: { label: 'Kisah tokoh', rule: 'POLA KISAH: ceritakan lewat SATU tokoh bernama khas Indonesia (mis. Rina, Pak Darto) yang mengalami topik ini: kejadian pembuka yang paling menegangkan/menarik → keseharian tokoh → masalah memuncak → titik balik → pelajaran yang bisa dipetik penonton. Fakta topik diselipkan di dalam cerita, bukan dibacakan seperti daftar.' },
+  hitung: { label: 'Daftar bernomor', rule: 'POLA DAFTAR: kalimat pertama menyebut jumlah dan janji hasilnya (mis. "Tiga kebiasaan kecil ini diam-diam menguras gajimu."). Lalu tiap butir dibuka dengan "Pertama,", "Kedua,", … "Terakhir," diikuti contoh konkret. Butir paling kuat diletakkan di akhir. Jumlah butir 3–5 sesuai panjang naskah.' },
+  kontras: { label: 'Sebelum–sesudah', rule: 'POLA KONTRAS: bandingkan dua keadaan (dulu vs sekarang, tanpa vs dengan, si A vs si B). Hook = perbedaan paling mencolok. Lalu gambarkan keadaan pertama dengan rinci, kata peralihan tegas ("Tapi sekarang", "Sebaliknya"), keadaan kedua, lalu kesimpulan.' },
+  mitos: { label: 'Mitos vs fakta', rule: 'POLA MITOS: kalimat pertama mematahkan anggapan umum dengan tegas. Bahas 2–3 mitos: sebut mitosnya ("Banyak orang percaya…"), lalu fakta sebenarnya ("Faktanya,…") dengan alasan singkat. Penutup = cara berpikir yang benar.' },
+  kronologi: { label: 'Kronologi', rule: 'POLA KRONOLOGI: ceritakan berurutan menurut waktu dengan penanda waktu yang jelas ("Pukul enam pagi,", "Seminggu kemudian,", "Tahun 1998,"). Hook = momen paling dramatis, lalu mundur ke awal dan maju sampai akhir. Tiap kalimat satu kejadian.' },
+  tanya: { label: 'Satu pertanyaan besar', rule: 'POLA TEKA-TEKI: hook = kenyataan yang terasa janggal. Di kalimat ke-3 atau ke-4 ajukan SATU pertanyaan kunci (satu-satunya pertanyaan di naskah). Sisa naskah membuka jawabannya selapis demi selapis, jawaban utama baru terungkap menjelang akhir.' },
+} as const;
+export type ScriptForm = keyof typeof SCRIPT_FORMS;
+/** pola yang cocok per gaya (horor & wayang memakai alurnya sendiri) */
+export function formsFor(style: StyleId): ScriptForm[] {
+  if (style === 'horror' || style === 'shadow-puppet') return [];
+  if (style === 'cine3d') return ['kisah', 'kronologi', 'kisah', 'kontras', 'fakta'];
+  if (style === 'map') return ['kronologi', 'fakta', 'kisah', 'kontras', 'tanya'];
+  if (style === 'kinetic' || style === 'editorial' || style === 'dataviz') return ['fakta', 'hitung', 'mitos', 'kontras', 'tanya'];
+  return ['fakta', 'kisah', 'hitung', 'kontras', 'mitos', 'kronologi', 'tanya'];
+}
+/** pola yang sudah tersirat dari ide pengguna */
+export function formFromIdea(idea: string): ScriptForm | undefined {
+  const s = idea.toLowerCase();
+  if (/\b(mitos|hoaks|hoax|salah kaprah|anggapan)\b/.test(s)) return 'mitos';
+  if (/\b(\d+|tiga|empat|lima|enam|tujuh|delapan|sepuluh)\s+(cara|tips|hal|kebiasaan|alasan|tanda|langkah|fakta|jenis|kesalahan)\b/.test(s)) return 'hitung';
+  if (/\b(kronologi|sejarah|kisah nyata|perjalanan|asal-usul|asal usul)\b/.test(s)) return 'kronologi';
+  if (/\b(dulu dan sekarang|sebelum dan sesudah|vs|versus|perbedaan|bedanya)\b/.test(s)) return 'kontras';
+  if (/\b(kisah|cerita|pengalaman)\b/.test(s)) return 'kisah';
+  return undefined;
+}
+
+export function buildScriptPrompt(style: StyleId, idea: string, seconds: number, notes?: string, form?: ScriptForm): { system: string; user: string } {
   const words = Math.round(seconds * 2.1); const long = seconds > 70;
   const sv = STYLE_VOICE[style];
   const system = `Kamu penulis naskah voiceover video pendek (TikTok/Reels/Shorts) berbahasa Indonesia untuk video animasi gaya "${STYLES[style].name}".
@@ -56,7 +87,7 @@ ATURAN:
 - Setiap kalimat diakhiri titik, tanda tanya, atau tanda seru. Satu kalimat = satu gambaran yang bisa divisualkan. Panjang kalimat 5–14 kata.
 - Bahasa sederhana, mudah diucapkan. Tanpa emoji, tanpa tagar, tanpa judul, tanpa label (seperti "Narator:" atau "[musik]"), tanpa tanda kurung.
 - Fakta harus benar. Bila ragu, jangan sebut angka spesifik.
-${long ? `- Karena cukup panjang, susun alurnya: hook → latar/konteks → 2–4 poin atau babak utama (masing-masing dengan contoh/kejadian konkret) → klimaks/temuan → penutup. Jaga rasa penasaran di tiap babak.\n` : ''}- Akhiri dengan kalimat penutup yang kuat (kesimpulan, pesan, atau ajakan singkat berkomentar).
+${form ? `- ${SCRIPT_FORMS[form].rule}\n` : ''}${long ? `- Karena cukup panjang, susun alurnya: hook → latar/konteks → 2–4 poin atau babak utama (masing-masing dengan contoh/kejadian konkret) → klimaks/temuan → penutup. Jaga rasa penasaran di tiap babak.\n` : ''}- Akhiri dengan kalimat penutup yang kuat (kesimpulan, pesan, atau ajakan singkat berkomentar).
 Keluarkan NASKAH SAJA, dalam satu paragraf.`;
   const user = `Ide/topik: ${idea.trim()}${notes?.trim() ? `\nCatatan: ${notes.trim()}` : ''}\n\nTulis naskahnya sekarang.`;
   return { system, user };
@@ -68,8 +99,10 @@ export function cleanScript(s: string): string {
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
-export async function generateScript(o: { style: StyleId; idea: string; seconds: number; notes?: string; generate?: GenFn; apiKey?: string; model?: string }): Promise<string> {
-  const { system, user } = buildScriptPrompt(o.style, o.idea, o.seconds, o.notes);
+export async function generateScript(o: { style: StyleId; idea: string; seconds: number; notes?: string; generate?: GenFn; apiKey?: string; model?: string; form?: ScriptForm }): Promise<string> {
+  const forms = formsFor(o.style);
+  const form = o.form ?? (forms.length ? (formFromIdea(o.idea) ?? pickNow('script:form', forms)) : undefined);
+  const { system, user } = buildScriptPrompt(o.style, o.idea, o.seconds, o.notes, form);
   const target = Math.round(o.seconds * 2.1);
   let best = '';
   for (let attempt = 0; attempt < 3; attempt++) {

@@ -42,22 +42,32 @@ export function trackFor(plan: { style?: string; title?: string; scenes?: { text
   if (plan.style !== 'shadow-puppet') return variantOf(plan, mood);
   return mood === 'sad' || mood === 'horror' ? 'gamelan-sad' : mood === 'tense' ? 'gamelan-war' : 'gamelan';
 }
-/** tiap suasana punya 3 lagu: `plan.musicVar` (acak per video) → lagu itu; rencana lama: kata di naskah, lalu hash judul+kalimat */
+/** tiap suasana punya 6 lagu. `plan.musicVar` 1–6 (acak per video, menghindari video sebelumnya):
+ * bila kata di naskah cocok dengan beberapa lagu, musicVar memilih di antara lagu yang cocok itu; selain itu langsung lagu ke-musicVar.
+ * Rencana lama tanpa musicVar: lagu yang paling cocok dengan kata, lalu hash judul+kalimat. */
 const VARIANT_HINT: Partial<Record<Mood, [RegExp, string][]>> = {
-  happy: [[/(tips|cara|langkah|trik|tutorial|hemat|resep|mudah)/, 'happy-2'], [/(keluarga|anak|liburan|jalan-jalan|teman|sahabat|piknik|vlog|rumah)/, 'happy-3']],
-  calm: [[/(belajar|kuliah|sekolah|membaca|buku|renungan|refleksi|malam|tidur)/, 'calm-2'], [/(alam|hutan|laut|sehat|kesehatan|napas|olahraga|tubuh|meditasi)/, 'calm-3']],
-  sad: [[/(meninggal|wafat|duka|kehilangan|perang|korban|tragedi|bencana)/, 'sad-2'], [/(kenangan|kecil|anak|ibu|ayah|nenek|kakek|rindu|perpisahan)/, 'sad-3']],
-  tense: [[/(misteri|hilang|menghilang|selidik|investigasi|polisi|detik|tenggat|waktu habis)/, 'tense-2'], [/(rahasia|penipuan|tipu|curang|korupsi|rencana|mata-mata|pencuri)/, 'tense-3']],
-  epic: [[/(perang|pertempuran|pasukan|kerajaan|penjajah|merdeka|revolusi|sejarah)/, 'epic-2'], [/(sukses|berhasil|juara|prestasi|mimpi|inspirasi|tokoh|pahlawan)/, 'epic-3']],
+  happy: [[/(tips|cara|langkah|trik|tutorial|hemat|resep|mudah)/, 'happy-2'], [/(keluarga|anak|liburan|jalan-jalan|teman|sahabat|piknik|vlog|rumah)/, 'happy-3'],
+    [/(anak|bayi|balita|liburan|pantai|main|bermain|lucu)/, 'happy-4'], [/(teknologi|aplikasi|hp|internet|bisnis|gen z|anak muda|motivasi|semangat)/, 'happy-5'], [/(makan|kuliner|kopi|kafe|masak|resep|gaya hidup|santai)/, 'happy-6']],
+  calm: [[/(belajar|kuliah|sekolah|membaca|buku|renungan|refleksi|malam|tidur)/, 'calm-2'], [/(alam|hutan|laut|sehat|kesehatan|napas|olahraga|tubuh|meditasi)/, 'calm-3'],
+    [/(meditasi|tidur|tenang|napas|relaksasi|langit|bintang)/, 'calm-4'], [/(keluarga|kisah|cerita|kenangan|rumah|ibu|ayah)/, 'calm-5'], [/(desa|sawah|budaya|tradisi|pagi|kampung|gunung)/, 'calm-6']],
+  sad: [[/(meninggal|wafat|duka|kehilangan|perang|korban|tragedi|bencana)/, 'sad-2'], [/(kenangan|kecil|anak|ibu|ayah|nenek|kakek|rindu|perpisahan)/, 'sad-3'],
+    [/(sendiri|kesepian|renungan|menyesal|sesal|pergi)/, 'sad-4'], [/(patah hati|cinta|rindu|hujan|malam|putus)/, 'sad-5'], [/(perjuangan|berjuang|miskin|sakit|derita|bertahan)/, 'sad-6']],
+  tense: [[/(misteri|hilang|menghilang|selidik|investigasi|polisi|detik|tenggat|waktu habis)/, 'tense-2'], [/(rahasia|penipuan|tipu|curang|korupsi|rencana|mata-mata|pencuri)/, 'tense-3'],
+    [/(kejahatan|pembunuhan|penjara|detik|hitung mundur|bom)/, 'tense-4'], [/(kejar|lari|bencana|darurat|banjir|gempa|kebakaran|selamat)/, 'tense-5'], [/(hacker|retas|peretas|data|online|siber|konspirasi|teknologi)/, 'tense-6']],
+  epic: [[/(perang|pertempuran|pasukan|kerajaan|penjajah|merdeka|revolusi|sejarah)/, 'epic-2'], [/(sukses|berhasil|juara|prestasi|mimpi|inspirasi|tokoh|pahlawan)/, 'epic-3'],
+    [/(kerajaan|candi|raja|agung|kuno|peradaban|suci|nabi)/, 'epic-4'], [/(perang|pertempuran|petualangan|serangan|invasi|aksi)/, 'epic-5'], [/(olahraga|sepak bola|juara|pertandingan|menang|atlet|semangat)/, 'epic-6']],
 };
+export const MUSIC_VARS = [1, 2, 3, 4, 5, 6] as const;
+const nameOf = (mood: Mood, v: number) => v <= 1 ? mood : mood + '-' + v;
 function variantOf(plan: { title?: string; scenes?: { text?: string }[]; musicVar?: number }, mood: Mood): string {
   const hints = VARIANT_HINT[mood]; if (!hints) return mood;
-  if (plan.musicVar === 1 || plan.musicVar === 2 || plan.musicVar === 3) return plan.musicVar === 1 ? mood : mood + '-' + plan.musicVar; // dipilih acak per video (variety.ts)
   const txt = ((plan.title ?? '') + ' ' + (plan.scenes ?? []).map(s => s.text ?? '').join(' ')).toLowerCase();
-  let best = '', n = 0; for (const [re, id] of hints) { const k = (txt.match(new RegExp(re.source, 'g')) ?? []).length; if (k > n) { n = k; best = id; } }
-  if (best) return best;
+  const score = new Map<string, number>(); for (const [re, id] of hints) { const k = (txt.match(new RegExp(re.source, 'g')) ?? []).length; if (k) score.set(id, (score.get(id) ?? 0) + k); }
+  const mv = plan.musicVar;
+  if (mv && mv >= 1 && mv <= 6) { const fit = [...score.keys()]; return fit.length >= 2 ? fit[(mv - 1) % fit.length] : nameOf(mood, mv); }
+  let best = '', n = 0; for (const [id, k] of score) if (k > n) { n = k; best = id; } if (best) return best;
   let h = 0; for (const c of txt.slice(0, 200)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return [mood, mood + '-2', mood + '-3'][h % 3];
+  return nameOf(mood, 1 + h % 6);
 }
 /** bobot 0..1 gending perang (sampak) per waktu: naik saat adegan perang tanding */
 export function warWeight(plan: { style?: string; scenes: { start: number; end: number; duel?: unknown }[] }): ((t: number) => number) | null {
