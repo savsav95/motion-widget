@@ -21,6 +21,8 @@ export interface PlanetSpec {
 export interface Live { scene: THREE.Scene; cam: THREE.PerspectiveCamera; upd: (lt: number, dur: number) => void; bloom: [number, number, number];
   /** titik benda utama (dunia) untuk label */ anchor?: () => THREE.Vector3; anchorR?: () => number; exposure?: number;
   /** upd menerima waktu mutlak video (satu semesta) */ abs?: boolean;
+  /** titik pandang kamera saat ini (untuk zoom penyambung) */ aim?: (kind?: string) => THREE.Vector3;
+  /** zoom penyambung untuk adegan shader layar penuh (m > 1 = menjauh) */ zoom?: (m: number) => void;
   /** pra-render (shader layar penuh beresolusi rendah) */ pre?: (R: THREE.WebGLRenderer) => void;
   /** label nama banyak benda (tata surya, perbandingan, bulan-bulan) */ tags?: () => { p: THREE.Vector3; name: string; sub?: string; k?: number; r?: number; below?: boolean; side?: boolean; left?: boolean }[] }
 export type ShotFn = (sp: PlanetSpec, aspect: number, seed: number) => Live;

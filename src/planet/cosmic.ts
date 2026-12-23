@@ -44,7 +44,7 @@ vec3 bg=vec3(stars(d))*vec3(1.,.95,.9)+vec3(.13,.11,.15)*mw*(fbm(d*3.)*.5+.5)*.6
 function blackhole(sp: PlanetSpec, aspect: number, seed: number): Live {
   const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(36, aspect, .1, 100); const u = { t: { value: 0 }, dist: { value: 21 }, ang: { value: 0 }, el: { value: .08 }, hot: { value: 1 } };
   const fs = fsPass(BH, u, .38); scene.add(fs.show); const R = rng(seed); const a0 = (R() - .5) * .6; const mv = sp.cam ?? 'push'; const v = aspect < 1;
-  return { scene, cam, bloom: [.5, .55, .62], pre: fs.pre, anchor: () => new THREE.Vector3(),
+  return { scene, cam, bloom: [.5, .55, .62], pre: fs.pre, anchor: () => new THREE.Vector3(), zoom: (m: number) => { u.dist.value = Math.max(4, u.dist.value * m); },
     upd: (lt, dur) => { const k = easeIO(lt / Math.max(2, dur)); u.t.value = lt; const base = v ? 31 : 20;
       u.dist.value = mv === 'pull' ? lerp(base * .62, base * 1.05, k) : mv === 'zoom-out' ? lerp(base * .5, base * 1.5, k) : mv === 'hold' ? base : lerp(base * 1.18, base * .78, k);
       u.ang.value = a0 + (mv === 'orbit' ? lerp(-.5, .5, k) : lt * .02); u.el.value = mv === 'rise' ? lerp(-.05, .2, k) : .08 + .04 * Math.sin(lt * .2); } } as Live;
@@ -63,7 +63,7 @@ void main(){vec2 uv=(gl_FragCoord.xy-.5*res)/res.y;uv=uv/zoom+off;vec3 col=vec3(
 function nebula(sp: PlanetSpec, aspect: number, seed: number): Live {
   const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(36, aspect, .1, 100); const R = rng(seed); const u = { t: { value: 0 }, pal: { value: Math.floor(R() * 3) }, off: { value: new THREE.Vector2(R() * 4, R() * 4) }, zoom: { value: 1 } };
   const fs = fsPass(NEB, u, .5); scene.add(fs.show); const o0 = u.off.value.clone(); const dir = new THREE.Vector2(R() - .5, R() - .5).normalize();
-  return { scene, cam, bloom: [.55, .6, .55], pre: fs.pre, anchor: () => new THREE.Vector3(), upd: (lt, dur) => { const k = easeIO(lt / Math.max(2, dur)); u.zoom.value = lerp(.9, 1.3, k); u.off.value.copy(o0).addScaledVector(dir, lt * .04); } } as Live;
+  return { scene, cam, bloom: [.55, .6, .55], pre: fs.pre, anchor: () => new THREE.Vector3(), zoom: (m: number) => { u.zoom.value /= m; }, upd: (lt, dur) => { const k = easeIO(lt / Math.max(2, dur)); u.zoom.value = lerp(.9, 1.3, k); u.off.value.copy(o0).addScaledVector(dir, lt * .04); } } as Live;
 }
 
 // ------------------------------------------------------------------ galaksi spiral (titik bintang + debu + inti) — tabrakan dua galaksi
@@ -75,7 +75,7 @@ function galaxyObj(R: () => number, N = 140000, tint = 0): THREE.Group {
       x = Math.cos(a) * r + sc; z = Math.sin(a) * r + gau() * .1; y = gau() * .06; const bl = Math.min(1, r / 4); c = [.85 - .2 * bl + tint * .15, .88 - .05 * bl, 1 - tint * .2]; if (R() < .012 && r > 1.5) { c = [1, .35, .55]; s = 3.4; } }
     const b = .25 + R() * .75; pos.set([x, y, z], i * 3); col.set(c.map(k => k * b), i * 3); sz[i] = s * (.6 + R() * .9); }
   const mat = (blend: THREE.Blending, op: number) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: blend, vertexColors: true, uniforms: { op: { value: op }, px: { value: 1 } },
-    vertexShader: `attribute float sz;uniform float px;varying vec3 c;void main(){c=color;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=max(1.,sz*(34./-mv.z)*px);gl_Position=projectionMatrix*mv;}`,
+    vertexShader: `attribute float sz;uniform float px;varying vec3 c;void main(){c=color;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(sz*(34./-mv.z)*px,1.,7.*px);gl_Position=projectionMatrix*mv;}`,
     fragmentShader: `uniform float op;varying vec3 c;void main(){float r=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,r);gl_FragColor=vec4(c*a*op,a*op);}` });
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3)); pg.setAttribute('sz', new THREE.BufferAttribute(sz, 1));
   const P = new THREE.Points(pg, mat(THREE.AdditiveBlending, 1)); P.frustumCulled = false; G.add(P);
@@ -84,7 +84,8 @@ function galaxyObj(R: () => number, N = 140000, tint = 0): THREE.Group {
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('color', new THREE.BufferAttribute(dc, 3)); dg.setAttribute('sz', new THREE.BufferAttribute(ds, 1));
   const D = new THREE.Points(dg, mat(THREE.NormalBlending, .07)); D.renderOrder = 2; D.frustumCulled = false; G.add(D);
   const core = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: BILL,
-    fragmentShader: `varying vec2 vUv;void main(){float r=length((vUv-.5)*vec2(1.,1.7))*6.;gl_FragColor=vec4(vec3(1.,.8,.55)*(exp(-r*2.2)*1.3+exp(-r*.7)*.12),1.);}` })); G.add(core);
+    uniforms: { k: { value: 1 } }, fragmentShader: `uniform float k;varying vec2 vUv;void main(){float r=length((vUv-.5)*vec2(1.,1.7))*6.;gl_FragColor=vec4(vec3(1.,.8,.55)*(exp(-r*2.2)*1.3+exp(-r*.7)*.12)*k*smoothstep(3.,2.4,r),1.);}` })); G.add(core);
+  core.onBeforeRender = (_r, _s, c) => { const d = c.position.distanceTo(core.getWorldPosition(new THREE.Vector3())); (core.material as THREE.ShaderMaterial).uniforms.k.value = Math.min(1, Math.max(.08, (d - 1) / 9)); };
   return G;
 }
 function galaxy(sp: PlanetSpec, aspect: number, seed: number): Live {
@@ -92,7 +93,8 @@ function galaxy(sp: PlanetSpec, aspect: number, seed: number): Live {
   const g1 = galaxyObj(R, coll ? 90000 : 150000); g1.rotation.set(-1.05, .3, .25); scene.add(g1); let g2: THREE.Group | null = null;
   if (coll) { g2 = galaxyObj(R, 90000, 1); g2.rotation.set(-.4, 1.2, -.6); g2.scale.setScalar(.85); scene.add(g2); }
   const v = aspect < 1; const mv = sp.cam ?? 'push';
-  return { scene, cam, bloom: [.5, .6, .7], anchor: () => new THREE.Vector3(),
+  const ARM = new THREE.Vector3(Math.cos(2.6 * Math.log(4.2)) * 4.2, 0, Math.sin(2.6 * Math.log(4.2)) * 4.2); const armW = new THREE.Vector3();
+  return { scene, cam, bloom: [.5, .6, .7], anchor: () => new THREE.Vector3(), aim: (kind?: string) => kind === 'core' ? g1.getWorldPosition(new THREE.Vector3()) : (g1.updateMatrixWorld(), armW.copy(ARM).applyMatrix4(g1.matrixWorld)),
     upd: (lt, dur) => { const k = easeIO(lt / Math.max(2, dur)); g1.rotation.y = .3 + lt * .03; if (g2) { g2.rotation.y = 1.2 - lt * .025; const s = lerp(11, 5.5, k); g1.position.set(-s * .5, s * .12, 0); g2.position.set(s * .5, -s * .1, -1); }
       const d = (coll ? (v ? 30 : 22) : (v ? 17 : 13)) * (mv === 'pull' ? lerp(.7, 1.05, k) : mv === 'hold' ? 1 : lerp(1.15, .78, k)); const a = .2 + lt * .02; cam.position.set(Math.sin(a) * d * .3, Math.sin(.2) * d * .2, Math.cos(a) * d); cam.lookAt(0, 0, 0); } } as Live;
 }

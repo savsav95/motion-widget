@@ -8,6 +8,7 @@
  *  F. lapisan depan (tanaman, rumput, daun) untuk kedalaman
  *  G. benda penyambung antar adegan & kamera puncak
  */
+import { pickKeyword } from './enliven';
 import { once } from './variety';
 const OUT_VAR = new Set(['warung', 'gang', 'gang-night', 'city-day', 'market', 'hospital', 'classroom', 'beach', 'sawah', 'masjid', 'sekolah']);
 import type { Plan, Scene, Actor, SlotName } from './motionlib';
@@ -173,6 +174,8 @@ const GESTURES: [RegExp, string, string?][] = [
   [/\b(setuju|oke|mantap|bagus|benar sekali|tepat|rekomendasi|terbaik)\b/i, 'thumbsup', 'happy'],
   [/\b(menolak|tidak mau|ogah|cemberut|ngambek|kesal|keras kepala|gengsi)\b/i, 'armscross', 'angry'],
 ];
+/** kalimat penegas: seruan, kata penekanan, atau kalimat sangat pendek */
+const PENEGAS_RE = /!\s*$|\b(ingat|ingatlah|penting|jangan|harus|wajib|kunci(nya)?|rahasia(nya)?|intinya|faktanya|justru|stop|berhenti|cukup|camkan|catat|hati-hati|awas|percayalah|ternyata|satu hal)\b|^\s*(\S+\s+){0,2}\S+[.!?]?\s*$/i;
 export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
   const S = plan.scenes; const all = S.map(sc => textOf(plan, sc)).join(' ');
   const mood = guessMood(all); const darkPlan = mood === 'sad' || mood === 'tense' || mood === 'horror';
@@ -248,7 +251,9 @@ export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
     }
     // angka → benda (bukan tulisan layar)
     if (flat) {
-      delete sc.keyword; delete sc.keywordAt;
+      // Stickman: kata penegas di atas HANYA di kalimat penegas (seruan, "ingat/jangan/harus/kuncinya…", kalimat sangat pendek)
+      if (style === 'stickman' && PENEGAS_RE.test(tx)) { if (!sc.keyword) { const words = tx.replace(/[.!?,]+/g, ' ').trim().split(/\s+/); const w = (words.length <= 3 ? words.join(' ') : '') || pickKeyword(tx); if (w) sc.keyword = (w.toUpperCase() + (/!\s*$/.test(tx) ? '!' : /\?\s*$/.test(tx) ? '?' : '')).slice(0, 20); } }
+      else { delete sc.keyword; delete sc.keywordAt; }
       const np = numberProp(tx);
       if (np && has(np) && !sc.actors.some(a => canon(a) === np || (np === 'money-stack' && /^(money|coins?|money-stack)$/.test(canon(a)))) && sc.actors.filter(a => a.kind === 'prop').length < 3 && !sc.stage)
         sc.actors.push({ kind: 'prop', name: np, slot: freeTop(sc), size: .7, anim: 'pop', alive: np !== 'calendar', enterAt: +Math.min(sc.end - 1, sc.start + .7).toFixed(2) });

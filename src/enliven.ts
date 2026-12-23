@@ -326,7 +326,7 @@ const ROLE_FIT: Record<string, string[]> = { Suami: ['man', 'youngman', 'busines
 const WEAK = new Set('ruang ruangan tempat waktu kali orang hari benar bagian sesuatu semuanya sendiri banyak sekali hanya memang mulai cukup tetap terus pernah selalu mungkin biasanya akhirnya ternyata justru bahkan apalagi padahal sehingga ketika saat lain baru lama nyenyak bersih enak besar kecil cepat pelan lambat bagus baik buruk indah senang sedih lelah capek setiap sampai sambil dulu nanti sekarang kemarin besok pagi siang sore malam halaman tiba-tiba segera langsung sedang sudah lagi juga kembali benar-benar sama-sama'.split(' '));
 const VERB = /^(me[mnr]?|meng|meny|ber|ter|di|per|ke)[a-z]{3,}(kan|i|an)?$|^[a-z]+(kan|nya)$/;
 const MONTHS = 'januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember';
-function pickKeyword(tx: string): string | undefined {
+export function pickKeyword(tx: string): string | undefined {
   const date = tx.match(new RegExp(`\\b(\\d{1,2}\\s+(${MONTHS})(\\s+\\d{4})?|(${MONTHS})\\s+\\d{4})\\b`, 'i')); if (date) return date[0];
   const num = tx.match(/(Rp\s?[\d.,]+\s?(ribu|juta|miliar|triliun)?|\d+[.,]?\d*\s?(%|persen|juta|ribu|miliar|triliun|tahun|kali|hari|jam|menit|kg|km)?)/i);
   if (num && /\d/.test(num[0])) return num[0].trim();

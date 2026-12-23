@@ -1,0 +1,8 @@
+{ "orientation": "vertical", "duration": 36, "style": "planet", "voOffset": 0.4, "scenes": [
+ { "start": 0.4, "end": 5, "text": "Bumi hanyalah planet kecil.", "bg": "plain", "actors": [] },
+ { "start": 5, "end": 10, "text": "Bahkan Jupiter jauh lebih besar dari Bumi.", "bg": "plain", "actors": [] },
+ { "start": 10, "end": 16, "text": "Tata surya kita hanya satu titik di galaksi Bima Sakti.", "bg": "plain", "actors": [] },
+ { "start": 16, "end": 22, "text": "Di pusatnya bersembunyi sebuah lubang hitam raksasa.", "bg": "plain", "actors": [] },
+ { "start": 22, "end": 28, "text": "Bima Sakti sendiri berisi ratusan miliar bintang.", "bg": "plain", "actors": [] },
+ { "start": 28, "end": 34, "text": "Dan di antara semuanya, hanya Bumi yang kita sebut rumah.", "bg": "plain", "actors": [] }
+]}

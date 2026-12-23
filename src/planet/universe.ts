@@ -83,13 +83,13 @@ export function universeShot(parts: UPart[], aspect: number, seed: number): Live
     const bump = Math.max(0, travel * .7 - Math.min(prev.D, now.D) * .3) * Math.sin(Math.PI * e); const D = Math.exp(lerp(Math.log(prev.D), Math.log(now.D), e)) + bump;
     return { aim, dir, D, k, f: e }; };
   const earth = objs.earth.G; const espin = earth.userData.spin as THREE.Object3D; let eY = goals.find(g => g.earthY != null)?.earthY ?? 0, eX = goals.find(g => g.earthX != null)?.earthX ?? 0;
-  let curK = 0;
+  let curK = 0; const AIM = new THREE.Vector3();
   return { scene, cam, bloom: [.3, .5, .86], anchor: () => objs.earth.pos.clone(), abs: true,
-    tags: () => goals[curK]?.tags ?? [],
+    tags: () => goals[curK]?.tags ?? [], aim: () => AIM,
     upd: (lt) => { const t = lt; const c = camAt(t); curK = c.k;
       // Bumi berputar ke wilayah yang disebut (lewat jalan terpendek)
       const ge = goals[c.k]; if (ge.earthY != null) { let d = ge.earthY + t * .012 - eY; d = Math.atan2(Math.sin(d), Math.cos(d)); eY += d * Math.min(1, .08 + c.f * .2); eX += (ge.earthX! - eX) * .1; }
       espin.rotation.y = eY; earth.rotation.x = eX; earth.userData.upd?.(t);
       for (const o of Object.values(objs)) if (o.id !== 'earth') { o.G.userData.upd?.(t + seed % 30); if (o.isMoon) o.G.rotation.y = t * .05; }
-      cam.position.copy(c.aim).addScaledVector(c.dir, c.D); cam.near = Math.max(.0005, c.D * .01); cam.far = Math.max(3000, c.D * 40); cam.lookAt(c.aim); cam.updateProjectionMatrix(); frameUp(cam, aspect); void t0; } } as Live;
+      AIM.copy(c.aim); cam.position.copy(c.aim).addScaledVector(c.dir, c.D); cam.near = Math.max(.0005, c.D * .01); cam.far = Math.max(3000, c.D * 40); cam.lookAt(c.aim); cam.updateProjectionMatrix(); frameUp(cam, aspect); void t0; } } as Live;
 }

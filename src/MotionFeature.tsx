@@ -27,7 +27,7 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 type Stage = 'idle' | 'aligning' | 'planning' | 'ready' | 'exporting' | 'done';
 
 /** gaya yang punya versi 3D */
-const DIM_STYLES: string[] = ['flat', 'stickman', 'caveman', 'papercut'];
+const DIM_STYLES: string[] = []; // pilihan 2D/3D dihapus (gaya khusus 3D: 3D Sinematik & Planet)
 
 export interface MotionFeatureProps {
   /** API key Gemini milik aplikasi (opsional) */

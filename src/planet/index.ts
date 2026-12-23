@@ -13,7 +13,7 @@ export type { PlanetSpec } from './shots';
 
 interface PScene { start: number; end: number; text: string; planet?: PlanetSpec }
 export interface PlanetPlan { scenes: PScene[]; duration: number; title?: string; outro?: string; pSub?: string; showSubtitles?: boolean; voiceEnv?: number[]; orientation?: string; vseed?: number }
-interface Run { i0: number; i1: number; start: number; end: number; spec: PlanetSpec; key: string; parts?: UPart[] }
+interface Run { i0: number; i1: number; start: number; end: number; spec: PlanetSpec; key: string; parts?: UPart[]; exitZ?: 'out' | 'in'; enterZ?: 'near' | 'far'; exitPivot?: string; enterPivot?: string }
 
 // ------------------------------------------------------------------ adegan bersambung → "run"
 const RUNS = new WeakMap<object, { sig: string; r: Run[] }>();
@@ -29,6 +29,9 @@ export function runsOf(plan: PlanetPlan): Run[] {
     if (j - k >= 2) { const seg = r.slice(k, j); out.push({ i0: seg[0].i0, i1: seg[seg.length - 1].i1, start: seg[0].start, end: seg[seg.length - 1].end, spec: { shot: 'universe' }, parts: seg.map(x => ({ spec: x.spec, start: x.start, end: x.end })), key: 'U|' + seg.map(x => x.key).join('~') }); k = j; }
     else { out.push(r[k]); k++; } }
   r = out;
+  // tata surya ↔ nebula ↔ lubang hitam ↔ galaksi: disambung ZOOM (menjauh/menyelam), bukan ganti adegan
+  for (let k = 1; k < r.length; k++) { const a = scaleOf(r[k - 1]), b = scaleOf(r[k]); if (!a || !b || a === b) continue; if (b > a) { r[k - 1].exitZ = 'out'; r[k].enterZ = 'near'; } else { r[k - 1].exitZ = 'in'; r[k].enterZ = 'far'; }
+    r[k - 1].exitPivot = r[k].spec.shot === 'blackhole' ? 'core' : 'arm'; r[k].enterPivot = r[k - 1].spec.shot === 'blackhole' ? 'core' : 'arm'; }
   RUNS.set(plan.scenes, { sig, r }); return r;
 }
 
@@ -54,14 +57,14 @@ export function renderPlanet(ctx: CanvasRenderingContext2D, plan: PlanetPlan, t:
   const runs = runsOf(plan); if (!runs.length) return false; const aspect = w / h;
   let ri = runs.findIndex(r => t >= r.start && t < r.end); if (ri < 0) ri = t < runs[0].start ? 0 : runs.length - 1;
   const q0 = performance.now();
-  const draw = (k: number, alpha: number) => { const run = runs[k]; const L = liveOf(run, aspect, plan); skyScale(L.scene, h); const lt = L.abs ? t : Math.max(0, t - run.start + (k > 0 ? XF : 0)); L.upd(lt, run.end - run.start + (k > 0 ? XF : 0));
+  const draw = (k: number, alpha: number) => { const run = runs[k]; const L = liveOf(run, aspect, plan); skyScale(L.scene, h); const lt = L.abs ? t : Math.max(0, t - run.start + (k > 0 ? XF : 0)); L.upd(lt, run.end - run.start + (k > 0 ? XF : 0)); applyZoom(L, linkZoom(run, t), run.exitZ && t > run.end - 1.2 ? run.exitPivot : run.enterPivot);
     R.toneMappingExposure = L.exposure ?? 1.05; L.pre?.(R); const cv = renderBloom(L.scene, L.cam, L.bloom); ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(cv, 0, 0, W, H); ctx.restore(); return L; };
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const L = draw(ri, 1); const r = runs[ri];
   // transisi larut dari adegan sebelumnya
   if (ri > 0 && t < r.start + XF) { const u = (t - (r.start - XF)) / (2 * XF); draw(ri - 1, 1 - smooth(u)); }
   // lompatan jauh (tata surya → galaksi/lubang hitam/nebula, atau sebaliknya): garis bintang melesat
-  for (const b of [ri, ri + 1]) { const rb = runs[b]; if (!rb || b === 0) continue; const d = t - rb.start; if (d > -.7 && d < .5 && isWarp(runs[b - 1].spec.shot, rb.spec.shot)) warp(ctx, W, H, 1 - Math.abs(d + .1) / .6, rb.start); }
+  for (const b of [ri, ri + 1]) { const rb = runs[b]; if (!rb || b === 0) continue; const d = t - rb.start; if (d > -.7 && d < .5 && !rb.enterZ && isWarp(runs[b - 1].spec.shot, rb.spec.shot)) warp(ctx, W, H, 1 - Math.abs(d + .1) / .6, rb.start); }
   adaptQ(performance.now() - q0);
   // vinyet halus
   const vg = ctx.createRadialGradient(W / 2, H * .46, Math.min(W, H) * .35, W / 2, H * .5, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -69,6 +72,14 @@ export function renderPlanet(ctx: CanvasRenderingContext2D, plan: PlanetPlan, t:
   if (plan.showSubtitles !== false && !card) { setVoice(plan.voiceEnv); drawWords(ctx, W, H, wordsOf(plan), t); }
   ctx.restore(); return true;
 }
+/** skala benda untuk zoom penyambung: tata surya 1, nebula 2, lubang hitam 2,5, galaksi 3 */
+function scaleOf(r: Run): number { const s = r.spec.shot; if (r.parts || UNIVERSE_SHOTS.has(s) || s === 'system' || s === 'station' || s === 'station-detail' || s === 'satellite' || s === 'comet' || s === 'asteroid') return 1; return s === 'nebula' ? 2 : s === 'blackhole' ? 2.5 : s === 'galaxy' ? 3 : 0; }
+/** pengali jarak kamera saat keluar/masuk lewat zoom penyambung */
+function linkZoom(run: Run, t: number): number { let m = 1; const E = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  if (run.exitZ) { const a = run.end - 1.2; if (t > a) m *= Math.pow(run.exitZ === 'out' ? 40 : .03, E((t - a) / (1.2 + XF))); }
+  if (run.enterZ) { const a = run.start - XF, d = 2.2 + XF; if (t < a + d) m *= Math.pow(run.enterZ === 'near' ? .03 : 30, 1 - E((t - a) / d)); }
+  return m; }
+function applyZoom(L: Live, m: number, pivot?: string) { if (Math.abs(m - 1) < 1e-4) return; if (L.zoom) { L.zoom(m); return; } const p = L.aim?.(pivot) ?? new THREE.Vector3(); L.cam.position.sub(p).multiplyScalar(m).add(p); L.cam.near = Math.min(L.cam.near, Math.max(1e-4, L.cam.near * m)); L.cam.far = Math.max(L.cam.far, L.cam.far * m); L.cam.updateProjectionMatrix(); L.cam.updateMatrixWorld(); }
 const DEEP = new Set(['blackhole', 'nebula', 'galaxy', 'supernova', 'exoplanet']);
 const isWarp = (a: string, b: string) => DEEP.has(a) !== DEEP.has(b) || (DEEP.has(b) && a !== b && b !== 'exoplanet');
 function warp(g: CanvasRenderingContext2D, W: number, H: number, k: number, seed: number) { if (k <= 0) return; let s = Math.floor(seed * 1000) + 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
