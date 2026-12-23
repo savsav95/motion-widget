@@ -242,8 +242,8 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
 
   // ---------- 5. kamera bervariasi ----------
   const CAMS: [CameraMove, number][] = style === 'flat' || style === 'papercut'
-    ? [['static', .2], ['dolly-in', .14], ['pan-left', .13], ['pan-right', .13], ['orbit', .14], ['zoom-fast', .08], ['tilt-up', .08], ['push', .1]]
-    : [['static', .34], ['dolly-in', .16], ['pan-left', .14], ['pan-right', .14], ['zoom-fast', .08], ['tilt-up', .14]];
+    ? [['static', .15], ['dolly-in', .11], ['pan-left', .09], ['pan-right', .09], ['orbit', .1], ['zoom-fast', .06], ['tilt-up', .06], ['push', .08], ['crane-down', .07], ['dutch', .04], ['handheld', .06], ['reveal', .06], ['rack', .03]]
+    : [['static', .28], ['dolly-in', .13], ['pan-left', .11], ['pan-right', .11], ['zoom-fast', .07], ['tilt-up', .1], ['crane-down', .07], ['handheld', .06], ['reveal', .07]];
   let last: CameraMove | undefined;
   if (style !== 'whiteboard') S.forEach(sc => {
     if (sc.set && sc.set.from !== sc.set.to) { last = sc.camera; return; }
@@ -252,10 +252,23 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     const focusA = sc.actors.find(a => a.kind === 'prop' && !BIG.has(a.name ?? '') && /^(center|mid)$/.test(a.slot)) ?? sc.actors.find(a => a.kind === 'person' && a.slot === 'center');
     if (sc.set && (pick === 'orbit' || pick === 'push' || pick === 'zoom-fast')) pick = r() < .5 ? 'pan-left' : 'tilt-up';
     if ((pick === 'orbit' || pick === 'push' || pick === 'zoom-fast') && !focusA) pick = 'pan-left';
+    if (pick === 'rack' && !(sc.actors.some(a => a.kind === 'person') && sc.actors.some(a => a.kind === 'prop'))) pick = 'dolly-in';
+    if (pick === 'dutch' && !/(takut|tegang|aneh|curiga|bingung|panik|bahaya|marah|gelisah|cemas|misteri)/i.test(sc.text ?? '')) pick = 'handheld'; // miring hanya untuk suasana tegang
+    if (pick === 'reveal') { if (!focusA) pick = 'crane-down'; else { sc.focus = focusA.slot; sc.cameraAt = sc.start + .3; } }
     if (pick === 'orbit' || pick === 'push' || pick === 'zoom-fast') { sc.focus = focusA!.slot; sc.cameraAt = Math.min(sc.end - 1, (focusA!.enterAt ?? sc.start) + .2); }
     if (sc.actors.some(a => a.kind === 'person' && a.shot === 'close') && pick !== 'static') pick = 'dolly-in';
     sc.camera = pick; last = pick;
   });
+
+  // ---------- 5e. transisi bervariasi saat latar berganti (isian Gemini hampir selalu 'blur') ----------
+  if (style === 'flat' || style === 'stickman' || style === 'papercut' || style === 'caveman') {
+    const TR: [string, number][] = [['blur', .26], ['whip', .17], ['cover-wipe', .12], ['cover-bubble', .1], ['spin', .07], ['zoom-through', .1], ['cut', .18]];
+    let lastT = '';
+    S.forEach((sc, i) => { const nx = S[i + 1]; if (!nx || (sc.transitionOut && sc.transitionOut !== 'blur')) return; if (sc.bg === nx.bg && !sc.set && !nx.set) return;
+      if (sc.interact || nx.interact) return;
+      let pick = 'blur'; for (let g = 0; g < 4; g++) { let x = r(); for (const [c, w] of TR) { x -= w; if (x <= 0) { pick = c; break; } } if (pick !== lastT) break; }
+      sc.transitionOut = pick as any; lastT = pick; });
+  }
 
   // ---------- 3c. benda yang sudah digambar latar (sofa di ruang tamu, kasur di kamar) tidak digambar dua kali ----------
   S.forEach(sc => { const has = [...(BG_HAS[sc.bg] ?? []), ...(style === 'whiteboard' && sc.wbSet && !sc.bare ? WB_SET_HAS[sc.wbSet] ?? [] : [])];

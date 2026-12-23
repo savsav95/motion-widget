@@ -56,9 +56,9 @@ export const PERSON_ANIMS = ['none', 'pop', 'walk-in-left', 'walk-in-right', 'wa
 export type PersonAnim = typeof PERSON_ANIMS[number];
 export const SHOTS = ['full', 'medium', 'close'] as const;
 export type Shot = typeof SHOTS[number];
-export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push', 'pan-left', 'pan-right', 'orbit', 'zoom-fast', 'tilt-up', 'action'] as const;
+export const CAMERAS = ['static', 'dolly-in', 'dolly-out', 'push', 'pan-left', 'pan-right', 'orbit', 'zoom-fast', 'tilt-up', 'action', 'crane-down', 'dutch', 'handheld', 'reveal', 'rack'] as const;
 export type CameraMove = typeof CAMERAS[number];
-export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-dark', 'zoom-through'] as const;
+export const TRANSITIONS = ['blur', 'cut', 'cover-cloud', 'cover-water', 'cover-dark', 'zoom-through', 'whip', 'spin', 'cover-wipe', 'cover-bubble'] as const;
 export type TransitionName = typeof TRANSITIONS[number];
 export const LOOKS = ['center', 'left', 'right', 'up', 'down'] as const;
 export type LookDir = typeof LOOKS[number];
@@ -492,6 +492,16 @@ function cameraOf(F: Frame, sc: Scene, t: number) {
     case 'orbit': { const p = seg(t, sc.start, sc.end); const th = lerp(-1.2, 1.2, easeIO(p)); const fx = sc.focus ? focus[0] : mx, fy = sc.focus ? focus[1] : my;
       return { z: 1.22 + .06 * Math.sin(p * Math.PI), cx: lerp(mx, fx, .6) + Math.sin(th) * .06 * F.W, cy: lerp(my, fy, .6) + Math.cos(th) * .02 * F.H, r: Math.sin(th) * 3.5 }; }
     case 'zoom-fast': { const q = easeOut(seg(t, at, at + .35)); return { z: lerp(1, 1.32, q), cx: lerp(mx, focus[0], q * .7), cy: lerp(my, focus[1], q * .7) }; }
+    // ---- gerak kamera tambahan (Tahap 3)
+    case 'crane-down': { const p = easeIO(seg(t, sc.start, sc.end)); return { z: lerp(1.22, 1.1, p), cx: mx, cy: lerp(my - .09 * F.H, my + .02 * F.H, p) }; } // turun dari atas
+    case 'dutch': { const q = easeIO(seg(t, sc.start, sc.start + 1.2)); return { z: 1.12 + .03 * seg(t, sc.start, sc.end), cx: lerp(mx, focus[0], .3), cy: lerp(my, focus[1], .3), r: -4.5 * q }; } // miring dramatis
+    case 'handheld': { const tt = t * 1.7; return { z: 1.1, cx: mx + (Math.sin(tt) * .6 + Math.sin(tt * 2.3) * .4) * .012 * F.W, cy: my + (Math.sin(tt * 1.3 + 1) * .6 + Math.sin(tt * 3.1) * .4) * .01 * F.H, r: Math.sin(tt * .9) * .8 }; } // kamera tangan
+    case 'reveal': { const q = easeIO(seg(t, at - .3, at + 1.8)); return { z: lerp(1.65, 1, q), cx: lerp(focus[0], mx, q), cy: lerp(focus[1], my, q) }; } // mulai dekat lalu mundur memperlihatkan semua
+    case 'rack': { // dari tokoh pindah ke benda (atau sebaliknya)
+      const pa = sc.actors.find(a => a.kind === 'person'), pb = sc.actors.find(a => a.kind === 'prop');
+      const A: [number, number] = pa ? [slotPos(F, pa.slot, 'person')[0], F.floor - 520 * F.u] : [mx, my], B: [number, number] = pb ? slotPos(F, pb.slot, 'prop') : [mx, my];
+      const q = easeIO(seg(t, sc.start + (sc.end - sc.start) * .35, sc.start + (sc.end - sc.start) * .6)); const z = 1.28;
+      const hw = F.W / 2 / z, hh = F.H / 2 / z; return { z, cx: clamp(lerp(A[0], B[0], q), hw, F.W - hw), cy: clamp(lerp(A[1], B[1], q), hh, F.H - hh) }; }
     default: return { z: 1, cx: mx, cy: my };
   }
 }
@@ -810,6 +820,8 @@ function drawEmphasis(ctx: Ctx, F: Frame, text: string, lt: number, left: number
 }
 const lastPaper: { ctx: any; plan: any; t: number } = { ctx: null, plan: null, t: -1 };
 let off: any = null;
+let off2: any = null;
+function offCtx2(W: number, H: number): Ctx { if (!off2 || off2.width !== W || off2.height !== H) off2 = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off2.getContext('2d'); }
 function offCtx(W: number, H: number): Ctx { if (!off || off.width !== W || off.height !== H) off = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); return off.getContext('2d'); }
 function waveCover(ctx: Ctx, F: Frame, y: number, t: number, col: string) { const p = new Path2D(); p.moveTo(-F.W, y); for (let x = -F.W; x <= F.W * 2; x += 20) p.lineTo(x, y + 40 * F.u * Math.sin(x / (300 * F.u) * Math.PI * 2 + t * 3)); p.lineTo(F.W * 2, F.H * 3); p.lineTo(-F.W, F.H * 3); p.closePath(); sh(ctx, p, col); }
 
@@ -866,13 +878,20 @@ function renderBase(ctx: Ctx, plan: Plan, t: number) {
   let i = S.findIndex(s => t >= s.start && t < s.end); if (i < 0) i = t < (S[0]?.start ?? 0) ? 0 : S.length - 1;
   const cur = S[i], prev = S[i - 1], next = S[i + 1];
   const outT = cur.transitionOut ?? 'blur', inT = prev?.transitionOut ?? 'cut';
-  let blur = 0, zoom = 1;
+  let blur = 0, zoom = 1, dx = 0, rot = 0;
   if (next && (outT === 'blur' || outT === 'zoom-through') && t > cur.end - TR) { const k = easeIO(seg(t, cur.end - TR, cur.end)); blur = 30 * k; zoom = 1 + (outT === 'zoom-through' ? .5 : .06) * k; }
   if (prev && (inT === 'blur' || inT === 'zoom-through') && t < cur.start + TR) { const k = 1 - easeIO(seg(t, cur.start, cur.start + TR)); blur = Math.max(blur, 30 * k); zoom = 1 + (inT === 'zoom-through' ? -.15 : .06) * k; }
+  // whip (sapuan cepat ke samping) & spin (berputar sambil membesar)
+  if (next && (outT === 'whip' || outT === 'spin') && t > cur.end - TR) { const k = easeIO(seg(t, cur.end - TR, cur.end)); blur = 26 * k; if (outT === 'whip') dx = -.45 * F.W * k; else { rot = 28 * k; zoom = 1 + .45 * k; } }
+  if (prev && (inT === 'whip' || inT === 'spin') && t < cur.start + TR) { const k = 1 - easeIO(seg(t, cur.start, cur.start + TR)); blur = Math.max(blur, 26 * k); if (inT === 'whip') dx = .45 * F.W * k; else { rot = -28 * k; zoom = 1 + .45 * k; } }
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, F.W, F.H);
   const ts = t;
   if (RS.wayang) wayangScene(ctx, F, t, (o, layer) => { RS.layer = layer; try { drawScene(o, plan, cur, ts); } finally { RS.layer = 0; } }, !wayangAlone(t, S[0]?.start ?? 0, S[S.length - 1]?.end ?? plan.duration, plan.duration), cur.shadow ? Math.min(easeIO(seg(t, cur.start, cur.start + .7)), 1 - easeIO(seg(t, cur.end - .5, cur.end))) : 0);
-  else if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore(); ctx.filter = `blur(${blur * F.u}px)`; ctx.translate(F.W / 2, F.H / 2); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
+  else if (blur > .3) { const o = offCtx(F.W, F.H); o.save(); o.clearRect(0, 0, F.W, F.H); drawScene(o, plan, cur, ts); o.restore(); ctx.filter = `blur(${blur * F.u}px)`;
+    if (dx) { // whip: adegan tetangga ikut tergeser di sampingnya (tanpa celah hitam)
+      const nb = dx < 0 ? next : prev; if (nb) { const o2 = offCtx2(F.W, F.H); o2.save(); o2.clearRect(0, 0, F.W, F.H); drawScene(o2, plan, nb, dx < 0 ? nb.start + .05 : nb.end - .05); o2.restore(); ctx.drawImage(off2!, dx + (dx < 0 ? F.W : -F.W), 0); } }
+    if (rot) { ctx.save(); ctx.translate(F.W / 2, F.H / 2); ctx.scale(2, 2); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.restore(); } // isi sudut saat berputar
+    ctx.translate(F.W / 2 + dx, F.H / 2); if (rot) ctx.rotate(rot * Math.PI / 180); ctx.scale(zoom, zoom); ctx.translate(-F.W / 2, -F.H / 2); ctx.drawImage(off, 0, 0); ctx.filter = 'none'; }
   else drawScene(ctx, plan, cur, ts);
   ctx.restore();
   if (RS.mode === 'paper' && !RS.wayang) paperTexture(ctx, F);
@@ -882,6 +901,12 @@ function renderBase(ctx: Ctx, plan: Plan, t: number) {
     if (k <= 0) return;
     if (kind === 'cover-cloud') { cloud(ctx, lerp(F.W * 1.6, F.W * .65, k), lerp(F.H * 1.2, F.H * .52, k), lerp(2, 8, k) * F.u); cloud(ctx, lerp(-F.W * .6, F.W * .3, k), lerp(-F.H * .1, F.H * .45, k), lerp(2, 8, k) * F.u); }
     if (kind === 'cover-water') waveCover(ctx, F, lerp(F.H * 1.1, -F.H * .1, k), t, C.deep2);
+    if (kind === 'cover-wipe') { // pita warna miring menyapu layar
+      const cols = [C.coral, C.yellow, C.mint, C.blue], sk = F.H * .18;
+      cols.forEach((c, i) => { const p = clamp(k * 1.6 - i * .2, 0, 1); if (p <= 0) return; const x = lerp(-sk, F.W + sk, p); ctx.save(); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-F.W, -F.H); ctx.lineTo(x + sk, -F.H); ctx.lineTo(x - sk, F.H * 2); ctx.lineTo(-F.W, F.H * 2); ctx.closePath(); ctx.fill(); ctx.restore(); }); }
+    if (kind === 'cover-bubble') { // gelembung warna membesar menutup layar
+      const cols = [C.yellow, C.coral, C.mint, C.blue, C.purple]; const n = 4, m = Math.ceil(n * F.H / F.W), cw = F.W / n, R = cw * 1.05;
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const d = ((i * 7 + j * 3) % 5) / 5 * .35; const p = clamp((k - d) / .65, 0, 1); if (p <= 0) continue; circ(ctx, i * cw, j * F.H / m, R * easeOut(p), cols[(i + j) % cols.length], false); } }
     if (kind === 'cover-dark') { ctx.save(); ctx.fillStyle = C.dark2; ctx.beginPath(); ctx.rect(-F.W, -F.H, F.W * 3, F.H * 3); ctx.arc(F.W / 2, F.H / 2, Math.max(1, Math.hypot(F.W, F.H) * (1 - k) * .6), 0, Math.PI * 2, true); ctx.fill(); ctx.restore(); }
   };
   if (next && outT.startsWith('cover') && !RS.wayang) cover(outT, easeIO(seg(t, cur.end - .45, cur.end)));
@@ -911,7 +936,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     const sc: Scene = { start: +s.start || 0, end: +s.end || 0, text: s.text, bg: pick(BACKGROUNDS, s.bg, 'plain', 'bg'), bgColor: s.bgColor, beats: Array.isArray(s.beats) ? s.beats : undefined,
       camera: pick(CAMERAS, s.camera ?? 'static', 'static', 'camera'), focus: s.focus ? pick(SLOTS, s.focus, 'center', 'focus') : undefined, cameraAt: s.cameraAt != null ? +s.cameraAt : undefined,
       fg: pick(FOREGROUNDS, s.fg ?? 'none', 'none', 'fg'), transitionOut: pick(TRANSITIONS, s.transitionOut ?? 'blur', 'blur', 'transitionOut'), actors: [],
-      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, duel: s.duel ? { win: s.duel.win === 'right' ? 'right' : 'left' } : undefined, shadow: s.shadow ? true : undefined, kayon: ['fire', 'wind', 'water'].includes(s.kayon) ? s.kayon : undefined, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, dataviz: cleanDataviz(s.dataviz), horror: plan.style === 'horror' ? cleanHorror(s.horror) : undefined, health: plan.style === 'health' ? cleanHealth(s.health) : undefined, cine: plan.style === 'cine3d' ? cleanCine(s.cine) : undefined, stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
+      keyword: typeof s.keyword === 'string' && s.keyword.trim() ? s.keyword.trim().slice(0, 28) : undefined, keywordAt: s.keywordAt != null ? +s.keywordAt : undefined, connect: !!s.connect, duel: s.duel ? { win: s.duel.win === 'right' ? 'right' : 'left' } : undefined, shadow: s.shadow ? true : undefined, kayon: ['fire', 'wind', 'water'].includes(s.kayon) ? s.kayon : undefined, map: cleanMap(s.map), kinetic: cleanKinetic(s.kinetic), editorial: cleanEd(s.editorial), scifi: __ALL_STYLES__ ? cleanScifi(s.scifi) : undefined, dataviz: cleanDataviz(s.dataviz), horror: plan.style === 'horror' ? cleanHorror(s.horror) : undefined, health: plan.style === 'health' ? cleanHealth(s.health) : undefined, cine: plan.style === 'cine3d' ? cleanCine(s.cine) : undefined, stage: cleanStage(s.stage), stage2: cleanStage(s.stage2), crowd: s.crowd && typeof s.crowd === 'object' ? { mode: s.crowd.mode === 'stand' ? 'stand' : 'walk', n: s.crowd.n != null ? clamp(+s.crowd.n || 4, 2, 7) : undefined, from: s.crowd.from === 'right' ? 'right' : 'left', at: s.crowd.at != null && isFinite(+s.crowd.at) ? +s.crowd.at : undefined, emote: (EMOTES as readonly string[]).includes(s.crowd.emote) ? s.crowd.emote : undefined } : undefined, set: cleanSet(s.set), wbFx: s.wbFx === 'erase' || s.wbFx === 'line' ? s.wbFx : undefined, wbSet: (WB_SETS as readonly string[]).includes(s.wbSet) ? s.wbSet : undefined, bare: s.bare ? true : undefined, bgVar: Number.isFinite(+s.bgVar) && s.bgVar != null ? Math.abs(Math.floor(+s.bgVar)) % 8 : undefined, bgFlip: s.bgFlip ? true : undefined, interact: plan.style === 'flat' || plan.style === 'papercut' || plan.style === 'whiteboard' || !plan.style ? cleanInteract(s.interact) : undefined };
     if (sc.end - sc.start < 1.2) w.push(`Adegan ${sc.start}s terlalu pendek (<1,2 dtk)`);
     for (const a of (Array.isArray(s.actors) ? s.actors : []).slice(0, 5)) {
       const kind = a.kind === 'person' ? 'person' : 'prop';
@@ -1033,7 +1058,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
     return out.sort((a, b) => a.t - b.t);
   }
   plan.scenes.forEach((s, i) => {
-    if (i < plan.scenes.length - 1) { const tr = s.transitionOut ?? 'blur'; out.push({ t: s.end - (tr.startsWith('cover') ? .45 : .25), name: tr === 'cover-water' ? 'splash' : tr === 'cut' ? 'swipe' : tr === 'zoom-through' ? 'whoosh' : 'whoosh-soft' }); }
+    if (i < plan.scenes.length - 1) { const tr = s.transitionOut ?? 'blur'; out.push({ t: s.end - (tr.startsWith('cover') ? .45 : .25), name: tr === 'cover-water' ? 'splash' : tr === 'cut' ? 'swipe' : tr === 'zoom-through' || tr === 'whip' || tr === 'spin' ? 'whoosh' : tr === 'cover-wipe' ? 'swipe' : tr === 'cover-bubble' ? 'pop' : 'whoosh-soft' }); }
     for (const a of s.actors) {
       const t0 = a.enterAt ?? s.start; const an = (a.anim ?? 'none') as string;
       if (t0 > s.start + .2 || an === 'pop' || an === 'drop') {

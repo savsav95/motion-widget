@@ -3,7 +3,8 @@ import { Ctx, C, SW, sh, fl, circ, ell, line, withT, tube, lerp, easeBack, seg, 
 
 export const POSES = ['idle', 'walk', 'run', 'wave', 'point', 'present', 'shock', 'scared', 'think', 'shrug',
   'cheer', 'hold', 'phone', 'sad', 'facepalm', 'pray', 'count', 'type', 'sit', 'jump', 'dance', 'clap', 'lookfar', 'knock', 'carry',
-  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride', 'scroll', 'water', 'steer', 'feed', 'hips', 'scratch', 'yawn', 'spear'] as const;
+  'sweep', 'iron', 'cook', 'remote', 'hang', 'scrub', 'sleep', 'eat', 'write', 'brushteeth', 'shampoo', 'raisehands', 'ride', 'scroll', 'water', 'steer', 'feed', 'hips', 'scratch', 'yawn', 'spear',
+  'armscross', 'stop', 'salute', 'shush', 'flex', 'heart', 'beckon', 'welcome', 'fistpump', 'thumbsup'] as const;
 export type PoseName = typeof POSES[number];
 export const EXPRESSIONS = ['neutral', 'happy', 'talk', 'shock', 'scared', 'think', 'sad', 'angry', 'worry', 'wink', 'smirk', 'sleepy'] as const;
 export type ExprName = typeof EXPRESSIONS[number];
@@ -95,6 +96,17 @@ export const POSE: Record<PoseName, PoseDef> = {
   yawn: { l: A(-175, -235, -120, -380, 'fist'), r: A(110, -150, 38, -285, 'palm'), tilt: -5 },
   // purba: menombak (tangan kanan terangkat di samping kepala, tangan kiri membidik)
   spear: { l: A(140, -230, 230, -330, 'point'), r: A(-40, -330, -30, -470, 'hold'), lean: -4, tilt: -3 },
+  // ---- gerakan tambahan (Tahap 3)
+  /** melipat tangan di dada (menolak, kesal, yakin) */ armscross: { l: A(-128, -60, 55, -150, 'fist'), r: A(128, -60, -55, -165, 'fist'), tilt: -2 },
+  /** telapak ke depan: jangan / berhenti */ stop: { l: A(-122, -84, -104, 4), r: A(175, -150, 270, -240, 'palm'), lean: -3 },
+  /** hormat */ salute: { l: A(-122, -84, -104, 4), r: A(185, -230, 75, -330, 'palm'), tilt: -2 },
+  /** telunjuk di bibir: ssst / rahasia */ shush: { l: A(-122, -84, -104, 4), r: A(115, -110, 18, -232, 'point'), tilt: 4 },
+  /** pamer otot: kuat / semangat */ flex: { l: A(-205, -175, -175, -310, 'fist'), r: A(205, -175, 175, -310, 'fist') },
+  /** tangan membentuk hati di atas kepala: sayang / cinta */ heart: { l: A(-150, -265, -25, -405, 'palm'), r: A(150, -265, 25, -405, 'palm') },
+  /** melambai mengajak: ayo / sini */ beckon: { l: A(-122, -84, -104, 4), r: A(160, -110, 250, -175, 'palm'), lean: 3 },
+  /** kedua tangan terbuka menyambut: inilah / selamat datang */ welcome: { l: A(-180, -110, -285, -160, 'palm'), r: A(180, -110, 285, -160, 'palm'), tilt: -2 },
+  /** tinju diangkat: berhasil / menang */ fistpump: { l: A(-122, -84, -104, 4), r: A(165, -190, 125, -340, 'fist'), tilt: -3 },
+  /** jempol / setuju (tinju di depan dada) */ thumbsup: { l: A(-122, -84, -104, 4), r: A(150, -110, 205, -230, 'fist'), tilt: -2 },
 };
 /** gerak berulang untuk pose aktif (ketik, tepuk, joget, ketuk) */
 export function animArm(pose: PoseName, a: ArmDef, side: number, t: number): ArmDef {
@@ -119,6 +131,11 @@ export function animArm(pose: PoseName, a: ArmDef, side: number, t: number): Arm
     case 'run': { const w = Math.sin(t * 12) * side; return { ...a, h: [a.h[0] + w * 55, a.h[1] - w * 70], e: [a.e[0] + w * 20, a.e[1]] }; }
     case 'scroll': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 3) * 3, a.h[1] - Math.abs(Math.sin(t * 2.6)) * 8] } : a;
     case 'water': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * .9) * 30, a.h[1]] } : a;
+    case 'beckon': return side > 0 ? { ...a, h: [a.h[0] - Math.max(0, Math.sin(t * 6)) * 60, a.h[1] + Math.max(0, Math.sin(t * 6)) * 20] } : a;
+    case 'fistpump': return side > 0 ? { ...a, h: [a.h[0], a.h[1] + Math.max(0, Math.sin(t * 7)) * 70], e: [a.e[0], a.e[1] + Math.max(0, Math.sin(t * 7)) * 35] } : a;
+    case 'stop': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 3) * 10, a.h[1]] } : a;
+    case 'heart': return { ...a, h: [a.h[0], a.h[1] + Math.sin(t * 3) * 8] };
+    case 'flex': return { ...a, h: [a.h[0] + side * Math.sin(t * 4) * 8, a.h[1] - Math.max(0, Math.sin(t * 4)) * 14] };
     case 'steer': { const w = Math.sin(t * .8) * 12; return { ...a, h: [a.h[0], a.h[1] + side * w] }; }
     case 'feed': { if (side < 0) return a; const k = Math.max(0, Math.sin(t * 1.8)) ** .8; return { ...a, h: [a.h[0] + k * 40, a.h[1] + k * 10], e: [a.e[0] + k * 20, a.e[1]] }; }
     case 'lookfar': return side > 0 ? { ...a, h: [a.h[0] + Math.sin(t * 1.5) * 6, a.h[1]] } : a;

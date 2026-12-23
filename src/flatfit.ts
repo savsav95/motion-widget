@@ -9,6 +9,7 @@
  *  G. benda penyambung antar adegan & kamera puncak
  */
 import { once } from './variety';
+const OUT_VAR = new Set(['warung', 'gang', 'gang-night', 'city-day']);
 import type { Plan, Scene, Actor, SlotName } from './motionlib';
 import type { BgName, FgName } from './backgrounds';
 import type { PoseName, ExprName } from './character';
@@ -76,6 +77,7 @@ export function flatPlace(plan: Plan, textOf: TextOf, r: R) {
     run = same ? run + 1 : 0;
     if (!same || run % 2 === 0) count[sc.bg] = (count[sc.bg] ?? -1) + 1;
     if (HOME_ROOMS.has(sc.bg) || sc.bg === 'office') sc.bgVar = (count[sc.bg] + off) % 4;
+    else if (OUT_VAR.has(sc.bg) && sc.bgVar == null) sc.bgVar = off; // luar ruangan: warna sama sepanjang video, berbeda antar video
     // ruang sama berturut-turut → sudut lain (latar dicerminkan) + tokoh tunggal lebih dekat
     if (same && run % 2 === 1 && FLIP_OK.has(sc.bg) && !sc.set) {
       sc.bgFlip = true; const ps = sc.actors.filter(a => a.kind === 'person');
@@ -105,7 +107,7 @@ const GREET_RE = /(\bhalo\b|\bhai\b|selamat (pagi|siang|sore|malam|datang)|menya
 const NEG_RE = /(sedih|menangis|marah|kecewa|menghilang|\bhilang\b|lenyap|jatuh(?! cinta| hati)|tewas|meninggal|wafat|tragedi|tragis|bencana|gagal|bangkrut|\brugi\b|kecelakaan|darurat|takut|cemas|khawatir|misteri|tidak pernah ditemukan|duka|korban|hancur|sakit|menderita|kesepian|\bsepi\b|sunyi|hampa|sendirian|putus asa|stres|terpuruk|kehilangan|ditipu|penipuan|utang menumpuk|terjerat|dipecat|\bphk\b)/i;
 const POS_RE = /(bahagia|senang|gembira|berhasil|sukses|menang|\blega\b|tersenyum|tertawa|bersyukur|alhamdulillah|akhirnya bisa|bangga|naik|hore|cuan|untung|cinta|jatuh hati)/i;
 const HAPPY_EXPR = new Set<string>(['happy', 'wink', 'smirk']);
-const HAPPY_POSE = new Set<string>(['cheer', 'jump', 'dance', 'clap', 'wave', 'raisehands']);
+const HAPPY_POSE = new Set<string>(['cheer', 'jump', 'dance', 'clap', 'wave', 'raisehands', 'fistpump', 'heart', 'thumbsup', 'flex', 'beckon', 'welcome']);
 const HAPPY_PROP = new Set<string>(['heart', 'sparkle', 'gift', 'crown']);
 
 /** kelompok benda yang sering salah tempat: hanya boleh tampil bila kalimat menyebut topiknya */
@@ -158,6 +160,19 @@ function numberProp(tx: string): string | undefined {
   return;
 }
 
+/** kata → gerakan tangan (+ ekspresi) tokoh utama, muncul saat kata diucapkan */
+const GESTURES: [RegExp, string, string?][] = [
+  [/\b(jangan|hindari|stop|berhenti|dilarang|larang|awas|hati-hati)\b/i, 'stop', 'worry'],
+  [/\b(rahasia|diam-diam|sst|ssst|jangan bilang|bisik)\w*/i, 'shush', 'smirk'],
+  [/\b(hormat|upacara|siap laksanakan|bendera|pahlawan)\b/i, 'salute'],
+  [/\b(kuat|perkasa|semangat|bertenaga|otot|fit|bugar)\b/i, 'flex', 'happy'],
+  [/\b(cinta|sayang|mencintai|menyayangi|kasih sayang|jatuh hati)\b/i, 'heart', 'happy'],
+  [/\b(ayo|mari|yuk|ajak|mengajak|ikuti)\b/i, 'beckon', 'happy'],
+  [/\b(selamat datang|inilah|perkenalkan|kenalkan|ini dia)\b/i, 'welcome', 'happy'],
+  [/\b(berhasil|sukses|menang|juara|lulus|tercapai|akhirnya bisa)\b/i, 'fistpump', 'happy'],
+  [/\b(setuju|oke|mantap|bagus|benar sekali|tepat|rekomendasi|terbaik)\b/i, 'thumbsup', 'happy'],
+  [/\b(menolak|tidak mau|ogah|cemberut|ngambek|kesal|keras kepala|gengsi)\b/i, 'armscross', 'angry'],
+];
 export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
   const S = plan.scenes; const all = S.map(sc => textOf(plan, sc)).join(' ');
   const mood = guessMood(all); const darkPlan = mood === 'sad' || mood === 'tense' || mood === 'horror';
@@ -184,6 +199,13 @@ export function flatAct(plan: Plan, textOf: TextOf, r: R, style: string) {
     if (!GREET_RE.test(tx)) for (const p of persons(sc)) {
       if (p.pose === 'wave') p.pose = i === 0 ? 'hips' : 'idle';
       p.events = (p.events ?? []).map(e => e.pose === 'wave' ? { ...e, pose: (Q_RE.test(tx) ? 'think' : r() < .5 ? 'hips' : 'present') as PoseName } : e);
+    }
+    // ---- B. gerakan dari kata di kalimat (melipat tangan, jangan, hormat, ssst, otot, hati, ajak, sambut, berhasil, setuju) ----
+    if (L && !L.chore && !L.carry && (!L.pose || /^(idle|talk|hips|present|point|walk)$/.test(L.pose)) && !Q_RE.test(tx)) {
+      const g = GESTURES.find(([re]) => re.test(tx));
+      if (g) { const words = tx.split(/\s+/); const k = Math.max(0, words.findIndex(w => g[0].test(w))); const at = +Math.min(sc.end - 1, Math.max(t0 + .3, sc.start + (sc.end - sc.start) * (k + .3) / words.length)).toFixed(2);
+        L.events = [...(L.events ?? []).filter(e => !e.pose || e.t < at - .5 || e.t > at + 2.2), { t: at, pose: g[1] as PoseName, ...(g[2] ? { expr: g[2] as ExprName } : {}) }].sort((a, b) => a.t - b.t);
+        if (sc.end - at > 3.2) L.events.push({ t: +(at + 2.4).toFixed(2), pose: 'idle' }); }
     }
     // ---- C. suasana ----
     const neg = NEG_RE.test(tx) && !POS_RE.test(tx); const calm = darkPlan && !POS_RE.test(tx);

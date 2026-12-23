@@ -72,7 +72,8 @@ export
 /** teras rumah di gang: tembok, pintu, jendela teralis, jemuran, pagar, lampu, motor */
 function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) {
   const u = F.u, W = F.W, fl_ = F.floor;
-  const sky = col ?? (night ? '#2B3352' : C.sky), wall = night ? '#5D6A86' : '#F2E3C6', wall2 = night ? '#4C5873' : '#E2CFA8', roof = night ? '#6E3A35' : '#C4573F';
+  const gv = ((BGX.variant % 4) + 4) % 4; // variasi warna rumah di gang
+  const sky = col ?? (night ? '#2B3352' : C.sky), wall = night ? '#5D6A86' : ['#F2E3C6', '#D9EAD3', '#F7D6C9', '#DCE3F2'][gv], wall2 = night ? '#4C5873' : shade(['#F2E3C6', '#D9EAD3', '#F7D6C9', '#DCE3F2'][gv], -.08), roof = night ? '#6E3A35' : ['#C4573F', '#3E6E8A', '#8A5A3C', '#6A8A3E'][gv];
   fillAll(ctx, F, sky); if (night) stars(ctx, F, 25, t, 21, .25); else cloud(ctx, W * .8, F.H * .1, .8 * u);
   // rumah tetangga di belakang
   rect(ctx, -40 * u, fl_ - 1180 * u, W * .45, 400 * u, 4, night ? '#46506A' : '#D9C7A6'); sh(ctx, `M${-80 * u},${fl_ - 1180 * u} L${W * .2},${fl_ - 1330 * u} L${W * .5},${fl_ - 1180 * u}Z`, roof);
@@ -101,6 +102,8 @@ function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) 
 export const BGX = { bare: false, variant: 0 };
 /** pesawat tampak samping (latar bandara) */
 function planeSide(ctx: Ctx) { sh(ctx, 'M-300,-26 L-345,-140 L-285,-140 L-215,-26 Z', C.white); sh(ctx, 'M-310,-28 L250,-28 Q330,-28 345,8 Q330,40 250,40 L-270,40 Q-320,40 -320,6 Q-320,-28 -310,-28 Z', C.white); sh(ctx, 'M-300,14 L330,14 Q328,24 318,28 L-290,28 Z', C.coral, false); sh(ctx, 'M-60,18 L-200,110 L-140,110 L40,18Z', C.grey); for (let i = 0; i < 10; i++) circ(ctx, -150 + i * 34, -6, 7, C.window, false); }
+/** variasi warna gedung jalan kota */
+const CITY_PAL = [[C.lav2, C.blue, C.pink2, C.lav], ['#F2B880', '#9FD8BA', '#F59C8E', '#F5D27A'], ['#9DB8E0', '#C9A3D8', '#7EC8E3', '#B9C7EE'], ['#E8C9A0', '#C4573F', '#D9C7A6', '#8AA87A']];
 const pick = <T,>(a: T[]) => a[((BGX.variant % a.length) + a.length) % a.length];
 /** lantai berantakan: pakaian, kertas, mainan, kaleng, buku berserakan (lapisan latar, di belakang tokoh) */
 export function drawMess(ctx: Ctx, F: Frame, t: number) {
@@ -235,10 +238,20 @@ export const BG: Record<BgName, BgFn> = {
     band(ctx, F, fl_, C.lav3, true); lamp(ctx, W * .85, fl_ - 700 * u, u * .7, t);
   },
   office: (ctx, F, t, col) => {
-    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.lav);
-    for (let i = 0; i < 3; i++) { rect(ctx, W * (.1 + i * .28), fl_ - 1200 * u, 230 * u, 380 * u, 14, C.sky); line(ctx, `M${W * (.1 + i * .28) + 115 * u},${fl_ - 1200 * u} L${W * (.1 + i * .28) + 115 * u},${fl_ - 820 * u}`, 5); cloud(ctx, W * (.1 + i * .28) + 80 * u, fl_ - 1080 * u, .35 * u); }
-    rect(ctx, W * .05, fl_ - 700 * u, 240 * u, 40 * u, 8, C.wood); for (let i = 0; i < 5; i++) rect(ctx, W * .05 + 10 * u + i * 44 * u, fl_ - 800 * u, 34 * u, 100 * u, 4, [C.coral, C.blue, C.yellow, C.mint, C.purple][i]);
-    band(ctx, F, fl_, C.lav3, true); plantPot(ctx, W * .9, fl_, u);
+    // 4 variasi kantor: jendela berjajar / papan tulis + grafik / jendela kota panjang / jam + bingkai + lampu gantung
+    const u = F.u, W = F.W, fl_ = F.floor; const v = ((BGX.variant % 4) + 4) % 4;
+    fillAll(ctx, F, col ?? [C.lav, '#DDEFE6', '#E3ECF8', '#FCE9CF'][v]);
+    if (v === 0) for (let i = 0; i < 3; i++) { rect(ctx, W * (.1 + i * .28), fl_ - 1200 * u, 230 * u, 380 * u, 14, C.sky); line(ctx, `M${W * (.1 + i * .28) + 115 * u},${fl_ - 1200 * u} L${W * (.1 + i * .28) + 115 * u},${fl_ - 820 * u}`, 5); cloud(ctx, W * (.1 + i * .28) + 80 * u, fl_ - 1080 * u, .35 * u); }
+    if (v === 1) { rect(ctx, W * .18, fl_ - 1230 * u, W * .64, 420 * u, 12, C.white); rect(ctx, W * .18, fl_ - 820 * u, W * .64, 22 * u, 6, C.grey);
+      line(ctx, `M${W * .24},${fl_ - 880 * u} L${W * .36},${fl_ - 960 * u} L${W * .46},${fl_ - 930 * u} L${W * .58},${fl_ - 1080 * u} L${W * .7},${fl_ - 1140 * u}`, 9, C.coral);
+      for (let k = 0; k < 4; k++) rect(ctx, W * (.25 + k * .12), fl_ - 870 * u - (60 + k * 40) * u, 50 * u, (60 + k * 40) * u, 4, [C.blue, C.mint, C.yellow, C.purple][k], false); }
+    if (v === 2) { rect(ctx, W * .04, fl_ - 1250 * u, W * .92, 460 * u, 10, '#BFE3F5'); for (let i = 0; i < 9; i++) { const bw = (70 + rnd(i) * 60) * u, bh = (120 + rnd(i + 4) * 220) * u; rect(ctx, W * .05 + i * W * .1, fl_ - 790 * u - bh, bw, bh, 4, ['#9DB8E0', '#B9C7EE', '#A9D4E4'][i % 3], false); }
+      for (let i = 1; i < 4; i++) line(ctx, `M${W * (.04 + i * .23)},${fl_ - 1250 * u} L${W * (.04 + i * .23)},${fl_ - 790 * u}`, 8, C.white); line(ctx, `M${W * .04},${fl_ - 790 * u} L${W * .96},${fl_ - 790 * u}`, 10, C.white); }
+    if (v === 3) { withT(ctx, W * .5, fl_ - 1150 * u, 0, u, () => { circ(ctx, 0, 0, 80, C.white); line(ctx, `M0,0 L0,-50 M0,0 L${Math.cos(t * .5) * 36},${Math.sin(t * .5) * 36}`, 6); });
+      [[.16, C.coral], [.74, C.mint]].forEach(([x, c]) => { rect(ctx, W * (x as number), fl_ - 1180 * u, 170 * u, 220 * u, 8, C.wood); rect(ctx, W * (x as number) + 18 * u, fl_ - 1162 * u, 134 * u, 184 * u, 4, c as string, false); });
+      for (const x of [.3, .7]) { line(ctx, `M${W * x},${-F.H} L${W * x},${fl_ - 1330 * u}`, 4); sh(ctx, `M${W * x - 70 * u},${fl_ - 1250 * u} L${W * x + 70 * u},${fl_ - 1250 * u} L${W * x + 40 * u},${fl_ - 1330 * u} L${W * x - 40 * u},${fl_ - 1330 * u}Z`, C.yellow); } }
+    if (v !== 1) { rect(ctx, W * .05, fl_ - 700 * u, 240 * u, 40 * u, 8, C.wood); for (let i = 0; i < 5; i++) rect(ctx, W * .05 + 10 * u + i * 44 * u, fl_ - 800 * u, 34 * u, 100 * u, 4, [C.coral, C.blue, C.yellow, C.mint, C.purple][i]); }
+    band(ctx, F, fl_, [C.lav3, '#C9DCCF', '#C9D3E6', '#E6D3B8'][v], true); plantPot(ctx, W * (v === 2 ? .1 : .9), fl_, u);
   },
   bank: (ctx, F, t, col) => {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.cream);
@@ -400,7 +413,7 @@ export const BG: Record<BgName, BgFn> = {
   },
   'city-day': (ctx, F, t, col) => {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); sun(ctx, W * .82, F.H * .12, .45 * u, t); cloud(ctx, W * .25, F.H * .16, u);
-    for (let i = 0; i < 7; i++) { const bw = (140 + rnd(i) * 120) * u, bh = (300 + rnd(i + 3) * 480) * u, x = i * W / 6 - 40 * u; rect(ctx, x, fl_ - bh, bw, bh + 10, 6, [C.lav2, C.blue, C.pink2, C.lav][i % 4]); fl(ctx, rr(x + bw * .7, fl_ - bh, bw * .3, bh, 6), C.O, .08); for (let k = 0; k < 8; k++) rect(ctx, x + 20 * u + (k % 2) * 60 * u, fl_ - bh + 30 * u + Math.floor(k / 2) * 70 * u, 30 * u, 40 * u, 4, C.white, true, 3); }
+    for (let i = 0; i < 7; i++) { const bw = (140 + rnd(i) * 120) * u, bh = (300 + rnd(i + 3) * 480) * u, x = i * W / 6 - 40 * u; rect(ctx, x, fl_ - bh, bw, bh + 10, 6, CITY_PAL[((BGX.variant % 4) + 4) % 4][i % 4]); fl(ctx, rr(x + bw * .7, fl_ - bh, bw * .3, bh, 6), C.O, .08); for (let k = 0; k < 8; k++) rect(ctx, x + 20 * u + (k % 2) * 60 * u, fl_ - bh + 30 * u + Math.floor(k / 2) * 70 * u, 30 * u, 40 * u, 4, C.white, true, 3); }
     band(ctx, F, fl_, C.grey, true); band(ctx, F, fl_ + 80 * u, '#B9BCD6');
   },
   'city-night': (ctx, F, t, col) => {
@@ -412,8 +425,9 @@ export const BG: Record<BgName, BgFn> = {
   'gang-night': (ctx, F, t, col) => gangScene(ctx, F, t, true, col),
   warung: (ctx, F, t, col) => {
     const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .2, F.H * .08, .8 * u);
-    rect(ctx, W * .04, fl_ - 1000 * u, W * .92, 1000 * u, 4, '#3E8A9C');
-    for (let i = 0; i < 8; i++) sh(ctx, `M${W * .02 + i * W * .12},${fl_ - 1060 * u} L${W * .02 + (i + 1) * W * .12},${fl_ - 1060 * u} L${W * .02 + (i + 1) * W * .12},${fl_ - 960 * u} Q${W * .02 + (i + .5) * W * .12},${fl_ - 920 * u} ${W * .02 + i * W * .12},${fl_ - 960 * u}Z`, i % 2 ? C.white : C.orange);
+    const wv = ((BGX.variant % 4) + 4) % 4; // variasi warna warung (dinding & tenda)
+    rect(ctx, W * .04, fl_ - 1000 * u, W * .92, 1000 * u, 4, ['#3E8A9C', '#B85C38', '#4C7A3D', '#6A4C93'][wv]);
+    for (let i = 0; i < 8; i++) sh(ctx, `M${W * .02 + i * W * .12},${fl_ - 1060 * u} L${W * .02 + (i + 1) * W * .12},${fl_ - 1060 * u} L${W * .02 + (i + 1) * W * .12},${fl_ - 960 * u} Q${W * .02 + (i + .5) * W * .12},${fl_ - 920 * u} ${W * .02 + i * W * .12},${fl_ - 960 * u}Z`, i % 2 ? C.white : [C.orange, C.red, '#2F9E73', '#3E7FD9'][wv]);
     rect(ctx, W * .08, fl_ - 900 * u, W * .84, 520 * u, 6, '#F4E6C8');
     for (let r = 0; r < 3; r++) { rect(ctx, W * .1, fl_ - 700 * u + r * 160 * u, W * .8, 16 * u, 4, C.wood); for (let k = 0; k < 6; k++) { const x = W * .14 + k * W * .13; const y = fl_ - 760 * u + r * 160 * u; rect(ctx, x, y, 60 * u, 60 * u, 14, ['#F5D27A', '#E8483B', '#7EC8E3', '#9FD9A8', '#F7A65B', '#C9A3D8'][(k + r) % 6]); } }
     for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) rect(ctx, W * .12 + i * W * .11, fl_ - 900 * u + j * 34 * u, 70 * u, 30 * u, 4, ['#E8483B', '#F5D27A', '#3E7FD9', '#2F9E73'][(i + j) % 4]);

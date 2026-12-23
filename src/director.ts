@@ -200,7 +200,7 @@ character (tokoh): ${L(CHARACTERS)}
   (man=pria dewasa, woman=wanita dewasa, youngman=pria muda ±20 th, youngwoman=wanita muda ±20 th, elder=kakek, kid=anak, toddler=balita, baby=bayi duduk, doctor=dokter, king=raja, warrior=prajurit, ghost=hantu wanita rambut panjang, businessman=pengusaha, villager=warga berhijab)
   Cerita pasangan muda/keluarga muda/parenting/mahasiswa → pakai youngman & youngwoman (bukan man/woman). youngman/youngwoman/toddler/baby tersedia di Kartun Flat, Whiteboard, Stickman & Paper Cut.
 pose: ${L(POSES)}
-  (type=duduk mengetik laptop, sit=duduk di sofa, jump=melompat senang, dance=joget, clap=tepuk tangan, lookfar=memandang jauh, knock=mengetuk pintu, carry=menggendong)
+  (type=duduk mengetik laptop, sit=duduk di sofa, jump=melompat senang, dance=joget, clap=tepuk tangan, lookfar=memandang jauh, knock=mengetuk pintu, carry=menggendong, armscross=melipat tangan, stop=telapak ke depan (jangan), salute=hormat, shush=ssst, flex=pamer otot (kuat), heart=tangan bentuk hati, beckon=mengajak ke sini, welcome=tangan terbuka menyambut, fistpump=tinju diangkat (berhasil), thumbsup=setuju)
 expr: ${L(EXPRESSIONS)}
 emote (efek di kepala tokoh, Kartun Flat/Whiteboard/Stickman/Paper Cut): ${L(EMOTES)}
   (steam=asap keluar kepala/kesal, cry=menangis, bomb=bom marah, anger=urat marah, sweat=keringat gugup, love=hati, idea=bohlam ide, question=bingung, shock=kaget, zzz=ngantuk, gloom=awan mendung sedih, dizzy=pusing, sparkle=senang)
