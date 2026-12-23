@@ -11,7 +11,7 @@ import { loadMapDetail, loadKab } from './map';
 import { loadEdIcons } from './ed-icons';
 import { musicFor, loadMusic, playMusic, voiceEnvelope, trackFor, warWeight, gapVo } from './music';
 
-export type SfxBank = Partial<Record<SfxName, AudioBuffer>>;
+export type SfxBank = Partial<Record<SfxName, AudioBuffer>> & { [variant: string]: AudioBuffer | undefined };
 
 /** Muat file/URL audio menjadi AudioBuffer */
 export async function loadAudio(src: File | Blob | string, sampleRate = 48000): Promise<AudioBuffer> {
@@ -26,9 +26,14 @@ export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
   if (!baseUrl) return BANK ??= loadSfxBankRaw();
   return loadSfxBankRaw(baseUrl);
 }
+/** SFX yang punya file versi lain di sfx/alt/<nama>-2.mp3 & -3.mp3 */
+const SFX_ALT = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'ping', 'splash', 'notification', 'swipe', 'ding', 'click', 'paper', 'scribble', 'steps', 'knock'];
 async function loadSfxBankRaw(baseUrl?: string): Promise<SfxBank> {
   const bank: SfxBank = {};
-  await Promise.all(SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(`${baseUrl ?? assetUrl('sfx/')}${n}.mp3`); } catch { /* lewati */ } }));
+  const base = baseUrl ?? assetUrl('sfx/');
+  await Promise.all([...SFX_NAMES.map(async n => { try { bank[n] = await loadAudio(`${base}${n}.mp3`); } catch { /* lewati */ } }),
+    // versi lain (nada/warna berbeda) untuk SFX yang sering muncul — dipakai bergantian di mixAudio
+    ...SFX_ALT.flatMap(n => [2, 3].map(async v => { try { bank[n + '#' + v] = await loadAudio(`${base}alt/${n}-${v}.mp3`); } catch { /* lewati */ } }))]);
   return bank;
 }
 
@@ -50,11 +55,12 @@ export async function mixAudio(plan: Plan, vo: AudioBuffer | null, bank: SfxBank
     if (war) { const wb = await loadMusic('gamelan-war', ac); if (wb) playMusic(ac, wb, ac.destination, 0, plan.duration, env, (opts.musicVol ?? 1) * 1.1, war); }
   } catch { /* tanpa musik */ } }
   const base = opts.sfxGain ?? (calm ? .24 : 0.35); // SFX ±−9 dB di bawah VO
-  let last: Record<string, number> = {};
+  let last: Record<string, number> = {}; const uses: Record<string, number> = {}; const vs = (plan as { vseed?: number }).vseed ?? 0;
   for (const e of [...(plan.sfx ?? []), ...directSfx(plan as any)].sort((a, b) => a.t - b.t)) {
     const b = bank[e.name]; if (!b) continue;
     if (last[e.name] != null && e.t - last[e.name] < 0.12) continue; // hindari tumpuk identik
-    last[e.name] = e.t; play(b, e.t, base * (e.gain ?? 1));
+    last[e.name] = e.t; const k = ((uses[e.name] = (uses[e.name] ?? -1) + 1) + vs) % 3; // bergantian: asli, versi 2, versi 3
+    play((k && bank[e.name + '#' + (k + 1)]) || b, e.t, base * (e.gain ?? 1));
   }
   const out = await ac.startRendering();
   // normalisasi puncak ke −1 dBFS
