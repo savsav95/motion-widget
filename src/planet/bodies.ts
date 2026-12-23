@@ -151,7 +151,7 @@ export function makeSun(r = 1): THREE.Group {
 export function sunFlare(size = 6, col: [number, number, number] = [1, .9, .75]): THREE.Mesh {
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { col: { value: new THREE.Vector3(...col) } }, vertexShader: BILL,
     fragmentShader: `uniform vec3 col;varying vec2 vUv;void main(){vec2 q=vUv-.5;float r=length(q)*2.;float core=smoothstep(.13,.1,r);float g=exp(-r*7.)*1.2+exp(-r*2.2)*.25;
-    float st=(exp(-abs(q.y)*90.)*exp(-abs(q.x)*3.)+exp(-abs(q.x)*90.)*exp(-abs(q.y)*3.))*.35;gl_FragColor=vec4(col*(core*3.+g+st),1.);}` }));
+    float st=(exp(-abs(q.y)*90.)*exp(-abs(q.x)*3.)+exp(-abs(q.x)*90.)*exp(-abs(q.y)*3.))*.35;gl_FragColor=vec4(col*(core*3.+g+st)*smoothstep(1.,.72,r),1.);}` }));
 }
 
 // ------------------------------------------------------------------ stasiun luar angkasa (prosedural)

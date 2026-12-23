@@ -38,8 +38,9 @@ export function texPending(): Promise<void> { return Promise.all([...TEX.values(
 export function texAllReady(): boolean { for (const e of TEX.values()) if (!e.ok && !(e.t as any).__failed) { if (!e.t.image) return false; } return true; }
 
 // ------------------------------------------------------------------ renderer + bloom (satu untuk semua adegan)
-let RR: THREE.WebGLRenderer | null = null; let COMP: EffectComposer | null = null; let RP: RenderPass | null = null; let BL: UnrealBloomPass | null = null; let SZ = [0, 0];
+export let LOST = 0; let RR: THREE.WebGLRenderer | null = null; let COMP: EffectComposer | null = null; let RP: RenderPass | null = null; let BL: UnrealBloomPass | null = null; let SZ = [0, 0];
 export function renderer(w: number, h: number): THREE.WebGLRenderer | null {
+  if (RR && RR.getContext().isContextLost()) { try { RR.dispose(); } catch { /* */ } RR = null; COMP = null; RP = null; BL = null; SZ = [0, 0]; LOST++; }
   if (!RR) { try { RR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); } catch { return null; }
     RR.setPixelRatio(1); RR.outputColorSpace = THREE.SRGBColorSpace; RR.toneMapping = THREE.ACESFilmicToneMapping; RR.toneMappingExposure = 1.05; }
   if (SZ[0] !== w || SZ[1] !== h) { RR.setSize(w, h, false); SZ = [w, h]; if (COMP) { COMP.setSize(w, h); BL!.resolution.set(w, h); } }
@@ -87,7 +88,7 @@ export function fitDist(r: number, fill: number, fov: number, aspect: number) { 
 /** buang memori GPU sebuah adegan (tekstur bersama tidak dibuang) */
 export function disposeScene(s: THREE.Scene) {
   const shared = new Set([...TEX.values()].map(e => e.t));
-  s.traverse(o => { const m = o as THREE.Mesh; (m as any).geometry?.dispose?.(); const mm = (m as any).material; if (mm) for (const q of Array.isArray(mm) ? mm : [mm]) { for (const v of Object.values(q as any)) { const tv = (v as any)?.value; if (tv && tv.isTexture && !shared.has(tv)) tv.dispose(); } q.dispose(); } });
+  s.traverse(o => { const ex = o.userData?.extra as THREE.Scene | undefined; if (ex && ex !== s) { (ex.userData.rt as THREE.WebGLRenderTarget | undefined)?.dispose(); disposeScene(ex); } }); s.traverse(o => { const m = o as THREE.Mesh; (m as any).geometry?.dispose?.(); const mm = (m as any).material; if (mm) for (const q of Array.isArray(mm) ? mm : [mm]) { for (const v of Object.values(q as any)) { const tv = (v as any)?.value; if (tv && tv.isTexture && !shared.has(tv)) tv.dispose(); } q.dispose(); } });
   s.clear();
 }
 /** papan bertekstur kanvas (untuk teks/ikon di dunia 3D) */

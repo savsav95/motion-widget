@@ -3,7 +3,7 @@
  * Tiap kalimat = satu adegan berisi objek `planet` (PlanetSpec). Adegan dengan `cont` menyambung adegan sebelumnya (kamera tidak diulang).
  * Bingkai: shot 3D (di-cache) → bloom → kanvas 2D; transisi larut antar adegan; label nama benda, kartu judul & penutup, subtitle kata per kata.
  */
-import { THREE, renderer, renderBloom, texPending, skyScale, disposeScene, hashStr, tex } from './kit';
+import { THREE, renderer, renderBloom, texPending, skyScale, disposeScene, hashStr, tex, LOST } from './kit';
 import { SHOTS, PlanetSpec, Live, CAMS } from './shots';
 import { BODIES, REGIONS } from './bodies';
 import { drawOverlay, overlayCues } from './overlay';
@@ -27,8 +27,9 @@ export function runsOf(plan: PlanetPlan): Run[] {
 }
 
 // ------------------------------------------------------------------ cache shot (maks. 4 hidup, sisanya dilepas dari GPU)
-const LIVE = new Map<string, Live>(); let LAST_ASPECT = 0;
+const LIVE = new Map<string, Live>(); let LAST_ASPECT = 0; let LAST_LOST = 0;
 function liveOf(run: Run, aspect: number, plan: PlanetPlan): Live {
+  if (LOST !== LAST_LOST) { LIVE.clear(); LAST_LOST = LOST; } // konteks WebGL hilang → bangun ulang
   if (Math.abs(aspect - LAST_ASPECT) > 1e-3) { for (const l of LIVE.values()) disposeScene(l.scene); LIVE.clear(); LAST_ASPECT = aspect; }
   const key = run.key; let l = LIVE.get(key); if (l) { LIVE.delete(key); LIVE.set(key, l); return l; }
   const fn = SHOTS[run.spec.shot] ?? SHOTS.body; l = fn(run.spec, aspect, (hashStr(plan.scenes[run.i0].text) + (plan.vseed ?? 0) * 977) % 100000);
@@ -48,7 +49,7 @@ export function renderPlanet(ctx: CanvasRenderingContext2D, plan: PlanetPlan, t:
   let ri = runs.findIndex(r => t >= r.start && t < r.end); if (ri < 0) ri = t < runs[0].start ? 0 : runs.length - 1;
   const q0 = performance.now();
   const draw = (k: number, alpha: number) => { const run = runs[k]; const L = liveOf(run, aspect, plan); skyScale(L.scene, h); const lt = Math.max(0, t - run.start + (k > 0 ? XF : 0)); L.upd(lt, run.end - run.start + (k > 0 ? XF : 0));
-    R.toneMappingExposure = L.exposure ?? 1.05; const cv = renderBloom(L.scene, L.cam, L.bloom); ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(cv, 0, 0, W, H); ctx.restore(); return L; };
+    R.toneMappingExposure = L.exposure ?? 1.05; L.pre?.(R); const cv = renderBloom(L.scene, L.cam, L.bloom); ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(cv, 0, 0, W, H); ctx.restore(); return L; };
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const L = draw(ri, 1); const r = runs[ri];
   // transisi larut dari adegan sebelumnya
@@ -85,6 +86,8 @@ function drawWords(g: CanvasRenderingContext2D, W: number, H: number, words: { w
 export async function loadPlanet(plan: PlanetPlan): Promise<void> {
   tex('milkyway.jpg'); for (const run of runsOf(plan)) { const ids = [run.spec.body, ...(run.spec.bodies ?? [])].filter(Boolean) as string[]; for (const id of ids) { const d = BODIES[id]; if (d) tex(d.map); if (d?.ring?.tex) tex(d.ring.tex); }
     if (run.spec.shot !== 'body' || run.spec.body === 'earth' || ids.includes('earth')) { for (const f of ['earth-day.jpg', 'earth-night.jpg', 'earth-clouds.jpg']) tex(f); tex('earth-spec.jpg', false); tex('earth-normal.jpg', false); tex('earth-clouds.jpg', false); tex('moon.jpg'); tex('sun.jpg'); } }
+  const SHOT_TEX: Record<string, string[]> = { asteroid: ['ceres.jpg', 'mercury.jpg#lin'], impact: ['ceres.jpg', 'mercury.jpg#lin'], comet: ['ceres.jpg', 'mercury.jpg#lin'], exoplanet: ['haumea.jpg', 'makemake.jpg', 'neptune.jpg'], eclipse: ['moon.jpg', 'sun.jpg'], supernova: ['sun.jpg'], system: ['mercury.jpg', 'venus-atmosphere.jpg', 'mars.jpg', 'jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'uranus.jpg', 'neptune.jpg', 'sun.jpg'], moons: ['jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'mars.jpg'], moonbody: ['jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'mars.jpg'], 'earth-moon': ['moon.jpg'] };
+  for (const run of runsOf(plan)) for (const f of SHOT_TEX[run.spec.shot] ?? []) { const lin = f.endsWith('#lin'); tex(f.replace('#lin', ''), !lin); }
   await Promise.race([texPending(), new Promise(r => setTimeout(r, 15000))]);
 }
 const low = (v: any, n = 24) => typeof v === 'string' && v.trim() ? v.trim().toLowerCase().slice(0, n) : undefined;
