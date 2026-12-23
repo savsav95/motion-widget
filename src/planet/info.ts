@@ -35,7 +35,7 @@ function labelAfter(text: string, phrase: string): string {
 }
 const CACHE = new WeakMap<object, { sig: string; cards: InfoCard[] }>();
 export function infoCards(plan: { scenes: PScene[] }, runs: Run[]): InfoCard[] {
-  const sig = plan.scenes.map(s => s.start + s.text + JSON.stringify(s.planet?.info ?? null)).join('|'); const hit = CACHE.get(plan.scenes); if (hit && hit.sig === sig) return hit.cards;
+  const sig = plan.scenes.map(s => s.start + s.text + (s.planet?.shot ?? "") + JSON.stringify(s.planet?.info ?? null)).join('|'); const hit = CACHE.get(plan.scenes); if (hit && hit.sig === sig) return hit.cards;
   const cards: InfoCard[] = []; let last = -9;
   plan.scenes.forEach((s, i) => { const g = s.planet?.info; const shot = s.planet?.shot ?? '';
     if (['compare', 'system'].includes(shot) && !g) return; // label benda sudah memberi ukuran

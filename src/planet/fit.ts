@@ -23,7 +23,7 @@ const REGION_RE: [RegExp, string][] = [[W('indonesia|nusantara|tanah air'), 'ind
   [W('antartika|kutub selatan'), 'antartika'], [W('kutub utara|arktik'), 'arktik'], [W('rusia|siberia'), 'rusia'], [W('himalaya|everest'), 'himalaya'], [W('sahara'), 'sahara'], [W('amazon'), 'amazon'], [W('\\basia\\b'), 'asia']];
 const NIGHT_RE = W('\\bmalam\\b|lampu kota|lampu-lampu|gelap gulita|sisi gelap');
 const DAWN_RE = W('terbit|fajar|matahari pagi|sunrise|cahaya pertama');
-const FAR_RE = W('setitik|titik (biru|kecil|pucat)|debu (kosmik|di alam)|kecil sekali|alam semesta yang luas|menjauh|jutaan kilometer dari|dari kejauhan|tampak kecil|begitu kecil|hanya setitik');
+const FAR_RE = W('rumah kecil|titik kecil|setitik|titik (biru|kecil|pucat)|debu (kosmik|di alam)|kecil sekali|alam semesta yang luas|menjauh|jutaan kilometer dari|dari kejauhan|tampak kecil|begitu kecil|hanya setitik');
 const EARTHRISE_RE = W('dari (permukaan )?bulan[, ]+(bumi|kita)|bumi (terbit|muncul) (dari|di) (cakrawala|balik)|cakrawala bulan|earthrise');
 const SYSTEM_RE = W('tata surya|delapan planet|\\b8 planet|sembilan planet|planet-planet|mengelilingi matahari|mengitari matahari|mengorbit matahari|beredar mengelilingi|urutan planet|semua planet');
 const COMPARE_RE = W('dibanding|lebih besar|lebih kecil|sebesar|seukuran|kali (lipat )?(lebih )?(besar|kecil)|bisa muat|dapat menampung|menampung|menelan|ukuran(nya)?\\b|diameter|raksasa dibanding|jauh lebih');
@@ -80,6 +80,7 @@ export function shotFor(text: string, prev?: PlanetSpec): PlanetSpec {
   { const one = /\b(io|europa|ganymede|callisto|titan|enceladus|phobos)\b/i.exec(text); if (one && !/bulan-bulan|dan (io|europa|ganymede|callisto|titan|enceladus)/i.test(text)) return { shot: 'moonbody', fx: one[1].toLowerCase(), body: MOON_OF.find(([re]) => re.test(text))?.[1] }; }
   if (MOONS_RE.test(text)) { const host = MOON_OF.find(([re]) => re.test(text))?.[1] ?? bs.find(b => b === 'jupiter' || b === 'saturn' || b === 'mars') ?? 'jupiter'; return { shot: 'moons', body: host }; }
   if (/dari (yang )?(terkecil|terbesar|paling kecil|paling besar)|berjajar|berbaris|dijejerkan|ukuran (semua|para) planet|semua planet (dari|berdasarkan)/i.test(text)) return { shot: 'compare', bodies: ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] };
+  if (/semua planet|planet-planet|seluruh planet/i.test(text) && bs.includes('sun') && COMPARE_RE.test(text)) return { shot: 'compare', bodies: ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] };
   if (SYSTEM_RE.test(text)) { const pl = bs.find(b => b !== 'sun' && b !== 'moon' && b !== 'earth') ?? (bs.includes('earth') && bs.length === 1 ? 'earth' : undefined); return { shot: 'system', body: pl }; }
   if (COMPARE_RE.test(text) && (bs.length >= 2 || (bs.length === 1 && bs[0] !== 'earth' && /\\bbumi\\b|planet kita/i.test(text)))) return { shot: 'compare', bodies: bs.includes('earth') ? bs : ['earth', ...bs] };
   if (COMPARE_RE.test(text) && bs.length === 1 && bs[0] !== 'earth' && bs[0] !== 'moon') return { shot: 'compare', bodies: ['earth', bs[0]] };

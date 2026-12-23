@@ -7,7 +7,9 @@ import { drawInfo, infoCues } from './info';
 
 interface PScene { start: number; end: number; text: string; planet?: PlanetSpec }
 interface PlanLike { scenes: PScene[]; duration: number; title?: string; outro?: string; pSub?: string; voOffset?: number }
-interface Run { i0: number; i1: number; start: number; end: number; spec: PlanetSpec }
+interface Run { i0: number; i1: number; start: number; end: number; spec: PlanetSpec; parts?: { spec: PlanetSpec; start: number; end: number }[] }
+/** satu semesta: bagian (kalimat) yang sedang berlaku dianggap run sendiri untuk label */
+function partRun(run: Run, t: number, first: boolean): [Run, Run | undefined, boolean] { if (!run.parts) return [run, undefined, first]; let k = 0; while (k < run.parts.length - 1 && t >= run.parts[k + 1].start) k++; const P = (j: number) => ({ ...run, ...run.parts![j], parts: undefined }); return [P(k), k > 0 ? P(k - 1) : undefined, first && k === 0]; }
 
 const FONT_T = '"Outfit", "Poppins", Arial, sans-serif', FONT_K = '"Jost", "Outfit", Arial, sans-serif';
 const cl = (x: number) => Math.max(0, Math.min(1, x));
@@ -49,15 +51,15 @@ export function drawOverlay(g: CanvasRenderingContext2D, plan: PlanLike, runs: R
     ls.forEach((l, i) => g.fillText(l, W / 2, y0 + i * ts * 1.1)); g.shadowBlur = 0; const ks = S * .03; g.font = `500 ${ks}px ${FONT_K}`; g.fillStyle = 'rgba(160,200,255,.95)'; spaced(g, 'TERUS MENATAP LANGIT', W / 2, y0 + ls.length * ts * 1.1 + ks * 1.2, ks * .5);
     g.restore(); return true; }
   // ---- label nama benda
-  const run = runs[ri]; const lb = labelOf(run, runs[ri - 1]);
-  if (lb) { const a0 = run.start + (ri > 0 ? .35 : .5), u = t - a0, D = Math.min(3.4, run.end - a0 - .3); if (u > 0 && u < D) { const k = cl(u / .45) * cl((D - u) / .5);
+  const [run, pprev, isFirst] = partRun(runs[ri], t, ri === 0); const lb = labelOf(run, pprev ?? (runs[ri].parts && !isFirst ? undefined : runs[ri - 1]));
+  if (lb) { const a0 = run.start + (!isFirst ? (pprev ? 1.1 : .35) : .5), u = t - a0, D = Math.min(3.4, run.end - a0 - .3); if (u > 0 && u < D) { const k = cl(u / .45) * cl((D - u) / .5);
     g.save(); g.globalAlpha = k; g.textBaseline = 'middle'; let ns = S * (v ? .085 : .07); const ks = S * (v ? .032 : .028); const y = H * (v ? .08 : .1); g.font = `600 ${ns}px ${FONT_K}`; const est = g.measureText(lb.name).width + lb.name.length * ns * .2; if (est > W * .9) ns *= W * .9 / est;
     g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = ns * .3; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; const nw = spaced(g, lb.name, W / 2, y + ks * 1.2 + ns * .62, ns * .2 * (.6 + .4 * k));
     if (lb.kick) { g.font = `500 ${ks}px ${FONT_K}`; g.fillStyle = 'rgba(165,205,255,.95)'; spaced(g, lb.kick, W / 2, y, ks * .45); }
     g.shadowBlur = 0; g.strokeStyle = 'rgba(165,205,255,.7)'; g.lineWidth = Math.max(1, S * .0016); const lw = nw * .5 * cl(u / .8); const yl = y + ks * 1.2 + ns * 1.3; g.beginPath(); g.moveTo(W / 2 - lw, yl); g.lineTo(W / 2 + lw, yl); g.stroke();
     g.restore(); } }
   // ---- label banyak benda (tata surya, perbandingan ukuran, bulan-bulan)
-  if (L.tags) { const run2 = runs[ri]; const u = t - run2.start - (ri > 0 ? .45 : .3); if (u > 0) { const k0 = cl(u / .6) * cl((run2.end - t) / .35); const ns = S * (v ? .03 : .026); g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (L.tags) { const run2 = partRun(runs[ri], t, ri === 0)[0]; const u = t - run2.start - (ri > 0 || run2.start > 0 ? (runs[ri].parts ? 1.2 : .45) : .3); if (u > 0) { const k0 = cl(u / .6) * cl((run2.end - t) / .35); const ns = S * (v ? .03 : .026); g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
     const tags = L.tags(); tags.forEach((tg, i) => { const k = k0 * cl((u - i * .12) / .4) * (tg.k ?? 1); if (k <= 0) return; const q = tg.p.clone().project(L.cam); if (q.z > 1 || Math.abs(q.x) > 1.02 || Math.abs(q.y) > 1.02) return;
       const x = (q.x + 1) / 2 * W, y = (1 - q.y) / 2 * H; g.globalAlpha = k; if (tg.side) { g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = ns * .5; g.strokeStyle = 'rgba(165,205,255,.6)'; g.lineWidth = Math.max(1, S * .0014); const sd = tg.left ? -1 : 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * ns * 1.2, y); g.stroke();
         g.textAlign = tg.left ? 'right' : 'left'; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; g.fillText(tg.name.toUpperCase(), x + sd * ns * 1.5, y - (tg.sub ? ns * .45 : 0)); if (tg.sub) { g.font = `500 ${ns * .74}px ${FONT_K}`; g.fillStyle = 'rgba(165,205,255,.95)'; g.fillText(tg.sub, x + sd * ns * 1.5, y + ns * .6); } g.textAlign = 'center'; return; } g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = ns * .5; g.font = `600 ${ns}px ${FONT_K}`; g.fillStyle = '#fff'; const yy = tg.below ? y + ns * .9 : y - ns * .9;
@@ -71,7 +73,7 @@ export function drawOverlay(g: CanvasRenderingContext2D, plan: PlanLike, runs: R
 export function overlayCues(plan: PlanLike, runs: Run[]): { t: number; name: string; g: number }[] {
   const out: { t: number; name: string; g: number }[] = []; const first = plan.scenes[0]?.start ?? 0;
   if ((plan.title ?? '').trim() && first >= 1.2) out.push({ t: .15, name: 'shimmer', g: .25 });
-  runs.forEach((r, i) => { if (labelOf(r, runs[i - 1])) out.push({ t: r.start + (i > 0 ? .35 : .5), name: 'ping', g: .12 }); });
+  runs.forEach((r, i) => { if (r.parts) { r.parts.forEach((p, k) => { const pr = { ...r, ...p, parts: undefined }; const pp = k > 0 ? { ...r, ...r.parts![k - 1], parts: undefined } : runs[i - 1]; if (labelOf(pr, pp)) out.push({ t: p.start + (k > 0 ? 1.1 : i > 0 ? .35 : .5), name: 'ping', g: .12 }); }); return; } if (labelOf(r, runs[i - 1])) out.push({ t: r.start + (i > 0 ? .35 : .5), name: 'ping', g: .12 }); });
   out.push(...infoCues(plan as any, runs as any));
   return out;
 }

@@ -7,12 +7,13 @@ import { THREE, renderer, renderBloom, texPending, skyScale, disposeScene, hashS
 import { SHOTS, PlanetSpec, Live, CAMS } from './shots';
 import { BODIES, REGIONS } from './bodies';
 import { drawOverlay, overlayCues } from './overlay';
+import { universeShot, UNIVERSE_SHOTS, UPart } from './universe';
 import { wordOnsets, setVoice } from '../wordsync';
 export type { PlanetSpec } from './shots';
 
 interface PScene { start: number; end: number; text: string; planet?: PlanetSpec }
 export interface PlanetPlan { scenes: PScene[]; duration: number; title?: string; outro?: string; pSub?: string; showSubtitles?: boolean; voiceEnv?: number[]; orientation?: string; vseed?: number }
-interface Run { i0: number; i1: number; start: number; end: number; spec: PlanetSpec; key: string }
+interface Run { i0: number; i1: number; start: number; end: number; spec: PlanetSpec; key: string; parts?: UPart[] }
 
 // ------------------------------------------------------------------ adegan bersambung → "run"
 const RUNS = new WeakMap<object, { sig: string; r: Run[] }>();
@@ -23,6 +24,11 @@ export function runsOf(plan: PlanetPlan): Run[] {
     if (last && sp.cont && last.i1 === i - 1) { last.i1 = i; last.end = s.end; return; }
     r!.push({ i0: i, i1: i, start: s.start, end: s.end, spec: sp, key: JSON.stringify(sp) + '|' + i + '|' + (plan.vseed ?? 0) }); });
   if (r.length) { r[0].start = 0; r[r.length - 1].end = Math.max(r[r.length - 1].end, plan.duration); for (let k = 1; k < r.length; k++) r[k].start = r[k - 1].end = r[k].start; }
+  // kalimat berurutan tentang benda tata surya → SATU semesta, kamera terbang antar benda (bukan ganti adegan)
+  const out: Run[] = []; for (let k = 0; k < r.length;) { let j = k; while (j < r.length && UNIVERSE_SHOTS.has(r[j].spec.shot) && !r[j].spec.alone) j++;
+    if (j - k >= 2) { const seg = r.slice(k, j); out.push({ i0: seg[0].i0, i1: seg[seg.length - 1].i1, start: seg[0].start, end: seg[seg.length - 1].end, spec: { shot: 'universe' }, parts: seg.map(x => ({ spec: x.spec, start: x.start, end: x.end })), key: 'U|' + seg.map(x => x.key).join('~') }); k = j; }
+    else { out.push(r[k]); k++; } }
+  r = out;
   RUNS.set(plan.scenes, { sig, r }); return r;
 }
 
@@ -32,7 +38,7 @@ function liveOf(run: Run, aspect: number, plan: PlanetPlan): Live {
   if (LOST !== LAST_LOST) { LIVE.clear(); LAST_LOST = LOST; } // konteks WebGL hilang → bangun ulang
   if (Math.abs(aspect - LAST_ASPECT) > 1e-3) { for (const l of LIVE.values()) disposeScene(l.scene); LIVE.clear(); LAST_ASPECT = aspect; }
   const key = run.key; let l = LIVE.get(key); if (l) { LIVE.delete(key); LIVE.set(key, l); return l; }
-  const fn = SHOTS[run.spec.shot] ?? SHOTS.body; l = fn(run.spec, aspect, (hashStr(plan.scenes[run.i0].text) + (plan.vseed ?? 0) * 977) % 100000);
+  const seed = (hashStr(plan.scenes[run.i0].text) + (plan.vseed ?? 0) * 977) % 100000; if (run.parts) l = universeShot(run.parts, aspect, seed); else { const fn = SHOTS[run.spec.shot] ?? SHOTS.body; l = fn(run.spec, aspect, seed); }
   LIVE.set(key, l); while (LIVE.size > 4) { const k0 = LIVE.keys().next().value as string; disposeScene(LIVE.get(k0)!.scene); LIVE.delete(k0); }
   return l;
 }
@@ -48,7 +54,7 @@ export function renderPlanet(ctx: CanvasRenderingContext2D, plan: PlanetPlan, t:
   const runs = runsOf(plan); if (!runs.length) return false; const aspect = w / h;
   let ri = runs.findIndex(r => t >= r.start && t < r.end); if (ri < 0) ri = t < runs[0].start ? 0 : runs.length - 1;
   const q0 = performance.now();
-  const draw = (k: number, alpha: number) => { const run = runs[k]; const L = liveOf(run, aspect, plan); skyScale(L.scene, h); const lt = Math.max(0, t - run.start + (k > 0 ? XF : 0)); L.upd(lt, run.end - run.start + (k > 0 ? XF : 0));
+  const draw = (k: number, alpha: number) => { const run = runs[k]; const L = liveOf(run, aspect, plan); skyScale(L.scene, h); const lt = L.abs ? t : Math.max(0, t - run.start + (k > 0 ? XF : 0)); L.upd(lt, run.end - run.start + (k > 0 ? XF : 0));
     R.toneMappingExposure = L.exposure ?? 1.05; L.pre?.(R); const cv = renderBloom(L.scene, L.cam, L.bloom); ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(cv, 0, 0, W, H); ctx.restore(); return L; };
   ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   const L = draw(ri, 1); const r = runs[ri];
@@ -95,7 +101,7 @@ function drawWords(g: CanvasRenderingContext2D, W: number, H: number, words: { w
 export async function loadPlanet(plan: PlanetPlan): Promise<void> {
   tex('milkyway.jpg'); for (const run of runsOf(plan)) { const ids = [run.spec.body, ...(run.spec.bodies ?? [])].filter(Boolean) as string[]; for (const id of ids) { const d = BODIES[id]; if (d) tex(d.map); if (d?.ring?.tex) tex(d.ring.tex); }
     if (run.spec.shot !== 'body' || run.spec.body === 'earth' || ids.includes('earth')) { for (const f of ['earth-day.jpg', 'earth-night.jpg', 'earth-clouds.jpg']) tex(f); tex('earth-spec.jpg', false); tex('earth-normal.jpg', false); tex('earth-clouds.jpg', false); tex('moon.jpg'); tex('sun.jpg'); } }
-  const SHOT_TEX: Record<string, string[]> = { asteroid: ['ceres.jpg', 'mercury.jpg#lin'], impact: ['ceres.jpg', 'mercury.jpg#lin'], comet: ['ceres.jpg', 'mercury.jpg#lin'], exoplanet: ['haumea.jpg', 'makemake.jpg', 'neptune.jpg'], eclipse: ['moon.jpg', 'sun.jpg'], supernova: ['sun.jpg'], system: ['mercury.jpg', 'venus-atmosphere.jpg', 'mars.jpg', 'jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'uranus.jpg', 'neptune.jpg', 'sun.jpg'], moons: ['jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'mars.jpg'], moonbody: ['jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'mars.jpg'], 'earth-moon': ['moon.jpg'] };
+  const SHOT_TEX: Record<string, string[]> = { asteroid: ['ceres.jpg', 'mercury.jpg#lin'], impact: ['ceres.jpg', 'mercury.jpg#lin'], comet: ['ceres.jpg', 'mercury.jpg#lin'], exoplanet: ['haumea.jpg', 'makemake.jpg', 'neptune.jpg'], eclipse: ['moon.jpg', 'sun.jpg'], supernova: ['sun.jpg'], system: ['mercury.jpg', 'venus-atmosphere.jpg', 'mars.jpg', 'jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'uranus.jpg', 'neptune.jpg', 'sun.jpg'], moons: ['jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'mars.jpg'], moonbody: ['jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'mars.jpg'], 'earth-moon': ['moon.jpg'], universe: ['sun.jpg', 'moon.jpg', 'mercury.jpg', 'venus-atmosphere.jpg', 'mars.jpg', 'jupiter.jpg', 'saturn.jpg', 'saturn-ring.png', 'uranus.jpg', 'neptune.jpg', 'eris.jpg', 'ceres.jpg'] };
   for (const run of runsOf(plan)) for (const f of SHOT_TEX[run.spec.shot] ?? []) { const lin = f.endsWith('#lin'); tex(f.replace('#lin', ''), !lin); }
   await Promise.race([texPending(), new Promise(r => setTimeout(r, 15000))]);
 }
@@ -121,6 +127,7 @@ export function planetCues(plan: PlanetPlan): { t: number; name: string; g: numb
   out.push({ t: 0, name: 'hum', g: .14 });
   runs.forEach((r, i) => { const sh = r.spec.shot, a = r.start + (i > 0 ? -XF : 0), d = r.end - r.start + (i > 0 ? XF : 0);
     if (i > 0) out.push(isWarp(runs[i - 1].spec.shot, sh) ? { t: r.start - .55, name: 'whoosh', g: .35 } : { t: r.start - .35, name: 'whoosh-soft', g: .2 });
+    if (r.parts) r.parts.forEach((p, k) => { if (k > 0) out.push({ t: p.start + .15, name: 'whoosh-soft', g: .13 }); });
     if (sh === 'launch') { out.push({ t: a + .9, name: 'rocket', g: .6 }); out.push({ t: a + 3.5, name: 'rumble', g: .3 }); }
     else if (sh === 'rocket') out.push({ t: a + .2, name: 'rumble', g: .25 });
     else if (sh === 'impact') { const T = Math.max(2.5, d - .6); out.push({ t: a + T * .5, name: 'riser', g: .3 }, { t: a + T, name: 'boom', g: .7 }, { t: a + T + .2, name: 'rumble', g: .4 }); }

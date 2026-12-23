@@ -1,0 +1,11 @@
+{ "orientation": "vertical", "duration": 40, "style": "planet", "voOffset": 0.4,
+  "scenes": [
+    { "start": 0.4, "end": 5.5, "text": "Bumi kita terasa sangat besar.", "bg": "plain", "actors": [] },
+    { "start": 5.5, "end": 11, "text": "Tapi bandingkan dengan Jupiter, lebih dari seribu Bumi bisa muat di dalamnya.", "bg": "plain", "actors": [] },
+    { "start": 11, "end": 16, "text": "Saturnus, tetangganya, punya cincin yang memukau.", "bg": "plain", "actors": [] },
+    { "start": 16, "end": 21, "text": "Titan, bulan terbesarnya, diselimuti kabut jingga.", "bg": "plain", "actors": [] },
+    { "start": 21, "end": 27, "text": "Dan semua planet itu masih kalah jauh dibanding Matahari.", "bg": "plain", "actors": [] },
+    { "start": 27, "end": 32, "text": "Kembali ke Bumi, Bulan setia menemani kita.", "bg": "plain", "actors": [] },
+    { "start": 32, "end": 37, "text": "Malam hari, lampu kota Indonesia berkilauan.", "bg": "plain", "actors": [] },
+    { "start": 37, "end": 40, "text": "Rumah kecil kita di alam semesta.", "bg": "plain", "actors": [] }
+  ] }
