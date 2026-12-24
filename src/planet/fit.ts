@@ -37,6 +37,10 @@ export function bodiesIn(text: string): string[] { const hits: [number, string][
 export function regionIn(text: string): string | undefined { for (const [re, id] of REGION_RE) if (re.test(text)) return id; return undefined; }
 
 /** benda kosmik (tahap 3) — diperiksa sebelum benda tata surya ("gerhana matahari" bukan adegan Matahari) */
+/** asteroid berturut-turut tidak memakai gambar yang sama */
+let rockTurn = 0; const ROCK_SEQ = ['approach', 'city', undefined] as const; export function resetRocks() { rockTurn = 0; }
+function nextRock(): string | undefined { return ROCK_SEQ[rockTurn++ % ROCK_SEQ.length]; }
+function impactOf(t: string): PlanetSpec { const reg = Object.keys(REGIONS).find(k => new RegExp('\\b' + k.replace('-', ' ') + '\\b', 'i').test(t)); return { shot: 'impact', focus: /dinosaurus|punah|meksiko|chicxulub/i.test(t) ? 'amerika' : reg }; }
 export const COSMIC_RE: [RegExp, (t: string) => PlanetSpec][] = [
   [W('lubang hitam|black hole|horizon peristiwa|singularitas'), () => ({ shot: 'blackhole' })],
   [W('gerhana bulan|bulan merah darah|blood moon|bulan (ber)?warna merah'), () => ({ shot: 'eclipse', fx: 'lunar' })],
@@ -47,7 +51,10 @@ export const COSMIC_RE: [RegExp, (t: string) => PlanetSpec][] = [
   [W('aurora|cahaya (utara|selatan|kutub)|northern lights'), () => ({ shot: 'aurora' })],
   [W('komet|halley|ekor (es|debu|panjang) (bercahaya|bersinar)'), () => ({ shot: 'comet' })],
   [W('hujan meteor|bintang jatuh|meteor(?!it)|bintang berpindah'), () => ({ shot: 'meteor' })],
-  [W('asteroid|meteorit|batu (raksasa )?(angkasa|antariksa)'), t => /menabrak|menghantam|jatuh ke bumi|menghujam|dinosaurus|punah|kepunahan|tabrakan dengan bumi|mendekati bumi/i.test(t) ? { shot: 'impact', focus: /dinosaurus|punah|meksiko|chicxulub/i.test(t) ? 'amerika' : undefined } : { shot: 'asteroid' }],
+  [W('mengintai orbit|orbit bumi|batuan (ruang )?(angkasa|antariksa)|ruang angkasa (itu )?kosong|dekat bumi|mengelilingi bumi'), t => /menghantam|menabrak|jatuh ke bumi/i.test(t) ? impactOf(t) : { shot: 'asteroid', fx: 'field' }],
+  [W('asteroid|meteorit|batu (raksasa )?(angkasa|antariksa)'), t => /menabrak|menghantam|jatuh ke bumi|menghujam|dinosaurus|punah|kepunahan|tabrakan dengan bumi|mendekati bumi/i.test(t) ? impactOf(t)
+    : /jupiter|sabuk asteroid|keluar dari jalur|terlempar|berbelok/i.test(t) ? { shot: 'asteroid', fx: 'belt' } : /dua bagian|biner|ganda|kembar|bulan kecil|kw4|satelit(nya)? sendiri/i.test(t) ? { shot: 'asteroid', fx: 'binary' }
+    : /kota|gunung|ukuran|sebesar|berukuran|raksasa|besar/i.test(t) ? { shot: 'asteroid', fx: nextRock() } : { shot: 'asteroid', fx: nextRock() }],
   [W('planet (lava|lahar|neraka|yang meleleh|terpanas)|lautan lava|55 cancri|hujan (besi|kaca)'), () => ({ shot: 'exoplanet', fx: 'lava' })],
   [W('planet (es|beku|salju)|dunia es'), () => ({ shot: 'exoplanet', fx: 'ice' })],
   [W('planet (lautan|air|samudra|samudera)|dunia (air|lautan)|planet mirip bumi|bumi kedua|layak huni|zona layak'), () => ({ shot: 'exoplanet', fx: 'ocean' })],
@@ -103,14 +110,14 @@ const CAM_POOL: Record<string, string[]> = {
   sun: ['push', 'hold', 'orbit', 'close'],
 };
 export function enlivenPlanet<T extends PlanLike>(plan: T): T {
-  const R = rng(hashStr(plan.scenes.map(s => s.text).join('|')) + (plan.vseed ?? 0)); let prev: PlanetSpec | undefined; let lastCam = '';
+  resetRocks(); const R = rng(hashStr(plan.scenes.map(s => s.text).join('|')) + (plan.vseed ?? 0)); let prev: PlanetSpec | undefined; let lastCam = '';
   plan.scenes.forEach((s, i) => {
     const txt = s.text; const mine = shotFor(txt, prev); const g = s.planet;
     // isian Gemini kalah bila kalimat jelas menyebut benda lain
     let sp: PlanetSpec = mine;
     if (g && g.shot) { const said = bodiesIn(txt); const gb = g.shot === 'body' ? g.body : undefined; const conflict = !!(gb && said.length && !said.includes(gb));
       if (!conflict) sp = { ...g, focus: g.focus ?? (mine.cont ? undefined : mine.focus), cont: g.cont ? true : undefined };
-      if (!mine.cont && mine.shot !== 'body' && !g.cont && g.shot === 'body' && gb === 'earth') sp = { ...mine, cam: g.cam }; }
+      if (!mine.cont && mine.shot !== 'body' && !g.cont && g.shot === 'body' && gb === 'earth') sp = { ...mine, cam: g.cam };  if (sp.shot === mine.shot && !sp.fx && mine.fx) sp.fx = mine.fx; if (mine.shot === 'impact' && sp.shot === 'impact' && mine.focus) sp.focus = mine.focus; }
     // lanjutan: benda & shot sama dengan kalimat sebelumnya → sambung (kamera terus bergerak) bila adegan sebelumnya belum terlalu panjang
     if (prev && !sp.cont && sp.shot === prev.shot && sp.body === prev.body && sp.focus === prev.focus && sp.fx === prev.fx && JSON.stringify(sp.bodies ?? []) === JSON.stringify(prev.bodies ?? []) && !['compare', 'system', 'earth-far', 'earth-dawn', 'earthrise'].includes(sp.shot) && !g?.cam) { const runLen = s.start - runStart(plan.scenes, i - 1); if (runLen < 9) sp.cont = true; }
     if (i === 0) delete sp.cont;

@@ -8,6 +8,7 @@ import { makeBody, makeEarth, makeSun, sunFlare, atmosphere, REGIONS, earthFace 
 import type { ShotFn, Live, PlanetSpec } from './shots';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { frameUp, bodyCam } from './shots';
+import { asteroidVariant } from './rocks';
 
 // ------------------------------------------------------------------ layar penuh di resolusi rendah (pre-pass) → tekstur
 const FS_VS = `void main(){gl_Position=vec4(position.xy,0.,1.);}`;
@@ -100,7 +101,7 @@ function galaxy(sp: PlanetSpec, aspect: number, seed: number): Live {
 }
 
 // ------------------------------------------------------------------ asteroid (batu tak beraturan bertekstur) + sabuk asteroid
-function rockGeo(R: () => number, detail = 5, rough = 1): THREE.BufferGeometry {
+export function rockGeo(R: () => number, detail = 5, rough = 1): THREE.BufferGeometry {
   const g0 = new THREE.IcosahedronGeometry(1, detail); g0.deleteAttribute('normal'); g0.deleteAttribute('uv'); const g = mergeVertices(g0); const p = g.attributes.position; const v = new THREE.Vector3(); const o = R() * 100;
   const n3 = (x: number, y: number, z: number) => { const s = Math.sin(x * 1.7 + o) * Math.cos(y * 2.3 - o) + Math.sin(z * 2.9 + y * .7) * .6 + Math.sin(x * 5.1 + z * 4.3) * .25 + Math.sin(y * 9.7 - x * 8.1 + o) * .1; return s; };
   const cr = Array.from({ length: 14 }, () => ({ d: new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize(), r: .12 + R() * .28 }));
@@ -111,8 +112,9 @@ function rockGeo(R: () => number, detail = 5, rough = 1): THREE.BufferGeometry {
   const uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); uv[i * 2] = Math.atan2(v.z, v.x) / (Math.PI * 2) + .5; uv[i * 2 + 1] = Math.asin(Math.max(-1, Math.min(1, v.y))) / Math.PI + .5; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
 }
-function rockMat(col = 0x8a8178) { return new THREE.MeshStandardMaterial({ color: col, roughness: .95, metalness: 0, map: tex('ceres.jpg'), bumpMap: tex('mercury.jpg', false), bumpScale: 2.2 }); }
+export function rockMat(col = 0x8a8178) { return new THREE.MeshStandardMaterial({ color: col, roughness: .95, metalness: 0, map: tex('ceres.jpg'), bumpMap: tex('mercury.jpg', false), bumpScale: 2.2 }); }
 function asteroid(sp: PlanetSpec, aspect: number, seed: number): Live {
+  const vr = asteroidVariant(sp, aspect, seed); if (vr) return vr; // versi lain: mendekati Bumi, ganda, mengintai orbit, sabuk Jupiter
   const R = rng(seed); const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(36, aspect, .01, 3000); sky(scene, { milky: .9, seed });
   const sunDir = new THREE.Vector3(.9, .25, .4).normalize(); const L = new THREE.DirectionalLight(0xfff4e8, 3.6); L.position.copy(sunDir); scene.add(L); scene.add(new THREE.AmbientLight(0x223344, .08));
   const A = new THREE.Mesh(rockGeo(R, 6), rockMat()); scene.add(A);
@@ -135,12 +137,16 @@ function impact(sp: PlanetSpec, aspect: number, seed: number): Live {
   const tail = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, t: { value: 0 } }, vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: NOISE + `uniform float k,t;varying vec2 vUv;void main(){float x=vUv.x,y=abs(vUv.y-.5)*2.;float n=fbm(vec3(x*6.-t*3.,vUv.y*5.,t))*.5+.5;float a=(1.-x)*(1.-x)*smoothstep(1.,.0,y/(.25+x*.9))*(.5+n);gl_FragColor=vec4(mix(vec3(1.,.95,.7),vec3(1.,.35,.08),x)*a*k*1.6,1.);}` }));
   scene.add(tail); const flash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), (glow.material as THREE.ShaderMaterial).clone()); scene.add(flash);
+  const shock = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 96), new THREE.MeshBasicMaterial({ color: 0xffc080, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); scene.add(shock);
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: 0x2a1408, transparent: true, opacity: 0, depthWrite: false })); scene.add(scorch);
   const v = aspect < 1; const p0 = new THREE.Vector3(3.2, 3.6, 1.2), p1 = new THREE.Vector3(.2, -1.25, -4.4);
   return { scene, cam, bloom: [.5, .5, .75], anchor: () => new THREE.Vector3(),
-    upd: (lt, dur) => { const T = Math.max(2.5, dur - .6); const k = Math.min(1, lt / T); const kk = k * k; A.position.lerpVectors(p0, p1, kk); A.rotation.set(lt, lt * .7, 0); E.userData.upd?.(lt);
+    upd: (lt, dur) => { const T = Math.min(dur - .6, Math.max(2.5, dur * .5)); const k = Math.min(1, lt / T); /* kalimat panjang: tabrakan di tengah, sisanya gelombang kejut */ const kk = k * k; A.position.lerpVectors(p0, p1, kk); A.rotation.set(lt, lt * .7, 0); E.userData.upd?.(lt);
       const hot = ease((kk - .45) / .5); (glow.material as THREE.ShaderMaterial).uniforms.k.value = hot; glow.position.copy(A.position); glow.scale.setScalar(.9 + hot * .8);
       const dir = new THREE.Vector3().subVectors(p0, p1).normalize(); tail.position.copy(A.position).addScaledVector(dir, .9 * (.3 + hot)); tail.scale.set(1.8 * (.3 + hot), .45, 1); tail.lookAt(cam.position); tail.rotation.z = Math.atan2(dir.y, dir.x) - (tail.rotation.z * 0); (tail.material as THREE.ShaderMaterial).uniforms.k.value = hot; (tail.material as THREE.ShaderMaterial).uniforms.t.value = lt;
       const fk = k >= 1 ? Math.exp(-(lt - T) * 2.2) : 0; (flash.material as THREE.ShaderMaterial).uniforms.k.value = fk * 3; flash.position.copy(p1); flash.scale.setScalar(2 + (lt - T) * 6);
+      { const n = new THREE.Vector3().subVectors(p1, E.position).normalize(); const sp1 = E.position.clone().addScaledVector(n, 4.02); const st = k >= 1 ? lt - T : -1;
+        for (const [m, sc, op] of [[shock, st > 0 ? .05 + st * 1.7 : 0, st > 0 ? Math.max(0, .9 - st * .32) : 0], [scorch, st > 0 ? Math.min(.9, .1 + st * .5) : 0, st > 0 ? Math.min(.75, st * .8) : 0]] as const) { m.position.copy(sp1).addScaledVector(n, m === shock ? .03 : .015); m.lookAt(sp1.clone().add(n)); m.scale.setScalar(Math.max(.001, sc)); (m.material as THREE.MeshBasicMaterial).opacity = op; } }
       cam.position.set(v ? 1.4 : 1.8, .9 + k * .2, v ? 6.5 : 5.2); cam.lookAt(lerp(1.4, .4, k), lerp(1.2, -.6, k), -1); if (fk > 0) { cam.position.x += Math.sin(lt * 60) * .04 * fk; cam.position.y += Math.cos(lt * 53) * .04 * fk; } } } as Live;
 }
 

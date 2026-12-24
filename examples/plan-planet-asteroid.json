@@ -1,0 +1,95 @@
+{
+ "style": "planet",
+ "orientation": "vertical",
+ "duration": 73,
+ "voOffset": 2.2,
+ "title": "Ancaman Asteroid",
+ "scenes": [
+  {
+   "start": 0,
+   "end": 8.6,
+   "text": "Asteroid penghancur kota berukuran jauh lebih besar daripada sekadar rumah tinggal biasa kita bayangkan.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 8.6,
+   "end": 17.4,
+   "text": "Banyak orang mengira asteroid hanya sebesar batu kerikil namun faktanya ukurannya bisa menelan satu kota besar dalam sekejap.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 17.4,
+   "end": 27.0,
+   "text": "Asteroid 1999 KW4 memiliki dua bagian yang mampu meluluhlantakkan permukaan Bumi dengan dampak ledakan yang luar biasa dahsyat.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 27.0,
+   "end": 35.4,
+   "text": "Banyak orang percaya ruang angkasa itu kosong padahal batuan ruang angkasa terus mengintai orbit Bumi setiap detik.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 35.4,
+   "end": 44.6,
+   "text": "Faktanya, gravitasi Jupiter sering kali menarik asteroid keluar dari jalurnya dan mengarahkannya langsung menuju orbit planet kita.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 44.6,
+   "end": 56.0,
+   "text": "Jika sebuah asteroid sebesar gunung menghantam Indonesia, seluruh wilayah akan musnah dalam hitungan detik akibat gelombang kejut yang dihasilkan.",
+   "bg": "plain",
+   "actors": []
+  },
+  {
+   "start": 56.0,
+   "end": 73,
+   "text": "Memahami ancaman dari benda langit adalah cara terbaik bagi kita untuk terus menghargai setiap detik kehidupan di Bumi.",
+   "bg": "plain",
+   "actors": []
+  }
+ ],
+ "subtitles": [
+  {
+   "start": 2.2,
+   "end": 8.4,
+   "text": "Asteroid penghancur kota berukuran jauh lebih besar daripada sekadar rumah tinggal biasa kita bayangkan."
+  },
+  {
+   "start": 8.6,
+   "end": 17.2,
+   "text": "Banyak orang mengira asteroid hanya sebesar batu kerikil namun faktanya ukurannya bisa menelan satu kota besar dalam sekejap."
+  },
+  {
+   "start": 17.4,
+   "end": 26.8,
+   "text": "Asteroid 1999 KW4 memiliki dua bagian yang mampu meluluhlantakkan permukaan Bumi dengan dampak ledakan yang luar biasa dahsyat."
+  },
+  {
+   "start": 27.0,
+   "end": 35.199999999999996,
+   "text": "Banyak orang percaya ruang angkasa itu kosong padahal batuan ruang angkasa terus mengintai orbit Bumi setiap detik."
+  },
+  {
+   "start": 35.4,
+   "end": 44.4,
+   "text": "Faktanya, gravitasi Jupiter sering kali menarik asteroid keluar dari jalurnya dan mengarahkannya langsung menuju orbit planet kita."
+  },
+  {
+   "start": 44.6,
+   "end": 55.8,
+   "text": "Jika sebuah asteroid sebesar gunung menghantam Indonesia, seluruh wilayah akan musnah dalam hitungan detik akibat gelombang kejut yang dihasilkan."
+  },
+  {
+   "start": 56.0,
+   "end": 66.8,
+   "text": "Memahami ancaman dari benda langit adalah cara terbaik bagi kita untuk terus menghargai setiap detik kehidupan di Bumi."
+  }
+ ]
+}

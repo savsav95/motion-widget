@@ -21,11 +21,11 @@ function wrap(g: CanvasRenderingContext2D, txt: string, max: number) { const out
 function labelOf(run: Run, prev?: Run): { name: string; kick: string } | null {
   const sp = run.spec; if (sp.label === false) return null; const id = sp.shot === 'body' ? sp.body : undefined;
   if (typeof sp.label === 'string') return { name: sp.label.toUpperCase(), kick: id && BODIES[id] ? kickOf(id) : '' };
-  if (!id || !BODIES[id]) { if (prev && prev.spec.shot === sp.shot && prev.spec.fx === sp.fx) return null; const L = SHOT_LABEL[sp.shot + ':' + (sp.fx ?? '')] ?? SHOT_LABEL[sp.shot]; return L ? { name: L[0], kick: L[1] } : null; } if (prev && prev.spec.shot === 'body' && prev.spec.body === id) return null; if (id === 'earth' && sp.focus && sp.focus !== 'indonesia') return null;
+  if (!id || !BODIES[id]) { if (prev && prev.spec.shot === sp.shot && prev.spec.fx === sp.fx) return null; const L = SHOT_LABEL[sp.shot + ':' + (sp.fx ?? '')] ?? SHOT_LABEL[sp.shot]; return L && L[0] ? { name: L[0], kick: L[1] } : null; } if (prev && prev.spec.shot === 'body' && prev.spec.body === id) return null; if (id === 'earth' && sp.focus && sp.focus !== 'indonesia') return null;
   return { name: BODIES[id].name.toUpperCase(), kick: kickOf(id) };
 }
 const SHOT_LABEL: Record<string, [string, string]> = { blackhole: ['LUBANG HITAM', 'GRAVITASI EKSTREM'], nebula: ['NEBULA', 'TEMPAT BINTANG LAHIR'], galaxy: ['GALAKSI', 'MILIARAN BINTANG'], 'galaxy:collision': ['TABRAKAN GALAKSI', 'BIMA SAKTI & ANDROMEDA'],
-  asteroid: ['ASTEROID', 'BATU SISA TATA SURYA'], impact: ['TABRAKAN ASTEROID', ''], comet: ['KOMET', 'BOLA ES BEREKOR'], meteor: ['HUJAN METEOR', ''], eclipse: ['GERHANA MATAHARI', ''], 'eclipse:lunar': ['GERHANA BULAN', ''], aurora: ['AURORA', 'CAHAYA KUTUB'],
+  asteroid: ['ASTEROID', 'BATU SISA TATA SURYA'], 'asteroid:binary': ['ASTEROID GANDA', 'DUA BATU SALING MENGORBIT'], 'asteroid:field': ['BATUAN DEKAT BUMI', 'MELINTAS DI SEKITAR ORBIT'], 'asteroid:belt': ['SABUK ASTEROID', 'GRAVITASI JUPITER'], 'asteroid:city': ['', ''], impact: ['TABRAKAN ASTEROID', ''], comet: ['KOMET', 'BOLA ES BEREKOR'], meteor: ['HUJAN METEOR', ''], eclipse: ['GERHANA MATAHARI', ''], 'eclipse:lunar': ['GERHANA BULAN', ''], aurora: ['AURORA', 'CAHAYA KUTUB'],
   supernova: ['SUPERNOVA', 'LEDAKAN BINTANG'], exoplanet: ['EKSOPLANET', 'PLANET DI LUAR TATA SURYA'], system: ['TATA SURYA', '8 PLANET'], 'earth-moon': ['BUMI & BULAN', ''], station: ['STASIUN LUAR ANGKASA', ''], 'station-detail': ['STASIUN LUAR ANGKASA', ''],
   satellite: ['SATELIT', ''], launch: ['PELUNCURAN', ''] };
 function kickOf(id: string) { const d = BODIES[id]; return d.desc ?? (d.order ? `PLANET KE-${d.order} DARI MATAHARI` : ''); }
