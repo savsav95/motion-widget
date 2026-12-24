@@ -1,0 +1,60 @@
+{
+ "style": "cine3d",
+ "orientation": "vertical",
+ "duration": 39,
+ "voOffset": 0.3,
+ "scenes": [
+  {
+   "start": 0,
+   "end": 9.6,
+   "text": "Satu kotak kardus terakhir menentukan apakah kenangan masa lalu layak disimpan atau dibuang."
+  },
+  {
+   "start": 9.6,
+   "end": 17.2,
+   "text": "Raka duduk termenung di lantai kamar yang kosong saat malam mulai larut."
+  },
+  {
+   "start": 17.2,
+   "end": 25.8,
+   "text": "Dulu dinding ini penuh foto tawa keluarga namun kini hanya menyisakan bekas paku berdebu."
+  },
+  {
+   "start": 25.8,
+   "end": 32.6,
+   "text": "Tapi sekarang semuanya harus dikemas rapi agar hidup baru bisa segera dimulai."
+  },
+  {
+   "start": 32.6,
+   "end": 39,
+   "text": "Melepaskan rumah lama adalah langkah kecil menuju babak besar kehidupan yang lebih berarti."
+  }
+ ],
+ "subtitles": [
+  {
+   "start": 0.3,
+   "end": 9.4,
+   "text": "Satu kotak kardus terakhir menentukan apakah kenangan masa lalu layak disimpan atau dibuang."
+  },
+  {
+   "start": 9.6,
+   "end": 17.0,
+   "text": "Raka duduk termenung di lantai kamar yang kosong saat malam mulai larut."
+  },
+  {
+   "start": 17.2,
+   "end": 25.6,
+   "text": "Dulu dinding ini penuh foto tawa keluarga namun kini hanya menyisakan bekas paku berdebu."
+  },
+  {
+   "start": 25.8,
+   "end": 32.4,
+   "text": "Tapi sekarang semuanya harus dikemas rapi agar hidup baru bisa segera dimulai."
+  },
+  {
+   "start": 32.6,
+   "end": 38.6,
+   "text": "Melepaskan rumah lama adalah langkah kecil menuju babak besar kehidupan yang lebih berarti."
+  }
+ ]
+}

@@ -87,7 +87,7 @@ const R_PRODUKSI: RoomSpec = { id: 'produksi', name: 'lantai produksi', d: 6, h:
     c.wall('safety-sign', 'left', -.3); c.put('pallet-boxes', -w / 2 + .7, -.9, 0, { n: 2, seed: 5 }); for (const x of [-2, 0, 2]) for (const z of [-2, -4.5]) c.put('ceiling-lamp', x, z, 0, { h: 3, col: '#5a5e66' });
     c.spot('konveyor', -1.4, -1.75, Math.PI, 'fix'); c.spot('buruh', .2, -1.75, Math.PI, 'fix', { npc: 'buruh' }); c.spot('buruh2', -.6, -2.85, 0, 'fix', { npc: 'buruh' }); c.spot('mesin', -.6, -d + 1.3, Math.PI, 'fix');
     c.spot('mandor', w / 2 - 1.6, -1.0, -Math.PI * .7, 'stand', { npc: 'mandor' }); c.spot('tengah', 1.6, -1.0, 0); } };
-const R_GUDANG: RoomSpec = { id: 'gudang', name: 'gudang pabrik', d: 5, h: 3, words: ['gudang', 'stok', 'barang', 'forklift', 'muat', 'kardus', 'mengangkat', 'mengangkut'], floor: () => concF()(), wall: '#d8d4cc', wall2: '#5a7a9a', ceil: '#c8ccd2',
+const R_GUDANG: RoomSpec = { id: 'gudang', name: 'gudang pabrik', d: 5, h: 3, words: ['gudang', 'stok', 'forklift', 'muat barang', 'gudang pabrik'], floor: () => concF()(), wall: '#d8d4cc', wall2: '#5a7a9a', ceil: '#c8ccd2',
   furnish: c => { const { w, d } = c; c.wall('rack-shelf', 'back', -.55, { w: 2, seed: 2 }); c.wall('rack-shelf', 'back', .55, { w: 2, seed: 4 }); c.put('forklift', 1.4, -2.2, -Math.PI * .6); c.put('pallet-boxes', -1.6, -2.0, 0, { n: 3, seed: 6 }); c.put('pallet-boxes', -2.6, -2.0, 0, { n: 2, seed: 7 });
     for (const x of [-1.6, 1.6]) c.put('ceiling-lamp', x, -2.5, 0, { h: 3, col: '#5a5e66' });
     c.spot('rak', -.6, -d + 1.25, Math.PI, 'look'); c.spot('kardus', -1.6, -1.25, Math.PI, 'fix'); c.spot('pekerja-gudang', 1.4, -1.3, Math.PI * .8, 'stand', { npc: 'buruh' }); c.spot('tengah', 0, -1.0, 0); void w; } };

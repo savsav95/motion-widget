@@ -166,7 +166,7 @@ export function setTime(E: Env, k: number, renderer?: THREE.WebGLRenderer) {
   E.skyMat.uniforms.top.value = c('#4f8fd8', '#3a4f8a', '#0b1a44'); E.skyMat.uniforms.mid.value = c('#bcdcf4', '#f0a878', '#1d3170'); E.skyMat.uniforms.bot.value = c('#f2e6d0', '#ffcf9a', '#3a3f6a');
   (E.scene.fog as THREE.Fog).color = c('#cfdbe6', '#e8b896', '#1d2850');
   E.sun.intensity = k <= 1 ? 2.6 - k * 1.3 : 1.3 - (k - 1) * 1.05; E.sun.color = c('#fff0d8', '#ffb070', '#8aa0ff');
-  E.hemi.intensity = k <= 1 ? 1.15 - k * .3 : .85 - (k - 1) * .35; E.hemi.color = c('#cfe4ff', '#f4c8a8', '#6a80c8');
+  E.hemi.intensity = k <= 1 ? 1.15 - k * .3 : .85 - (k - 1) * .5; // malam: ruangan lebih remang, lampu lebih terasa E.hemi.color = c('#cfe4ff', '#f4c8a8', '#6a80c8');
   const night = Math.max(0, k - .6) / 1.4; for (const g of E.glows) g.emissiveIntensity = (g.userData.base ??= g.emissiveIntensity || 1) * (.3 + night * 2.2);
   if (renderer) renderer.toneMappingExposure = 1.05 + Math.max(0, k - .8) * .12;
 }
