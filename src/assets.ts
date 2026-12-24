@@ -3,6 +3,7 @@
 export function assetUrl(p: string): string {
   const G = globalThis as any; if (G.__MW_BASE) return G.__MW_BASE + p;
   let u = ''; try { u = (import.meta as any).url ?? ''; } catch { /* bundel iife */ }
-  if (/^https?:/.test(u)) return new URL(p, u).href;
+  // berkas ini bisa berada di chunks/*.js (build terpecah) → alamat dasar = folder di atas chunks/
+  if (/^https?:/.test(u)) return new URL(p, u.replace(/\/chunks\/[^/]*$/, '/')).href;
   return 'https://cdn.jsdelivr.net/gh/savsav95/motion-widget@main/' + p;
 }
