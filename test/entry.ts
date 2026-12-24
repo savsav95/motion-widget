@@ -13,3 +13,4 @@ import { ensureFonts, STYLES } from '../src/styles';
 (window as any).ensureFonts = ensureFonts;
 const M = { ...M0, enliven, sceneReport };
 (window as any).M = M; (window as any).X = X; (window as any).D = D;
+import * as RC from '../src/recipe'; (window as any).RC = RC;

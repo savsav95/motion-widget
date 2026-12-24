@@ -17,7 +17,7 @@ import { planDirecting, presetsFor } from './directing';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
 import { matchProp } from './props';
-import { recipePrompt, recipeOk, registerRecipe, saveLocalRecipe, recipesFor, isRecipe } from './recipe';
+import { recipePrompt, recipeOk, registerRecipe, saveLocalRecipe, recipesFor, isRecipe, fetchSharedRecipe, shareRecipe } from './recipe';
 import { wayangProp } from './wayang-set';
 
 // =====================================================================
@@ -428,7 +428,10 @@ async function makeRecipes(json: any, o: GenerateOptions, model: string) {
     add(a?.name); add(a?.inside);
   }
   function add(n: any) { if (typeof n !== 'string') return; const k = n.toLowerCase().trim().replace(/[\s_]+/g, '-'); if (!k || k.length < 3 || k.length > 32 || NOT_THING.test(k) || matchProp(k) || wayangProp(k)) return; if (!want.has(k)) want.set(k, n.trim()); }
-  const names = Array.from(want.values()).slice(0, 4); if (!names.length) return;
+  let names = Array.from(want.values()).slice(0, 4); if (!names.length) return;
+  // pustaka bersama dulu (sudah dibuat pengguna lain → tanpa Gemini, gambar sama untuk semua)
+  const found = await Promise.all(names.map(n => fetchSharedRecipe(n)));
+  names = names.filter((_, i) => !found[i]); if (!names.length) return;
   try {
     const { system, user } = recipePrompt(names);
     const raw = o.generate ? await o.generate({ system, user, model }) : await callGemini(o.apiKey ?? '', model, system, user, o.signal);
@@ -437,7 +440,7 @@ async function makeRecipes(json: any, o: GenerateOptions, model: string) {
       if (!r || typeof r.name !== 'string' || !recipeOk(r)) continue;
       const alias = Array.isArray(r.alias) ? r.alias.map(String) : [];
       const want1 = names.find(n => n.toLowerCase() === r.name.toLowerCase()) ?? r.name;
-      const k = registerRecipe({ ...r, name: want1, alias: [...alias, want1] }); if (k && isRecipe(k)) saveLocalRecipe({ ...r, name: want1, alias });
+      const k = registerRecipe({ ...r, name: want1, alias: [...alias, want1] }); if (k && isRecipe(k)) { saveLocalRecipe({ ...r, name: want1, alias }); shareRecipe({ ...r, name: want1, alias }); }
     }
   } catch { /* resep gagal: benda dilewati */ }
 }

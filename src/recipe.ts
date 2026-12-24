@@ -219,3 +219,47 @@ ${ex.join('\n')}`;
 Balas JSON saja: {"recipes":[{"name":"<nama persis seperti diminta>","alias":[...],"parts":[...],"moves":[...],"fx":[...]}]}`;
   return { system, user };
 }
+
+// =====================================================================
+// Pustaka BERSAMA (Firebase milik aplikasi): aplikasi memberi `recipeStore` saat mount.
+// Widget tidak memakai Firebase langsung; aturan "umum setelah 3 pengguna" dijaga aplikasi (rules Firestore).
+// =====================================================================
+export type RecipeStore = {
+  /** resep yang sudah umum (dipakai ≥3 pengguna) dan berubah sejak `since` (ms) */ sync: (since: number) => Promise<{ key: string; recipe: any; pubAt?: number }[]>;
+  /** resep satu benda (umum atau belum), null bila belum ada */ get: (key: string) => Promise<any | null>;
+  /** simpan resep baru, atau catat bahwa pengguna ini memakai resep yang sudah ada */ put: (key: string, recipe: any) => Promise<void>;
+};
+let STORE: RecipeStore | null = null;
+const SYNC = 'mw-recipes-sync';
+const withTimeout = <T,>(p: Promise<T>, ms = 5000) => Promise.race([p, new Promise<T>((_, j) => setTimeout(() => j(new Error('timeout')), ms))]);
+export const recipeKey = keyOf;
+export function setRecipeStore(s?: RecipeStore | null) { STORE = s && typeof s.get === 'function' && typeof s.put === 'function' ? s : null; }
+export const hasRecipeStore = () => !!STORE;
+/** unduh resep umum yang baru sejak terakhir (dipanggil saat widget dibuka) */
+export async function syncSharedRecipes(): Promise<number> {
+  if (!STORE || typeof STORE.sync !== 'function') return 0;
+  let since = 0; try { since = +(localStorage.getItem(SYNC) || 0) || 0; } catch { /* */ }
+  try {
+    const list = await withTimeout(STORE.sync(since), 8000); let n = 0, top = since;
+    for (const it of Array.isArray(list) ? list.slice(0, 500) : []) {
+      const raw = typeof it?.recipe === 'string' ? JSON.parse(it.recipe) : it?.recipe; if (!raw || !recipeOk(raw)) continue;
+      const k = registerRecipe({ ...raw, name: it.key || raw.name }); if (k) { saveLocalRecipe({ ...raw, name: k }); n++; }
+      const pa = Number(it.pubAt ?? 0); if (pa > top) top = pa;
+    }
+    try { if (top > since) localStorage.setItem(SYNC, String(top)); } catch { /* */ }
+    return n;
+  } catch { return 0; }
+}
+/** cari resep di pustaka bersama; ketemu & layak → didaftarkan + dicatat dipakai pengguna ini */
+export async function fetchSharedRecipe(name: string): Promise<string | undefined> {
+  if (!STORE) return; const key = keyOf(name); if (!key) return;
+  try {
+    const got = await withTimeout(STORE.get(key), 4000); const raw = typeof got === 'string' ? JSON.parse(got) : got?.recipe ? (typeof got.recipe === 'string' ? JSON.parse(got.recipe) : got.recipe) : got;
+    if (!raw || !recipeOk(raw)) return;
+    const k = registerRecipe({ ...raw, name: key, alias: [...(Array.isArray(raw.alias) ? raw.alias : []), name] }); if (!k || !isRecipe(k)) return;
+    saveLocalRecipe({ ...raw, name: key }); STORE.put(key, { ...raw, name: key }).catch(() => {}); // suara: pengguna ini memakainya
+    return k;
+  } catch { return; }
+}
+/** kirim resep buatan Gemini ke pustaka bersama (tanpa menunggu) */
+export function shareRecipe(raw: any) { if (!STORE) return; const key = keyOf(raw?.name ?? ''); if (key) STORE.put(key, { ...raw, name: key }).catch(() => {}); }
