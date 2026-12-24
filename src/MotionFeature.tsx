@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STYLE_GUIDE } from './style-guide';
 import { loadEdIcons } from './ed-icons';
 import { ensureStyle, prefetchStyle, LZ } from './lazy';
+import { suggestIdeas, type IdeaPick } from './ideas';
 import { planDirecting, presetsFor, DIR_LABEL, type DirPreset } from './directing';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
@@ -98,6 +99,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   const [subOn, setSubOn] = useState(true);
   const [mode, setMode] = useState<'idea' | 'own'>('idea');
   const [idea, setIdea] = useState('');
+  const [ideaBusy, setIdeaBusy] = useState(false); const [ideaList, setIdeaList] = useState<IdeaPick[]>([]);
   const [seconds, setSeconds] = useState(55);
   const [voice, setVoice] = useState('');
   const [writing, setWriting] = useState<'' | 'script' | 'voice'>('');
@@ -143,7 +145,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { lsSet(MODEL_STORE, model); }, [model]);
   useEffect(() => { lsSet('motion.brand', brand); }, [brand]);
   useEffect(() => { if (plan?.style === 'planet') ensureStyle('planet').then(() => LZ.planet!.loadPlanet(plan as any)).then(() => setIconsReady(x => x + 1)); }, [plan]); // tekstur planet dimuat malas
-  useEffect(() => { prefetchStyle(style ?? undefined); }, [style]); // mesin gaya diunduh di latar begitu gaya dipilih
+  useEffect(() => { prefetchStyle(style ?? undefined); setIdeaList([]); }, [style]); // mesin gaya diunduh di latar begitu gaya dipilih
   useEffect(() => { if (plan?.style) ensureStyle(plan.style).then(() => setIconsReady(x => x + 1), () => {}); }, [plan?.style]);
   useEffect(() => { if (style === 'editorial' || plan?.style === 'editorial' || style === 'dataviz' || plan?.style === 'dataviz') loadEdIcons().then(() => setIconsReady(x => x + 1)); }, [style, plan?.style]);
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
@@ -361,9 +363,15 @@ export default function MotionFeature(props: MotionFeatureProps) {
             <button style={{ ...st.tab, ...(mode === 'own' ? st.tabOn : {}) }} onClick={() => { setMode('own'); clearVoice(); }}>📄 Naskah &amp; Suara Sendiri</button>
           </div>
           {mode === 'idea' ? (<>
-            <label style={st.label}><span><span style={st.stepNo}>1</span> Ide atau topik video</span>
+            <label style={st.label}><span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><span><span style={st.stepNo}>1</span> Ide atau topik video</span>
+              <button type="button" disabled={ideaBusy || busy} style={{ ...st.topicBtn, margin: 0, padding: '6px 12px', fontWeight: 700, opacity: ideaBusy ? .6 : 1 }} onClick={async e => { e.preventDefault(); if (!style) return; setIdeaBusy(true); setError('');
+                try { const l = await suggestIdeas({ style, generate: props.generate, apiKey: apiKey.trim() || undefined, model }); setIdeaList(l); if (l[0]) setIdea(l[0].title); } catch (er: any) { setError('Gagal membuat ide: ' + (er?.message ?? er)); } finally { setIdeaBusy(false); } }}>{ideaBusy ? '⏳ Mencari ide…' : '🎲 Hasilkan ide'}</button></span>
               <textarea style={{ ...st.input, minHeight: 70 }} value={idea} onChange={e => setIdea(e.target.value)} placeholder={style === 'map' ? 'mis. Kejayaan Majapahit menguasai Nusantara' : style === 'kinetic' ? 'mis. Kenapa kita suka menunda pekerjaan' : 'mis. Kenapa gaji selalu habis di tengah bulan'} />
             </label>
+            {ideaList.length > 1 && <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: -4, marginBottom: 8 }}>
+              <span style={{ fontSize: 12, opacity: .75 }}>Pilihan lain (ketuk untuk memakai):</span>
+              {ideaList.map(x => <button key={x.title} type="button" title={x.note} style={{ ...st.topicBtn, margin: 0, textAlign: 'left', borderColor: x.title === idea ? K.cyan : undefined }} onClick={() => setIdea(x.title)}>{x.title}{x.note ? <span style={{ display: 'block', fontSize: 11, opacity: .7, fontWeight: 400 }}>{x.note}</span> : null}</button>)}
+            </div>}
             <div style={st.row}>
               <label style={{ ...st.label, flex: 1 }}>Durasi
                 <select style={st.input} value={seconds} onChange={e => setSeconds(+e.target.value)}>
