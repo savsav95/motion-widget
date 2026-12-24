@@ -1,0 +1,6 @@
+{"style":"flat","orientation":"vertical","duration":12,"voOffset":0.3,
+"subtitles":[{"start":0.3,"end":3.8,"text":"Setiap sore, Pak Budi mendorong gerobak cilok keliling kampung."},{"start":4,"end":7.8,"text":"Di pos ronda, kentongan dipukul tanda malam tiba."},{"start":8,"end":11.6,"text":"Ibu menyiapkan rantang dan termos berisi teh hangat."}],
+"scenes":[
+{"start":0,"end":4,"text":"Setiap sore, Pak Budi mendorong gerobak cilok keliling kampung.","bg":"gang","actors":[{"kind":"person","character":"man","slot":"left"},{"kind":"prop","name":"gerobak cilok","slot":"ground-right","size":1}]},
+{"start":4,"end":8,"text":"Di pos ronda, kentongan dipukul tanda malam tiba.","bg":"gang","actors":[{"kind":"prop","name":"kentongan","slot":"center","size":1.2}]},
+{"start":8,"end":12,"text":"Ibu menyiapkan rantang dan termos berisi teh hangat.","bg":"kitchen","actors":[{"kind":"person","character":"woman","slot":"left"},{"kind":"prop","name":"rantang","slot":"mid-right"},{"kind":"prop","name":"termos","slot":"ground-right"}]}]}

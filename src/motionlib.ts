@@ -29,6 +29,7 @@ import { findFigure, Figure } from './figures';
 import { eraName, sideLegend, timelineBar, frontFor, drawFront, choroShape, drawChoro, choroCenter, choroLegend, spotlight, drawFlows, FlowKind, WORLD_DEST, drawNight, drawWeather, WEATHER_RULES, WEATHERS, pathKm, scaleBar, routeTag, fmtKm, siegeGround, siegeSprite , swipeBar , dataBar , choroColor } from './mapfx2';
 import { drawCharacter, PRESETS, CHARACTERS, POSES, EXPRESSIONS, HAIRS, OUTFITS, CharacterName, PoseName, ExprName, Look, CharState, handPoint } from './character';
 import { PROPS_ALL, PROP_NAMES, PROP_GROUPS, matchProp } from './props';
+import { registerPlanRecipes } from './recipe';
 import { STYLES, STYLE_IDS, StyleId, SubtitleCue, drawSubtitle, HIDDEN_STYLES } from './styles';
 declare const __ALL_STYLES__: boolean; // false saat build: 22 gaya tersembunyi tidak ikut dibundel
 import { HorrorSpec, renderHorror, horrorCues, cleanHorror, setHorrorTalk, horrorSubs } from './horror';
@@ -139,6 +140,7 @@ export interface Plan {
   /** angka variasi per video (pilihan tampilan saat render: susunan kota 3D, wajah tokoh 3D, …) */ vseed?: number;
   /** gaya penyutradaraan & momen kejutan (directing.ts) */ direct?: DirectSpec;
   /** varian musik latar 1–6 (dipilih acak per video, menghindari video sebelumnya) */ musicVar?: number;
+  /** resep benda baru (recipe.ts) yang dipakai video ini: nama → resep mentah */ recipes?: Record<string, any>;
   /** whiteboard: kamera menjauh di akhir (default ya) */ wbZoomOut?: boolean;
   /** editorial: judul kartu pembuka & kalimat kartu penutup */ title?: string; outro?: string;
   /** editorial: caption kalimat di bawah (default ya), nama kanal, warna aksen & tekstur latar pilihan pengguna */ edCaption?: boolean; brand?: string; edAccent?: string; edTexture?: string;
@@ -931,6 +933,7 @@ function renderBase(ctx: Ctx, plan: Plan, t: number) {
 // ===================== Validasi Plan dari AI =====================
 export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
   const w: string[] = [];
+  registerPlanRecipes(input?.recipes); // benda dari resep harus terdaftar sebelum nama benda dicocokkan
   const pick = <T extends string>(arr: readonly T[], v: any, def: T, label: string): T => { if ((arr as readonly string[]).includes(v)) return v; if (v != null && v !== '') w.push(`${label} "${v}" tidak dikenal → "${def}"`); return def; };
   const plan: Plan = { orientation: input?.orientation === 'horizontal' ? 'horizontal' : 'vertical', duration: +input?.duration || 0, voOffset: input?.voOffset ?? 1, scenes: [], sfx: [],
     style: (STYLE_IDS as readonly string[]).includes(input?.style) && (__ALL_STYLES__ || !HIDDEN_STYLES.has(input.style)) ? input.style : 'flat',
@@ -938,6 +941,7 @@ export function validatePlan(input: any): { plan: Plan; warnings: string[] } {
     showSubtitles: input?.showSubtitles !== false, mapWorld: input?.mapWorld === 'imaginary' ? 'imaginary' : undefined, mapTheme: MAP_THEMES.includes(input?.mapTheme) ? input.mapTheme : undefined, mapTilt: input?.mapTilt === false ? false : undefined, mapIntro: input?.mapIntro === false ? false : undefined, mapTimeline: input?.mapTimeline === false ? false : undefined, board: input?.board === 'white' ? 'white' : input?.board === 'dark' ? 'dark' : undefined, wbZoomOut: input?.wbZoomOut === false ? false : undefined, title: typeof input?.title === 'string' && input.title.trim() ? input.title.trim().slice(0, 60) : undefined, outro: typeof input?.outro === 'string' && input.outro.trim() ? input.outro.trim().slice(0, 60) : undefined, edCaption: input?.edCaption === false ? false : undefined, brand: typeof input?.brand === 'string' && input.brand.trim() ? input.brand.trim().slice(0, 24) : undefined, edAccent: typeof input?.edAccent === 'string' ? input.edAccent : undefined, edTexture: typeof input?.edTexture === 'string' ? input.edTexture : undefined, spSub: typeof input?.spSub === 'string' && input.spSub.trim() ? input.spSub.trim().slice(0, 50) : undefined, dvSub: typeof input?.dvSub === 'string' && input.dvSub.trim() ? input.dvSub.trim().slice(0, 60) : undefined, cine: input?.style === 'cine3d' ? cleanCinePlan(input?.cine) : undefined, pSub: typeof input?.pSub === 'string' && input.pSub.trim() ? input.pSub.trim().slice(0, 30) : undefined, hSub: typeof input?.hSub === 'string' && input.hSub.trim() ? input.hSub.trim().slice(0, 40) : undefined, hFont: typeof input?.hFont === 'string' ? input.hFont : undefined, hLook: typeof input?.hLook === 'string' ? input.hLook : undefined, dim: undefined,
     music: typeof input?.music === 'string' && /^(happy|calm|sad|tense|horror|epic|none)$/.test(input.music) ? input.music : undefined, voiceEnv: Array.isArray(input?.voiceEnv) ? input.voiceEnv.map((x: any) => +x || 0) : undefined,
     direct: cleanDirect(input?.direct), vseed: Number.isFinite(+input?.vseed) && +input.vseed > 0 ? Math.floor(+input.vseed) : undefined, musicVar: [1, 2, 3, 4, 5, 6].includes(+input?.musicVar) ? +input.musicVar as 1 | 2 | 3 : undefined,
+    recipes: input?.recipes && typeof input.recipes === 'object' ? input.recipes : undefined,
     voGaps: Array.isArray(input?.voGaps) ? input.voGaps.filter((g: any) => isFinite(+g?.at) && +g?.dur > 0).map((g: any) => ({ at: +g.at, dur: Math.min(6, +g.dur) })) : undefined };
   const scenes = (Array.isArray(input?.scenes) ? input.scenes : []).slice().sort((a: any, b: any) => (+a.start) - (+b.start));
   for (const s of scenes) {

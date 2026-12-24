@@ -16,6 +16,9 @@ import { H_FONTS } from './horror/text';
 import { planDirecting, presetsFor } from './directing';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
+import { matchProp } from './props';
+import { recipePrompt, recipeOk, registerRecipe, saveLocalRecipe, recipesFor, isRecipe } from './recipe';
+import { wayangProp } from './wayang-set';
 
 // =====================================================================
 // 1. Penyelarasan naskah ↔ voiceover
@@ -216,6 +219,7 @@ Pose isyarat (sesuai kata di kalimat): armscross = bersedekap/menolak, stop = me
 Profesi: sebut tokohnya dengan perannya (polisi, tentara, petani, ojol, perawat, koki, tukang, satpam, ustaz, guru, nelayan, pilot, damkar) — seragamnya dipasang otomatis dari naskah.
 benda (name/holds/inside), per topik:
 ${props}
+BENDA BARU: bila kalimat menyebut benda PENTING yang tidak ada di daftar (mis. "gerobak cilok", "bajaj", "kentongan"), boleh tulis namanya apa adanya (bahasa Indonesia, huruf kecil) di "name" — gambarnya dibuat otomatis. Maks. 3 benda baru per video; jangan untuk benda yang sudah ada padanannya di daftar.
 
 ## CEK KECOCOKAN TOPIK & GAYA (wajib, isi "fit")
 Gaya yang dipilih pengguna: ${STYLES[style]?.name ?? style}. Nilai apakah isi naskah cocok dengan gaya ini. Daftar gaya dan kegunaannya:
@@ -330,6 +334,7 @@ export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; wa
   if (r.plan.style === 'horror' && !r.plan.hFont) r.plan.hFont = once('h:font', H_FONTS);
   if (r.plan.style === 'horror') { chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
   r.plan.direct = planDirecting(r.plan, once('dir', presetsFor(r.plan.style))); // gaya penyutradaraan & momen kejutan, bergantian antar video
+  r.plan.recipes = usedRecipes(r.plan);
   commitVariety(); // ingat pilihan video ini agar video berikutnya tidak sama
   return r;
 }
@@ -397,6 +402,7 @@ export async function regenScene(o: Omit<GenerateOptions, 'sentences' | 'duratio
   const plan: Plan = { ...P, scenes };
   plan.sfx = P.style === 'horror' ? autoSfx(plan) : [...keep, ...add].sort((x, y) => x.t - y.t);
   if (P.direct) plan.direct = planDirecting(plan, P.direct.preset);
+  plan.recipes = usedRecipes(plan);
   return plan;
 }
 const TIME_KEYS = new Set(['start', 'end', 't', 'enterAt', 'exitAt', 'cameraAt', 'keywordAt']);
@@ -409,6 +415,37 @@ function shiftTimes(o: any, dt: number) {
 }
 
 /** Buat Plan dari kalimat bertimestamp. Mengulang sekali bila JSON rusak. */
+// =====================================================================
+// Benda baru dari resep: nama benda yang belum dikenal → Gemini menulis resep → digambar mesin kita (recipe.ts)
+// =====================================================================
+const RECIPE_STYLES = new Set(['flat', 'whiteboard', 'stickman', 'papercut', 'caveman']);
+const NOT_THING = /^(question|orang|manusia|people|person|sesuatu|thing|object|benda|barang|hal)$/;
+/** isi resep untuk benda yang belum ada (maks. 4 per panggilan); gagal → benda dilewati seperti dulu */
+async function makeRecipes(json: any, o: GenerateOptions, model: string) {
+  const want = new Map<string, string>();
+  for (const sc of Array.isArray(json.scenes) ? json.scenes : []) for (const a of Array.isArray(sc?.actors) ? sc.actors : []) {
+    if (a?.kind === 'person') { if (typeof a.holds === 'string') add(a.holds); continue; }
+    add(a?.name); add(a?.inside);
+  }
+  function add(n: any) { if (typeof n !== 'string') return; const k = n.toLowerCase().trim().replace(/[\s_]+/g, '-'); if (!k || k.length < 3 || k.length > 32 || NOT_THING.test(k) || matchProp(k) || wayangProp(k)) return; if (!want.has(k)) want.set(k, n.trim()); }
+  const names = Array.from(want.values()).slice(0, 4); if (!names.length) return;
+  try {
+    const { system, user } = recipePrompt(names);
+    const raw = o.generate ? await o.generate({ system, user, model }) : await callGemini(o.apiKey ?? '', model, system, user, o.signal);
+    const list = extractJson(raw)?.recipes; if (!Array.isArray(list)) return;
+    for (const r of list) {
+      if (!r || typeof r.name !== 'string' || !recipeOk(r)) continue;
+      const alias = Array.isArray(r.alias) ? r.alias.map(String) : [];
+      const want1 = names.find(n => n.toLowerCase() === r.name.toLowerCase()) ?? r.name;
+      const k = registerRecipe({ ...r, name: want1, alias: [...alias, want1] }); if (k && isRecipe(k)) saveLocalRecipe({ ...r, name: want1, alias });
+    }
+  } catch { /* resep gagal: benda dilewati */ }
+}
+/** resep yang benar-benar dipakai di rencana (disimpan di JSON agar ekspor & perangkat lain menggambar sama) */
+export function usedRecipes(plan: Plan): Record<string, any> | undefined {
+  const u = new Set<string>(); for (const sc of plan.scenes) for (const a of sc.actors) for (const n of [a.name, a.holds, a.inside]) if (n && isRecipe(n)) u.add(n);
+  return recipesFor(u);
+}
 async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
   const model = o.model ?? 'gemini-flash-latest'; const voOffset = o.voOffset ?? 1; const orientation = o.orientation ?? 'vertical';
   const style = o.style ?? 'flat'; const system = buildSystemPrompt(style); let user = buildUserPrompt(o.sentences, { orientation, duration: o.duration, voOffset, topic: o.topic, notes: o.notes });
@@ -462,6 +499,7 @@ async function generatePlanOne(o: GenerateOptions): Promise<{ plan: Plan; warnin
           return { start: i === 0 ? 0 : st.start, end: i < o.sentences.length - 1 ? o.sentences[i + 1].start : o.duration, text: st.text, bg: 'plain', actors: [], kinetic: src.kinetic }; });
         delete json.sfx;
       }
+      if (RECIPE_STYLES.has(style)) await makeRecipes(json, o, model);
       const { plan, warnings } = validatePlan(json); const fixed = tidyPlan(plan, o.sentences); enliven(fixed.plan);
       return { plan: fixed.plan, warnings: [...warnings, ...fixed.notes], raw, fit };
     } catch (e) { lastErr = e; user += `\n\nBalasan sebelumnya bukan JSON valid (${String(e).slice(0, 120)}). Kirim ulang JSON lengkap saja.`; }

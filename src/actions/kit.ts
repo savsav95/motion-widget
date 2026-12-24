@@ -13,6 +13,7 @@ export interface ActionDef {
   id: string;
   /** penjelasan untuk Gemini */ desc: string;
   /** kalimat yang memicu aksi ini */ trigger: RegExp;
+  /** kalimat yang cocok trigger tapi BUKAN kejadian ini (mis. memukul kentongan) */ skip?: RegExp;
   /** kalimat kejadian (fase during) */ event: RegExp;
   /** kalimat bekas kejadian (fase after) */ after: RegExp;
   /** kalimat lanjutan yang ikut digabung walau tanpa kata pemicu */ join: RegExp;

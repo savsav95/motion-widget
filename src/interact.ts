@@ -102,7 +102,7 @@ export function autoInteract(scenes: { start: number; end: number; interact?: In
   let events = 0;
   for (let i = 0; i < S.length && events < 3; i++) {
     const tx0 = textOf(i); if (/\?\s*$/.test(tx0.trim())) continue;
-    const A = ACTIONS.find(a => a.trigger.test(tx0)); if (!A) continue;
+    const A = ACTIONS.find(a => a.trigger.test(tx0) && !a.skip?.test(tx0)); if (!A) continue;
     const ok = (k: number) => { const tx = textOf(k); return !S[k].interact && !/\?\s*$/.test(tx.trim()) && (A.trigger.test(tx) || A.join.test(tx)); };
     // kalimat sebelumnya yang menyebut bendanya ikut jadi fase "sebelum"
     const toolRe = A.calls.find(c => c[1] === 'tool')?.[0];

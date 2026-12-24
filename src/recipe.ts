@@ -6,6 +6,8 @@
  */
 import { Ctx, C, sh, fl, hl, withT, tube, clamp } from './core';
 import { shade } from './character';
+import { PROPS_ALL, PROP_NAMES, PROP_SYN, PROP_GROUPS } from './props';
+import BASE from './recipes-base.json';
 
 export type Pt = [number, number];
 export type Part = {
@@ -157,3 +159,63 @@ parts: {s:"rect",x,y,w,h,r} | {s:"circ",x,y,r} | {s:"ell",x,y,rx,ry,rot} | {s:"p
 tiap part: c = nama warna palet (${Object.keys(C).filter(k => !/^(skin|pale|shadow|counter)/.test(k)).join(',')}), shade:true (sisi kanan gelap) untuk bentuk besar, gloss:true (kilap) untuk bentuk mengkilap, g = nama kelompok gerak.
 moves: {g,k:"spin"|"roll"|"sway"|"bob"|"shake"|"blink",x,y(poros),sp}. fx: {k:"steam"|"smoke"|"sparkle"|"drip"|"wind"|"sound",x,y}.
 Gaya: kartun flat pastel, bentuk sederhana tebal, maks. 30 part, tanpa teks.`;
+
+// =====================================================================
+// Pustaka resep: bawaan (recipes-base.json) + simpanan perangkat (localStorage) + isi rencana (plan.recipes)
+// =====================================================================
+
+const LS = 'mw-recipes-v1';
+const keyOf = (n: string) => n.toLowerCase().trim().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
+const RAW: Record<string, any> = {};
+PROP_GROUPS.resep = PROP_GROUPS.resep || {};
+
+/** daftarkan satu resep sebagai benda biasa (PROPS_ALL + sinonim); benda buatan tangan tidak ditimpa */
+export function registerRecipe(raw: any): string | undefined {
+  const r = cleanRecipe(raw); if (!r) return; const key = keyOf(r.name); if (!key) return;
+  if (PROPS_ALL[key] && !RAW[key]) return key; // sudah ada versi buatan tangan
+  const fn = (ctx: Ctx, t: number) => drawRecipe(ctx, r, t);
+  if (!PROPS_ALL[key]) PROP_NAMES.push(key);
+  PROPS_ALL[key] = fn as any; PROP_GROUPS.resep[key] = fn as any; RAW[key] = { ...raw, name: key };
+  for (const a of Array.isArray(raw.alias) ? raw.alias : []) { const k = keyOf(String(a)); if (k && k !== key && !PROPS_ALL[k] && !(k in PROP_SYN)) PROP_SYN[k] = key; }
+  return key;
+}
+export const isRecipe = (key: string) => !!RAW[key];
+/** resep mentah untuk disimpan di rencana video (agar ekspor/perangkat lain menggambar sama persis) */
+export function recipesFor(keys: Iterable<string>): Record<string, any> | undefined {
+  const o: Record<string, any> = {}; for (const k of keys) if (RAW[k]) o[k] = RAW[k]; return Object.keys(o).length ? o : undefined;
+}
+export function registerPlanRecipes(m: any) { if (m && typeof m === 'object') for (const v of Object.values(m).slice(0, 40)) registerRecipe(v); }
+
+function lsGet(): Record<string, any> { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch { return {}; } }
+/** simpan resep baru di perangkat (maks. 300, yang lama dibuang) */
+export function saveLocalRecipe(raw: any) {
+  try { const all = lsGet(); const k = keyOf(raw.name); delete all[k]; all[k] = raw; const ks = Object.keys(all); for (const x of ks.slice(0, Math.max(0, ks.length - 300))) delete all[x]; localStorage.setItem(LS, JSON.stringify(all)); } catch { /* penyimpanan penuh/dimatikan */ }
+}
+for (const r of BASE as any[]) registerRecipe(r);
+try { if (typeof localStorage !== 'undefined') for (const r of Object.values(lsGet())) registerRecipe(r); } catch { /* */ }
+
+/** cek mutu sederhana: cukup bagian, cukup warna, tidak terlalu gepeng */
+export function recipeOk(raw: any): boolean {
+  const r = cleanRecipe(raw); if (!r || r.parts.length < 4) return false;
+  const cols = new Set(r.parts.filter(p => p.s !== 'line').map(p => p.c)); if (cols.size < 2) return false;
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of r.parts) { const [x0, y0, x1, y1] = bboxOf(p); a = Math.min(a, x0); b = Math.min(b, y0); c = Math.max(c, x1); d = Math.max(d, y1); }
+  const ar = (c - a) / Math.max(1, d - b); return ar > .15 && ar < 7;
+}
+
+/** prompt Gemini untuk menulis resep benda yang belum ada (2 contoh buatan kita sebagai acuan gaya) */
+export function recipePrompt(names: string[]): { system: string; user: string } {
+  const ex = (BASE as any[]).filter(r => r.name === 'teko' || r.name === 'gerobak-cilok').map(r => JSON.stringify({ name: r.name, alias: r.alias, parts: r.parts, moves: r.moves, fx: r.fx }));
+  const system = `Kamu ilustrator benda kartun flat pastel untuk video motion graphic. Tugasmu menulis RESEP gambar (JSON), bukan gambar.
+${RECIPE_FORMAT}
+Aturan mutu:
+- Gambar tampak samping/depan yang paling mudah dikenali, siluet jelas, proporsi benar.
+- 8–30 part. Bentuk besar dulu, lalu detail (jendela, roda, motif, tutup, gagang). Bentuk besar beri shade:true; kaca/logam beri gloss:true.
+- 3–5 warna palet yang serasi; jangan semua abu-abu.
+- Roda/baling-baling pakai moves spin/roll, benda panas pakai fx steam, kendaraan bermesin moves shake kecil + fx smoke.
+- alias: 2–5 nama lain (Indonesia & Inggris, huruf kecil).
+Contoh resep buatan kami (tiru tingkat detail & gayanya):
+${ex.join('\n')}`;
+  const user = `Tulis resep untuk benda berikut: ${names.map(n => `"${n}"`).join(', ')}.
+Balas JSON saja: {"recipes":[{"name":"<nama persis seperti diminta>","alias":[...],"parts":[...],"moves":[...],"fx":[...]}]}`;
+  return { system, user };
+}
