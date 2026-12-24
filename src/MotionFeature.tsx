@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { STYLE_GUIDE } from './style-guide';
 import { loadEdIcons } from './ed-icons';
-import { loadPlanet } from './planet';
+import { ensureStyle, prefetchStyle, LZ } from './lazy';
 import { planDirecting, presetsFor, DIR_LABEL, type DirPreset } from './directing';
 import {
   Plan, Orientation, validatePlan, renderFrame, canvasSize,
@@ -52,7 +52,7 @@ function thumbGet(id: string) { if (thumbMem.has(id)) return thumbMem.get(id)!; 
 function makeThumb(def: StyleDef): Promise<string> {
   const run = thumbQueue.then(async () => {
     const hit = thumbGet(def.id); if (hit) return hit;
-    await ensureFonts();
+    await ensureFonts(); await ensureStyle(def.id);
     await new Promise(r => setTimeout(r, 30)); // beri jeda agar layar tetap responsif
     const { plan } = validatePlan({ ...def.sample, style: def.id });
     if (!thumbCanvas) thumbCanvas = document.createElement('canvas');
@@ -142,7 +142,9 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => { if (!props.apiKey && !hostGen) lsSet(KEY_STORE, apiKey); }, [apiKey, props.apiKey, hostGen]);
   useEffect(() => { lsSet(MODEL_STORE, model); }, [model]);
   useEffect(() => { lsSet('motion.brand', brand); }, [brand]);
-  useEffect(() => { if (plan?.style === 'planet') loadPlanet(plan as any).then(() => setIconsReady(x => x + 1)); }, [plan]); // tekstur planet dimuat malas
+  useEffect(() => { if (plan?.style === 'planet') ensureStyle('planet').then(() => LZ.planet!.loadPlanet(plan as any)).then(() => setIconsReady(x => x + 1)); }, [plan]); // tekstur planet dimuat malas
+  useEffect(() => { prefetchStyle(style ?? undefined); }, [style]); // mesin gaya diunduh di latar begitu gaya dipilih
+  useEffect(() => { if (plan?.style) ensureStyle(plan.style).then(() => setIconsReady(x => x + 1), () => {}); }, [plan?.style]);
   useEffect(() => { if (style === 'editorial' || plan?.style === 'editorial' || style === 'dataviz' || plan?.style === 'dataviz') loadEdIcons().then(() => setIconsReady(x => x + 1)); }, [style, plan?.style]);
   useEffect(() => { ensureFonts(); return () => { stopRef.current(); abortRef.current?.abort(); }; }, []);
 
@@ -162,8 +164,8 @@ export default function MotionFeature(props: MotionFeatureProps) {
   useEffect(() => {
     const c = canvasRef.current; if (!c || !shownPlan) return;
     const s = canvasSize(shownPlan.orientation); c.width = s.width; c.height = s.height;
-    const p = shownPlan; ensureFonts().then(() => renderFrame(c.getContext('2d')!, p, Math.min(2.2, p.duration / 2)));
-  }, [shownPlan]);
+    const p = shownPlan; ensureFonts().then(() => ensureStyle(p.style)).then(() => renderFrame(c.getContext('2d')!, p, Math.min(2.2, p.duration / 2)), () => {});
+  }, [shownPlan, iconsReady]);
 
   const busy = stage === 'aligning' || stage === 'planning' || stage === 'exporting' || writing !== '';
 
@@ -221,10 +223,11 @@ export default function MotionFeature(props: MotionFeatureProps) {
     } catch (e: any) { setError(e?.message ?? String(e)); setStage(plan ? 'ready' : 'idle'); setPart(''); }
   }
 
-  function applyJson() {
+  async function applyJson() {
     setError('');
     try {
       const raw = JSON.parse(planText); if (style) raw.style = style; delete raw.fit;
+      await ensureStyle(raw.style);
       const { plan: p, warnings: w } = validatePlan(raw);
       if (DIM_STYLES.includes(p.style ?? '')) setDim(p.dim === '3d' ? '3d' : '2d'); const t = tidyPlan(p, sentences); setPlan(t.plan); setWarnings([...w, ...t.notes]); setStage('ready'); resetResult();
     } catch (e: any) { setError('JSON tidak valid: ' + (e?.message ?? e)); }
@@ -234,10 +237,10 @@ export default function MotionFeature(props: MotionFeatureProps) {
   async function onPreview() {
     if (!shownPlan || !canvasRef.current) return;
     if (playing) { stopPreview(); return; }
-    await ensureFonts();
+    await ensureFonts(); await ensureStyle(shownPlan.style);
     let vo: AudioBuffer | null = null; try { vo = await decodeVo(); } catch { /* tanpa suara */ }
     const p = shownPlan; const c = canvasRef.current, ctx = c.getContext('2d')!; const s = canvasSize(p.orientation); c.width = s.width; c.height = s.height;
-    let mix: AudioBuffer | null = null; try { mix = await mixAudio(p, vo, await loadSfxBank()); } catch { /* pakai VO saja */ }
+    let mix: AudioBuffer | null = null; try { mix = await mixAudio(p, vo, await loadSfxBank(undefined, p)); } catch { /* pakai VO saja */ }
     const ac = new AudioContext(); const t0 = ac.currentTime + .05;
     if (mix) { const src = ac.createBufferSource(); src.buffer = mix; src.connect(ac.destination); src.start(t0); }
     else if (vo) { const src = ac.createBufferSource(); src.buffer = gapVo(vo, p.voGaps, p.voOffset ?? 1); src.connect(ac.destination); src.start(t0 + (p.voOffset ?? 1)); }
@@ -250,7 +253,7 @@ export default function MotionFeature(props: MotionFeatureProps) {
     if (!shownPlan) return; setError(''); stopPreview(); setStage('exporting'); setProgress(0);
     try {
       let vo: AudioBuffer | null = null; try { vo = await decodeVo(); } catch { /* tanpa suara */ }
-      const bank = await loadSfxBank();
+      const bank = await loadSfxBank(undefined, shownPlan);
       const audio = await mixAudio(shownPlan, vo, bank);
       abortRef.current = new AbortController();
       const r = await exportVideo(shownPlan, { audio, onProgress: setProgress, signal: abortRef.current.signal });

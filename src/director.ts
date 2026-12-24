@@ -11,8 +11,7 @@ import {
 } from './motionlib';
 import { STYLES, STYLE_IDS, VISIBLE_STYLE_IDS, OPEN_STYLE_IDS, StyleId, buildSubtitles } from './styles';
 import { enliven } from './enliven';
-import { chapterGaps } from './horror';
-import { H_FONTS } from './horror/text';
+import { LZ, ensureStyle } from './lazy';
 import { planDirecting, presetsFor } from './directing';
 import { interactPromptList } from './interact';
 import { EMOTES } from './emote';
@@ -328,11 +327,12 @@ async function callGemini(apiKey: string, model: string, system: string, user: s
 
 /** Video panjang (>65 dtk): adegan disusun per bagian ±1 menit, lalu disambung. */
 export async function generatePlan(o: GenerateOptions): Promise<{ plan: Plan; warnings: string[]; raw: string; fit: StyleFit }> {
+  await ensureStyle(o.style); // mesin gaya berat diunduh dulu
   beginVariety();
   const r = await generatePlanParts(o);
   r.plan.vseed = newSeed(); r.plan.musicVar = once('music', [1, 2, 3, 4, 5, 6] as const); // tampilan & musik berbeda tiap video
-  if (r.plan.style === 'horror' && !r.plan.hFont) r.plan.hFont = once('h:font', H_FONTS);
-  if (r.plan.style === 'horror') { chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
+  if (r.plan.style === 'horror' && !r.plan.hFont) r.plan.hFont = once('h:font', LZ.horrorText!.H_FONTS);
+  if (r.plan.style === 'horror') { LZ.horror!.chapterGaps(r.plan); r.plan.sfx = autoSfx(r.plan); } // kartu bab: narator berhenti sejenak
   r.plan.direct = planDirecting(r.plan, once('dir', presetsFor(r.plan.style))); // gaya penyutradaraan & momen kejutan, bergantian antar video
   r.plan.recipes = usedRecipes(r.plan);
   commitVariety(); // ingat pilihan video ini agar video berikutnya tidak sama
@@ -368,6 +368,7 @@ async function generatePlanParts(o: GenerateOptions): Promise<{ plan: Plan; warn
  * Penampilan tokoh (look) disamakan dengan tokoh sejenis di rencana lama.
  */
 export async function regenScene(o: Omit<GenerateOptions, 'sentences' | 'duration'> & { plan: Plan; index: number; instruction?: string }): Promise<Plan> {
+  await ensureStyle(o.plan.style);
   const P = o.plan; const S = P.scenes; const sc = S[o.index]; if (!sc) return P;
   const lo = sc.start, hi = sc.end; const inRange = (x: Scene) => { const m = (x.start + x.end) / 2; return m >= lo - .01 && m < hi + .01; };
   // kalimat konteks: adegan sebelum & sesudah (teks berbeda)

@@ -3,13 +3,13 @@
  * Butuh paket npm: mediabunny
  */
 import { directSfx } from './directing';
-import { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } from 'mediabunny';
+import type { AudioBufferSource, BufferTarget } from 'mediabunny';
+import { ensureStyle, LZ } from './lazy';
 import { Plan, SfxName, SFX_NAMES, renderFrame, canvasSize } from './motionlib';
 import { assetUrl } from './assets';
 import { ensureFonts } from './styles';
 import { loadMapDetail, loadKab } from './map';
 import { loadEdIcons } from './ed-icons';
-import { loadPlanet } from './planet';
 import { musicFor, loadMusic, playMusic, voiceEnvelope, trackFor, warWeight, gapVo } from './music';
 
 export type SfxBank = Partial<Record<SfxName, AudioBuffer>> & { [variant: string]: AudioBuffer | undefined };
@@ -23,10 +23,18 @@ export async function loadAudio(src: File | Blob | string, sampleRate = 48000): 
 
 /** Muat bank SFX. Default: file sfx/*.mp3 dari commit yang sama di jsDelivr (dimuat malas, tidak ikut dibundel). Bisa juga dari folder URL lain. */
 let BANK: Promise<SfxBank> | null = null;
-export async function loadSfxBank(baseUrl?: string): Promise<SfxBank> {
-  if (!baseUrl) return BANK ??= loadSfxBankRaw();
-  return loadSfxBankRaw(baseUrl);
+/** muat SFX. Dengan `plan`: hanya suara yang dipakai video itu (hemat unduhan di HP); disimpan & ditambah sedikit demi sedikit. */
+export async function loadSfxBank(baseUrl?: string, plan?: Plan): Promise<SfxBank> {
+  if (baseUrl) return loadSfxBankRaw(baseUrl);
+  if (!plan) return BANK ??= loadSfxBankRaw();
+  const names = new Set<string>(); for (const e of [...(plan.sfx ?? []), ...directSfx(plan as any)]) names.add(e.name);
+  const base = assetUrl('sfx/'); const bank = SOME;
+  await Promise.all([...names].filter(n => (SFX_NAMES as readonly string[]).includes(n)).flatMap(n => [
+    bank[n] ? null : loadAudio(`${base}${n}.mp3`).then(b => { bank[n] = b; }, () => { }),
+    ...(SFX_ALT.includes(n) ? [2, 3].map(v => bank[n + '#' + v] ? null : loadAudio(`${base}alt/${n}-${v}.mp3`).then(b => { bank[n + '#' + v] = b; }, () => { })) : [])]));
+  return bank;
 }
+const SOME: SfxBank = {};
 /** SFX yang punya file versi lain di sfx/alt/<nama>-2.mp3 & -3.mp3 */
 const SFX_ALT = ['whoosh', 'whoosh-soft', 'pop', 'tick', 'hit', 'shimmer', 'ping', 'splash', 'notification', 'swipe', 'ding', 'click', 'paper', 'scribble', 'steps', 'knock'];
 async function loadSfxBankRaw(baseUrl?: string): Promise<SfxBank> {
@@ -76,13 +84,14 @@ export interface ExportOptions { fps?: number; audio?: AudioBuffer | null; onPro
 
 /** Ekspor Plan menjadi video. Hasil: { blob, mime, ext } */
 export async function exportVideo(plan: Plan, opts: ExportOptions = {}): Promise<{ blob: Blob; mime: string; ext: string }> {
-  await ensureFonts(); if (plan.style === 'planet') await loadPlanet(plan as any); if (plan.style === 'editorial' || plan.style === 'dataviz') await Promise.race([loadEdIcons(), new Promise(r => setTimeout(r, 8000))]); if (plan.style === 'map') await Promise.race([Promise.all([loadMapDetail(), plan.scenes.some(s => s.map?.highlights?.some(h => h.prov?.startsWith('kab:')) || (s.map?.span ?? 99) < 8) ? loadKab() : null]), new Promise(r => setTimeout(r, 8000))]);
+  await ensureFonts(); await ensureStyle(plan.style); if (plan.style === 'planet') await LZ.planet!.loadPlanet(plan as any); if (plan.style === 'editorial' || plan.style === 'dataviz') await Promise.race([loadEdIcons(), new Promise(r => setTimeout(r, 8000))]); if (plan.style === 'map') await Promise.race([Promise.all([loadMapDetail(), plan.scenes.some(s => s.map?.highlights?.some(h => h.prov?.startsWith('kab:')) || (s.map?.span ?? 99) < 8) ? loadKab() : null]), new Promise(r => setTimeout(r, 8000))]);
   const fps = opts.fps ?? 30; const { width, height } = canvasSize(plan.orientation);
   const canvas: OffscreenCanvas | HTMLCanvasElement = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 
   if (typeof (globalThis as any).VideoEncoder === 'undefined') return exportRealtime(plan, opts); // cadangan (Safari lama)
 
+  const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, QUALITY_MEDIUM, canEncodeAudio, canEncodeVideo } = await import('mediabunny'); // pustaka MP4 diunduh saat ekspor saja
   const useMp4 = await canEncodeVideo('avc', { width, height });
   const vCodec = useMp4 ? 'avc' : 'vp9';
   const aCodec = useMp4 ? ((await canEncodeAudio('aac')) ? 'aac' : 'opus') : 'opus';

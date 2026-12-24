@@ -4,9 +4,8 @@
  * hiasan alam (gunung, sungai, nama laut), kota bergambar, kartu info angka, dan layar perbandingan dua negara.
  */
 import { feature } from 'topojson-client';
-import world from 'world-atlas/countries-110m.json';
 import { Ctx } from './core';
-import { MAPC, HL_COLORS, U, proj, smoothPath, findCountry, getCountries, getDetail, getProvinces } from './map';
+import { MAPC, HL_COLORS, U, proj, smoothPath, findCountry, getCountries, getDetail, getProvinces, world } from './map';
 
 // ===================================================================== tema
 export type MapTheme = 'vintage' | 'tactical' | 'modern';
@@ -72,7 +71,7 @@ export function tiltFwd(x: number, y: number, W: number, H: number, f: number): 
 // ===================================================================== bola dunia pembuka
 let rings: [number, number][][] | null = null;
 function globeRings() {
-  if (rings) return rings; rings = [];
+  if (rings?.length) return rings; rings = [];
   const fc: any = feature(world as any, (world as any).objects.countries);
   for (const f of fc.features) { if (!f.geometry) continue; const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates; for (const p of polys) rings.push(p[0]); }
   return rings;

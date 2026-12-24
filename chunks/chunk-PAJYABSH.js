@@ -1,0 +1,1 @@
+function s(t){let r=globalThis;if(r.__MW_BASE)return r.__MW_BASE+t;let n="";try{n=import.meta.url??""}catch{}return/^https?:/.test(n)?new URL(t,n).href:"https://cdn.jsdelivr.net/gh/savsav95/motion-widget@main/"+t}export{s as a};

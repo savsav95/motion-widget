@@ -3,9 +3,17 @@
  * proyeksi ekuirektangular, gaya perkamen kuno, dan alat gambar peta.
  */
 import { feature, merge } from 'topojson-client';
-import world from 'world-atlas/countries-110m.json';
-import provData from './map-prov.json';
-import kabIndex from './kab-index.json';
+/** data dasar peta (negara 110m, provinsi, indeks kab/kota) dimuat malas lewat `loadMapBase` (gaya Peta saja) */
+export let world: any = { type: 'Topology', objects: { countries: { type: 'GeometryCollection', geometries: [] } }, arcs: [] };
+let provData: any = { type: 'Topology', objects: { p: { type: 'GeometryCollection', geometries: [] } }, arcs: [] };
+let mapBaseP: Promise<void> | null = null; let mapBaseOk = false;
+export const mapBaseReady = () => mapBaseOk;
+export function loadMapBase(): Promise<void> {
+  return mapBaseP ??= Promise.all([import('world-atlas/countries-110m.json'), import('./map-prov.json'), import('./kab-index.json')]).then(([w, p, k]) => {
+    world = (w as any).default ?? w; provData = (p as any).default ?? p; setKab(((k as any).default ?? k) as any);
+    countries = null; provs = null; det = null; pathCache.clear(); mapBaseOk = true;
+  }, e => { mapBaseP = null; throw e; });
+}
 import { assetUrl } from './assets';
 import { Ctx } from './core';
 
@@ -177,9 +185,9 @@ export function findProvince(name?: string): Country[] | undefined {
   const out = g.map(x => ps.find(p => p.name === x)).filter(Boolean) as Country[]; return out.length ? out : undefined;
 }
 // ---------- kabupaten/kota (geoBoundaries IDN ADM2, CC BY 3.0 IGO; batas dimuat saat dibutuhkan) ----------
-const KI = kabIndex as unknown as Record<string, [number, number, number]>;
+let KI: Record<string, [number, number, number]> = {};
 /** ejaan tanpa spasi ("gunungkidul", "banyuasin") → kunci */
-const KNS: Record<string, string> = {}; for (const k of Object.keys(KI)) if (k.includes(' ') && !k.startsWith('kota ')) KNS[k.replace(/ /g, '')] = k;
+const KNS: Record<string, string> = {};
 /** "Kabupaten Bantul" / "Kab. Bantul" / "Bantul" / "Kota Bandung" / "kab:bantul" → kunci indeks */
 export function kabKey(n?: string): string | undefined {
   if (!n) return; n = n.toLowerCase().trim().replace(/^kab:/, '').replace(/\s+/g, ' '); if (KI[n]) return n; if (KNS[n]) return KNS[n];
@@ -187,7 +195,11 @@ export function kabKey(n?: string): string | undefined {
   const k = /^kotamadya\s+(.+)$/.exec(n); if (k && KI['kota ' + k[1]]) return 'kota ' + k[1];
 }
 /** sebutan yang dicari di kalimat: "kabupaten x", "kota x" (nama polos tidak, agar tidak salah tangkap) */
-export const KAB_SCAN = [...Object.keys(KI).map(k => k.startsWith('kota ') ? k : 'kabupaten ' + k), ...Object.keys(KNS).map(k => 'kabupaten ' + k)];
+export let KAB_SCAN: string[] = [];
+function setKab(ki: Record<string, [number, number, number]>) {
+  KI = ki; for (const k of Object.keys(KI)) if (k.includes(' ') && !k.startsWith('kota ')) KNS[k.replace(/ /g, '')] = k;
+  KAB_SCAN = [...Object.keys(KI).map(k => k.startsWith('kota ') ? k : 'kabupaten ' + k), ...Object.keys(KNS).map(k => 'kabupaten ' + k)];
+}
 export const kabInfo = (k: string) => KI[k];
 let kabTopo: any = null, kabP: Promise<void> | null = null, kabList: Country[] | null = null;
 export function loadKab(): Promise<void> {
