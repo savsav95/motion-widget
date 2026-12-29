@@ -3,8 +3,9 @@ import { Ctx, C, sh, fl, rect, circ, ell, line, hl, withT, tube, rr, glyph, spar
 import { shade } from './character';
 import { RUMAH, RUMAH_SYN } from './props-home';
 import { BERITA, BERITA_SYN } from './props-news';
+import { HEWAN, HEWAN_SYN, MAKANAN, MAKANAN_SYN, KENDARAAN, KENDARAAN_SYN, JUALAN, JUALAN_SYN, SEKOLAH, SEKOLAH_SYN, LAIN, LAIN_SYN } from './props-more';
 
-export interface PropArgs { color?: string; progress: number; inside?: string; }
+export interface PropArgs { color?: string; progress: number; inside?: string; /** hewan berdiri diam (kaki tidak melangkah) */ still?: boolean; /** hewan sedang bicara (mulut/kepala bergerak) */ talk?: number; }
 type PropFn = (ctx: Ctx, t: number, a: PropArgs) => void;
 
 const wing = (ctx: Ctx, t: number, sp: number, d: string, col: string, side: 1 | -1, pivotX = 0) =>
@@ -317,8 +318,8 @@ const INDO: Record<string, PropFn> = {
 };
 
 /** Semua benda, dikelompokkan per topik (untuk prompt & galeri) */
-export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, indonesia: INDO, rumah: RUMAH, berita: BERITA, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM };
-export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, INDO, RUMAH, BERITA, MITOS, HOROR, KESEHATAN, ALAM);
+export const PROP_GROUPS: Record<string, Record<string, PropFn>> = { umum: UMUM, keuangan: KEUANGAN, sejarah: SEJARAH, monumen: MONUMEN, purba: PURBA, indonesia: INDO, rumah: RUMAH, berita: BERITA, mitos: MITOS, horor: HOROR, kesehatan: KESEHATAN, alam: ALAM, hewan: HEWAN, makanan: MAKANAN, kendaraan: KENDARAAN, jualan: JUALAN, sekolah: SEKOLAH, lain: LAIN };
+export const PROPS_ALL: Record<string, PropFn> = Object.assign({}, UMUM, KEUANGAN, SEJARAH, MONUMEN, PURBA, INDO, RUMAH, BERITA, MITOS, HOROR, KESEHATAN, ALAM, HEWAN, MAKANAN, KENDARAAN, JUALAN, SEKOLAH, LAIN);
 export const PROP_NAMES = Object.keys(PROPS_ALL);
 
 /** padanan nama benda dari AI (bahasa Indonesia/Inggris) → nama benda yang ada */
@@ -339,6 +340,8 @@ export const PROP_SYN: Record<string, string> = {
   pil: 'pill', vitamin: 'pills', olahraga: 'dumbbell', gym: 'dumbbell', timbangan: 'scale', masker: 'mask', baju: 'jemuran', laundry: 'jemuran', galon: 'galon', gallon: 'galon', bola: 'globe', kristal: 'crystal-ball',
 };
 for (const [k, v] of Object.entries(RUMAH_SYN)) if (!(k in PROP_SYN)) PROP_SYN[k] = v;
+for (const syn of [HEWAN_SYN, MAKANAN_SYN, KENDARAAN_SYN, JUALAN_SYN, SEKOLAH_SYN, LAIN_SYN]) for (const [k, v] of Object.entries(syn)) if (!(k in PROP_SYN) && PROPS_ALL[v]) PROP_SYN[k] = v;
+Object.assign(PROP_SYN, { bola: 'soccer-ball', baju: 'tshirt', 'kartu-kredit': 'credit-card2', kartu: 'card' });
 for (const [k, v] of Object.entries(BERITA_SYN)) if (!(k in PROP_SYN)) PROP_SYN[k] = v;
 /** nama benda dari AI → nama yang ada, atau undefined (benda tidak dikenal TIDAK digambar sebagai "?") */
 export function matchProp(name: any): string | undefined {

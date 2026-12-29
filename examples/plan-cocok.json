@@ -1,0 +1,8 @@
+{"orientation":"vertical","duration":16,"style":"flat","showSubtitles":true,
+ "subtitles":[{"start":0,"end":4,"text":"Setiap pagi Rina minum kopi sambil membaca koran."},{"start":4,"end":8,"text":"Tiba-tiba ponselnya berdering, tagihan kartu kredit datang."},{"start":8,"end":12,"text":"Ia membuka dompet dan celengan, ternyata isinya hampir kosong."},{"start":12,"end":16,"text":"Akhirnya ia menjual motor tuanya untuk melunasi semua."}],
+ "scenes":[
+  {"start":0,"end":4,"bg":"livingroom","text":"Setiap pagi Rina minum kopi sambil membaca koran.","actors":[{"kind":"person","character":"woman","slot":"left","pose":"idle","expr":"happy"}]},
+  {"start":4,"end":8,"bg":"livingroom","text":"Tiba-tiba ponselnya berdering, tagihan kartu kredit datang.","actors":[{"kind":"person","character":"woman","slot":"left","expr":"shock"}]},
+  {"start":8,"end":12,"bg":"livingroom","text":"Ia membuka dompet dan celengan, ternyata isinya hampir kosong.","actors":[{"kind":"person","character":"woman","slot":"center","expr":"worry"},{"kind":"prop","name":"clock","slot":"top-right","size":0.6}]},
+  {"start":12,"end":16,"bg":"gang","text":"Akhirnya ia menjual motor tuanya untuk melunasi semua.","actors":[{"kind":"person","character":"woman","slot":"left","expr":"sad"}]}
+ ]}

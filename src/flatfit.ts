@@ -10,7 +10,7 @@
  */
 import { pickKeyword } from './enliven';
 import { once } from './variety';
-const OUT_VAR = new Set(['warung', 'gang', 'gang-night', 'city-day', 'market', 'hospital', 'classroom', 'beach', 'sawah', 'masjid', 'sekolah']);
+const OUT_VAR = new Set(['cafe', 'shop', 'park', 'road', 'field', 'gym', 'bus-stop', 'salon', 'warung', 'gang', 'gang-night', 'city-day', 'market', 'hospital', 'classroom', 'beach', 'sawah', 'masjid', 'sekolah']);
 import type { Plan, Scene, Actor, SlotName } from './motionlib';
 import type { BgName, FgName } from './backgrounds';
 import type { PoseName, ExprName } from './character';
@@ -23,6 +23,11 @@ type TextOf = (plan: Plan, sc: Scene) => string;
 
 // ---------------- A. tempat ----------------
 const PLACE: [RegExp, BgName][] = [
+  [/(\bpabrik\b|\bburuh\b|karyawan pabrik|gudang|produksi massal|jalur produksi)/i, 'factory'],
+  [/(\bkafe\b|\bcafe\b|kedai kopi|coffee shop|\bngopi\b|\bbarista\b|\brestoran\b|rumah makan)/i, 'cafe'],
+  [/(minimarket|supermarket|swalayan|toko kelontong|\bindomaret|\balfamart|di toko\b|ke toko\b|rak toko)/i, 'shop'],
+  [/(\btaman\b|\bjogging\b|lari pagi|joging)/i, 'park'],
+  [/(\bhalte\b|menunggu bus|menunggu angkot|naik bus|terminal bus)/i, 'bus-stop'],
   [/(rumah sakit|\bdokter\b|klinik|puskesmas|\bpasien\b|dirawat|opname|\bigd\b)/i, 'hospital'],
   [/(\bdapur\b|memasak|\bmasak\b|menggoreng|membuat kopi|bikin kopi|menyeduh|\bkulkas\b|cuci piring|mencuci piring)/i, 'kitchen'],
   [/(kamar tidur|\bkamar\b|begadang|\btidur\b|tertidur|\bkasur\b|mengantuk|ngantuk|insomnia|bangun pagi|terbangun|ranjang)/i, 'bedroom'],
@@ -41,14 +46,18 @@ const PLACE: [RegExp, BgName][] = [
   [/(\bsawah\b|\bpetani\b|\bpanen\b)/i, 'sawah'],
   [/(\bpantai\b)/i, 'beach'],
   [/(\bkos\b|\bkost\b|indekos)/i, 'kos'],
-  [/(jalan raya|\bmacet\b|kemacetan|lalu lintas)/i, 'city-day'],
+  [/(jalan raya|\bmacet\b|kemacetan|lalu lintas|lampu merah|menyeberang jalan|di jalan\b|pinggir jalan|trotoar)/i, 'road'],
+  [/(lapangan|stadion|sepak bola|sepakbola|\bfutsal\b|\bbola\b|pertandingan)/i, 'field'],
+  [/(\bgym\b|pusat kebugaran|\bfitness\b|angkat beban|nge-?gym)/i, 'gym'],
+  [/(\bsalon\b|potong rambut|pangkas rambut|barbershop|tukang cukur|creambath|\bmakeup\b|merias)/i, 'salon'],
+  [/(\bkebun\b|berkebun|\bladang\b|bercocok tanam|menanam sayur|tanaman sayur)/i, 'garden'],
   [/\bgang\b/i, 'gang'],
   [/(\bhutan\b|rimba)/i, 'forest'],
   [/(\bdesa\b|\bkampung\b)/i, 'village'],
 ];
 /** latar sehari-hari yang boleh diganti mengikuti kalimat (latar dramatis seperti laut/angkasa dibiarkan) */
-const EVERYDAY = new Set<string>(['airport', 'plane-cabin', 'train', 'control-room', 'plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom', 'warung', 'kos', 'sekolah', 'gang', 'city-day', 'masjid', 'village', 'sawah', 'pangkalan-ojek']);
-export const INDOOR = new Set<string>(['airport', 'plane-cabin', 'train', 'control-room', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'hospital', 'classroom', 'kos', 'dark-room', 'haunted-house']);
+const EVERYDAY = new Set<string>(['airport', 'plane-cabin', 'train', 'control-room', 'plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom', 'warung', 'kos', 'sekolah', 'gang', 'city-day', 'masjid', 'village', 'sawah', 'pangkalan-ojek', 'cafe', 'shop', 'park', 'road', 'factory', 'field', 'gym', 'bus-stop', 'salon', 'garden']);
+export const INDOOR = new Set<string>(['airport', 'plane-cabin', 'train', 'control-room', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'hospital', 'classroom', 'kos', 'dark-room', 'haunted-house', 'cafe', 'shop', 'factory', 'gym', 'salon']);
 const HOME_ROOMS = new Set<string>(['kitchen', 'livingroom', 'bedroom', 'kos']);
 export const HOME_RE = /(dari rumah|di rumah|dalam rumah|di dalam rumah|\bwfh\b|rumahnya sendiri|seisi rumah|rumah berantakan|rumah (jadi |menjadi )?(kotor|bersih|rapi|sepi|ramai))/i;
 

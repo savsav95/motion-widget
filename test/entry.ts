@@ -15,3 +15,4 @@ import { ensureStyle } from '../src/lazy';
 const M = { ...M0, enliven, sceneReport, ensureStyle };
 (window as any).M = M; (window as any).X = X; (window as any).D = D;
 import * as RC from '../src/recipe'; (window as any).RC = RC;
+import * as SF from '../src/saidfit'; (window as any).SF = SF;

@@ -8,7 +8,8 @@ export interface Frame { W: number; H: number; floor: number; u: number; v: bool
 export const BACKGROUNDS = ['plain', 'kitchen', 'livingroom', 'bedroom', 'office', 'bank', 'market', 'hospital', 'classroom',
   'palace', 'temple', 'desert', 'village', 'battlefield', 'forest', 'enchanted', 'forest-night', 'mountain', 'volcano', 'river',
   'beach', 'ocean', 'underwater', 'sky-day', 'sky-night', 'space', 'graveyard', 'haunted-house', 'dark-room', 'city-day', 'city-night', 'map', 'cave', 'prehistoric',
-  'gang', 'gang-night', 'warung', 'pangkalan-ojek', 'kos', 'sawah', 'masjid', 'sekolah', 'airport', 'control-room', 'plane-cabin', 'train'] as const;
+  'gang', 'gang-night', 'warung', 'pangkalan-ojek', 'kos', 'sawah', 'masjid', 'sekolah', 'airport', 'control-room', 'plane-cabin', 'train',
+  'cafe', 'shop', 'park', 'road', 'factory', 'field', 'gym', 'bus-stop', 'salon', 'garden'] as const;
 export type BgName = typeof BACKGROUNDS[number];
 
 export const FOREGROUNDS = ['none', 'plant', 'books', 'desk', 'counter', 'clouds', 'palm', 'grass', 'fog', 'leaves', 'curtain', 'cobweb', 'bars'] as const;
@@ -102,6 +103,8 @@ function gangScene(ctx: Ctx, F: Frame, t: number, night: boolean, col?: string) 
 export const BGX = { bare: false, variant: 0 };
 /** pesawat tampak samping (latar bandara) */
 function planeSide(ctx: Ctx) { sh(ctx, 'M-300,-26 L-345,-140 L-285,-140 L-215,-26 Z', C.white); sh(ctx, 'M-310,-28 L250,-28 Q330,-28 345,8 Q330,40 250,40 L-270,40 Q-320,40 -320,6 Q-320,-28 -310,-28 Z', C.white); sh(ctx, 'M-300,14 L330,14 Q328,24 318,28 L-290,28 Z', C.coral, false); sh(ctx, 'M-60,18 L-200,110 L-140,110 L40,18Z', C.grey); for (let i = 0; i < 10; i++) circ(ctx, -150 + i * 34, -6, 7, C.window, false); }
+/** uap kecil (mesin kopi) */
+const steamSmall = (ctx: Ctx, t: number, x: number, y: number) => { for (let i = 0; i < 2; i++) { const k = (t * .6 + i / 2) % 1; ctx.save(); ctx.globalAlpha *= (1 - k) * .8; hl(ctx, `M${x + (i - .5) * 40},${y - k * 70} q-12,-20 0,-40 q12,-20 0,-40`, 7, C.white); ctx.restore(); } };
 const VV = () => ((BGX.variant % 4) + 4) % 4;
 /** pohon kelapa sederhana (pantai/sawah) */
 function palm(ctx: Ctx, x: number, y: number, s: number, t: number) { withT(ctx, x, y, 0, s, () => { sh(ctx, 'M-14,0 Q10,-260 40,-520 L62,-516 Q30,-260 14,0Z', C.brown2);
@@ -523,6 +526,95 @@ export const BG: Record<BgName, BgFn> = {
     for (let i = 0; i < 6; i++) sh(ctx, blobPath(W * rnd(i + 50), fl_ + 90 * u + rnd(i + 7) * 220 * u, 26 * u, i + 9, 7, .55, .3), C.rock);
   },
   map: (ctx, F, t, col) => { const u = F.u; fillAll(ctx, F, col ?? C.sea); for (let i = 0; i < 4; i++) { const p = [[.2, .18, 360], [.85, .3, 280], [.3, .75, 260], [.8, .82, 200]][i]; sh(ctx, blobPath(F.W * p[0], F.H * p[1], p[2] * u, i + 1, 10, .8, .3), C.cream); } for (let i = 0; i < 6; i++) hl(ctx, `M${F.W * rnd(i + 3)},${F.H * rnd(i + 8)} q${20 * u},${-10 * u} ${40 * u},0`, 5); },
+  // ---------- latar tambahan (Tahap 3): kafe, minimarket, taman, jalan raya, pabrik, lapangan, gym, halte, salon, kebun ----------
+  cafe: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); const wall = col ?? ['#F3E1C7', '#DCE8D8', '#EAD9E6', '#D8E2EE'][v];
+    fillAll(ctx, F, wall); rect(ctx, -10, fl_ - 520 * u, W + 20, 520 * u, 0, ['#8A5A3C', '#5E7A55', '#7A5A7A', '#5A6E8A'][v]);
+    for (let i = 0; i < 14; i++) line(ctx, `M${-10 + i * 90 * u},${fl_ - 520 * u} L${-10 + i * 90 * u},${fl_}`, 3, shade(['#8A5A3C', '#5E7A55', '#7A5A7A', '#5A6E8A'][v], -.2));
+    rect(ctx, W * .08, fl_ - 1150 * u, 380 * u, 260 * u, 10, '#2F3B35'); for (let i = 0; i < 5; i++) line(ctx, `M${W * .08 + 40 * u},${fl_ - 1100 * u + i * 44 * u} L${W * .08 + (200 + (i % 3) * 50) * u},${fl_ - 1100 * u + i * 44 * u}`, 6, i ? C.cream : C.yellow);
+    for (let r = 0; r < 2; r++) { rect(ctx, W * .55, fl_ - 1150 * u + r * 150 * u, W * .4, 16 * u, 4, C.wood); for (let k = 0; k < 6; k++) withT(ctx, W * .58 + k * W * .06, fl_ - 1150 * u + r * 150 * u, 0, u * .5, () => { sh(ctx, 'M-40,-100 L40,-100 L32,0 L-32,0Z', [C.white, C.coral, C.mint, C.yellow][(k + r) % 4]); }); }
+    for (const x of [.25, .5, .75]) { line(ctx, `M${W * x},0 L${W * x},${fl_ - 1320 * u}`, 4); sh(ctx, `M${W * x - 70 * u},${fl_ - 1250 * u} Q${W * x},${fl_ - 1340 * u} ${W * x + 70 * u},${fl_ - 1250 * u}Z`, C.dark); ctx.save(); ctx.globalAlpha *= .2; circ(ctx, W * x, fl_ - 1200 * u, 140 * u, C.yellow, false); ctx.restore(); circ(ctx, W * x, fl_ - 1244 * u, 18 * u, '#FFF0B0'); }
+    rect(ctx, W * .5, fl_ - 520 * u, W * .52, 100 * u, 6, C.wood); withT(ctx, W * .72, fl_ - 520 * u, 0, u * .7, () => { rect(ctx, -110, -200, 220, 200, 16, C.silver); rect(ctx, -80, -170, 160, 60, 8, C.dark); for (const x of [-50, 50]) { rect(ctx, x - 14, -110, 28, 50, 4, C.dark); } steamSmall(ctx, t, 0, -220); });
+    band(ctx, F, fl_, '#C99A6B', true); for (let i = 0; i < 12; i++) line(ctx, `M${i * 160 * u},${fl_ + 6} L${i * 160 * u - 40 * u},${F.H * 2}`, 3, '#B5865A');
+  },
+  shop: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? ['#EEF1F8', '#FFF6E6', '#EAF6F0', '#F6ECF6'][v]);
+    rect(ctx, -10, fl_ - 1500 * u, W + 20, 90 * u, 0, ['#E8483B', '#2F7FD9', '#2F9E73', '#F2A33A'][v]);
+    const goods = ['#F5D27A', '#E8483B', '#7EC8E3', '#9FD9A8', '#F7A65B', '#C9A3D8', '#FFFFFF', '#F59C8E'];
+    for (let s = 0; s < 2; s++) { const x0 = W * (.04 + s * .5), w = W * .44; rect(ctx, x0, fl_ - 1250 * u, w, 1250 * u, 6, C.silver);
+      for (let r = 0; r < 5; r++) { const y = fl_ - 1180 * u + r * 220 * u; rect(ctx, x0 + 14 * u, y + 150 * u, w - 28 * u, 20 * u, 4, C.steel2); for (let k = 0; k < 7; k++) { const gx = x0 + 24 * u + k * (w - 48 * u) / 7; const h = (90 + ((k * 7 + r * 3 + s) % 4) * 18) * u; rect(ctx, gx, y + 150 * u - h, (w - 60 * u) / 7.6, h, 6, goods[(k + r * 3 + s) % 8], true, 3); } } }
+    band(ctx, F, fl_, '#E3E6EF', true); for (let i = 0; i < 14; i++) line(ctx, `M${i * 140 * u},${fl_} L${i * 140 * u},${F.H * 2}`, 2, C.grey);
+  },
+  park: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .25, F.H * .08, .8 * u); cloud(ctx, W * .8, F.H * .14, .6 * u); sun(ctx, W * .85, F.H * .06, .4 * u, t);
+    sh(ctx, `M${-W},${fl_ - 380 * u} Q${W * .3},${fl_ - 520 * u} ${W * .7},${fl_ - 400 * u} Q${W},${fl_ - 340 * u} ${W * 2},${fl_ - 420 * u} L${W * 2},${F.H * 2} L${-W},${F.H * 2}Z`, C.green2);
+    for (const [x, s] of [[.1, 1], [.42, .8], [.9, 1.1]] as [number, number][]) withT(ctx, W * x, fl_ - 300 * u, 0, s * u, () => { rect(ctx, -22, -260, 44, 280, 10, C.brown2); for (const [cx, cy, r] of [[0, -380, 150], [-100, -300, 110], [100, -290, 115]]) circ(ctx, cx, cy, r, ['#5FB37A', '#4FA374', '#7CC498', '#6FBF8E'][v]); });
+    withT(ctx, W * .62, fl_ - 300 * u, 0, u, () => { line(ctx, 'M0,0 L0,-520', 12); circ(ctx, 0, -540, 34, C.cream); }); 
+    withT(ctx, W * .25, fl_ - 230 * u, 0, u, () => { rect(ctx, -150, -60, 300, 24, 6, C.wood); rect(ctx, -150, -110, 300, 24, 6, C.wood); rect(ctx, -130, -36, 16, 70, 4, C.dark); rect(ctx, 114, -36, 16, 70, 4, C.dark); });
+    for (let i = 0; i < 10; i++) circ(ctx, W * (.05 + i * .1), fl_ - 260 * u + (i % 2) * 20 * u, 14 * u, [C.pink, C.yellow, C.coral, C.lav][(i + v) % 4], true, 3);
+    band(ctx, F, fl_ - 200 * u, C.green); sh(ctx, `M${W * .35},${F.H * 2} L${W * .45},${fl_ - 200 * u} L${W * .62},${fl_ - 200 * u} L${W * .9},${F.H * 2}Z`, C.sand, false); band(ctx, F, fl_, C.sand, true);
+  },
+  road: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .7, F.H * .08, .7 * u);
+    const pal = CITY_PAL[v]; for (let i = 0; i < 6; i++) { const bw = (220 + rnd(i + 9) * 100) * u, bh = (500 + rnd(i + 2) * 500) * u, x = i * W / 5 - 60 * u; rect(ctx, x, fl_ - 520 * u - bh, bw, bh, 4, pal[i % 4]); for (let k = 0; k < 6; k++) rect(ctx, x + 26 * u + (k % 2) * 90 * u, fl_ - 520 * u - bh + 40 * u + Math.floor(k / 2) * 110 * u, 50 * u, 70 * u, 4, C.window, true, 3); }
+    band(ctx, F, fl_ - 520 * u, '#C9C4B8', true); band(ctx, F, fl_ - 470 * u, '#5E6275'); for (let i = -2; i < 10; i++) { const x = ((i * 260 - t * 300) % (W + 520)) - 260; rect(ctx, x * u / u, fl_ - 300 * u, 140 * u, 16 * u, 4, C.white, false); }
+    const cx = ((t * 420) % (W + 800)) - 400; withT(ctx, cx, fl_ - 370 * u, 0, u * .7, () => { sh(ctx, 'M-220,40 L-220,-20 Q-215,-50 -170,-55 L-110,-60 L-60,-130 L90,-130 L150,-60 L200,-50 Q225,-40 225,0 L225,40Z', [C.coral, C.blue, C.yellow2, C.mint2][v]); for (const x of [-130, 130]) circ(ctx, x, 45, 40, C.dark); });
+    band(ctx, F, fl_ - 110 * u, '#9C9AA8', true); withT(ctx, W * .85, fl_ - 110 * u, 0, u, () => { line(ctx, 'M0,0 L0,-700 L-120,-740', 12, C.dark); rect(ctx, -150, -760, 70, 30, 8, C.cream); });
+    withT(ctx, W * .12, fl_ - 110 * u, 0, u, () => { line(ctx, 'M0,0 L0,-460', 14, C.dark); rect(ctx, -40, -620, 80, 190, 14, C.dark); const ph = Math.floor(t / 2.5) % 3; [C.red, C.yellow, C.green].forEach((c, i) => circ(ctx, 0, -590 + i * 56, 22, i === ph ? c : C.night3)); });
+    band(ctx, F, fl_, '#C9C4B8', true);
+  },
+  factory: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? '#C9CEDB');
+    for (let i = 0; i < 4; i++) { rect(ctx, W * (.05 + i * .24), fl_ - 1500 * u, W * .18, 420 * u, 6, C.window, true, 4); line(ctx, `M${W * (.14 + i * .24)},${fl_ - 1500 * u} L${W * (.14 + i * .24)},${fl_ - 1080 * u}`, 5); }
+    line(ctx, `M${-10},${fl_ - 1000 * u} L${W + 10},${fl_ - 1000 * u}`, 26, '#9AA3B8'); line(ctx, `M${-10},${fl_ - 940 * u} L${W + 10},${fl_ - 940 * u}`, 16, C.orange);
+    for (const x of [.15, .85]) withT(ctx, W * x, fl_ - 380 * u, 0, u, () => { rect(ctx, -120, -360, 240, 360, 16, '#7E8BA8'); rect(ctx, -80, -310, 160, 100, 10, C.dark); circ(ctx, -40, -150, 26, Math.sin(t * 5 + x * 9) > 0 ? C.green : C.night3); circ(ctx, 40, -150, 26, C.yellow2); });
+    rect(ctx, W * .1, fl_ - 400 * u, W * .8, 50 * u, 20, C.dark); for (let i = 0; i < 8; i++) circ(ctx, W * .12 + i * W * .107, fl_ - 375 * u, 18 * u, C.grey); 
+    for (let i = 0; i < 4; i++) { const x = W * .1 + ((t * 120 * u + i * W * .22) % (W * .78)); withT(ctx, x, fl_ - 400 * u, 0, u * .4, () => { sh(ctx, 'M-120,0 L-120,-180 L120,-180 L120,0Z', C.wood); fl(ctx, 'M-20,-180 L20,-180 L20,0 L-20,0Z', C.yellow2); }); }
+    rect(ctx, W * .12, fl_ - 350 * u, 30 * u, 350 * u, 4, C.dark); rect(ctx, W * .86, fl_ - 350 * u, 30 * u, 350 * u, 4, C.dark);
+    band(ctx, F, fl_, '#9EA4B4', true); for (let i = 0; i < 10; i++) sh(ctx, `M${i * 220 * u},${fl_ + 20 * u} L${i * 220 * u + 110 * u},${fl_ + 20 * u} L${i * 220 * u + 70 * u},${fl_ + 50 * u} L${i * 220 * u - 40 * u},${fl_ + 50 * u}Z`, C.yellow2, false);
+  },
+  field: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .3, F.H * .07, .7 * u);
+    rect(ctx, -10, fl_ - 900 * u, W + 20, 420 * u, 0, ['#5E6E8C', '#8C5E5E', '#5E8C6E', '#6E5E8C'][v]); for (let r = 0; r < 6; r++) for (let i = 0; i < 26; i++) circ(ctx, (i + (r % 2) * .5) * W / 24, fl_ - 860 * u + r * 66 * u + Math.sin(t * 6 + i + r) * 3, 16 * u, [C.peach, C.red, C.yellow, C.white, C.blue, C.coral][(i + r * 2) % 6], false);
+    rect(ctx, -10, fl_ - 480 * u, W + 20, 40 * u, 0, C.white); band(ctx, F, fl_ - 440 * u, '#5FB07E');
+    for (let i = 0; i < 8; i++) rect(ctx, -10 + i * W / 7, fl_ - 440 * u, W / 14, F.H * 2, 0, '#6FBF8E', false);
+    line(ctx, `M${-10},${fl_ - 200 * u} L${W + 10},${fl_ - 200 * u}`, 8, C.white); ell(ctx, W * .5, fl_ - 200 * u, 260 * u, 60 * u, null, C.white, 0, 8);
+    withT(ctx, W * .9, fl_ - 260 * u, 0, u, () => { line(ctx, 'M-160,0 L-160,-260 L160,-260 L160,0', 18, C.white); for (let i = 0; i < 7; i++) line(ctx, `M${-150 + i * 50},-250 L${-150 + i * 50},0`, 2, C.grey); });
+    band(ctx, F, fl_, '#5FB07E');
+  },
+  gym: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? ['#3B4258', '#4A3B58', '#2E4A4A', '#4A4038'][v]);
+    rect(ctx, -10, fl_ - 1250 * u, W + 20, 60 * u, 0, ['#F2A33A', '#E8483B', '#2FBF9E', '#3E7FD9'][v]);
+    ctx.save(); ctx.globalAlpha *= .5; rect(ctx, W * .05, fl_ - 1100 * u, W * .9, 560 * u, 6, '#9FB8D8'); ctx.restore(); for (let i = 1; i < 4; i++) line(ctx, `M${W * (.05 + i * .225)},${fl_ - 1100 * u} L${W * (.05 + i * .225)},${fl_ - 540 * u}`, 5, C.dark);
+    rect(ctx, W * .06, fl_ - 470 * u, W * .38, 24 * u, 6, C.dark); for (let i = 0; i < 6; i++) withT(ctx, W * .09 + i * W * .06, fl_ - 490 * u, 0, u * .5, () => { rect(ctx, -60, -20, 120, 40, 10, C.silver); rect(ctx, -90, -50, 40, 100, 12, C.dark); rect(ctx, 50, -50, 40, 100, 12, C.dark); });
+    withT(ctx, W * .78, fl_ - 10 * u, 0, u * .9, () => { rect(ctx, -220, -60, 440, 60, 20, C.dark); const k = (t * 200) % 40; for (let i = 0; i < 11; i++) line(ctx, `M${-200 + i * 40 + k},-52 L${-200 + i * 40 + k},-8`, 3, C.night2); line(ctx, 'M180,-60 L230,-420 M230,-420 L120,-430', 16, C.silver); rect(ctx, 80, -470, 120, 70, 10, C.dark); });
+    band(ctx, F, fl_, '#4A4F66', true); for (let i = 0; i < 6; i++) rect(ctx, i * W / 5, fl_ + 10 * u, W / 5 - 10 * u, 160 * u, 0, i % 2 ? '#3E4258' : '#454A62', false);
+  },
+  'bus-stop': (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? C.sky); cloud(ctx, W * .2, F.H * .1, .7 * u);
+    const pal = CITY_PAL[(v + 1) % 4]; for (let i = 0; i < 5; i++) { const bw = (240 + rnd(i + 4) * 80) * u, bh = (420 + rnd(i + 7) * 400) * u, x = i * W / 4 - 80 * u; rect(ctx, x, fl_ - 560 * u - bh, bw, bh, 4, pal[i % 4]); for (let k = 0; k < 4; k++) rect(ctx, x + 30 * u + (k % 2) * 100 * u, fl_ - 560 * u - bh + 40 * u + Math.floor(k / 2) * 120 * u, 56 * u, 70 * u, 4, C.window, true, 3); }
+    band(ctx, F, fl_ - 560 * u, '#5E6275', true); for (let i = -1; i < 9; i++) rect(ctx, ((i * 300 - t * 260) % (W + 600)) - 300, fl_ - 420 * u, 160 * u, 14 * u, 4, C.white, false);
+    const bx = ((t * 380 + 600) % (W + 1600)) - 800; withT(ctx, bx, fl_ - 430 * u, 0, u * .9, () => { rect(ctx, -280, -180, 560, 310, 30, ['#3E7FD9', '#E8483B', '#2F9E73', '#F2A33A'][v]); for (let i = 0; i < 5; i++) rect(ctx, -250 + i * 98, -150, 80, 90, 8, C.window, true, 4); for (const x of [-170, 170]) circ(ctx, x, 140, 56, C.dark); });
+    band(ctx, F, fl_ - 330 * u, '#C9C4B8', true);
+    withT(ctx, W * .5, fl_ - 330 * u, 0, u, () => { rect(ctx, -420, -720, 840, 50, 10, ['#2F7FD9', '#E8483B', '#2F9E73', '#F2A33A'][v]); for (const x of [-380, 380]) rect(ctx, x - 12, -680, 24, 680, 6, C.silver); ctx.save(); ctx.globalAlpha *= .35; rect(ctx, -380, -660, 760, 440, 6, C.sky2); ctx.restore(); rect(ctx, -300, -200, 600, 34, 8, C.wood); rect(ctx, -280, -166, 20, 166, 4, C.dark); rect(ctx, 260, -166, 20, 166, 4, C.dark); });
+    band(ctx, F, fl_, '#C9C4B8', true);
+  },
+  salon: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; const v = VV(); fillAll(ctx, F, col ?? ['#F7DDE6', '#E6E0F7', '#DDF0EA', '#F7EBDD'][v]);
+    for (let i = 0; i < 2; i++) { const x = W * (.12 + i * .5); rect(ctx, x, fl_ - 1200 * u, W * .3, 520 * u, 30, C.white); rect(ctx, x + 24 * u, fl_ - 1176 * u, W * .3 - 48 * u, 472 * u, 20, '#CFE3F2'); hl(ctx, `M${x + 60 * u},${fl_ - 1120 * u} L${x + 120 * u},${fl_ - 1060 * u}`, 14); for (let k = 0; k < 6; k++) circ(ctx, x + (k + .5) * W * .05, fl_ - 1220 * u, 16 * u, '#FFF0B0', true, 3); rect(ctx, x, fl_ - 660 * u, W * .3, 30 * u, 6, C.wood); for (let k = 0; k < 4; k++) rect(ctx, x + 30 * u + k * 70 * u, fl_ - 740 * u, 40 * u, 80 * u, 10, [C.pink, C.lav, C.mint, C.yellow][(k + i) % 4], true, 3); }
+    withT(ctx, W * .88, fl_ - 10 * u, 0, u * .8, () => { line(ctx, 'M0,0 L0,-560', 14, C.silver); sh(ctx, 'M-140,-560 Q-150,-760 0,-760 Q150,-760 140,-560Z', C.pink2); rect(ctx, -60, -10, 120, 20, 6, C.silver); });
+    band(ctx, F, fl_, '#F2F2F2', true); for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2) rect(ctx, i * 150 * u, fl_ + j * 150 * u, 150 * u, 150 * u, 0, '#2A2D52', false);
+  },
+  garden: (ctx, F, t, col) => {
+    const u = F.u, W = F.W, fl_ = F.floor; fillAll(ctx, F, col ?? C.sky); sun(ctx, W * .15, F.H * .07, .45 * u, t); cloud(ctx, W * .75, F.H * .1, .7 * u);
+    sh(ctx, `M${-W},${fl_ - 520 * u} Q${W * .5},${fl_ - 640 * u} ${W * 2},${fl_ - 520 * u} L${W * 2},${F.H * 2} L${-W},${F.H * 2}Z`, C.green3);
+    withT(ctx, W * .82, fl_ - 520 * u, 0, u, () => { rect(ctx, -140, -260, 280, 260, 6, C.wood); sh(ctx, 'M-170,-250 L0,-370 L170,-250Z', C.red); rect(ctx, -50, -150, 100, 150, 6, C.brown2); });
+    for (let i = 0; i < 14; i++) rect(ctx, i * 80 * u - 20, fl_ - 500 * u, 16 * u, 130 * u, 4, C.wood); line(ctx, `M-10,${fl_ - 470 * u} L${W + 10},${fl_ - 470 * u} M-10,${fl_ - 410 * u} L${W + 10},${fl_ - 410 * u}`, 8, C.wood);
+    band(ctx, F, fl_ - 370 * u, '#9B6B45');
+    for (let r = 0; r < 3; r++) { const y = fl_ - 320 * u + r * 110 * u; sh(ctx, `M-10,${y + 30 * u} Q${W * .5},${y - 10 * u} ${W + 10},${y + 30 * u} L${W + 10},${y + 60 * u} L-10,${y + 60 * u}Z`, '#7A4F31', false);
+      for (let k = 0; k < 9; k++) withT(ctx, (k + .3 + (r % 2) * .5) * W / 9, y + 20 * u, Math.sin(t * 2 + k + r) * 4, u * (.55 + r * .15), () => { for (const a of [-40, 0, 40]) withT(ctx, 0, 0, a, 1, () => sh(ctx, 'M0,0 Q-30,-60 0,-110 Q30,-60 0,0Z', r === 1 ? C.green : C.green2, true, 3)); if (r === 0 && k % 3 === 0) circ(ctx, 0, -60, 16, C.red, true, 3); }); }
+    band(ctx, F, fl_, '#8A5A3C', true);
+  },
 };
 
 // ---------- lapisan depan ----------

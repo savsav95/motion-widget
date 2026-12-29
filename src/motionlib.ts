@@ -13,7 +13,7 @@ import { drawStickPerson, drawStickTube, drawTubeBust } from './stick';
 import { drawPaperPuppet } from './puppet';
 import { armsOf, shade } from './character';
 import { KineticSpec, renderKinetic, kineticCues, K_ANIMS, K_THEMES, K_TRANS, K_FONTS, setKineticSeed } from './kinetic';
-import { setVoice } from './wordsync';
+import { setVoice, phraseOnset } from './wordsync';
 import { EditorialSpec, renderEditorial, editorialCues, cleanEditorial, E_ACCENTS, E_TEXTURES } from './editorial';
 import type { DatavizSpec } from './lemo/dataviz/index';
 import { drawWayangSet, WAYANG_PROPS, wayangProp, drawWayangEmote, drawClash, drawAji, drawKayonFx, drawWayangAnimal, WAYANG_ANIMALS, type WayangAnimal } from './wayang-set';
@@ -81,6 +81,7 @@ export interface Actor {
   /** person: ubah tampilan preset (warna baju, rambut, dll.) */ look?: Look;
   /** prop: nama benda */ name?: string;
   slot: SlotName; size?: number; enterAt?: number; exitAt?: number;
+  /** prop: kata di kalimat yang menyebut benda ini → benda muncul saat kata itu diucapkan (dihitung saat render, ikut suara VO) */ say?: string; /** jeda tambahan (dtk) setelah kata `say` diucapkan (benda kedua dari kata yang sama) */ sayLag?: number;
   anim?: PropAnim | PersonAnim; alive?: boolean; color?: string; inside?: string; rotate?: number; flip?: boolean;
   pose?: PoseName; expr?: ExprName; gaze?: LookDir; events?: ActorEvent[];
   /** person: framing tokoh */ shot?: Shot;
@@ -162,6 +163,17 @@ export interface Plan {
   /** jeda hening yang disisipkan ke suara VO (waktu video akhir, detik) — mis. kartu bab horor */ voGaps?: { at: number; dur: number }[];
 }
 
+
+/** waktu benda/tokoh masuk: enterAt, atau saat kata `say` diucapkan (bila jelas setelah awal adegan) */
+export function enterOf(sc: Scene, a: Actor): number {
+  const base = a.enterAt ?? sc.start;
+  if (!a.say || !sc.text) return base;
+  const on = phraseOnset(a.say, sc.text, sc.start, sc.end, NaN);
+  if (!isFinite(on)) return base;
+  const at = Math.min(on - .12 + (a.sayLag ?? 0), sc.end - .9);
+  return at < sc.start + .45 ? Math.min(base, sc.start + .2) : at;
+}
+
 // ===================== Frame & slot =====================
 export function frameOf(o: Orientation): Frame { return o === 'vertical' ? { W: 1080, H: 1920, floor: 1520, u: 1, v: true } : { W: 1920, H: 1080, floor: 940, u: .7, v: false }; }
 export function canvasSize(o: Orientation) { const F = frameOf(o); return { width: F.W, height: F.H }; }
@@ -190,7 +202,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
   let pose: PoseName = a.pose ?? 'idle', prev = pose, poseT = -1e9; let expr: ExprName = a.expr ?? 'neutral'; let gaze: LookDir = a.gaze ?? 'center';
   for (const e of evs) { if (e.t > t) break; if (e.pose && e.pose !== pose) { prev = pose; pose = e.pose; poseT = e.t; } if (e.expr) expr = e.expr; if (e.look) gaze = e.look; }
   const LV: Record<LookDir, [number, number]> = { center: [0, 0], left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-  const an = (a.anim ?? 'none') as string; const t0 = a.enterAt ?? sc.start;
+  const an = (a.anim ?? 'none') as string; const t0 = enterOf(sc, a);
   const walking = pose === 'walk' || (an.startsWith('walk-in') && t < t0 + 1.2) || (an.startsWith('walk-out') && a.exitAt != null && t > a.exitAt - 1.2);
   // melirik sesekali bila tidak diarahkan (tokoh tidak menatap kosong)
   let look: [number, number] = LV[gaze] ?? [0, 0]; const ph = a.slot.length * 1.7 + (a.character?.length ?? 0);
@@ -200,7 +212,7 @@ function personState(a: Actor, t: number, sc: Scene): CharState {
 }
 
 function drawPerson(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
-  const t0 = a.enterAt ?? sc.start; const lt = t - t0; const an = (a.anim ?? 'none') as string;
+  const t0 = enterOf(sc, a); const lt = t - t0; const an = (a.anim ?? 'none') as string;
   const look: Look = { ...(PRESETS[a.character ?? 'man'] ?? PRESETS.man), ...(a.look ?? {}) }; if (a.carry && (RS.mode === 'flat' || RS.mode === 'whiteboard' || RS.mode === 'paper' || RS.mode === 'stick') && !look.baby) look.carry = a.carry;
   let [x, y] = slotPos(F, a.slot, 'person');
   const side = a.slot !== 'center' && (a.shot ?? 'full') === 'full';
@@ -306,7 +318,7 @@ const GESTS: PoseName[][] = [['present', 'point', 'present', 'idle'], ['point', 
 // ---- memanah: tiap 1,7 dtk sebatang anak panah, 0,55 dtk melayang
 const SHOT_P = 1.7;
 export function shotK(t: number, t0: number) { const u = t - t0 - .7; if (u < 0) return -1; return (u % SHOT_P) / .55; }
-export function shotTimes(sc: Scene, a: Actor): number[] { const t0 = a.enterAt ?? sc.start; const out: number[] = []; for (let c = t0 + .7; c < sc.end - .3; c += SHOT_P) out.push(c); return out; }
+export function shotTimes(sc: Scene, a: Actor): number[] { const t0 = enterOf(sc, a); const out: number[] = []; for (let c = t0 + .7; c < sc.end - .3; c += SHOT_P) out.push(c); return out; }
 // ---- gerak khusus wayang: perang tanding, terbang
 const DUEL_P = 1.25;
 export function duelInfo(sc: Scene) { const ps = sc.actors.filter(q => q.kind === 'person'); if (!sc.duel || ps.length < 2) return null; const d = sc.end - sc.start; return { ps, f0: sc.start + .35, f1: sc.start + Math.max(1.4, d * .68) }; }
@@ -322,7 +334,7 @@ function wayangMotion(F: Frame, a: Actor, t: number, sc: Scene, x: number, s: nu
     if (t >= D.f0 && t < D.f1) { const k = ((t - D.f0) % DUEL_P) / DUEL_P; const l = k < .5 ? easeIO(k / .5) : 1 - easeIO((k - .5) / .5); r.dx += dir * Math.max(0, gap / 2 - 230 * s) * l; r.rot = dir * l * 9; r.pose = l > .25 ? 'point' : 'present'; }
     else if (t >= D.f1) { const k = seg(t, D.f1, D.f1 + 1.1); if (loser) { r.dx += -dir * easeOut(k) * F.W * .6; r.dy = -Math.sin(Math.PI * k) * F.H * .2; r.rot = -dir * 220 * easeIO(k); r.pose = 'shock'; } else r.pose = k > .3 ? 'cheer' : 'point'; }
   }
-  if (a.fly) { const t0 = a.enterAt ?? sc.start; const k = easeOut(seg(t, t0 + .2, t0 + 1.4)); r.dy -= k * (F.H * .13 + Math.sin(t * 2.2) * 14 * F.u); r.rot += k * (a.flip ? -1 : 1) * 16; r.dx += k * Math.sin(t * .9) * 40 * F.u; if (k > .1) r.pose = r.pose ?? 'point'; }
+  if (a.fly) { const t0 = enterOf(sc, a); const k = easeOut(seg(t, t0 + .2, t0 + 1.4)); r.dy -= k * (F.H * .13 + Math.sin(t * 2.2) * 14 * F.u); r.rot += k * (a.flip ? -1 : 1) * 16; r.dx += k * Math.sin(t * .9) * 40 * F.u; if (k > .1) r.pose = r.pose ?? 'point'; }
   return r;
 }
 /** titik beradu senjata, digambar di atas tokoh */
@@ -341,7 +353,7 @@ function drawAjiBeam(ctx: Ctx, x: number, y: number, dir: number, t: number, k: 
 function F3H(F: Frame): F3Help { return { state: personState, emote: emoteAt, px: a => slotPos(F, a.slot, a.kind === 'person' ? 'person' : 'prop')[0] / F.W, propDraw: n => { const f = propFn(n); return f ? ((g: any, t: number) => f(g, t, { progress: 1 })) : undefined; } }; }
 /** efek ekspresi yang aktif pada waktu t: [nama, waktu mulai] */
 function emoteAt(a: Actor, t: number, sc: Scene): [EmoteName, number] | undefined {
-  let em: EmoteName | undefined = a.emote, t0 = a.emoteAt ?? (a.enterAt ?? sc.start) + .4;
+  let em: EmoteName | undefined = a.emote, t0 = a.emoteAt ?? enterOf(sc, a) + .4;
   for (const e of (a.events ?? []).slice().sort((p, q) => p.t - q.t)) { if (e.t > t) break; if (e.emote) { em = e.emote === 'none' ? undefined : e.emote; t0 = e.t; } }
   return em && t >= t0 ? [em, t0] : undefined;
 }
@@ -411,7 +423,7 @@ function drawFace(ctx: Ctx, t: number, ph: number) {
   ctx.save(); ctx.globalAlpha *= .7; ell(ctx, -64, 22, 14, 8, C.coral, false); ell(ctx, 64, 22, 14, 8, C.coral, false); ctx.restore();
 }
 function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
-  const t0 = a.enterAt ?? sc.start; const lt = t - t0; const dur = sc.end - t0; const progress = clamp(lt / Math.max(.5, dur));
+  const t0 = enterOf(sc, a); const lt = t - t0; const dur = sc.end - t0; const progress = clamp(lt / Math.max(.5, dur));
   const anim = (a.anim ?? 'none') as string; const fn = hasProp(a.name) ? propFn(a.name!) : undefined; if (!fn) return;
   let [x, y] = slotPos(F, a.slot, 'prop');
   let s = (a.size ?? 1) * F.u * (PROP_SIZE[a.name ?? ''] ?? .9), rot = a.rotate ?? 0, sx = a.flip ? -1 : 1, sy = 1, alpha = 1;
@@ -449,7 +461,7 @@ function drawProp(ctx: Ctx, F: Frame, a: Actor, t: number, sc: Scene) {
   if (a.alive) { const hop = Math.max(0, Math.sin(t * 3.2)), land = Math.max(0, -Math.sin(t * 3.2)); y -= hop * 30 * F.u; sy *= 1 + .08 * hop - .1 * land; sx *= 1 - .05 * hop + .08 * land; }
   if (s <= .001 || alpha <= 0) return;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.rotate(rot * Math.PI / 180); ctx.scale(s * sx, s * sy);
-  fn(ctx, t, { color: a.color, progress, inside: a.inside });
+  fn(ctx, t, { color: a.color, progress, inside: a.inside, still: !/^(fly|walk|slide)/.test(String(a.anim ?? '')), talk: a.say === '-' && a.speak ? mouthAt(t) : 0 });
   if (a.alive) { ctx.scale(sx < 0 ? -1 : 1, 1); ctx.scale(1.2, 1.2); drawFace(ctx, t, x * .001); }
   ctx.restore();
   if (a.label) propLabel(ctx, F, a.label, x, y + (a.slot.startsWith('ground') ? (PROP_FOOT[a.name ?? ''] ?? 200) : 230) * s + 30 * F.u, seg(lt, .35, .75) * alpha);
@@ -573,7 +585,7 @@ export function drawScene(ctx: Ctx, plan: Plan, sc: Scene, t: number) {
   const ordered = sc.actors.map((a, i) => ({ a, i })).sort((p, q) => bubble(p.a) - bubble(q.a) || p.i - q.i).map(p => p.a);
   const wbMode = RS.mode === 'whiteboard'; let pen: [number, number] | null = null; let auto = 0;
   for (const a of ordered) {
-    const t0 = a.enterAt ?? sc.start; if (t < t0) continue;
+    const t0 = enterOf(sc, a); if (t < t0) continue;
     const outAnim = ((a.anim ?? '') as string).startsWith('walk-out') || a.anim === 'vanish';
     if (a.exitAt != null && t > a.exitAt && !outAnim) continue;
     if (wbMode) {
@@ -995,7 +1007,7 @@ export function wayangActSfx(plan: Plan, only?: Set<Scene | Actor>): SfxEvent[] 
       for (const h of duelHits(sc)) out.push({ t: h - .05, name: 'hit', gain: .7 }, { t: h - .02, name: 'keprak', gain: .55 });
       const D = duelInfo(sc); if (D) out.push({ t: D.f1 + .05, name: 'whoosh', gain: .7 }, { t: D.f1 + .9, name: 'drop', gain: .6 });
     }
-    for (const a of sc.actors) { if (only && !only.has(a)) continue; const t0 = a.enterAt ?? sc.start; if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.shoot) for (const c of shotTimes(sc, a)) out.push({ t: c, name: 'whoosh', gain: .55 }, { t: c + .55, name: 'hit', gain: .4 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
+    for (const a of sc.actors) { if (only && !only.has(a)) continue; const t0 = enterOf(sc, a); if (a.aji) out.push({ t: t0 + .5, name: 'riser', gain: .6 }, { t: t0 + .9, name: 'shimmer', gain: .6 }); if (a.shoot) for (const c of shotTimes(sc, a)) out.push({ t: c, name: 'whoosh', gain: .55 }, { t: c + .55, name: 'hit', gain: .4 }); if (a.fly) out.push({ t: t0 + .2, name: 'whoosh', gain: .6 }); }
   }
   return out;
 }
@@ -1073,7 +1085,7 @@ export function autoSfx(plan: Plan): SfxEvent[] {
   plan.scenes.forEach((s, i) => {
     if (i < plan.scenes.length - 1) { const tr = s.transitionOut ?? 'blur'; out.push({ t: s.end - (tr.startsWith('cover') ? .45 : .25), name: tr === 'cover-water' ? 'splash' : tr === 'cut' ? 'swipe' : tr === 'zoom-through' || tr === 'whip' || tr === 'spin' ? 'whoosh' : tr === 'cover-wipe' ? 'swipe' : tr === 'cover-bubble' ? 'pop' : 'whoosh-soft' }); }
     for (const a of s.actors) {
-      const t0 = a.enterAt ?? s.start; const an = (a.anim ?? 'none') as string;
+      const t0 = enterOf(s, a); const an = (a.anim ?? 'none') as string;
       if (t0 > s.start + .2 || an === 'pop' || an === 'drop') {
         const m: Record<string, SfxName> = { pop: 'pop', drop: 'drop', 'fly-lr': 'whoosh', 'fly-rl': 'whoosh', grow: 'riser', shake: 'warning', rise: 'shimmer', sink: 'whoosh', vanish: 'glitch', 'walk-in-left': 'whoosh-soft', 'walk-in-right': 'whoosh-soft' };
         let n: SfxName = m[an] ?? 'pop';

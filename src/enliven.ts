@@ -21,6 +21,7 @@ import { findPlace } from './places';
 import { WB_SET_HAS, type WbSetName } from './wbart';
 import { CHORE_PROPS, CHORE_WIDE, type ChoreName } from './chores';
 import { flatPlace, flatAct, outdoorFor, HOME_RE, dropInFrame } from './flatfit';
+import { ensureSaid, animalCast } from './saidfit';
 import { enlivenEditorial } from './edfit';
 import { LZ } from './lazy';
 import { enlivenCave } from './cavefit';
@@ -109,6 +110,7 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
     let stages = 0; const wbd = style === 'whiteboard';
     S.forEach(sc => {
       if (sc.stage) return; const tx = textOf(plan, sc); let st: StageSpec | undefined;
+      if (/^(cafe|shop|salon|gym|factory)$/.test(sc.bg) && !EXIT_RE.test(tx) && !ENTER_RE.test(tx)) return; // sudah di dalam kafe/toko/salon
       if (style !== 'caveman' && RIDE_RE.test(tx)) return; // berangkat naik motor → adegan motor, bukan pintu
       // kegiatan (menyetir, cuci motor di depan rumah, ...) lebih penting daripada rumah berpintu, kecuali kalimat jelas masuk/keluar
       if (style !== 'caveman' && !EXIT_RE.test(tx) && !ENTER_RE.test(tx) && activitiesIn(tx).some(o => o.k !== 'exit' && o.k !== 'enter')) return;
@@ -292,6 +294,8 @@ export function enliven(plan: Plan, r: R = Math.random): Plan {
   if (style === 'flat' || style === 'papercut' || style === 'whiteboard') autoInteractPlan(plan);
   if (style === 'caveman') enlivenCave(plan, r, sc => textOf(plan, sc));
   if (/^(flat|whiteboard|stickman|papercut|caveman|shadow-puppet)$/.test(style)) dropInFrame(plan);
+  // ---------- 8. pemeriksa kecocokan: benda yang disebut kalimat tampil & muncul saat diucapkan ----------
+  if (flatLike) { animalCast(plan, textOf); ensureSaid(plan, textOf, bg => BG_HAS[bg] ?? []); }
   if (plan.style === 'shadow-puppet') enlivenWayang(plan);
   return plan;
 }
@@ -411,7 +415,7 @@ function enlivenKinetic(plan: Plan, r: R) {
 }
 
 // ===================== pekerjaan rumah (tokoh memakai barang) =====================
-const BG_HAS: Partial<Record<string, string[]>> = { livingroom: ['sofa', 'window'], bedroom: ['bed', 'window'], kos: ['bed'], kitchen: ['window'], classroom: ['blackboard'], hospital: ['window'] };
+const BG_HAS: Partial<Record<string, string[]>> = { factory: ['factory', 'open-box', 'package'], gym: ['dumbbell'], shop: ['storefront', 'display-case'], cafe: ['storefront'], 'bus-stop': ['bus'], field: [], salon: ['mirror'], garden: ['rice-plant'], road: ['car'], park: ['tree', 'big-tree'], livingroom: ['sofa', 'window'], bedroom: ['bed', 'window'], kos: ['bed'], kitchen: ['window'], classroom: ['blackboard'], hospital: ['window'] };
 const CHORE_RULES: [RegExp, ChoreName][] = [
   [/((begadang|sampai larut|semalaman|tengah malam)[^.]*(belajar|tugas|skripsi|ujian|pr\b)|(belajar|tugas|skripsi|ujian)[^.]*(begadang|sampai larut|semalaman|tengah malam))/i, 'study'],
   [/(begadang|lembur sampai|bekerja sampai larut|kerja sampai (larut|malam|pagi)|terjaga semalaman)/i, 'laptop'],
@@ -443,13 +447,15 @@ const CHORE_RULES: [RegExp, ChoreName][] = [
 CHORE_RULES.push([/(menelepon|menelpon|\btelepon\b|ditelepon|nelpon|mengangkat telepon|panggilan telepon)/i, 'call']);
 /** latar yang cocok untuk tiap kegiatan (pertama = pengganti bila latar sekarang tidak cocok) */
 const CHORE_BG: Partial<Record<ChoreName, BgName[]>> = {
-  jog: ['city-day', 'village', 'gang', 'forest', 'beach', 'sawah'], drive: ['city-day', 'city-night', 'gang', 'village', 'sawah', 'mountain'], garden: ['village', 'sawah', 'forest', 'gang'],
+  jog: ['park', 'road', 'city-day', 'village', 'gang', 'forest', 'beach', 'sawah', 'field'], drive: ['road', 'city-day', 'city-night', 'gang', 'village', 'sawah', 'mountain'], garden: ['garden', 'park', 'village', 'sawah', 'forest', 'gang'],
   washbike: ['gang', 'village', 'kos'], cry: ['bedroom', 'kos'], feed: ['kitchen', 'livingroom', 'kos'], laptop: ['office', 'bedroom', 'livingroom', 'kos', 'classroom'], phone: [],
-  ride: ['gang', 'city-day', 'city-night', 'gang-night', 'village', 'pangkalan-ojek', 'sawah'], cook: ['kitchen', 'kos', 'warung'], dishes: ['kitchen', 'kos', 'warung'], washer: ['kitchen', 'kos'],
+  ride: ['gang', 'road', 'city-day', 'city-night', 'gang-night', 'village', 'pangkalan-ojek', 'sawah'], cook: ['kitchen', 'kos', 'warung'], dishes: ['kitchen', 'kos', 'warung'], washer: ['kitchen', 'kos'],
   shower: ['plain'], brush: ['plain', 'bedroom', 'kos'], tv: ['livingroom', 'kos'], sleep: ['bedroom', 'kos'], study: ['bedroom', 'classroom', 'kos', 'sekolah', 'livingroom', 'office'],
   sweep: ['livingroom', 'kitchen', 'bedroom', 'kos', 'office', 'warung', 'classroom', 'sekolah', 'masjid', 'gang', 'village'], mop: ['livingroom', 'kitchen', 'bedroom', 'kos', 'office', 'warung', 'classroom', 'hospital'],
   iron: ['livingroom', 'bedroom', 'kos', 'kitchen'], hang: ['village', 'gang', 'kos', 'plain'], checkout: ['market', 'warung'], pray: ['masjid', 'bedroom', 'livingroom', 'kos'], eat: ['kitchen', 'livingroom', 'warung', 'kos'],
 };
+/** "memberi makan ayam", "dimakan", "makanan" bukan tokoh yang sedang makan */
+const NOT_EAT = /((mem)?beri(kan)?|kasih|memberikan|mencari|cari) (makan|pakan)|\bdimakan\b|dimakan(nya)?\b/i;
 const CALL_RE = CHORE_RULES.find(([, c]) => c === 'call')![0];
 const RIDE_RE = CHORE_RULES.find(([, c]) => c === 'ride')![0];
 const NO_SLEEP = /(tidak bisa tidur|tak bisa tidur|gak bisa tidur|susah tidur|sulit tidur|insomnia|begadang|kurang tidur|bangun tidur|terbangun|sebelum tidur|jam tidur|pola tidur|waktu tidur|kamar tidur|bangun)/i;
@@ -458,7 +464,7 @@ function autoChores(plan: Plan, r: R) {
   let n = 0; const max = plan.scenes.length; let prev: ChoreName | undefined;
   plan.scenes.forEach(sc => {
     if (n >= max || sc.stage || sc.interact || (sc.set && sc.set.from !== sc.set.to)) return; const tx = textOf(plan, sc); if (sc.end - sc.start < 1.8) return;
-    let ch: ChoreName | undefined; for (const [re, c] of CHORE_RULES) if (re.test(tx)) { if (c === 'sleep' && NO_SLEEP.test(tx)) continue; if (c === 'phone' && CALL_RE.test(tx)) continue; ch = c; break; }
+    let ch: ChoreName | undefined; for (const [re, c] of CHORE_RULES) if (re.test(tx)) { if (c === 'sleep' && NO_SLEEP.test(tx)) continue; if (c === 'phone' && CALL_RE.test(tx)) continue; if (c === 'eat' && NOT_EAT.test(tx)) continue; ch = c; break; }
     if (!ch) return;
     const ps = sc.actors.filter(a => a.kind === 'person'); const okP = (a: Actor) => !a.carry && !['baby', 'toddler', 'ghost'].includes(a.character ?? '') && (a.shot ?? 'full') !== 'close';
     const subj = subjectOf(plan, sc); const p = subj && okP(subj) ? subj : ps.find(a => !a.carry && !['baby', 'toddler', 'ghost'].includes(a.character ?? '') && (a.shot ?? 'full') !== 'close'); if (!p || p.chore) return;
@@ -488,7 +494,7 @@ function autoChores(plan: Plan, r: R) {
 const JOIN_RE = /(,\s*(lalu|kemudian|setelah itu|sesudah itu|lantas|terus|dan)\b|\b(lalu|kemudian|setelah itu|sesudah itu|lantas|selanjutnya|sebelum|sesudah|setelahnya)\b|,\s*(dan\s+)?|\bdan\b)/gi;
 function activitiesIn(tx: string): { pos: number; end: number; k: string }[] {
   const out: { pos: number; end: number; k: string }[] = [];
-  for (const [re, c] of CHORE_RULES) { const m = tx.match(re); if (!m || m.index == null) continue; if (c === 'sleep' && NO_SLEEP.test(tx)) continue; if (c === 'phone' && CALL_RE.test(tx)) continue; if (!out.some(o => o.k === c)) out.push({ pos: m.index, end: m.index + m[0].length, k: c }); }
+  for (const [re, c] of CHORE_RULES) { const m = tx.match(re); if (!m || m.index == null) continue; if (c === 'sleep' && NO_SLEEP.test(tx)) continue; if (c === 'phone' && CALL_RE.test(tx)) continue; if (c === 'eat' && NOT_EAT.test(tx)) continue; if (!out.some(o => o.k === c)) out.push({ pos: m.index, end: m.index + m[0].length, k: c }); }
   for (const [re, k] of [[EXIT_RE, 'exit'], [ENTER_RE, 'enter']] as const) { const m = tx.match(re); if (m && m.index != null) out.push({ pos: m.index, end: m.index + m[0].length, k }); }
   // kegiatan yang bertumpuk di kata yang sama (mis. "mandi" di dalam "memandikan") → ambil yang pertama
   out.sort((a, b) => a.pos - b.pos); let r = out.filter((o, i) => !out.slice(0, i).some(q => o.pos < q.end));
